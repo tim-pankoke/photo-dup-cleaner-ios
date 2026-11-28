@@ -39,7 +39,7 @@ Due once the tickets of spec 0001 are merged, on a build of `main` (section 3). 
 3. **A second Scan**: scan the unchanged library again. Note how long it takes: seconds, not minutes.
 4. **Known duplicates**: copies you know the library holds, such as a Photo saved again from a messenger, each land in one Cluster. Note each Cluster's tier.
 5. **Favorites kept**: every favorite in a Cluster is a Keeper, and the app does not let you un-keep it.
-6. **The thresholds and weights that fit**: on the Calibration panel, find the Duplicate and Similar thresholds, the time window and the weights that fit the library. Note their values, and the Near Misses and largest distances that led there.
+6. **The thresholds and weights that fit**: on the Calibration panel, find the Duplicate and Similar thresholds, the time window and the weights that fit the library. Note their values, and the Near Misses and largest distances that led there. With those weights, note in how many of the Clusters you looked through the Suggestion's Keeper is the Photo you would keep, and in how many you chose another Keeper, and why.
 7. **Chains**: Clusters whose largest distance shows that their first and last Photos show different things. Note how often they occur among the Clusters.
 
 ## 5. Releasing: not set up yet
