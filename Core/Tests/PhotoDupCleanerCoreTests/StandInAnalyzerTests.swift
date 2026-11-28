@@ -11,10 +11,8 @@
     try await analyzer.analyze(image)
   }
 
-  private func findings(seed: UInt64, size: PixelSize = thumbnailSize) async throws
-    -> Analysis.Findings
-  {
-    try await findings(GeneratedImage(seed: seed).render(size))
+  private func findings(seed: UInt64) async throws -> Analysis.Findings {
+    try await findings(GeneratedImage(seed: seed).render(thumbnailSize))
   }
 
   /// Summed in `Double`, since a `Float` sum of a thousand small squares

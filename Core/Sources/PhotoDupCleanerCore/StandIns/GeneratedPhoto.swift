@@ -26,11 +26,11 @@
     /// Their images are drawn from the seeds `firstSeed` onwards, so that two
     /// calls whose seeds overlap give copies of the same images.
     public static func distinct(
-      _ count: Int, idPrefix: String, firstSeed: UInt64 = 1, startingAt start: Date = firstDate,
+      _ count: Int, idPrefix: String, firstSeed: UInt64 = 1,
       pixelSize: PixelSize = PixelSize(width: 4032, height: 3024)
     ) -> [GeneratedPhoto] {
       (0..<count).map { index in
-        let created = start + Double(index) * 3_600
+        let created = firstDate + Double(index) * 3_600
         return GeneratedPhoto(
           Photo(
             id: "\(idPrefix)-\(index + 1)", creationDate: created, modificationDate: created,
