@@ -47,12 +47,21 @@ for configuration in Debug Release; do
     reports "$configuration" A1B2C3D4E5
 done
 
-# The docs: the steps.
+# The docs: the steps, the checklist, and where its findings go.
 setup=$root/docs/setup.md
 building=$(section "$setup" '## 3. Building to the iPhone')
 check "docs/setup.md has the steps to build to the iPhone, with App/Local.xcconfig" \
   grep -qF 'App/Local.xcconfig' <<<"$building"
 check "and its one line" grep -qE '^ *DEVELOPMENT_TEAM = [A-Z0-9]{10}$' <<<"$building"
 check "CLAUDE.md names App/Local.xcconfig" grep -qF 'App/Local.xcconfig' "$root/CLAUDE.md"
+
+# The names of the checklist's items, as in "1. **A full Scan**: ...", and
+# the headings of the findings, one each.
+checklist=$(section "$setup" '## 4. Checking the app on the iPhone' | sed -nE 's/^[0-9]+\. \*\*([^*]+)\*\*.*/\1/p')
+calibration=$root/docs/research/calibration.md
+findings=$(sed -nE 's/^## (.+)/\1/p' "$calibration" 2>/dev/null || true)
+check "docs/setup.md has the User's checklist on the iPhone, of seven items" test "$(wc -l <<<"$checklist")" -eq 7
+check "docs/research/calibration.md takes its findings" test -f "$calibration"
+check "with a heading for each item, in its order" test "$findings" = "$checklist"
 
 finish

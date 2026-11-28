@@ -14,7 +14,7 @@ Install the Xcode that `.xcode-version` names, and an iOS simulator runtime with
 
 ## 3. Building to the iPhone
 
-Due whenever the User runs the app on their iPhone. Agents never run the app on a device.
+Due whenever the User runs the app on their iPhone, first for the checklist of section 4. Agents never run the app on a device.
 
 1. **The team**: create `App/Local.xcconfig` with one line, your team ID in place of the invented one:
 
@@ -30,7 +30,19 @@ Due whenever the User runs the app on their iPhone. Agents never run the app on 
 
 4. **Trust**: at the first launch, if iOS says the developer is not trusted, trust them in Settings → General → VPN & Device Management, under your Apple ID's developer app, and launch again. A Personal Team's build runs for seven days, then needs another from Xcode.
 
-## 4. Releasing: not set up yet
+## 4. Checking the app on the iPhone
+
+Due once the tickets of spec 0001 are merged, on a build of `main` (section 3). Nothing in the simulator analyzes real Photos (ADR 0003), so these items wait for the User's library. Write what each shows under its heading in `docs/research/calibration.md`, which says what to note with it; the grilling of spec 0002 starts from there.
+
+1. **A full Scan**: scan the whole library, from the first launch. Note how long it takes, and that it ends without a crash.
+2. **A cancel and a Scan that continues**: cancel a Scan midway, and start the next. It analyzes only the Photos the first had not reached.
+3. **A second Scan**: scan the unchanged library again. Note how long it takes: seconds, not minutes.
+4. **Known duplicates**: copies you know the library holds, such as a Photo saved again from a messenger, each land in one Cluster. Note each Cluster's tier.
+5. **Favorites kept**: every favorite in a Cluster is a Keeper, and the app does not let you un-keep it.
+6. **The thresholds and weights that fit**: on the Calibration panel, find the Duplicate and Similar thresholds, the time window and the weights that fit the library. Note their values, and the Near Misses and largest distances that led there.
+7. **Chains**: Clusters whose largest distance shows that their first and last Photos show different things. Note how often they occur among the Clusters.
+
+## 5. Releasing: not set up yet
 
 A release will be a tag on `main` that the User pushes (ADR 0001). Everything behind it is open and gets a grilling session of its own, once there is an app to ship:
 
