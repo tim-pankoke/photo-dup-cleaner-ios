@@ -10,7 +10,7 @@ You need Xcode in the version `.xcode-version` names, and `jq`.
 
 | Command      | Does                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------- |
-| `make check` | the format lint, the unit tests, the app's build with warnings as errors, the script tests |
+| `make check` | the format lint, the no-network check, the unit tests, the app's build with warnings as errors, the script tests |
 | `make e2e`   | the UI tests on an iPhone simulator; their screenshots land in `artifacts/e2e/`          |
 | `make run`   | builds the app and launches it on the simulator                                          |
 | `make fmt`   | formats the Swift code                                                                   |
