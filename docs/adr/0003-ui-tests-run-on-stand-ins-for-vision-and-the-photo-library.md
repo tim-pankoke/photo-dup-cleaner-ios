@@ -1,0 +1,15 @@
+# UI tests run on stand-ins for Vision and the photo library
+
+The three Vision requests the app relies on (feature print, aesthetics, face capture quality) do not work in the iOS simulator: by default they fail, and forced onto the CPU they return results that do not depend on the image, so that every feature print is the same and every distance 0 (`docs/research/vision-photokit-swiftdata-in-tests.md`). So the real analyzer lives in `Core/` and is tested by `swift test` on the Mac, on generated images, where Vision returns real values. The UI tests in the simulator run on two stand-ins that only debug builds contain and a launch argument switches on: an analyzer that derives a fingerprint from the pixels, so that generated copies really cluster, and an in-memory library of generated images. One smoke test reads the simulator's real photo library through the real PhotoKit adapter. What only real photos can show, such as whether known duplicates are found, the User checks on the phone (`docs/setup.md`).
+
+The analyzer uses Vision's Swift API of iOS 18 and later, not the older `VN…` classes. Its results are `Sendable` and `Codable`, as Swift 6's strict concurrency and the stored Analyses want, and its `distance(to:)` is the square of the older API's distance. Every threshold the app stores or a spec names is on that squared scale. The two APIs cannot be mixed: comparing a feature print of one with a feature print of the other throws.
+
+## Considered Options
+
+- **UI tests on the simulator's real library, seeded with `simctl addmedia`**: rejected as the default. Read access cannot be granted by command on iOS 26, a clean library takes an erase and a 30-second boot, and the analysis would still need the stand-in.
+- **UI tests on a device**: rejected. Agents never run the app on a device, and CI has none.
+
+## Consequences
+
+- A change to the real analyzer is proven only by `swift test` on the Mac. A UI test that passes says nothing about Vision.
+- Switching the Vision API, or a new revision of its feature print, makes every stored Analysis and every calibrated threshold invalid: the Analyses must be made again, and the thresholds found again.

@@ -1,0 +1,63 @@
+# Photo Dup Cleaner
+
+An iOS app that finds duplicate and similar photos in a person's photo library and helps clean them up. This is the language of its code, tests, issues and screens.
+
+## Language
+
+### Scanning
+
+**Photo**:
+One image in the photo library that the app considers. Videos are not Photos.
+_Avoid_: Asset, image, picture
+
+**Scan**:
+One pass over the library that analyzes every Photo not yet analyzed and then groups the Photos into Clusters.
+_Avoid_: Analysis run, sync
+
+**Analysis**:
+What the app keeps about one Photo, so that a later Scan need not look at it again.
+_Avoid_: Cache entry, fingerprint
+
+### Grouping
+
+**Cluster**:
+Two or more Photos that the app judges to show the same thing.
+_Avoid_: Group, set, series
+
+**Duplicate**:
+The closer of the two tiers of a Cluster: every pair of its Photos that the app compared is close enough to count as the same picture.
+_Avoid_: Exact, identical
+
+**Similar**:
+The looser of the two tiers of a Cluster: its Photos show the same thing, and at least one pair is no Duplicate.
+_Avoid_: Near-duplicate, alike
+
+**Calibration**:
+Finding the distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
+_Avoid_: Tuning, debugging
+
+**Near Miss**:
+A pair of Photos that the app compared and found just too far apart to be Similar.
+_Avoid_: Candidate, almost-match
+
+### Cleaning up
+
+**Keeper**:
+A Photo of a Cluster that stays in the library.
+_Avoid_: Best photo, winner, original
+
+**Suggestion**:
+The app's proposal for one Cluster: which Photos are its Keepers, and which are to be deleted.
+_Avoid_: Recommendation, pick
+
+**Decision**:
+The User's own choice of Keepers for one Cluster, made while seeing exactly its Photos, which takes precedence over its Suggestion.
+_Avoid_: Override, selection
+
+**Reclaimable Space**:
+The storage that deleting a Cluster's Photos other than its Keepers would free.
+_Avoid_: Savings, freeable space
+
+**Dry Run**:
+A deletion that is only simulated and logged, and leaves the library as it is.
+_Avoid_: Test mode, simulation
