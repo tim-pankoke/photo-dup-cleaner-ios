@@ -34,8 +34,11 @@ check-xcode:
 check-format: deps
 	swift format lint --strict --recursive --parallel App Core
 
+# The package's tests in debug, then in release, which has no stand-ins and
+# ignores the launch arguments (ReleaseBuildTests.swift).
 check-core: deps check-xcode
 	swift test --package-path Core
+	swift test -c release --package-path Core
 
 # Builds the app and its UI tests for the simulator, without running them, so
 # it needs no simulator device.
