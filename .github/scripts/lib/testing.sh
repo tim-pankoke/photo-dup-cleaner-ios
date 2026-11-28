@@ -38,6 +38,18 @@ block() {
   ' "$1"
 }
 
+# section <file> <heading> prints the Markdown file's section under the line
+# that is exactly <heading>, such as '## Conventions' in CLAUDE.md: the heading
+# and the lines below it, up to the next heading of its level or higher.
+section() {
+  awk -v head="$2" '
+    function level(line) { return match(line, /[^#]/) - 1 }
+    $0 == head { print; inside = 1; next }
+    inside && /^#+ / && level($0) <= level(head) { exit }
+    inside
+  ' "$1"
+}
+
 # runs <job> prints each command that a workflow's job, as `block` prints it,
 # runs, one line each.
 runs() { grep -E '^ +(- )?run:' <<<"$1" | sed -E 's/^ +(- )?run: *//'; }

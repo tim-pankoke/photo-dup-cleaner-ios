@@ -12,7 +12,25 @@ When a CI job is renamed, the required checks in the repo's settings (Branches �
 
 Install the Xcode that `.xcode-version` names, and an iOS simulator runtime with the device the Makefile's `DEVICE` names. To move to a newer Xcode, change `.xcode-version` in a PR, and with it `runs-on` in `.github/workflows/ci.yml` where the runner image no longer holds that version.
 
-## 3. Releasing: not set up yet
+## 3. Building to the iPhone
+
+Due whenever the User runs the app on their iPhone. Agents never run the app on a device.
+
+1. **The team**: create `App/Local.xcconfig` with one line, your team ID in place of the invented one:
+
+   ```
+   DEVELOPMENT_TEAM = A1B2C3D4E5
+   ```
+
+   Git ignores the file, and `App/Project.xcconfig` includes it where it exists, so the ID stays out of the public repo. The ID is the ten characters on developer.apple.com, under Account in the membership details; for a Personal Team, it is the Organizational Unit of your Apple Development certificate in Keychain Access. Leave the team in the target's Signing & Capabilities in Xcode as the file sets it: a team chosen there goes into `project.pbxproj`, and `make check` fails while that holds one.
+
+2. **The iPhone**: connect it to the Mac by cable, unlock it, and trust the Mac when it asks. Turn on Developer Mode in Settings → Privacy & Security → Developer Mode; the iPhone restarts and asks to confirm. The switch shows once the iPhone has been connected to Xcode.
+
+3. **The build**: open `App/PhotoDupCleaner.xcodeproj` in Xcode, signed in with the team's Apple ID (Xcode → Settings → Accounts). Choose the iPhone as the run destination in the toolbar, beside the scheme `PhotoDupCleaner`, and run (⌘R). Xcode signs automatically: it registers the iPhone and makes a provisioning profile for the team. Run builds Debug, and the scheme passes no launch argument, so the app reads the iPhone's library, not the Stand-ins.
+
+4. **Trust**: at the first launch, if iOS says the developer is not trusted, trust them in Settings → General → VPN & Device Management, under your Apple ID's developer app, and launch again. A Personal Team's build runs for seven days, then needs another from Xcode.
+
+## 4. Releasing: not set up yet
 
 A release will be a tag on `main` that the User pushes (ADR 0001). Everything behind it is open and gets a grilling session of its own, once there is an app to ship:
 
@@ -21,4 +39,4 @@ A release will be a tag on `main` that the User pushes (ADR 0001). Everything be
 - who archives and uploads to TestFlight: the User in Xcode, or CI;
 - the version scheme behind `MARKETING_VERSION` and the build number.
 
-Until then the project sets no development team, and the app runs in the simulator only.
+Until then the project sets no development team: the User's own, in `App/Local.xcconfig`, serves only to build to the iPhone (section 3).
