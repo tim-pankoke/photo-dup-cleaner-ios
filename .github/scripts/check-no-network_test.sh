@@ -64,6 +64,11 @@ check "its FTP" \
 check "its own functions" \
   finds 'let settings = CFNetworkCopySystemProxySettings()' 'CFNetwork: CFNetworkCopySystemProxySettings'
 check "and its constants" finds 'let version = kCFHTTPVersion1_1' 'CFNetwork: kCFHTTPVersion1_1'
+for stream in CFReadStreamCreateWithFTPURL CFWriteStreamCreateWithFTPURL CFReadStreamCreateForHTTPRequest \
+  CFReadStreamCreateForStreamedHTTPRequest; do
+  check "and its stream $stream" finds "let stream = $stream(nil, source)" "CFNetwork: $stream"
+done
+check "but a stream of a file passes" ignores 'let stream = CFReadStreamCreateWithFile(nil, file)'
 
 check "opening a socket fails" finds 'let handle = socket(domain, kind, 0)' 'a socket: socket'
 check "also by the module's name" finds 'let handle = Darwin.socket(domain, kind, 0)' 'a socket: socket'

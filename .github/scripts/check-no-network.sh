@@ -46,7 +46,7 @@ awk '
   BEGIN {
     way("URL loading", "", "URL(Session|Request)", "")
     way("the Network framework", "^Network$", "^NW[A-Z]", "")
-    way("CFNetwork", "^CFNetwork$", "^k?CF(Network|HTTP|Host|NetService|FTP|StreamCreatePairWithSocket)", "")
+    way("CFNetwork", "^CFNetwork$", "^k?CF(Network|HTTP|Host|NetService|FTP|StreamCreatePairWithSocket|(Read|Write)StreamCreate(WithFTPURL|For(Streamed)?HTTPRequest))", "")
     way("a socket", "", "^(sockaddr|CFSocket|getStreamsToHost|SocketPort)|^((AF|PF)_INET6?|SOCK_(STREAM|DGRAM|RAW)|getaddrinfo|gethostby(name|name2|addr))$", "^socket$")
     way("a web view", "^(WebKit|SafariServices)$", "^(WKWebView|UIWebView|SFSafariViewController|SFAuthenticationSession|ASWebAuthenticationSession)", "")
   }
