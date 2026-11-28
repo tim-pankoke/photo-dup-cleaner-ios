@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Builds: SwiftPM's in Core/, and xcodebuild's DerivedData and result bundles
+.build/
+DerivedData/
+*.xcresult
+
+# Xcode: each person's own state
+xcuserdata/
+*.xcuserstate
+
+# make e2e and the verifier: screenshots
+/artifacts/
+
+# Claude Code: personal settings and the ship workflow's worktrees
+.claude/settings.local.json
+.claude/worktrees/

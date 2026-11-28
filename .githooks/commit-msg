@@ -1,0 +1,5 @@
+#!/bin/sh
+# Git runs this hook with the file of a commit's message before it records the
+# commit. It strips the Co-Authored-By and Claude-Session trailers.
+# .github/scripts/install-hooks.sh switches the hooks in this folder on.
+exec bash "$(dirname "$0")/../.github/scripts/strip-trailers.sh" "$1"

@@ -1,0 +1,8 @@
+name: Select Xcode
+description: Selects the Xcode that .xcode-version pins, which make check and make e2e require.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: sudo xcode-select -s "/Applications/Xcode_$(tr -d '[:space:]' <.xcode-version).app"

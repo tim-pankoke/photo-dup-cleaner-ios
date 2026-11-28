@@ -1,0 +1,70 @@
+# Targets are documented in CLAUDE.md (Commands).
+
+PROJECT := App/PhotoDupCleaner.xcodeproj
+SCHEME := PhotoDupCleaner
+# The one simulator the UI tests run on, at the newest iOS it is installed
+# with. It exists on this machine and on CI's runner image.
+DEVICE ?= iPhone 17
+# xcodebuild's builds and result bundles. Two runs must not share them, so a
+# second run at the same time, as in another worktree's slot, sets its own.
+BUILD_DIR ?= .build
+DERIVED_DATA := $(BUILD_DIR)/DerivedData
+RESULT := $(BUILD_DIR)/e2e.xcresult
+# Where make e2e puts the screenshots the UI tests take.
+SCREENSHOTS ?= artifacts/e2e
+# ONLY=<target>/<class>[/<method>] runs only those UI tests.
+ONLY ?=
+
+XCODEBUILD := xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -derivedDataPath $(DERIVED_DATA)
+
+.PHONY: build check check-app check-core check-format check-scripts check-xcode deps e2e fmt run
+
+## check: the format lint, the package's unit tests, the app's build with warnings as errors, and the tests of the scripts
+check: check-format check-core check-app check-scripts
+
+# deps switches on the git hooks in .githooks/. Every target that an agent
+# runs before it commits depends on it.
+deps:
+	bash .github/scripts/install-hooks.sh
+
+# The Xcode that builds is the one .xcode-version pins, here and in CI.
+check-xcode:
+	@bash .github/scripts/check-xcode.sh
+
+check-format: deps
+	swift format lint --strict --recursive --parallel App Core
+
+check-core: deps check-xcode
+	swift test --package-path Core
+
+# Builds the app and its UI tests for the simulator, without running them, so
+# it needs no simulator device.
+check-app: deps check-xcode
+	$(XCODEBUILD) -destination 'generic/platform=iOS Simulator' build-for-testing
+
+check-scripts: deps
+	@for test in .github/scripts/*_test.sh; do echo "bash $$test"; bash "$$test" || exit 1; done
+
+## build: build the app for the simulator
+build: deps check-xcode
+	$(XCODEBUILD) -destination 'generic/platform=iOS Simulator' build
+
+## run: build the app, and install and launch it on the simulator $(DEVICE)
+run: build
+	xcrun simctl bootstatus '$(DEVICE)' -b
+	xcrun simctl install '$(DEVICE)' $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/PhotoDupCleaner.app
+	xcrun simctl launch '$(DEVICE)' de.tim-pankoke.PhotoDupCleaner
+
+## e2e: the UI tests on the simulator $(DEVICE); their screenshots in artifacts/e2e/
+# The screenshots are exported after a failed run too, as far as it took them.
+e2e: deps check-xcode
+	rm -rf '$(SCREENSHOTS)' $(RESULT)
+	@status=0; \
+	$(XCODEBUILD) -destination 'platform=iOS Simulator,name=$(DEVICE),OS=latest' -resultBundlePath $(RESULT) \
+	  $(if $(ONLY),-only-testing:$(ONLY)) test || status=$$?; \
+	bash .github/scripts/export-screenshots.sh $(RESULT) '$(SCREENSHOTS)' || exit 1; \
+	exit $$status
+
+## fmt: format every Swift file
+fmt: deps
+	swift format format --in-place --recursive --parallel App Core

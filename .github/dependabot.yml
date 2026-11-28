@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # One grouped PR a week into main. dependabot-automerge.yml merges it once CI is green.
+  # The packages that Core/Package.swift depends on; it has none yet.
+  - package-ecosystem: 'swift'
+    directory: '/Core'
+    target-branch: 'main'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      timezone: 'Europe/Berlin'
+    groups:
+      swift:
+        patterns: ['*']
+
+  # Every Action is pinned to a commit SHA, with its version in a comment
+  # (pinned-actions_test.sh), which Dependabot updates together: in the
+  # workflows, and in the composite actions of .github/actions/.
+  - package-ecosystem: 'github-actions'
+    directories: ['/', '/.github/actions/*']
+    target-branch: 'main'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      timezone: 'Europe/Berlin'
+    groups:
+      actions:
+        patterns: ['*']

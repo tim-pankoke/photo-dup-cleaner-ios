@@ -1,0 +1,69 @@
+# shellcheck shell=bash
+# Sourced by the *_test.sh of the CI scripts. It makes the temporary directory
+# $tmp, removed on exit, and puts $tmp/bin first on PATH for fake commands. A
+# test reports with `check` and ends with `finish`.
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin"
+export PATH="$tmp/bin:$PATH"
+
+failures=0
+# check <description> <command...> reports whether the command succeeds.
+check() {
+  local what=$1
+  shift
+  if "$@"; then echo "ok   $what"; else echo "FAIL $what" >&2; failures=$((failures + 1)); fi
+}
+
+# fails <command...> succeeds when the command fails, for `check`.
+fails() { ! "$@"; }
+
+# said <text> tells whether the stderr the test saved to $tmp/stderr holds text.
+said() { grep -qF "$1" "$tmp/stderr"; }
+
+# printed <text> tells whether the stdout the test saved to $tmp/stdout holds text.
+printed() { grep -qF -- "$1" "$tmp/stdout"; }
+
+# block <file> <line> prints the file's line that is exactly <line>, such as
+# 'on:' or '  deploy:' in a workflow, and the lines below it that are indented
+# deeper, without blank lines. It reads YAML only as far as indentation goes,
+# for the tests that check what a workflow runs.
+block() {
+  awk -v head="$2" '
+    $0 == head { print; inside = 1; indent = match(head, /[^ ]/); next }
+    !inside || /^[[:space:]]*$/ { next }
+    match($0, /[^ ]/) <= indent { exit }
+    { print }
+  ' "$1"
+}
+
+# runs <job> prints each command that a workflow's job, as `block` prints it,
+# runs, one line each.
+runs() { grep -E '^ +(- )?run:' <<<"$1" | sed -E 's/^ +(- )?run: *//'; }
+
+# actions <job> prints the Actions that a workflow's job, as `block` prints it,
+# uses, by name without the version, each followed by a space.
+actions() { grep -oE 'uses: [^@]+' <<<"$1" | sed 's/uses: //' | tr '\n' ' '; }
+
+# downloads <job> prints, for each step of a workflow's job, as `block` prints
+# it, that uses actions/download-artifact, where that step puts the artifact:
+# the path it names, or "the checkout", download-artifact's default, where it
+# names none.
+downloads() {
+  awk '
+    function report() { if (fetching) print (path == "" ? "the checkout" : path); fetching = 0; path = "" }
+    /^ *- / { report() }
+    /uses: actions\/download-artifact@/ { fetching = 1 }
+    fetching && /^ +path: / { sub(/^ +path: /, ""); path = $0 }
+    END { report() }
+  ' <<<"$1"
+}
+
+# finish fails the test when any check failed.
+finish() {
+  if [ "$failures" -gt 0 ]; then
+    echo "$failures check(s) failed" >&2
+    exit 1
+  fi
+}

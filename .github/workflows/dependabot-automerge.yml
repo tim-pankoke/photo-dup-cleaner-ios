@@ -1,0 +1,37 @@
+name: Dependabot auto-merge
+
+# Merges a Dependabot PR into main once CI passed on its head commit. A
+# workflow_run runs from main's copy of this file with a write token, which
+# Dependabot's own PR runs never get.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    steps:
+      - name: Squash-merge the PR into main
+        run: |
+          pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --base main --author 'app/dependabot' \
+            --state open --json number,headRefOid \
+            --jq ".[] | select(.headRefOid == \"$SHA\") | .number")
+          if [ -z "$pr" ]; then
+            echo "no open Dependabot PR into main at $SHA"
+            exit 0
+          fi
+          gh pr merge "$pr" --repo "$REPO" --squash --delete-branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
