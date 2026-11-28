@@ -9,8 +9,8 @@
 # the Network framework, CFNetwork, sockets, and web views. It looks for them
 # outside comments, and names each one it finds as
 # <file>:<line>: <way>: <what it found>. It knows no other way, such as
-# CloudKit or Data(contentsOf:) with a URL on the web; a new one gets a rule
-# below and a test in check-no-network_test.sh.
+# CloudKit or Data(contentsOf:) with a URL on the web; a new one gets a row in
+# the table of ways below and a test in check-no-network_test.sh.
 set -euo pipefail
 
 if [ $# -eq 0 ]; then
@@ -32,7 +32,34 @@ done
 [ ${#files[@]} -gt 0 ] || exit 0
 
 awk '
+  # The ways to open a network connection, a row each: the name the check
+  # reports it by, then regexes, "" for none, of the modules whose import
+  # counts, of the names of its API, and of its functions that count only
+  # where the code calls them as no method, so that a method that is only
+  # named so passes. A name counts as the first way it matches.
+  function way(what, modules, names, functions) {
+    label[++ways] = what
+    imported[ways] = modules
+    named[ways] = names
+    called[ways] = functions
+  }
+  BEGIN {
+    way("URL loading", "", "URL(Session|Request)", "")
+    way("the Network framework", "^Network$", "^NW[A-Z]", "")
+    way("CFNetwork", "^CFNetwork$", "^k?CF(Network|HTTP|Host|NetService|FTP|StreamCreatePairWithSocket)", "")
+    way("a socket", "", "^(sockaddr|CFSocket|getStreamsToHost)|^((AF|PF)_INET6?|SOCK_(STREAM|DGRAM|RAW)|getaddrinfo|gethostby(name|name2|addr))$", "^socket$")
+    way("a web view", "^(WebKit|SafariServices)$", "^(WKWebView|UIWebView|SFSafariViewController|SFAuthenticationSession|ASWebAuthenticationSession)", "")
+  }
+
   function report(what) { print FILENAME ":" FNR ": " what > "/dev/stderr"; found++ }
+
+  # free_call(i) tells whether word[i] of the line is a call of a function that
+  # is no method, though it may be named by its module, as Darwin.socket() is.
+  function free_call(i,    before) {
+    before = substr(line, 1, at[i] - 1)
+    return substr(line, at[i] + length(word[i])) ~ /^[ \t]*\(/ &&
+      (before !~ /\.$/ || before ~ /(^|[^A-Za-z0-9_.])(Darwin|Glibc)\.$/)
+  }
 
   # uncommented(line) is the line with each character of a comment turned into
   # a space, so that the columns stay. It reads Swift as far as comments and
@@ -105,26 +132,19 @@ awk '
       rest = substr(rest, RSTART + RLENGTH)
     }
     for (i = 1; i <= n; i++) {
-      token = word[i]
-      before = substr(line, 1, at[i] - 1)
-      after = substr(line, at[i] + length(token))
       # import [<kind>] <module>[.<declaration>]: the module is no word of its own.
-      if (token == "import") {
+      if (word[i] == "import") {
         if (word[i + 1] ~ /^(typealias|struct|class|enum|protocol|let|var|func)$/) i++
         module = word[++i]
-        if (module == "Network") report("the Network framework: import " module)
-        else if (module == "CFNetwork") report("CFNetwork: import " module)
-        else if (module ~ /^(WebKit|SafariServices)$/) report("a web view: import " module)
-      } else if (token ~ /URL(Session|Request)/) report("URL loading: " token)
-      else if (token ~ /^NW[A-Z]/) report("the Network framework: " token)
-      else if (token ~ /^k?CF(Network|HTTP|Host|NetService|FTP|StreamCreatePairWithSocket)/) report("CFNetwork: " token)
-      # A call of socket(), but not of a method that is only named so.
-      else if (token == "socket" && after ~ /^[ \t]*\(/ && (before !~ /\.$/ || before ~ /(^|[^A-Za-z0-9_.])(Darwin|Glibc)\.$/))
-        report("a socket: " token)
-      else if (token ~ /^(sockaddr|CFSocket|getStreamsToHost)/ || token ~ /^((AF|PF)_INET6?|SOCK_(STREAM|DGRAM|RAW)|getaddrinfo|gethostby(name|name2|addr))$/)
-        report("a socket: " token)
-      else if (token ~ /^(WKWebView|UIWebView|SFSafariViewController|SFAuthenticationSession|ASWebAuthenticationSession)/)
-        report("a web view: " token)
+        for (k = 1; k <= ways; k++)
+          if (imported[k] != "" && module ~ imported[k]) { report(label[k] ": import " module); break }
+        continue
+      }
+      for (k = 1; k <= ways; k++)
+        if ((named[k] != "" && word[i] ~ named[k]) || (called[k] != "" && word[i] ~ called[k] && free_call(i))) {
+          report(label[k] ": " word[i])
+          break
+        }
     }
   }
   END {
