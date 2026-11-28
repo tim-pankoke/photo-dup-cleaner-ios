@@ -1,10 +1,24 @@
+import PhotoDupCleanerCore
 import SwiftUI
 
 @main
 struct PhotoDupCleanerApp: App {
+  @State private var model: LibraryModel
+
+  init() {
+    do {
+      _model = State(
+        initialValue: try LibraryModel.launching(arguments: ProcessInfo.processInfo.arguments))
+    } catch {
+      // Without its store the app has nothing to show, and a UI test that
+      // names an unknown Fixture learns it at once.
+      fatalError("Photo Dup Cleaner cannot start: \(error)")
+    }
+  }
+
   var body: some Scene {
     WindowGroup {
-      HomeView()
+      ClustersView(model: model)
     }
   }
 }

@@ -1,0 +1,58 @@
+#if DEBUG
+  import CoreGraphics
+  import Foundation
+  import PhotoDupCleanerCore
+  import Synchronization
+
+  /// The Stand-in analyzer, watched by a test: it tells how many analyses ran
+  /// at once and on which thread, and it can hold back every analysis after
+  /// the first few until the test lets them go, so that the test can look at a
+  /// Scan mid-way.
+  final class WatchedAnalyzer: PhotoAnalyzer {
+    private struct Watch {
+      var running = 0
+      var mostAtOnce = 0
+      var onTheMainThread = 0
+    }
+
+    private let watch = Mutex(Watch())
+    private let gate: Gate
+    private let duration: Duration
+
+    /// Lets the first `letThrough` analyses finish, and each one take
+    /// `duration` at least.
+    init(letThrough: Int = .max, duration: Duration = .zero) {
+      gate = Gate(letThrough: letThrough)
+      self.duration = duration
+    }
+
+    /// The most analyses that ran at the same time.
+    var mostAtOnce: Int { watch.withLock { $0.mostAtOnce } }
+
+    var analysesOnTheMainThread: Int { watch.withLock { $0.onTheMainThread } }
+
+    /// Lets every analysis held back, and every later one, finish.
+    func letGo() {
+      gate.letGo()
+    }
+
+    func analyze(_ thumbnail: CGImage) async throws -> Analysis.Findings {
+      let onTheMainThread = isOnTheMainThread()
+      watch.withLock { watch in
+        watch.running += 1
+        watch.mostAtOnce = max(watch.mostAtOnce, watch.running)
+        watch.onTheMainThread += onTheMainThread ? 1 : 0
+      }
+      defer { watch.withLock { $0.running -= 1 } }
+      await gate.pass()
+      try await Task.sleep(for: duration)
+      return try await StandInAnalyzer().analyze(thumbnail)
+    }
+
+    /// Synchronous, since `Thread.isMainThread` is unavailable in an async
+    /// context; it tells the thread of its caller.
+    private func isOnTheMainThread() -> Bool {
+      Thread.isMainThread
+    }
+  }
+#endif

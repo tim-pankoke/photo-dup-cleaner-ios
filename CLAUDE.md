@@ -1,6 +1,6 @@
 # photo-dup-cleaner-ios
 
-An iOS app that finds duplicate photos in a person's photo library and helps clean them up. So far it is a scaffold: one screen with the app's name, and the development workflow around it. What the app does is decided in its first spec, through `/feature`.
+An iOS app that finds duplicate photos in a person's photo library and helps clean them up. What it does is decided in its specs, through `/feature`; spec 0001, Scan and Clusters, is being built ticket by ticket.
 
 The repo is public. Write code, docs, issues, PRs and commit messages for the public.
 
@@ -18,7 +18,7 @@ The repo is public. Write code, docs, issues, PRs and commit messages for the pu
 
 The toolchain is Xcode alone, in the version `.xcode-version` pins, with jq and gh for the scripts. `make check` and `make e2e` fail on another Xcode and say which to select.
 
-- `make check`: every static check and unit test: `swift format lint --strict` on `App/` and `Core/`, `swift test` in `Core/`, the build of the app and its UI tests for the simulator with warnings as errors, and the `*_test.sh` of the scripts in `.github/scripts/`. It needs no simulator device.
+- `make check`: every static check and unit test: `swift format lint --strict` on `App/` and `Core/`, `swift test` in `Core/` in debug and again in release, the build of the app and its UI tests for the simulator with warnings as errors, and the `*_test.sh` of the scripts in `.github/scripts/`. It needs no simulator device.
 - `make e2e`: the UI tests in `App/PhotoDupCleanerUITests/`, on the simulator `DEVICE` (default `iPhone 17`) at the newest iOS it is installed with. Each screenshot a test keeps with `screenshot("<name>")` lands in `artifacts/e2e/<name>.png`, and CI shows them in the PR. `SCREENSHOTS=<dir>` puts them elsewhere, `ONLY=PhotoDupCleanerUITests/<class>[/<method>]` runs only those tests, and `BUILD_DIR=<dir>` keeps a second run at the same time apart.
 - `make fmt`: formats every Swift file with `swift format`.
 - `make build`: builds the app for the simulator.
@@ -28,6 +28,7 @@ The toolchain is Xcode alone, in the version `.xcode-version` pins, with jq and 
 ## Code layout
 
 - `Core/`: the Swift package `PhotoDupCleanerCore`, which holds the app's logic, with Swift Testing tests in `Tests/`. It builds for iOS and macOS, so `swift test` runs it on the Mac without a simulator (ADR 0002).
+- The Stand-ins and the Fixtures (ADR 0003) live in `Core/Sources/PhotoDupCleanerCore/StandIns/`, inside `#if DEBUG`, and so does every test that uses them, since `make check` also runs the tests in release, where they do not exist. A UI test chooses them with the launch arguments `--stand-ins <fixture>` and `--empty-store`, which `LibraryModel.launching` reads and release builds ignore.
 - `App/`: the Xcode project. `PhotoDupCleaner/` is the app target: SwiftUI views and what binds them to the package. `PhotoDupCleanerUITests/` holds the XCUITests and `Screenshot.swift`. Both folders are synchronized with their targets, so a new file needs no change to `project.pbxproj`, which was written by hand and holds no file list. The shared scheme `PhotoDupCleaner` builds the app and tests the UI tests.
 - `.github/workflows/`: CI and Dependabot's auto-merge. `.github/scripts/`: the scripts CI, the pipeline, the Makefile and the git hooks in `.githooks/` run, each with a `*_test.sh`.
 - `.claude/`: the pipeline's skills, agents and the `ship-tickets` workflow.

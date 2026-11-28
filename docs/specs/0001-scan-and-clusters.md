@@ -276,7 +276,7 @@ A plain function in Core, from a Cluster's Photos with their Analyses and librar
 
 - **In Core, debug builds only**:
   - an in-memory photo library of generated images, with their dates and statuses;
-  - an analyzer that derives a fingerprint from the pixels: a small grayscale version of the image, as a unit vector, so that its distances are on the same squared scale as Vision's. It derives its scores from the pixels too.
+  - an analyzer that derives the feature print from the pixels: a small grayscale version of the image, less its mean gray, as a unit vector, so that its distances are on the same squared scale as Vision's, from 0 to 4. Without the mean taken off, every number is positive and different images lie closer than 0.5. An image of a single gray level has no such vector and cannot be analyzed. It derives its scores from the pixels too.
 - **Fixtures**: named sets of generated Photos, each built so that the default thresholds hold for it (copies closer than 0.10 under the stand-in, different images farther than 0.5). Each is a scenario:
   - copies far apart in time;
   - a series;
