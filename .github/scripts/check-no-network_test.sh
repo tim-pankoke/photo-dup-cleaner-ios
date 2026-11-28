@@ -85,6 +85,9 @@ check "and a CFSocket" finds 'let handle = CFSocketCreate(nil, family, kind, 0, 
 check "and streams to a host" \
   finds 'Stream.getStreamsToHost(withName: "example.com", port: 443, inputStream: &input, outputStream: &output)' \
   'a socket: getStreamsToHost'
+check "and a SocketPort" finds 'let port = SocketPort(tcpPort: 8080)' 'a socket: SocketPort'
+check "also to a host" \
+  finds 'let port = SocketPort(remoteWithTCPPort: 443, host: "example.com")' 'a socket: SocketPort'
 
 check "importing WebKit fails" finds 'import WebKit' 'a web view: import WebKit'
 check "so does importing SafariServices" finds 'import SafariServices' 'a web view: import SafariServices'
