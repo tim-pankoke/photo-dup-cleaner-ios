@@ -54,16 +54,8 @@
     private static func grayLevels(of image: CGImage, width: Int = side, height: Int = side)
       -> [UInt8]
     {
-      var levels = [UInt8](repeating: 0, count: width * height)
-      levels.withUnsafeMutableBytes { buffer in
-        let context = CGContext(
-          data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
-          bytesPerRow: width,
-          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-        context?.interpolationQuality = .high
-        context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-      }
-      return levels
+      Bitmap.bytes(
+        of: image, width: width, height: height, colorSpace: CGColorSpaceCreateDeviceGray())
     }
 
     private static func grays(_ levels: [UInt8]) -> [Float] {

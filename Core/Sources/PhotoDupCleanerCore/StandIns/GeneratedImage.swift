@@ -13,11 +13,6 @@
     }
 
     public func render(_ size: PixelSize) -> CGImage {
-      guard
-        let context = CGContext(
-          data: nil, width: size.width, height: size.height, bitsPerComponent: 8, bytesPerRow: 0,
-          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-      else { preconditionFailure("No bitmap context of \(size.width) × \(size.height)") }
       var random = SeededRandomNumbers(seed: seed)
       let width = CGFloat(size.width)
       let height = CGFloat(size.height)
@@ -25,33 +20,31 @@
         CGPoint(x: random.unit() * width, y: random.unit() * height)
       }
 
-      let background = CGGradient(
-        colorsSpace: CGColorSpaceCreateDeviceRGB(),
-        colors: [random.color(), random.color()] as CFArray, locations: [0, 1])
-      if let background {
-        context.drawLinearGradient(
-          background, start: point(), end: point(),
-          options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-      }
-      for _ in 0..<8 {
-        context.setFillColor(random.color())
-        let shape = CGRect(
-          origin: point(),
-          size: CGSize(
-            width: (0.1 + 0.4 * random.unit()) * width, height: (0.1 + 0.4 * random.unit()) * height
+      return Bitmap.image(width: size.width, height: size.height) { context in
+        let background = CGGradient(
+          colorsSpace: CGColorSpaceCreateDeviceRGB(),
+          colors: [random.color(), random.color()] as CFArray, locations: [0, 1])
+        if let background {
+          context.drawLinearGradient(
+            background, start: point(), end: point(),
+            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        for _ in 0..<8 {
+          context.setFillColor(random.color())
+          let shape = CGRect(
+            origin: point(),
+            size: CGSize(
+              width: (0.1 + 0.4 * random.unit()) * width,
+              height: (0.1 + 0.4 * random.unit()) * height)
           )
-        )
-        .offsetBy(dx: -0.25 * width, dy: -0.25 * height)
-        if random.unit() < 0.5 {
-          context.fillEllipse(in: shape)
-        } else {
-          context.fill(shape)
+          .offsetBy(dx: -0.25 * width, dy: -0.25 * height)
+          if random.unit() < 0.5 {
+            context.fillEllipse(in: shape)
+          } else {
+            context.fill(shape)
+          }
         }
       }
-      guard let image = context.makeImage() else {
-        preconditionFailure("No image from a bitmap context")
-      }
-      return image
     }
   }
 
