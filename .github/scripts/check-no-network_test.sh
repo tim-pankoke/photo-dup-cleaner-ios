@@ -55,13 +55,32 @@ check "so does its API" \
 check "its streams to a host among it" \
   finds 'CFStreamCreatePairWithSocketToHost(nil, "example.com" as CFString, 443, &input, &output)' \
   'CFNetwork: CFStreamCreatePairWithSocketToHost'
+check "and its HTTP" \
+  finds 'let message = CFHTTPMessageCreateRequest(nil, method, url, version)' 'CFNetwork: CFHTTPMessageCreateRequest'
+check "its Bonjour" \
+  finds 'let service = CFNetServiceCreate(nil, domain, kind, name, 443)' 'CFNetwork: CFNetServiceCreate'
+check "its FTP" \
+  finds 'CFFTPCreateParsedResourceListing(nil, buffer, length, &listing)' 'CFNetwork: CFFTPCreateParsedResourceListing'
+check "its own functions" \
+  finds 'let settings = CFNetworkCopySystemProxySettings()' 'CFNetwork: CFNetworkCopySystemProxySettings'
+check "and its constants" finds 'let version = kCFHTTPVersion1_1' 'CFNetwork: kCFHTTPVersion1_1'
 
 check "opening a socket fails" finds 'let handle = socket(domain, kind, 0)' 'a socket: socket'
 check "also by the module's name" finds 'let handle = Darwin.socket(domain, kind, 0)' 'a socket: socket'
+check "and by the other module's" finds 'let handle = Glibc.socket(domain, kind, 0)' 'a socket: socket'
 check "so does a socket's address" finds 'var address = sockaddr_in()' 'a socket: sockaddr_in'
 check "and its family" finds 'let family = AF_INET6' 'a socket: AF_INET6'
+for family in AF_INET PF_INET PF_INET6; do
+  check "also $family" finds "let family = $family" "a socket: $family"
+done
 check "and its kind" finds 'let kind = SOCK_STREAM' 'a socket: SOCK_STREAM'
+for kind in SOCK_DGRAM SOCK_RAW; do
+  check "also $kind" finds "let kind = $kind" "a socket: $kind"
+done
 check "and looking up a host" finds 'getaddrinfo(host, nil, &hints, &result)' 'a socket: getaddrinfo'
+for lookup in gethostbyname gethostbyname2 gethostbyaddr; do
+  check "also with $lookup" finds "let entry = $lookup(host)" "a socket: $lookup"
+done
 check "and a CFSocket" finds 'let handle = CFSocketCreate(nil, family, kind, 0, 0, nil, nil)' 'a socket: CFSocketCreate'
 check "and streams to a host" \
   finds 'Stream.getStreamsToHost(withName: "example.com", port: 443, inputStream: &input, outputStream: &output)' \
@@ -70,11 +89,15 @@ check "and streams to a host" \
 check "importing WebKit fails" finds 'import WebKit' 'a web view: import WebKit'
 check "so does importing SafariServices" finds 'import SafariServices' 'a web view: import SafariServices'
 check "and a WKWebView" finds 'let page = WKWebView(frame: .zero)' 'a web view: WKWebView'
+check "and a UIWebView" finds 'let page = UIWebView(frame: .zero)' 'a web view: UIWebView'
 check "and an SFSafariViewController" \
   finds 'let browser = SFSafariViewController(url: url)' 'a web view: SFSafariViewController'
 check "and a web view that signs in" \
   finds 'let signIn = ASWebAuthenticationSession(url: url, callback: .https(host: "example.com", path: "/done")) { _, _ in }' \
   'a web view: ASWebAuthenticationSession'
+check "also the older one" \
+  finds 'let signIn = SFAuthenticationSession(url: url, callbackURLScheme: nil) { _, _ in }' \
+  'a web view: SFAuthenticationSession'
 
 session='let session = URLSession.shared'
 check "a mention in a comment does not count" ignores '// Uploads with URLSession.'
@@ -103,6 +126,11 @@ check "and says nothing" test ! -s "$tmp/stderr"
 
 tree Sources/Pool.swift 'let handle = pool.socket(for: id)'
 check "a method that is only named socket passes" scanned
+
+# iOS may fetch a Photo from iCloud Photos when the app asks PhotoKit for it
+# (spec 0001, No network).
+check "PhotoKit's own network access passes" \
+  ignores $'import Photos\n\nlet image = PHImageRequestOptions()\nimage.isNetworkAccessAllowed = true\nlet resource = PHAssetResourceRequestOptions()\nresource.isNetworkAccessAllowed = true'
 
 tree README.md 'The app uses no URLSession.'
 check "a tree without Swift code passes" scanned
