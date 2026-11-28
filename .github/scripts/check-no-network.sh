@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # check-no-network.sh [<dir>...] fails when the Swift code in the directories,
 # by default App/ and Core/ of this repo, uses a way to open a network
-# connection, which the app does not (CLAUDE.md, Conventions, has the rule).
-# make check runs it.
+# connection, which the app does not; the rule, and what it allows, are in
+# CLAUDE.md, Conventions. make check runs it.
 #
 # The ways are the rows of the table at the top of the awk program below, and
 # those of spec 0001, "No network", are among them. It looks for them outside
