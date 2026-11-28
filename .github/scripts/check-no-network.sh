@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # check-no-network.sh [<dir>...] fails when the Swift code in the directories,
 # by default App/ and Core/ of this repo, uses a way to open a network
-# connection, since the app opens none of its own (CLAUDE.md, Conventions).
-# iOS itself may fetch a Photo's thumbnail or original from iCloud Photos when
-# the app asks PhotoKit for one, which the rule allows. make check runs it.
+# connection, which the app does not (CLAUDE.md, Conventions, has the rule).
+# make check runs it.
 #
-# The ways are those of spec 0001, "No network": URLSession and URLRequest,
-# the Network framework, CFNetwork, sockets, and web views. It looks for them
-# outside comments, and names each one it finds as
-# <file>:<line>: <way>: <what it found>. It knows no other way, such as
-# CloudKit or Data(contentsOf:) with a URL on the web; a new one gets a row in
-# the table of ways below and a test in check-no-network_test.sh.
+# The ways are the rows of the table at the top of the awk program below, and
+# those of spec 0001, "No network", are among them. It looks for them outside
+# comments, and names each one it finds as <file>:<line>: <way>: <what it
+# found>. It knows no other way, such as CloudKit or Data(contentsOf:) with a
+# URL on the web. A new way gets a row in the table and a test in
+# check-no-network_test.sh; CLAUDE.md points to the table and lists no way.
 set -euo pipefail
 
 if [ $# -eq 0 ]; then

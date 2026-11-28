@@ -175,5 +175,7 @@ check "make check runs it" \
 conventions=$(awk '/^## / { inside = ($0 == "## Conventions") } inside' "$here/../../CLAUDE.md")
 check "CLAUDE.md's Conventions state the rule" grep -qF 'The app opens no network connection of its own' <<<"$conventions"
 check "and name the check" grep -qF '.github/scripts/check-no-network.sh' <<<"$conventions"
+check "and say that it knows only the ways its table lists" \
+  grep -qF 'It knows only the ways that its table lists' <<<"$conventions"
 
 finish
