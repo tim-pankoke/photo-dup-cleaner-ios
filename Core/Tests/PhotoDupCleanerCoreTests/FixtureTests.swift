@@ -20,7 +20,7 @@
       prints.indices.filter { $0 > one }.map { prints[one].distance(to: prints[$0]) }
     }.min()
 
-    #expect(try #require(closest) > 0.5)
+    #expect(try #require(closest) > DefaultThreshold.similar)
   }
 
   @Test func theEmptyFixtureHoldsNoPhoto() {

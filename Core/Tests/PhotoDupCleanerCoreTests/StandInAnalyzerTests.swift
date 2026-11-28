@@ -37,7 +37,7 @@
     let print = try await findings(image).featurePrint
     let copy = try await findings(resized(image, width: 256, height: 192)).featurePrint
 
-    #expect(print.distance(to: copy) < 0.10)
+    #expect(print.distance(to: copy) < DefaultThreshold.duplicate)
   }
 
   @Test(arguments: [(1, 2), (3, 4), (5, 6)] as [(UInt64, UInt64)])
@@ -47,7 +47,7 @@
     let print = try await findings(seed: seed).featurePrint
     let different = try await findings(seed: other).featurePrint
 
-    #expect(print.distance(to: different) > 0.5)
+    #expect(print.distance(to: different) > DefaultThreshold.similar)
   }
 
   @Test func theStandInSeesOnlyShadesOfGray() async throws {
