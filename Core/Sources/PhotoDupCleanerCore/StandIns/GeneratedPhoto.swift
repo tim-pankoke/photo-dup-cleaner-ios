@@ -7,7 +7,7 @@
     public let photo: Photo
     public let image: GeneratedImage
     /// A hidden Photo stays in the in-memory library but is never handed out,
-    /// as the PhotoKit adapter hands out none.
+    /// as spec 0001 has the PhotoKit adapter hand out none.
     public let isHidden: Bool
 
     public init(_ photo: Photo, image: GeneratedImage, isHidden: Bool = false) {

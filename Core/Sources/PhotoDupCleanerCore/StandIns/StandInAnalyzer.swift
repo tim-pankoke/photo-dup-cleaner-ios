@@ -2,21 +2,24 @@
   import Accelerate
   import CoreGraphics
 
-  /// The stand-in for the Vision analyzer (ADR 0003). It derives everything
-  /// from the thumbnail's pixels in shades of gray, most of it from a small
-  /// version of 32 × 32, so that copies of a generated image lie close
-  /// together, as real copies do under Vision:
+  /// The Stand-in for Vision (ADR 0003). It derives everything from the
+  /// thumbnail's pixels in shades of gray, most of it from a small version of
+  /// 32 × 32, so that copies of a generated image lie close together, as real
+  /// copies do under Vision:
   ///
   /// - **The feature print** is that grayscale version less its mean gray,
-  ///   normalized to a unit vector. Its distances are squared Euclidean, as
-  ///   Vision's are, and lie from 0 to 4. Different generated images lie
-  ///   farther apart than 0.5, a resized copy within 0.10 of its image.
+  ///   normalized to a unit vector (spec 0001, The Stand-ins). Its distances
+  ///   are squared Euclidean, as Vision's are, and lie from 0 to 4. Different
+  ///   generated images lie farther apart than the default Similar threshold
+  ///   of 0.5, a resized copy within the default Duplicate threshold of 0.10
+  ///   of its image. Without the mean taken off, every number would be
+  ///   positive, and different images would lie closer than 0.5.
   /// - **The aesthetics score** grows with the contrast: from -1 for an image
   ///   of one gray level to 1 for one half black and half white.
   /// - **A utility image** is one of which more than half is a single gray
   ///   level, as a screenshot's flat background is.
   /// - **The sharpness** is the variance of the Laplacian of the whole
-  ///   thumbnail, as the Vision analyzer's is.
+  ///   thumbnail, as `Analysis.Findings.sharpness` has it.
   /// - **No face**: Vision finds none in a generated image either
   ///   (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   public struct StandInAnalyzer: PhotoAnalyzer {

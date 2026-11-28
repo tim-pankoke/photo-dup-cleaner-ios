@@ -1,4 +1,4 @@
-// The stand-ins exist in debug builds only, and so do their tests.
+// The Stand-ins exist in debug builds only, and so do their tests.
 #if DEBUG
   import CoreGraphics
   import PhotoDupCleanerCore
@@ -124,7 +124,7 @@
   }
 
   @Test(arguments: 1...6 as ClosedRange<UInt64>)
-  func aGeneratedPhotoIsNoUtilityImage(seed: UInt64) async throws {
+  func aGeneratedImageIsNoUtilityImage(seed: UInt64) async throws {
     #expect(try await !findings(seed: seed).isUtility)
   }
 

@@ -1,4 +1,4 @@
-// The stand-ins exist in debug builds only, and so do their tests.
+// The Stand-ins exist in debug builds only, and so do their tests.
 #if DEBUG
   import Foundation
   import PhotoDupCleanerCore

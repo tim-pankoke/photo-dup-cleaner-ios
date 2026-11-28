@@ -1,4 +1,4 @@
-// The fixtures exist in debug builds only, and so do their tests.
+// The Fixtures exist in debug builds only, and so do their tests.
 #if DEBUG
   import PhotoDupCleanerCore
   import Testing

@@ -34,7 +34,7 @@ check-xcode:
 check-format: deps
 	swift format lint --strict --recursive --parallel App Core
 
-# The package's tests in debug, then in release, which has no stand-ins and
+# The package's tests in debug, then in release, which has no Stand-ins and
 # ignores the launch arguments (ReleaseBuildTests.swift).
 check-core: deps check-xcode
 	swift test --package-path Core

@@ -4,9 +4,9 @@ extension LibraryModel {
   /// The model the app runs on, chosen by its launch arguments. Debug builds
   /// know two, which UI tests pass; release builds ignore both:
   ///
-  /// - `--stand-ins <fixture>` runs the app on the stand-ins of ADR 0003: the
-  ///   in-memory library of the fixture named, at the fixture's pace, and the
-  ///   stand-in analyzer.
+  /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
+  ///   in-memory library of the Fixture named, at the Fixture's pace, and the
+  ///   Stand-in analyzer.
   /// - `--empty-store` erases the store before the app opens it.
   ///
   /// Without them, the app runs on an empty library. The store lies in
@@ -37,7 +37,7 @@ extension LibraryModel {
   public enum LaunchArgumentError: Error, Equatable {
     /// `--stand-ins` is the last argument.
     case missingFixture
-    /// `--stand-ins` names no fixture there is.
+    /// `--stand-ins` names no Fixture there is.
     case unknownFixture(String)
   }
 #endif

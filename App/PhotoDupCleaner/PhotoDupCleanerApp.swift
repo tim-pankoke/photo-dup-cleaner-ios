@@ -11,7 +11,7 @@ struct PhotoDupCleanerApp: App {
         initialValue: try LibraryModel.launching(arguments: ProcessInfo.processInfo.arguments))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
-      // names an unknown fixture learns it at once.
+      // names an unknown Fixture learns it at once.
       fatalError("Photo Dup Cleaner cannot start: \(error)")
     }
   }

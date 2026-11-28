@@ -1,4 +1,4 @@
-// The Library Model under test runs on the stand-ins, which exist in debug
+// The Library Model under test runs on the Stand-ins, which exist in debug
 // builds only.
 #if DEBUG
   import Foundation

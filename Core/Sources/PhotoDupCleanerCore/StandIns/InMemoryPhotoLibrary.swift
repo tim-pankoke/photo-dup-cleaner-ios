@@ -2,9 +2,9 @@
   import CoreGraphics
   import Synchronization
 
-  /// The stand-in for the photo library (ADR 0003): it holds generated Photos
-  /// in memory and hands them out as the PhotoKit adapter hands out the real
-  /// ones.
+  /// The Stand-in for the photo library (ADR 0003): it holds generated Photos
+  /// in memory and hands them out as spec 0001 has the PhotoKit adapter hand
+  /// out the real ones.
   public final class InMemoryPhotoLibrary: PhotoLibrary {
     public enum Error: Swift.Error, Equatable {
       case noSuchPhoto(Photo.ID)
@@ -42,8 +42,8 @@
       return generated.image.render(Self.thumbnailSize(of: generated.photo.pixelSize))
     }
 
-    /// The size the PhotoKit adapter asks for: 512 × 512, aspect fit, and
-    /// never larger than the Photo.
+    /// The size spec 0001 has the PhotoKit adapter ask for: 512 × 512, aspect
+    /// fit, and never larger than the Photo.
     private static func thumbnailSize(of size: PixelSize) -> PixelSize {
       let scale = min(1, 512 / Double(max(size.width, size.height)))
       return PixelSize(
