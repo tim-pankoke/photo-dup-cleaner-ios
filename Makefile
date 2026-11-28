@@ -19,7 +19,7 @@ XCODEBUILD := xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -derivedDa
 
 .PHONY: build check check-app check-core check-format check-no-network check-scripts check-xcode deps e2e fmt run
 
-## check: the format lint, the no-network check, the package's unit tests, the app's build with warnings as errors, and the tests of the scripts
+## check: the format lint, the no-network check, the package's unit tests, the app's build with warnings as errors, and the *_test.sh in .github/scripts/
 check: check-format check-no-network check-core check-app check-scripts
 
 # deps switches on the git hooks in .githooks/. Every target that an agent

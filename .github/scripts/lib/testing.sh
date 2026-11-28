@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by the *_test.sh of the CI scripts. It makes the temporary directory
+# Sourced by the *_test.sh in .github/scripts/. It makes the temporary directory
 # $tmp, removed on exit, and puts $tmp/bin first on PATH for fake commands. A
 # test reports with `check` and ends with `finish`.
 
