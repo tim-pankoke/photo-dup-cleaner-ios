@@ -47,21 +47,37 @@ for configuration in Debug Release; do
     reports "$configuration" A1B2C3D4E5
 done
 
-# The docs: the steps, the checklist, and where its findings go.
+# The docs: the steps, the checklist, and where its findings go. The User
+# edits them, so the checks hold whatever number a section of docs/setup.md
+# has, and whatever headings of the User's own calibration.md gains.
+
+# titled <file> <title> prints the file's section, as `section` prints it,
+# under the `##` heading of that title, numbered or not, such as
+# '## 3. Building to the iPhone' for 'Building to the iPhone'. It prints
+# nothing where the file has no such heading.
+titled() {
+  local heading
+  heading=$(awk -v title="$2" '
+    /^## / { name = $0; sub(/^## ([0-9]+\. )?/, "", name); if (name == title) { print; exit } }
+  ' "$1")
+  if [ -n "$heading" ]; then section "$1" "$heading"; fi
+}
+
 setup=$root/docs/setup.md
-building=$(section "$setup" '## 3. Building to the iPhone')
+building=$(titled "$setup" 'Building to the iPhone')
 check "docs/setup.md has the steps to build to the iPhone, with App/Local.xcconfig" \
   grep -qF 'App/Local.xcconfig' <<<"$building"
 check "and its one line" grep -qE '^ *DEVELOPMENT_TEAM = [A-Z0-9]{10}$' <<<"$building"
 check "CLAUDE.md names App/Local.xcconfig" grep -qF 'App/Local.xcconfig' "$root/CLAUDE.md"
 
-# The names of the checklist's items, as in "1. **A full Scan**: ...", and
-# the headings of the findings, one each.
-checklist=$(section "$setup" '## 4. Checking the app on the iPhone' | sed -nE 's/^[0-9]+\. \*\*([^*]+)\*\*.*/\1/p')
+# The names of the checklist's items, as in "1. **A full Scan**: ...", each
+# of which has a heading in calibration.md.
+checklist=$(titled "$setup" 'Checking the app on the iPhone' | sed -nE 's/^[0-9]+\. \*\*([^*]+)\*\*.*/\1/p')
 calibration=$root/docs/research/calibration.md
-findings=$(sed -nE 's/^## (.+)/\1/p' "$calibration" 2>/dev/null || true)
-check "docs/setup.md has the User's checklist on the iPhone, of seven items" test "$(wc -l <<<"$checklist")" -eq 7
+check "docs/setup.md has the User's checklist on the iPhone" test -n "$checklist"
 check "docs/research/calibration.md takes its findings" test -f "$calibration"
-check "with a heading for each item, in its order" test "$findings" = "$checklist"
+while IFS= read -r item; do
+  if [ -n "$item" ]; then check "with a heading for \"$item\"" grep -qxF "## $item" "$calibration"; fi
+done <<<"$checklist"
 
 finish
