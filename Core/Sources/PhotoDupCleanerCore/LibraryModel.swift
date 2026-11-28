@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The one model the screens bind to. It is built from a photo library, an
-/// analyzer and a store, so that tests and the stand-ins can replace each.
+/// analyzer and a store, so that tests and the Stand-ins can replace each.
 @MainActor @Observable
 public final class LibraryModel {
   public enum ScanState: Sendable, Hashable {
@@ -13,10 +13,16 @@ public final class LibraryModel {
   }
 
   public private(set) var scanState = ScanState.idle
-  /// The Photos the library handed out to the last Scan.
+  /// The Photos the library handed out to the running Scan, or to the last
+  /// one. A Scan counts from 0 until it has read the library.
   public private(set) var photosInLibrary = 0
-  /// The Photos the last Scan analyzed.
+  /// The Photos the running Scan, or the last one, analyzed.
   public private(set) var photosAnalyzed = 0
+  /// How far the running Scan has come, from 0 to 1: the share of the
+  /// library's Photos it has analyzed. Nil while no Scan runs, and while the
+  /// running one has not yet read the library and so cannot know how many
+  /// Photos there are.
+  public private(set) var progress: Double?
 
   private let library: any PhotoLibrary
   private let analyzer: any PhotoAnalyzer
@@ -34,15 +40,18 @@ public final class LibraryModel {
   private static let batchSize = 100
 
   /// Runs a Scan: analyzes every Photo the library hands out, up to
-  /// `analysesAtOnce` at a time and off the main actor, and saves the
-  /// Analyses in batches of `batchSize`, and the rest when it ends. While a
-  /// Scan runs, starting another does nothing.
+  /// `analysesAtOnce` at a time and off the main actor, publishing its counts
+  /// and progress as each Photo completes, and saves the Analyses in batches
+  /// of `batchSize`, and the rest when it ends. While a Scan runs, starting
+  /// another does nothing.
   public func scan() async {
     guard scanState != .running else { return }
     scanState = .running
+    photosInLibrary = 0
     photosAnalyzed = 0
     let photos = await library.photos()
     photosInLibrary = photos.count
+    progress = 0
     let library = library
     let analyzer = analyzer
     var unsaved: [Analysis] = []
@@ -60,6 +69,7 @@ public final class LibraryModel {
         guard let analysis else { continue }
         unsaved.append(analysis)
         photosAnalyzed += 1
+        progress = Double(photosAnalyzed) / Double(photos.count)
         if unsaved.count == Self.batchSize {
           await save(unsaved)
           unsaved = []
@@ -67,6 +77,7 @@ public final class LibraryModel {
       }
     }
     await save(unsaved)
+    progress = nil
     scanState = .complete
   }
 

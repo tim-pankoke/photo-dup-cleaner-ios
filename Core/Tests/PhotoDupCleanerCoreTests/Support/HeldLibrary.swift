@@ -1,0 +1,32 @@
+#if DEBUG
+  import CoreGraphics
+  import PhotoDupCleanerCore
+
+  /// The in-memory library, which hands out its Photos to the first few Scans
+  /// at once and to every later one only once the test lets them go, so that
+  /// the test can look at a Scan before it has read the library.
+  struct HeldLibrary: PhotoLibrary {
+    private let library: InMemoryPhotoLibrary
+    private let gate: Gate
+
+    /// Hands out its Photos at once to the first `letThrough` Scans.
+    init(_ library: InMemoryPhotoLibrary, letThrough: Int = 0) {
+      self.library = library
+      gate = Gate(letThrough: letThrough)
+    }
+
+    /// Hands out the Photos to every Scan held back, and every later one.
+    func letGo() {
+      gate.letGo()
+    }
+
+    func photos() async -> [Photo] {
+      await gate.pass()
+      return await library.photos()
+    }
+
+    func thumbnail(of photo: Photo) async throws -> CGImage {
+      try await library.thumbnail(of: photo)
+    }
+  }
+#endif

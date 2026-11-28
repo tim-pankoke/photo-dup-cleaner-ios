@@ -21,6 +21,7 @@
     #expect(model.scanState == .idle)
     #expect(model.photosInLibrary == 0)
     #expect(model.photosAnalyzed == 0)
+    #expect(model.progress == nil)
   }
 
   @MainActor @Test func aScanAnalyzesEveryPhotoOfTheLibrary() async throws {
@@ -31,6 +32,7 @@
     #expect(model.scanState == .complete)
     #expect(model.photosInLibrary == 6)
     #expect(model.photosAnalyzed == 6)
+    #expect(model.progress == nil)
   }
 
   @MainActor @Test func aScanOfAnEmptyLibraryCompletesWithNothingAnalyzed() async throws {
@@ -42,6 +44,7 @@
     #expect(model.scanState == .complete)
     #expect(model.photosInLibrary == 0)
     #expect(model.photosAnalyzed == 0)
+    #expect(model.progress == nil)
     #expect(try await store.analyses() == [])
   }
 
@@ -115,6 +118,66 @@
     await scan.value
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 12)
+  }
+
+  @MainActor @Test func aRunningScanPublishesItsProgressAsTheShareOfPhotosAnalyzed() async throws {
+    let analyzer = WatchedAnalyzer(letThrough: 3)
+    let model = try model(of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer)
+
+    let scan = Task { await model.scan() }
+
+    #expect(await eventually { model.photosAnalyzed == 3 })
+    #expect(model.progress == 0.25)
+    analyzer.letGo()
+    await scan.value
+  }
+
+  @MainActor @Test func aRunningScanThatHasReadTheLibraryButAnalyzedNothingHasProgressZero()
+    async throws
+  {
+    let analyzer = WatchedAnalyzer(letThrough: 0)
+    let model = try model(of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer)
+
+    let scan = Task { await model.scan() }
+
+    #expect(await eventually { model.photosInLibrary == 12 })
+    #expect(model.photosAnalyzed == 0)
+    #expect(model.progress == 0)
+    analyzer.letGo()
+    await scan.value
+  }
+
+  @MainActor @Test func aScanShowsNoProgressAndNoCountWhileItReadsTheLibrary() async throws {
+    let library = HeldLibrary(InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo")))
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+
+    let scan = Task { await model.scan() }
+
+    #expect(await eventually { model.scanState == .running })
+    #expect(model.progress == nil)
+    #expect(model.photosInLibrary == 0)
+    library.letGo()
+    await scan.value
+    #expect(model.photosInLibrary == 6)
+  }
+
+  @MainActor @Test func aSecondScanShowsNoCountOfTheFirstWhileItReadsTheLibrary() async throws {
+    let library = HeldLibrary(
+      InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo")), letThrough: 1)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    await model.scan()
+
+    let second = Task { await model.scan() }
+
+    #expect(await eventually { model.scanState == .running })
+    #expect(model.progress == nil)
+    #expect(model.photosInLibrary == 0)
+    #expect(model.photosAnalyzed == 0)
+    library.letGo()
+    await second.value
+    #expect(model.photosInLibrary == 6)
   }
 
   @MainActor

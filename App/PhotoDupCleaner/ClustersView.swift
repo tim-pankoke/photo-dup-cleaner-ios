@@ -40,11 +40,14 @@ private struct ScanStatus: View {
       VStack(alignment: .leading, spacing: 8) {
         Text("Scanning…")
           .font(.headline)
-        ProgressView(
-          value: Double(model.photosAnalyzed), total: Double(max(model.photosInLibrary, 1)))
-        Text("\(model.photosAnalyzed) of \(model.photosInLibrary)")
-          .font(.subheadline.monospacedDigit())
-          .foregroundStyle(.secondary)
+        if let progress = model.progress {
+          ProgressView(value: progress)
+          Text("\(model.photosAnalyzed) of \(model.photosInLibrary)")
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondary)
+        } else {
+          ProgressView()
+        }
       }
       .padding(.vertical, 4)
     } else {
