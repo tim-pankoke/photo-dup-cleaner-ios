@@ -43,11 +43,14 @@ awk '
     called[ways] = functions
   }
   BEGIN {
-    way("URL loading", "", "URL(Session|Request)", "")
+    way("URL loading", "", "URL(Session|Request)|^AsyncImage", "")
     way("the Network framework", "^Network$", "^NW[A-Z]", "")
     way("CFNetwork", "^CFNetwork$", "^k?CF(Network|HTTP|Host|NetService|FTP|StreamCreatePairWithSocket|(Read|Write)StreamCreate(WithFTPURL|For(Streamed)?HTTPRequest))", "")
     way("a socket", "", "^(sockaddr|CFSocket|getStreamsToHost|SocketPort)|^((AF|PF)_INET6?|SOCK_(STREAM|DGRAM|RAW)|getaddrinfo|gethostby(name|name2|addr))$", "^socket$")
+    way("Bonjour", "", "^NetService", "")
     way("a web view", "^(WebKit|SafariServices)$", "^(WKWebView|UIWebView|SFSafariViewController|SFAuthenticationSession|ASWebAuthenticationSession)", "")
+    way("a map", "^MapKit$", "", "")
+    way("a geocoder", "", "^CLGeocoder", "")
   }
 
   function report(what) { print FILENAME ":" FNR ": " what > "/dev/stderr"; found++ }

@@ -38,6 +38,8 @@ ignores() {
 check "so does URLRequest" finds 'var request = URLRequest(url: url)' 'URL loading: URLRequest'
 check "and a type of either, by its whole name" \
   finds 'let configuration = URLSessionConfiguration.ephemeral' 'URL loading: URLSessionConfiguration'
+check "so does an AsyncImage, which loads its URL" \
+  finds 'let preview = AsyncImage(url: URL(string: "https://example.com/a.png"))' 'URL loading: AsyncImage'
 
 check "importing the Network framework fails" finds 'import Network' 'the Network framework: import Network'
 check "also with an attribute" finds '@preconcurrency import Network' 'the Network framework: import Network'
@@ -106,6 +108,15 @@ check "and a web view that signs in" \
 check "also the older one" \
   finds 'let signIn = SFAuthenticationSession(url: url, callbackURLScheme: nil) { _, _ in }' \
   'a web view: SFAuthenticationSession'
+
+check "importing MapKit fails, as a map loads from Apple's servers" finds 'import MapKit' 'a map: import MapKit'
+check "so does a geocoder, which sends a location there" finds 'let geocoder = CLGeocoder()' 'a geocoder: CLGeocoder'
+check "but the other types of CoreLocation pass, such as a Photo's location" \
+  ignores $'import CoreLocation\n\nlet place: CLLocation? = photo.location'
+
+check "a Bonjour service fails" \
+  finds 'let service = NetService(domain: "local.", type: "_http._tcp.", name: "Probe")' 'Bonjour: NetService'
+check "and looking for one" finds 'let browser = NetServiceBrowser()' 'Bonjour: NetServiceBrowser'
 
 session='let session = URLSession.shared'
 check "a mention in a comment does not count" ignores '// Uploads with URLSession.'
