@@ -149,7 +149,7 @@ check "a method that is only named socket passes" scanned
 # iOS may fetch a Photo from iCloud Photos when the app asks PhotoKit for it
 # (spec 0001, No network).
 check "PhotoKit's own network access passes" \
-  ignores $'import Photos\n\nlet image = PHImageRequestOptions()\nimage.isNetworkAccessAllowed = true\nlet resource = PHAssetResourceRequestOptions()\nresource.isNetworkAccessAllowed = true'
+  ignores $'import Photos\n\nlet thumbnail = PHImageRequestOptions()\nthumbnail.isNetworkAccessAllowed = true\nlet resource = PHAssetResourceRequestOptions()\nresource.isNetworkAccessAllowed = true'
 
 tree README.md 'The app uses no URLSession.'
 check "a tree without Swift code passes" scanned
