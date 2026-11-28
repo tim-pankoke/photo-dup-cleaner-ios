@@ -1,7 +1,7 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The app's screen: the Scan's state at the top, with the Scan button.
+/// The app's screen: the Scan's status at the top, with the Scan button.
 /// Before the first Scan, an empty state offers the Scan instead.
 struct ClustersView: View {
   let model: LibraryModel
@@ -20,7 +20,7 @@ struct ClustersView: View {
         } else {
           List {
             Section {
-              ScanState(model: model)
+              ScanStatus(model: model)
             }
           }
         }
@@ -32,7 +32,7 @@ struct ClustersView: View {
 
 /// A running Scan's progress, or, once it is complete, how many Photos it
 /// analyzed and the button for the next one.
-private struct ScanState: View {
+private struct ScanStatus: View {
   let model: LibraryModel
 
   var body: some View {
