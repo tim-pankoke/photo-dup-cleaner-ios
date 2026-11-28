@@ -17,9 +17,14 @@ struct EmptyPhotoLibrary: PhotoLibrary {
   }
 }
 
-/// The analyzer beside the empty library, which never hands it a thumbnail.
-struct NoAnalyzer: PhotoAnalyzer {
+/// The analyzer beside the empty library, which never hands it a thumbnail:
+/// it analyzes none.
+struct EmptyLibraryAnalyzer: PhotoAnalyzer {
+  enum Error: Swift.Error {
+    case notAnalyzed
+  }
+
   func analyze(_ thumbnail: CGImage) async throws -> Analysis.Findings {
-    throw EmptyPhotoLibrary.Error.noPhoto
+    throw Error.notAnalyzed
   }
 }

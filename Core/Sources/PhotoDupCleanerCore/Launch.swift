@@ -28,7 +28,8 @@ extension LibraryModel {
           store: store)
       }
     #endif
-    return LibraryModel(library: EmptyPhotoLibrary(), analyzer: NoAnalyzer(), store: store)
+    return LibraryModel(
+      library: EmptyPhotoLibrary(), analyzer: EmptyLibraryAnalyzer(), store: store)
   }
 }
 
