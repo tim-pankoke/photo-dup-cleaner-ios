@@ -10,8 +10,14 @@ extension LibraryModel {
   /// - `--empty-store` erases the store before the app opens it.
   ///
   /// Without them, the app runs on an empty library. The store lies in
-  /// `storeDirectory`, beside whatever else the directory holds.
-  public static func launching(arguments: [String], storeDirectory: URL) throws -> LibraryModel {
+  /// `storeDirectory`, which is its own and kept out of backups
+  /// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application
+  /// Support.
+  public static func launching(
+    arguments: [String],
+    storeDirectory: URL = .applicationSupportDirectory.appending(
+      path: "PhotoDupCleaner", directoryHint: .isDirectory)
+  ) throws -> LibraryModel {
     let options = try LaunchOptions(arguments)
     let store = try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore)
     #if DEBUG

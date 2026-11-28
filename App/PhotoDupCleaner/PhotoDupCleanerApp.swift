@@ -8,9 +8,7 @@ struct PhotoDupCleanerApp: App {
   init() {
     do {
       _model = State(
-        initialValue: try LibraryModel.launching(
-          arguments: ProcessInfo.processInfo.arguments, storeDirectory: .applicationSupportDirectory
-        ))
+        initialValue: try LibraryModel.launching(arguments: ProcessInfo.processInfo.arguments))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown fixture learns it at once.

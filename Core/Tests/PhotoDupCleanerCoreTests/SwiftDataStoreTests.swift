@@ -1,3 +1,4 @@
+import Foundation
 import PhotoDupCleanerCore
 import Testing
 
@@ -40,6 +41,17 @@ import Testing
   try await SwiftDataStore(directory: directory).save([analysis(of: "a")])
 
   #expect(try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "a")])
+}
+
+@Test func aStoreOnDiskKeepsItsDirectoryOutOfBackups() throws {
+  let directory = temporaryDirectory()
+
+  _ = try SwiftDataStore(directory: directory)
+
+  // A URL of its own, since a URL caches the resource values it has read.
+  let values = try URL(filePath: directory.path(percentEncoded: false))
+    .resourceValues(forKeys: [.isExcludedFromBackupKey])
+  #expect(values.isExcludedFromBackup == true)
 }
 
 @Test func aStoreOpenedErasingStartsEmpty() async throws {

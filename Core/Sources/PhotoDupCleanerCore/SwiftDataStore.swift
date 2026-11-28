@@ -14,6 +14,11 @@ public actor SwiftDataStore: AnalysisStore, ModelActor {
 
   /// The store in `directory`, which it creates where it is missing. Erasing
   /// deletes the store's files first, and nothing else in the directory.
+  ///
+  /// The store keeps the whole directory out of iCloud and computer backups,
+  /// so that nothing derived from a Photo leaves the iPhone that way either
+  /// (spec 0001, story 65); a later Scan makes the Analyses again. So
+  /// `directory` is the store's own.
   public init(directory: URL, erasing: Bool = false) throws {
     let fileName = "PhotoDupCleaner.store"
     if erasing {
@@ -27,6 +32,10 @@ public actor SwiftDataStore: AnalysisStore, ModelActor {
       }
     }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    var outOfBackups = URLResourceValues()
+    outOfBackups.isExcludedFromBackup = true
+    var excluded = directory
+    try excluded.setResourceValues(outOfBackups)
     try self.init(ModelConfiguration(url: directory.appending(path: fileName)))
   }
 
