@@ -1,0 +1,54 @@
+import PhotoDupCleanerCore
+import Testing
+
+@Test func anAnalysisComesBackFromTheStoreWithEveryValue() async throws {
+  let store = try SwiftDataStore()
+  let withoutFace = analysis(
+    of: "a", featurePrint: [0.28, 0.96], aestheticsScore: -0.5, sharpness: 0.0042)
+  let withFace = analysis(of: "b", faceCaptureQuality: 0.73)
+
+  try await store.save([withoutFace, withFace])
+
+  #expect(try await store.analyses() == [withoutFace, withFace])
+}
+
+@Test func aNewStoreHoldsNoAnalysis() async throws {
+  #expect(try await SwiftDataStore().analyses() == [])
+}
+
+@Test func twoStoresInMemoryKeepTheirAnalysesApart() async throws {
+  let one = try SwiftDataStore()
+  let other = try SwiftDataStore()
+
+  try await one.save([analysis(of: "a")])
+
+  #expect(try await other.analyses() == [])
+}
+
+@Test func theStoreKeepsOneAnalysisPerPhoto() async throws {
+  let store = try SwiftDataStore()
+  let newer = analysis(of: "a", sharpness: 0.002)
+
+  try await store.save([analysis(of: "a", sharpness: 0.001)])
+  try await store.save([newer])
+
+  #expect(try await store.analyses() == [newer])
+}
+
+@Test func analysesOnDiskOutliveTheirStore() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save([analysis(of: "a")])
+
+  #expect(try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "a")])
+}
+
+@Test func aStoreOpenedErasingStartsEmpty() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save([analysis(of: "a")])
+
+  #expect(try await SwiftDataStore(directory: directory, erasing: true).analyses() == [])
+}
+
+@Test func aStoreErasedOnItsFirstOpeningStartsEmpty() async throws {
+  #expect(try await SwiftDataStore(directory: temporaryDirectory(), erasing: true).analyses() == [])
+}
