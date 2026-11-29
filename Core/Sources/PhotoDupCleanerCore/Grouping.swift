@@ -79,11 +79,11 @@ public enum Grouping {
   {
     let featurePrints = Dictionary(
       analyses.map { ($0.photoID, $0.findings.featurePrint) }, uniquingKeysWith: { $1 })
-    let analyzed = photos.filter { featurePrints[$0.id] != nil }
-    let neighbours = [analyzed, analyzed.filter { !$0.isScreenshot }].flatMap { photos in
+    // With screenshots grouped, and again without.
+    let neighbours = [true, false].flatMap { groupsScreenshots in
       PhotoPair.pairs(
-        ofNeighbours: photos, featurePrints: featurePrints,
-        limit: GroupingSettings.neighbourLimit,
+        ofNeighboursIn: LineUp(
+          photos, featurePrints: featurePrints, groupsScreenshots: groupsScreenshots),
         within: GroupingSettings.timeWindows.upperBound,
         atMost: Distance(
           GroupingSettings.similarThresholds.upperBound.value
@@ -131,11 +131,10 @@ public enum Grouping {
   public static func clusters(
     of photos: [Photo], distances: KeptDistances, settings: GroupingSettings
   ) -> [Cluster] {
-    let featurePrints = distances.featurePrints
-    // The Photos that take part, in creation order.
-    let photos = photos.filter {
-      featurePrints[$0.id] != nil && (settings.groupsScreenshots || !$0.isScreenshot)
-    }
+    let lineUp = LineUp(
+      photos, featurePrints: distances.featurePrints,
+      groupsScreenshots: settings.groupsScreenshots)
+    let photos = lineUp.photos
     let positions = Dictionary(
       photos.indices.map { (photos[$0].id, $0) }, uniquingKeysWith: { first, _ in first })
     var joined = UnionFind(count: photos.count)
@@ -149,7 +148,7 @@ public enum Grouping {
       if pair.distance < settings.duplicateThreshold {
         joined.join(first, second)
       } else if pair.distance < settings.similarThreshold,
-        areNeighbours(first, second, in: photos, settings: settings)
+        lineUp.areNeighbours(first, second, within: settings.timeWindow)
       {
         joined.join(first, second)
         similar.append(first)
@@ -171,7 +170,7 @@ public enum Grouping {
       let members = positions.map { photos[$0] }
       return Cluster(
         photos: members, tier: similarRoots.contains(root) ? .similar : .duplicate,
-        largestDistance: largestDistance(among: members.compactMap { featurePrints[$0.id] }))
+        largestDistance: largestDistance(among: positions.map { lineUp.featurePrints[$0] }))
     }
   }
 
@@ -186,17 +185,44 @@ public enum Grouping {
     }
     return largest
   }
+}
 
-  /// Whether the Photos at the two positions are neighbours: the later one
-  /// among the `neighbourLimit` Photos after the earlier one, and taken
-  /// within the time window of it.
-  private static func areNeighbours(
-    _ first: Int, _ second: Int, in photos: [Photo], settings: GroupingSettings
-  ) -> Bool {
-    let (earlier, later) = (min(first, second), max(first, second))
-    return later - earlier <= GroupingSettings.neighbourLimit
-      && photos[later].creationDate.timeIntervalSince(photos[earlier].creationDate)
-        <= settings.timeWindow
+extension Grouping {
+  /// The Photos that take part in grouping, lined up in creation order as
+  /// the library hands them out: those with a feature print, and
+  /// screenshots only where they are grouped. Both the Distances the app
+  /// keeps and the Clusters count each Photo's neighbours along it.
+  struct LineUp {
+    /// The Photos, in creation order.
+    let photos: [Photo]
+    /// The feature print of the Photo at each position.
+    let featurePrints: [FeaturePrint]
+
+    /// Those of the Photos given in creation order that take part, with the
+    /// feature prints given, which hold those of the Photos with an
+    /// Analysis.
+    init(_ photos: [Photo], featurePrints: [Photo.ID: FeaturePrint], groupsScreenshots: Bool) {
+      var lined: [Photo] = []
+      var prints: [FeaturePrint] = []
+      for photo in photos where groupsScreenshots || !photo.isScreenshot {
+        guard let featurePrint = featurePrints[photo.id] else { continue }
+        lined.append(photo)
+        prints.append(featurePrint)
+      }
+      self.photos = lined
+      self.featurePrints = prints
+    }
+
+    /// Whether the Photos at the two positions are neighbours: the later one
+    /// among the `GroupingSettings.neighbourLimit` Photos after the earlier
+    /// one, and taken within `window` seconds of it. Since the Photos come in
+    /// creation order, no Photo after one that is no neighbour of the
+    /// earlier is either.
+    func areNeighbours(_ first: Int, _ second: Int, within window: TimeInterval) -> Bool {
+      let (earlier, later) = (min(first, second), max(first, second))
+      return later - earlier <= GroupingSettings.neighbourLimit
+        && photos[later].creationDate.timeIntervalSince(photos[earlier].creationDate) <= window
+    }
   }
 }
 
