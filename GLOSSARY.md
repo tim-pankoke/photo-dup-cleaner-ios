@@ -24,6 +24,10 @@ _Avoid_: Cache entry, fingerprint
 
 ### Grouping
 
+**Distance**:
+How far apart two Photos lie in what they show, as the app measures it from their Analyses: 0 for a Photo and its copy, and the more they differ, the more. The Duplicate and Similar thresholds are Distances.
+_Avoid_: Difference, similarity, score
+
 **Cluster**:
 Two or more Photos that the app judges to show the same thing.
 _Avoid_: Group, set, series

@@ -1,0 +1,89 @@
+/// What grouping takes besides the distances (spec 0001, Settings).
+public struct GroupingSettings: Sendable, Hashable {
+  /// The values the Duplicate threshold can take. After a Scan, the app keeps
+  /// the distances of every pair at most the highest of them apart, so that
+  /// any Duplicate threshold only filters those.
+  public static let duplicateThresholds: ClosedRange<Float> = 0...0.5
+
+  /// The distance under which a pair of Photos counts as the same picture,
+  /// and joins them in a Duplicate Cluster.
+  public var duplicateThreshold: Float
+
+  public init(duplicateThreshold: Float = 0.10) {
+    self.duplicateThreshold = duplicateThreshold
+  }
+}
+
+/// Groups Photos into Clusters (spec 0001, Grouping). It does no I/O, and
+/// takes the distances as given, so that tests can give it any they need.
+public enum Grouping {
+  /// The Clusters of the Photos, given in creation order as the library hands
+  /// them out, from the distances of their pairs: every pair under the
+  /// Duplicate threshold joins its two Photos, and the Photos joined,
+  /// directly or through others, form a Cluster, found by union-find. A
+  /// Photo joined to none forms none. A pair of a Photo not given joins
+  /// nothing.
+  ///
+  /// The Clusters come newest first, by the creation date of each one's
+  /// earliest Photo, and of two as old, the one whose earliest Photo the
+  /// library hands out later first.
+  public static func clusters(
+    of photos: [Photo], distances: [PhotoPair], settings: GroupingSettings
+  ) -> [Cluster] {
+    let positions = Dictionary(
+      photos.indices.map { (photos[$0].id, $0) }, uniquingKeysWith: { first, _ in first })
+    var joined = UnionFind(count: photos.count)
+    for pair in distances where pair.distance < settings.duplicateThreshold {
+      guard let first = positions[pair.first], let second = positions[pair.second] else {
+        continue
+      }
+      joined.join(first, second)
+    }
+    // Each Cluster as the positions of its Photos, which come in order.
+    let clusters = Dictionary(grouping: photos.indices, by: { joined.root(of: $0) }).values
+      .filter { $0.count > 1 }
+      .sorted { first, second in
+        let (firstEarliest, secondEarliest) = (photos[first[0]], photos[second[0]])
+        guard firstEarliest.creationDate == secondEarliest.creationDate else {
+          return firstEarliest.creationDate > secondEarliest.creationDate
+        }
+        return first[0] > second[0]
+      }
+    return clusters.map { Cluster(photos: $0.map { photos[$0] }, tier: .duplicate) }
+  }
+}
+
+/// Which of the positions from 0 up to a count `join` has joined, directly
+/// or through others: union-find, as a forest of trees, one per bunch of
+/// positions joined, with paths halved and the smaller tree hung under the
+/// larger.
+private struct UnionFind {
+  private var parents: [Int]
+  private var sizes: [Int]
+
+  init(count: Int) {
+    parents = Array(0..<count)
+    sizes = Array(repeating: 1, count: count)
+  }
+
+  /// The position at the root of the tree of the one given, which every
+  /// position joined to it shares.
+  mutating func root(of position: Int) -> Int {
+    var position = position
+    while parents[position] != position {
+      parents[position] = parents[parents[position]]
+      position = parents[position]
+    }
+    return position
+  }
+
+  /// Joins the two positions, and with them every position joined to either.
+  mutating func join(_ first: Int, _ second: Int) {
+    var larger = root(of: first)
+    var smaller = root(of: second)
+    guard larger != smaller else { return }
+    if sizes[larger] < sizes[smaller] { swap(&larger, &smaller) }
+    parents[smaller] = larger
+    sizes[larger] += sizes[smaller]
+  }
+}

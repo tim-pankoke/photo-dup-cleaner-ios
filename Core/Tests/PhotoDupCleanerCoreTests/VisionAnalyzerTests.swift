@@ -80,6 +80,29 @@
       #expect(abs(appsDistance - (try await visionsDistance(one, other))) < 1e-4)
     }
 
+    @Test func theDistancesTheAppKeepsOfTheAnalyzersFeaturePrintsAreVisionsOwn() async throws {
+      let one = image(seed: 1)
+      let images = [one] + Counterpart.allCases.map { $0.image(from: one) }
+      var analyses: [Analysis] = []
+      var observations: [Photo.ID: FeaturePrintObservation] = [:]
+      for (index, image) in images.enumerated() {
+        let photoID = "photo-\(index + 1)"
+        let thumbnail = thumbnail(of: image)
+        analyses.append(analysis(of: photoID, findings: try await analyzer.analyze(thumbnail)))
+        observations[photoID] = try await VisionAnalyzer.featurePrintRequest.perform(on: thumbnail)
+      }
+
+      // Without a limit, so that every pair is kept.
+      let pairs = PhotoPair.pairs(of: analyses, atMost: .infinity)
+
+      #expect(pairs.count == 6)
+      for pair in pairs {
+        let first = try #require(observations[pair.first])
+        let second = try #require(observations[pair.second])
+        #expect(abs(Double(pair.distance) - (try first.distance(to: second))) < 1e-4)
+      }
+    }
+
     @Test func anImageAndItsCopyAreAtDistanceZero() async throws {
       #expect(try await distance(image(seed: 1), image(seed: 1)) == 0)
     }
