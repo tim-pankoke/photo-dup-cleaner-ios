@@ -3,7 +3,9 @@ import SwiftUI
 
 /// A Cluster in the list of the Clusters screen: its tier, how many Photos it
 /// holds, their thumbnails in a row, in creation order, and its largest
-/// Distance.
+/// Distance. The row is the link to the Cluster screen, so its thumbnails do
+/// not scroll, which would take a tap on them: those that do not fit are cut
+/// off at its edge, and the Cluster screen shows them all.
 struct ClusterRow: View {
   let cluster: Cluster
   let model: LibraryModel
@@ -18,24 +20,35 @@ struct ClusterRow: View {
           .font(.subheadline)
           .foregroundStyle(.secondary)
       }
-      ScrollView(.horizontal) {
-        HStack(spacing: 4) {
-          ForEach(cluster.photos) { photo in
-            PhotoThumbnail(photo: photo, model: model)
-              .frame(width: 72, height: 72)
-          }
+      HStack(spacing: 4) {
+        ForEach(cluster.photos) { photo in
+          PhotoThumbnail(photo: photo, model: model)
+            .frame(width: 72, height: 72)
         }
       }
-      .scrollIndicators(.hidden)
-      Text(
-        "Largest Distance \(cluster.largestDistance.value, format: .number.precision(.fractionLength(2)))"
-      )
-      .font(.footnote.monospacedDigit())
-      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .clipped()
+      Text(largestDistanceOf: cluster)
+        .font(.footnote.monospacedDigit())
+        .foregroundStyle(.secondary)
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("Cluster")
+  }
+}
+
+extension Text {
+  /// "Largest Distance 0.21": the Cluster's largest Distance, as the list
+  /// and the Cluster screen show it.
+  init(largestDistanceOf cluster: Cluster) {
+    self.init("Largest Distance \(cluster.largestDistance.value, format: .distance)")
+  }
+}
+
+extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
+  /// How the screens show a Distance: with two decimals, as 0.21.
+  static var distance: Self {
+    .number.precision(.fractionLength(2))
   }
 }
 

@@ -1,0 +1,94 @@
+import XCTest
+
+final class ClusterScreenTests: XCTestCase {
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  /// The one Cluster of the copies-far-apart Fixture: its second Photo, and
+  /// the copies of it saved again three months and a year later.
+  @MainActor
+  func testTappingTheClusterOfThreeCopiesShowsItsGridAndItsThreePairs() throws {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    let cluster = app.clusters.firstMatch
+    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+
+    cluster.tap()
+
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticText(matching: "Largest Distance 0[.,][0-9]{2}").exists)
+    assertThumbnails(3, in: app.grid)
+    // Each Photo with every later one, the earlier first.
+    XCTAssertTrue(app.pairs.element(boundBy: 2).waitForExistence(timeout: 10))
+    XCTAssertEqual(app.pairs.count, 3)
+    for (index, timeGap) in ["90 days", "365 days", "275 days"].enumerated() {
+      assertPair(app.pairs.element(boundBy: index), timeGap: timeGap)
+    }
+    screenshot("40-the-cluster-screen-shows-its-grid-and-its-pairs")
+  }
+
+  /// The Clusters of the series Fixture, newest first: its series of four
+  /// shots, taken half a minute apart, and its first Photo with its copy,
+  /// saved again a month later.
+  @MainActor
+  func testTappingEachClusterInTheListOpensItsOwnScreen() {
+    let app = XCUIApplication.onStandIns(fixture: "series")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 12)
+    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
+
+    app.clusters.element(boundBy: 1).tap()
+
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    assertThumbnails(2, in: app.grid)
+    XCTAssertTrue(app.pairs.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.pairs.count, 1)
+    assertPair(app.pairs.firstMatch, timeGap: "30 days")
+
+    app.navigationBars.buttons["Clusters"].tap()
+    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
+    app.clusters.firstMatch.tap()
+
+    XCTAssertTrue(app.navigationBars["Similar Cluster"].waitForExistence(timeout: 10))
+    assertThumbnails(4, in: app.grid)
+    // The first shot with each later one, and the second with the third.
+    let timeGaps = ["30 seconds", "1 minute", "1 minute, 30 seconds", "30 seconds"]
+    XCTAssertTrue(app.pairs.element(boundBy: timeGaps.count - 1).waitForExistence(timeout: 10))
+    for (index, timeGap) in timeGaps.enumerated() {
+      assertPair(app.pairs.element(boundBy: index), timeGap: timeGap)
+    }
+    screenshot("41-a-similar-cluster-shows-the-time-gaps-between-its-shots")
+  }
+
+  /// Asserts that the pair shows the thumbnails of its two Photos, their
+  /// Distance, such as "Distance 0.02", and their time gap, such as
+  /// "Time gap 90 days".
+  @MainActor
+  private func assertPair(
+    _ pair: XCUIElement, timeGap: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(
+      pair.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Distance 0[.,][0-9]{2}"))
+        .firstMatch.exists, "no Distance", file: file, line: line)
+    XCTAssertTrue(
+      pair.staticTexts["Time gap \(timeGap)"].exists, "no time gap \(timeGap)", file: file,
+      line: line)
+    assertThumbnails(2, in: pair, file: file, line: line)
+  }
+}
+
+extension XCUIApplication {
+  /// The grid of the Cluster screen's Photos.
+  @MainActor
+  fileprivate var grid: XCUIElement {
+    descendants(matching: .any).matching(identifier: "Grid").firstMatch
+  }
+
+  /// The pairs of the Cluster screen's Photos, in their order.
+  @MainActor
+  fileprivate var pairs: XCUIElementQuery {
+    descendants(matching: .any).matching(identifier: "Pair")
+  }
+}
