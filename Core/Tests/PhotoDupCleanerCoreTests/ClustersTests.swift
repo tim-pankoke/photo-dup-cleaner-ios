@@ -14,6 +14,28 @@
     #expect(try model(of: Fixture.copiesFarApart.photos).clusters.isEmpty)
   }
 
+  @MainActor @Test func beforeTheFirstScanTheScreenShowsItsEmptyState() throws {
+    #expect(try model(of: Fixture.copiesFarApart.photos).showsEmptyState)
+  }
+
+  @MainActor @Test(.waitLimit) func aRunningScanTakesThePlaceOfTheEmptyState() async throws {
+    let (model, analyzer, scan) = try await scanCaught(after: 2, of: Fixture.small.photos)
+
+    #expect(model.scanState == .running)
+    #expect(!model.showsEmptyState)
+    analyzer.letGo()
+    await scan.value
+  }
+
+  @MainActor @Test func aCompleteScanThatFindsNoClusterTakesThePlaceOfTheEmptyState() async throws {
+    let model = try model(of: Fixture.small.photos)
+
+    await model.scan()
+
+    #expect(model.clusters.isEmpty)
+    #expect(!model.showsEmptyState)
+  }
+
   @MainActor @Test func aScanGroupsCopiesOfAPhotoSavedFarApartInTimeIntoADuplicateCluster()
     async throws
   {
@@ -119,6 +141,24 @@
     #expect(model.scanState == .idle)
     #expect(analyzer.calls == 0)
     #expect(library.thumbnailRequests.isEmpty)
+  }
+
+  @MainActor @Test func atLaunchTheClustersOfTheLastScanTakeThePlaceOfTheEmptyState() async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let model = try model(of: photos, store: try await storeScanned(photos))
+
+    await model.groupThePhotosFromTheStoredAnalyses()
+
+    #expect(model.scanState == .idle)
+    #expect(!model.showsEmptyState)
+  }
+
+  @MainActor @Test func atLaunchAnEmptyStoreLeavesTheEmptyState() async throws {
+    let model = try model(of: Fixture.copiesFarApart.photos)
+
+    await model.groupThePhotosFromTheStoredAnalyses()
+
+    #expect(model.showsEmptyState)
   }
 
   @MainActor @Test func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyCluster()

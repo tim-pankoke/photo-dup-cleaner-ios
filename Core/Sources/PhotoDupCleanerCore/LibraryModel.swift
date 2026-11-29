@@ -90,6 +90,14 @@ public final class LibraryModel {
     scanState == .running
   }
 
+  /// Whether the screen shows its empty state, which offers the Scan in
+  /// place of the Scan's status and the Clusters: while no Scan has run since
+  /// the app started and no Clusters show, as before the first Scan, and
+  /// until the Clusters of the last one show at launch.
+  public var showsEmptyState: Bool {
+    scanState == .idle && clusters.isEmpty
+  }
+
   /// Whether the User was asked, or cannot be, and a Scan reads nothing of
   /// the library: under denied or restricted Access, which no request of the
   /// app changes. The screen then explains why nothing can be scanned, and

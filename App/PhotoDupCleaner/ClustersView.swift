@@ -22,7 +22,7 @@ struct ClustersView: View {
                 LimitedAccessNote()
               }
             }
-            if model.scanState != .idle || !model.clusters.isEmpty {
+            if !model.showsEmptyState {
               Section {
                 ScanStatus(model: model)
               }
@@ -36,7 +36,7 @@ struct ClustersView: View {
             }
           }
           .overlay {
-            if model.scanState == .idle && model.clusters.isEmpty {
+            if model.showsEmptyState {
               ContentUnavailableView {
                 Label("No Clusters Yet", systemImage: "square.stack.3d.up")
               } description: {
