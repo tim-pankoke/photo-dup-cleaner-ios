@@ -75,8 +75,10 @@ public final class LibraryModel {
   /// starts, at launch from the stored ones
   /// (`groupThePhotosFromTheStoredAnalyses()`). None before either. From when
   /// a Scan has read the library until it is complete or has stopped, they
-  /// are those grouped last, less every Photo that is gone or was edited
-  /// since they were grouped. A Scan that stops before it is complete groups
+  /// are grouped again from the Distances kept when they were grouped last,
+  /// among the Photos that Scan read: less every Photo that is gone or was
+  /// edited since, and with each Photo new to the library counted among the
+  /// next Photos of another. A Scan that stops before it is complete groups
   /// the Photos it has Analyses of, those it found up to date and those it
   /// analyzed, so that they show what it analyzed (`isPartial`).
   public private(set) var clusters: [Cluster] = []
@@ -243,7 +245,7 @@ public final class LibraryModel {
   ///
   /// Where a Scan starts before it ends, it publishes nothing: the Scan reads
   /// the library and the store anew, and groups what it finds once it is
-  /// complete.
+  /// complete or has stopped.
   public func groupThePhotosFromTheStoredAnalyses() async {
     guard access.letsAScanRead else { return }
     let photos = await library.photos()
