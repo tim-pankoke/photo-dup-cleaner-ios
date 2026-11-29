@@ -3,7 +3,7 @@ import SwiftData
 
 /// Keeps the Analyses and the User's Decisions with SwiftData, in a file of
 /// its own or in memory.
-public actor SwiftDataStore: AnalysisStore, DecisionStore, ModelActor {
+public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
 

@@ -145,7 +145,7 @@ public final class LibraryModel {
 
   private let library: any PhotoLibrary
   private let analyzer: any PhotoAnalyzer
-  private let store: any AnalysisStore & DecisionStore
+  private let store: any LibraryModelStore
   private let analysisVersion: Int
 
   /// The User's Decisions: those the store kept, once the model has read
@@ -163,8 +163,8 @@ public final class LibraryModel {
   /// carries another, as the app does once `Analysis.currentVersion` is
   /// raised.
   public init(
-    library: any PhotoLibrary, analyzer: any PhotoAnalyzer,
-    store: any AnalysisStore & DecisionStore, analysisVersion: Int = Analysis.currentVersion
+    library: any PhotoLibrary, analyzer: any PhotoAnalyzer, store: any LibraryModelStore,
+    analysisVersion: Int = Analysis.currentVersion
   ) {
     self.library = library
     self.analyzer = analyzer

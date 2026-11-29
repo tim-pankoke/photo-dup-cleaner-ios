@@ -13,7 +13,7 @@
 
   /// A store that can read, save and delete nothing: no Analysis, and no
   /// Decision.
-  struct FailingStore: AnalysisStore, DecisionStore {
+  struct FailingStore: LibraryModelStore {
     func analyses() async throws -> [Analysis] {
       throw Failure()
     }

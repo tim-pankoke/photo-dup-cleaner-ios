@@ -7,13 +7,13 @@
   /// is what the store held then, whatever a Scan saved or deleted since.
   /// Every later reading hands them out at once. It keeps the Decisions as
   /// the store given does.
-  final class StoreHeldAfterItsFirstReading: AnalysisStore, DecisionStore {
-    private let store: any AnalysisStore & DecisionStore
+  final class StoreHeldAfterItsFirstReading: LibraryModelStore {
+    private let store: any LibraryModelStore
     private let gate = Gate(letThrough: 0)
     private let readings = Mutex(0)
     private let holding = Mutex(false)
 
-    init(_ store: any AnalysisStore & DecisionStore) {
+    init(_ store: any LibraryModelStore) {
       self.store = store
     }
 
