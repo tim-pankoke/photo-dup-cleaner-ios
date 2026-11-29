@@ -286,7 +286,12 @@ public final class LibraryModel {
   /// that the toggle makes (`Cluster.decisionToggling(_:)`): it returns once
   /// the store has saved it, or could not, and the Decision applies at once.
   /// The first toggle in a Cluster without a Decision starts from its
-  /// Suggestion's Keepers.
+  /// Suggestion's Keepers. A Decision the store cannot save applies all the
+  /// same, as long as the app runs, and is gone at its next launch, where
+  /// the Cluster's Suggestion applies again; nothing on the screens says so,
+  /// as spec 0001 decides nothing on a store that fails. Unlike an Analysis
+  /// the store cannot save, which a later Scan makes again, nothing makes it
+  /// again.
   ///
   /// A favorite's mark stays, and so does that of the Cluster's last Keeper:
   /// it returns why, changes nothing, and saves nothing. Where the model has
