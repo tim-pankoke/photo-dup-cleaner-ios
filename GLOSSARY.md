@@ -34,15 +34,27 @@ _Avoid_: Difference, similarity, score
 
 **Cluster**:
 Two or more Photos that the app judges to show the same thing.
-_Avoid_: Group, set, series
+_Avoid_: Group, set
 
 **Duplicate**:
-The closer of the two tiers of a Cluster: every pair of its Photos that the app compared is close enough to count as the same picture.
+The closer of the two tiers of a Cluster: every pair of its Photos that joins them is close enough to count as the same picture, whenever each was taken.
 _Avoid_: Exact, identical
 
 **Similar**:
-The looser of the two tiers of a Cluster: its Photos show the same thing, and at least one pair is no Duplicate.
+The looser of the two tiers of a Cluster: at least one pair of its Photos that joins them is too far apart to count as the same picture, but close enough for two neighbours, as the shots of a series are.
 _Avoid_: Near-duplicate, alike
+
+**Series**:
+Photos of one moment, its shots, taken one soon after the other, of which one would do. It is what the User took; the app groups the shots that lie close enough into a Similar Cluster.
+_Avoid_: Burst, sequence
+
+**Neighbour**:
+Of a Photo, one of the next 20 Photos in creation order taken within the time window of it, counting every Photo, analyzed or not, but screenshots only while they are grouped. Only a neighbour can join a Photo as Similar.
+_Avoid_: Candidate, nearby Photo
+
+**Time window**:
+How long after a Photo its neighbours can be taken: a setting.
+_Avoid_: Interval, time span
 
 **Calibration**:
 Finding the Distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.

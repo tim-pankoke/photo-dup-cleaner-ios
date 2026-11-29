@@ -1,4 +1,5 @@
 import Accelerate
+import Foundation
 
 /// Two Photos, and their Distance.
 public struct PhotoPair: Sendable, Hashable {
@@ -10,6 +11,52 @@ public struct PhotoPair: Sendable, Hashable {
     self.first = first
     self.second = second
     self.distance = distance
+  }
+
+  /// Its two Photos, in either order.
+  var photos: Unordered {
+    Unordered(first, second)
+  }
+
+  /// Two Photos, in either order: equal for a pair and the same pair the
+  /// other way round.
+  struct Unordered: Hashable {
+    private let lesser: Photo.ID
+    private let greater: Photo.ID
+
+    init(_ first: Photo.ID, _ second: Photo.ID) {
+      (lesser, greater) = first < second ? (first, second) : (second, first)
+    }
+  }
+}
+
+extension PhotoPair {
+  /// The pairs of each Photo of the line-up that takes part with each of its
+  /// neighbours taken within `window` seconds of it that takes part
+  /// (`Grouping.LineUp.areNeighbours`), whose Distance is at most
+  /// `distanceLimit`, each pair once, its first Photo the earlier. Every
+  /// feature print holds as many numbers.
+  ///
+  /// It computes the Distances from the feature prints' numbers, never with
+  /// Vision, with Accelerate (`FeaturePrint.distance(to:)`).
+  static func pairs(
+    ofNeighboursIn lineUp: Grouping.LineUp, within window: TimeInterval,
+    atMost distanceLimit: Distance
+  ) -> [PhotoPair] {
+    let (photos, prints) = (lineUp.photos, lineUp.featurePrints)
+    var pairs: [PhotoPair] = []
+    for earlier in photos.indices {
+      guard let earlierPrint = prints[earlier] else { continue }
+      for later in (earlier + 1)..<photos.count {
+        guard lineUp.areNeighbours(earlier, later, within: window) else { break }
+        guard let laterPrint = prints[later] else { continue }
+        let distance = earlierPrint.distance(to: laterPrint)
+        if distance <= distanceLimit {
+          pairs.append(PhotoPair(photos[earlier].id, photos[later].id, distance: distance))
+        }
+      }
+    }
+    return pairs
   }
 }
 

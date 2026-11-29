@@ -4,8 +4,8 @@
   /// A named library of generated Photos for the Stand-ins, which unit tests
   /// and UI tests share. Each is built so that the default thresholds hold
   /// for its Photos that the Stand-in analyzer can analyze: copies lie closer
-  /// than the Duplicate threshold of 0.10, different images farther than the
-  /// Similar threshold of 0.5.
+  /// than the Duplicate threshold of 0.10, the shots of a series between it
+  /// and the Similar threshold of 0.5, different images farther than that.
   public struct Fixture: Sendable {
     public let name: String
     public let photos: [GeneratedPhoto]
@@ -98,7 +98,76 @@
         pace: .seconds(1))
     }()
 
-    public static let all = [small, large, empty, failingAndICloud, limited, copiesFarApart]
+    /// Six different Photos, an hour apart; between the third and the
+    /// fourth, ten minutes after the third, a series of four shots of one
+    /// scene, taken half a minute apart, with a ball rolling across it; a
+    /// shot of the same scene a year after the first shot; and a copy of the
+    /// first Photo, saved again a month later at 1600 × 1200. Any two shots
+    /// lie farther apart than the Duplicate threshold of 0.10 and closer than
+    /// the Similar threshold of 0.5. A Scan groups the four shots into one
+    /// Similar Cluster and the first Photo and its copy into one Duplicate
+    /// Cluster, the shot a year later and the rest into none. In the app, a
+    /// Scan of them takes about three seconds; held after the first seven
+    /// Photos, with `--hold-after 7`, it has analyzed the shots of the series
+    /// and not the copy.
+    public static let series: Fixture = {
+      let photos = GeneratedPhoto.distinct(6, idPrefix: "series")
+      let scene = GeneratedImage(seed: 40)
+      let started = photos[2].photo.creationDate + 600
+      let shots = (1...4).map { number in
+        GeneratedPhoto.taken(
+          id: "series-shot-\(number)", at: started + Double(number - 1) * 30,
+          image: scene.shot(number))
+      }
+      let copied = photos[0]
+      return Fixture(
+        name: "series",
+        photos: photos + shots + [
+          .taken(id: "series-shot-a-year-later", at: started + 365 * 86_400, image: scene.shot(5)),
+          copied.copy(
+            id: "series-copy", savedAt: copied.photo.creationDate + 30 * 86_400,
+            pixelSize: PixelSize(width: 1600, height: 1200)),
+        ],
+        pace: .seconds(1))
+    }()
+
+    /// Four different Photos, an hour apart, a copy of the second, saved
+    /// again a month later at 1600 × 1200, and three screenshots: one of the
+    /// second Photo, taken a minute after it, and two of one screen, taken
+    /// ten seconds apart an hour after the fourth Photo. Each screenshot lies
+    /// closer than the Duplicate threshold of 0.10 to what it shows, so that
+    /// screenshots grouped would join the second Photo's Cluster and form one
+    /// of their own; screenshots left out, as by default, a Scan groups the
+    /// second Photo and its copy into one Duplicate Cluster, and the rest into
+    /// none. In the app, a Scan of them takes about two seconds.
+    public static let screenshots: Fixture = {
+      let photos = GeneratedPhoto.distinct(4, idPrefix: "screenshots")
+      let copied = photos[1]
+      let taken = copied.photo.creationDate
+      let screen = GeneratedImage(seed: 50)
+      let screenTaken = photos[3].photo.creationDate + 3_600
+      return Fixture(
+        name: "screenshots",
+        photos: photos + [
+          copied.copy(
+            id: "screenshots-copy", savedAt: taken + 30 * 86_400,
+            pixelSize: PixelSize(width: 1600, height: 1200)),
+          .taken(
+            id: "screenshots-screenshot-of-the-second", at: taken + 60, image: copied.image,
+            pixelSize: GeneratedPhoto.screenSize, isScreenshot: true),
+          .taken(
+            id: "screenshots-screen-1", at: screenTaken, image: screen,
+            pixelSize: GeneratedPhoto.screenSize, isScreenshot: true),
+          .taken(
+            id: "screenshots-screen-2", at: screenTaken + 10, image: screen,
+            pixelSize: GeneratedPhoto.screenSize, isScreenshot: true),
+        ],
+        pace: .seconds(1))
+    }()
+
+    public static let all = [
+      small, large, empty, failingAndICloud, limited, copiesFarApart, series, screenshots,
+    ]
 
     public static func named(_ name: String) -> Fixture? {
       all.first { $0.name == name }

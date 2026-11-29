@@ -1,9 +1,11 @@
+import Foundation
 import PhotoDupCleanerCore
 import Testing
 
 // The Distances the app keeps after a Scan (spec 0001, Distances): those of
 // every pair of the Analyses' Photos at most a limit apart, computed from the
-// feature prints' numbers in blocks, as matrix products.
+// feature prints' numbers in blocks, as matrix products, and those of each
+// Photo with the next Photos taken within the widest time window of it.
 
 /// Analyses of the feature prints given, of the Photos "photo-1" and so on.
 private func analyses(of featurePrints: [[Float]]) -> [Analysis] {
@@ -18,17 +20,173 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
   // From the first, the second lies 0.25 + 0.25 = 0.5 away, and the third
   // 0.5 + 0.0625² = 0.50390625; the second and the third 0.0625² apart.
   let analyses = analyses(of: [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0.5, 0.0625]])
+  // A day apart, beyond the time window of each other.
+  let photos = analyses.enumerated().map { photo($1.photoID, takenDaysLater: Double($0)) }
+
+  let grouped = await Grouping.distancesAndClusters(
+    of: photos, from: analyses, settings: GroupingSettings())
+
+  #expect(
+    Set(grouped.distances.pairs) == [
+      PhotoPair("photo-1", "photo-2", distance: 0.5),
+      PhotoPair("photo-2", "photo-3", distance: 0.003_906_25),
+    ])
+  #expect(grouped.clusters.map(\.id) == [["photo-2", "photo-3"]])
+}
+
+@Test func theAppKeepsTheFeaturePrintsOfTheAnalysesWithTheDistances() async {
+  let analyses = analyses(of: [[0, 0], [0.5, 0.5]])
   let photos = analyses.map { photo($0.photoID) }
 
   let grouped = await Grouping.distancesAndClusters(
     of: photos, from: analyses, settings: GroupingSettings())
 
   #expect(
-    Set(grouped.distances) == [
-      PhotoPair("photo-1", "photo-2", distance: 0.5),
-      PhotoPair("photo-2", "photo-3", distance: 0.003_906_25),
+    grouped.distances.featurePrints == [
+      "photo-1": FeaturePrint([0, 0]), "photo-2": FeaturePrint([0.5, 0.5]),
     ])
-  #expect(grouped.clusters.map(\.id) == [["photo-2", "photo-3"]])
+}
+
+/// The Distances the app keeps of the Photos given, from their Analyses
+/// given, as the pairs of Photos they join.
+private func keptPairs(of photos: [Photo], from analyses: [Analysis]) async -> [Set<Photo.ID>] {
+  await Grouping.distancesAndClusters(of: photos, from: analyses, settings: GroupingSettings())
+    .distances.pairs.map { [$0.first, $0.second] }
+}
+
+/// Feature prints of `count` numbers, one for each of the Photos "photo-0"
+/// on: the one at `position` along the axis of that number, which lies 2 from
+/// each other, but those of the Photos `near` lie 0.828125 from that of
+/// "photo-0", farther than the highest Duplicate threshold, within 1.2 of it,
+/// and 1.53125 from each other.
+private func featurePrints(_ count: Int, near: Set<Int> = []) -> [Photo.ID: [Float]] {
+  Dictionary(
+    uniqueKeysWithValues: (0..<count).map { position in
+      var numbers = [Float](repeating: 0, count: count)
+      if near.contains(position) {
+        (numbers[0], numbers[position]) = (0.75, 0.875)
+      } else {
+        numbers[position] = 1
+      }
+      return ("photo-\(position)", numbers)
+    })
+}
+
+/// The Analyses of the Photos given that have one of the feature prints given.
+private func analyses(of photos: [Photo], _ featurePrints: [Photo.ID: [Float]]) -> [Analysis] {
+  photos.compactMap { photo in
+    featurePrints[photo.id].map { analysis(of: photo.id, featurePrint: $0) }
+  }
+}
+
+@Test func theAppKeepsTheDistanceOfAPhotoAndThe20thPhotoAfterItAtMost1Point2Apart() async {
+  let photos = photosASecondApart(22)
+
+  let kept = await keptPairs(
+    of: photos, from: analyses(of: photos, featurePrints(22, near: [20])))
+
+  #expect(kept == [["photo-0", "photo-20"]])
+}
+
+@Test func theAppKeepsNoDistanceOfAPhotoAndThe21stPhotoAfterItOverTheHighestDuplicateThreshold()
+  async
+{
+  let photos = photosASecondApart(22)
+
+  #expect(
+    await keptPairs(of: photos, from: analyses(of: photos, featurePrints(22, near: [21])))
+      .isEmpty)
+}
+
+/// Two Photos taken the given seconds apart, "photo-0" and "photo-1", and
+/// their Analyses, whose feature prints lie the given Distance apart.
+private func twoPhotos(takenSecondsApart seconds: TimeInterval, distance: Float)
+  -> (photos: [Photo], analyses: [Analysis])
+{
+  let photos = [
+    photo("photo-0", takenSecondsLater: 0), photo("photo-1", takenSecondsLater: seconds),
+  ]
+  return (photos, analyses(of: photos, ["photo-0": [0], "photo-1": [distance.squareRoot()]]))
+}
+
+@Test func theAppKeepsTheDistanceOfTwoPhotosTakenExactlyTheWidestTimeWindowOfTenMinutesApart()
+  async
+{
+  let (photos, analyses) = twoPhotos(takenSecondsApart: 600, distance: 0.828125)
+
+  #expect(await keptPairs(of: photos, from: analyses) == [["photo-0", "photo-1"]])
+}
+
+@Test func theAppKeepsNoDistanceOfTwoPhotosTakenASecondMoreThanTenMinutesApart() async {
+  let (photos, analyses) = twoPhotos(takenSecondsApart: 601, distance: 0.828125)
+
+  #expect(await keptPairs(of: photos, from: analyses).isEmpty)
+}
+
+@Test func theAppKeepsTheDistanceOfTwoPhotosTakenAtOnceJustUnder1Point2Apart() async {
+  let (photos, analyses) = twoPhotos(takenSecondsApart: 0, distance: 1.1999)
+
+  #expect(await keptPairs(of: photos, from: analyses) == [["photo-0", "photo-1"]])
+}
+
+@Test func theAppKeepsNoDistanceOfTwoPhotosTakenAtOnceJustOver1Point2Apart() async {
+  let (photos, analyses) = twoPhotos(takenSecondsApart: 0, distance: 1.2001)
+
+  #expect(await keptPairs(of: photos, from: analyses).isEmpty)
+}
+
+@Test func theAppKeepsTheDistanceOfTwoPhotosTakenAtOnceUnderTheHighestDuplicateThresholdOnce()
+  async
+{
+  let (photos, analyses) = twoPhotos(takenSecondsApart: 0, distance: 0.25)
+
+  #expect(await keptPairs(of: photos, from: analyses) == [["photo-0", "photo-1"]])
+}
+
+/// The Distances the app keeps of 22 Photos a second apart, of which only
+/// "photo-0" and the one at `position` have an Analysis, as where the others
+/// could not be analyzed or a Scan stopped before them, 0.828125 apart.
+private func keptPairsOfTheFirstPhotoAndThePhoto(at position: Int) async -> [Set<Photo.ID>] {
+  let photos = photosASecondApart(22)
+  let featurePrints = featurePrints(22, near: [position]).filter {
+    ["photo-0", "photo-\(position)"].contains($0.key)
+  }
+  return await keptPairs(of: photos, from: analyses(of: photos, featurePrints))
+}
+
+@Test
+func theAppKeepsTheDistanceOfAPhotoAndThe20thPhotoAfterItThoughThePhotosBetweenHaveNoAnalysis()
+  async
+{
+  #expect(await keptPairsOfTheFirstPhotoAndThePhoto(at: 20) == [["photo-0", "photo-20"]])
+}
+
+@Test
+func theAppKeepsNoDistanceOfAPhotoAndThe21stPhotoAfterItThoughThePhotosBetweenHaveNoAnalysis()
+  async
+{
+  #expect(await keptPairsOfTheFirstPhotoAndThePhoto(at: 21).isEmpty)
+}
+
+@Test func theAppKeepsTheDistanceOfAPhotoAndTheNextAfter20ScreenshotsForScreenshotsLeftOut()
+  async
+{
+  let photos = photosASecondApart(22, screenshots: Set(1...20))
+
+  let kept = await keptPairs(of: photos, from: analyses(of: photos, featurePrints(22, near: [21])))
+
+  #expect(kept == [["photo-0", "photo-21"]])
+}
+
+@Test
+func theAppKeepsTheDistanceOfAPhotoAndAScreenshotAmongThe20PhotosAfterItForScreenshotsGrouped()
+  async
+{
+  let photos = photosASecondApart(2, screenshots: [1])
+
+  let kept = await keptPairs(of: photos, from: analyses(of: photos, featurePrints(2, near: [1])))
+
+  #expect(kept == [["photo-0", "photo-1"]])
 }
 
 @Test func noAnalysesHaveNoPair() {

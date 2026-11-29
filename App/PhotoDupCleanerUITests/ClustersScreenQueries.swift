@@ -1,8 +1,15 @@
 import XCTest
 
-/// The queries for what the Clusters screen shows of a Scan, which the UI
-/// tests on the Stand-ins and on the simulator's own library share.
+/// The queries for what the Clusters screen shows: the Clusters it lists,
+/// which the UI tests on the Stand-ins count, and what it shows of a Scan,
+/// which those tests and the tests on the simulator's own library share.
 extension XCUIApplication {
+  /// The Clusters the screen lists, in their order.
+  @MainActor
+  var clusters: XCUIElementQuery {
+    descendants(matching: .any).matching(identifier: "Cluster")
+  }
+
   /// The running Scan's progress, "n of m", where n counts the Photos it is
   /// done with, analyzed or not, and `done` is a regular expression that
   /// matches n.

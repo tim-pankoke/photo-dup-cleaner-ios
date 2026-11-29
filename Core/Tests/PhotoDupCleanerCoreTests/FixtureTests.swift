@@ -3,7 +3,9 @@
   import PhotoDupCleanerCore
   import Testing
 
-  @Test(arguments: ["small", "large", "empty", "limited", "copies-far-apart"])
+  @Test(arguments: [
+    "small", "large", "empty", "limited", "copies-far-apart", "series", "screenshots",
+  ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
 
@@ -30,7 +32,9 @@
       ])
   }
 
-  @Test(arguments: ["small", "large", "empty", "failing-and-icloud", "copies-far-apart"])
+  @Test(arguments: [
+    "small", "large", "empty", "failing-and-icloud", "copies-far-apart", "series", "screenshots",
+  ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
   }
@@ -145,11 +149,118 @@
     #expect(try #require(closest) > DefaultThreshold.similar)
   }
 
+  /// The feature prints of the Fixture's Photos that can be analyzed, by
+  /// their identifiers.
+  private func featurePrintsByPhoto(of fixture: Fixture) async -> [Photo.ID: FeaturePrint] {
+    let photos = await InMemoryPhotoLibrary(fixture.photos).photos()
+    let prints = await featurePrints(of: fixture)
+    #expect(prints.count == photos.count, "a Photo cannot be analyzed")
+    return Dictionary(uniqueKeysWithValues: zip(photos.map(\.id), prints))
+  }
+
+  /// The shots of the series Fixture's series, and the shot of the same
+  /// scene a year later.
+  private let shotsOfTheSeries = [
+    "series-shot-1", "series-shot-2", "series-shot-3", "series-shot-4",
+  ]
+  private let shotAYearLater = "series-shot-a-year-later"
+
+  @Test func theSeriesFixtureHoldsSixDifferentPhotosASeriesOfFourShotsAShotAYearLaterAndACopy()
+    throws
+  {
+    let photos = Dictionary(
+      uniqueKeysWithValues: Fixture.series.photos.map { ($0.photo.id, $0.photo) })
+
+    #expect(photos.count == 12)
+    #expect(Fixture.series.photos.allSatisfy { !$0.isHidden && !$0.photo.isScreenshot })
+    let shots = try shotsOfTheSeries.map { try #require(photos[$0]) }
+    #expect(
+      zip(shots, shots.dropFirst()).map { $1.creationDate.timeIntervalSince($0.creationDate) } == [
+        30, 30, 30,
+      ])
+    let later = try #require(photos[shotAYearLater])
+    #expect(later.creationDate.timeIntervalSince(shots[0].creationDate) == 365 * 86_400)
+    let copied = try #require(photos["series-1"])
+    let copy = try #require(photos["series-copy"])
+    #expect(copy.creationDate.timeIntervalSince(copied.creationDate) == 30 * 86_400)
+  }
+
+  @Test func theShotsOfTheSeriesFixtureLieBetweenTheDuplicateAndTheSimilarThresholdOfEachOther()
+    async
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.series)
+    let shots = (shotsOfTheSeries + [shotAYearLater]).compactMap { prints[$0] }
+
+    let distances = pairs(of: shots).map { $0.distance(to: $1) }
+
+    #expect(distances.count == 10)
+    #expect(
+      distances.allSatisfy { DefaultThreshold.duplicate < $0 && $0 < DefaultThreshold.similar })
+  }
+
+  @Test func theCopyOfTheSeriesFixtureLiesCloserToTheFirstPhotoThanTheDuplicateThreshold()
+    async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.series)
+
+    let distance = prints["series-1"].flatMap { copied in prints["series-copy"].map(copied.distance)
+    }
+
+    #expect(try #require(distance) < DefaultThreshold.duplicate)
+  }
+
+  @Test func everyOtherPairOfTheSeriesFixtureLiesFartherApartThanTheSimilarThreshold()
+    async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.series)
+    let close = [Set(shotsOfTheSeries + [shotAYearLater]), ["series-1", "series-copy"]]
+
+    let closest = pairs(of: Array(prints))
+      .filter { first, second in
+        !close.contains { $0.contains(first.key) && $0.contains(second.key) }
+      }
+      .map { first, second in first.value.distance(to: second.value) }.min()
+
+    #expect(try #require(closest) > DefaultThreshold.similar)
+  }
+
+  @Test func theScreenshotsFixtureHoldsFourDifferentPhotosACopyAndThreeScreenshots() {
+    let photos = Fixture.screenshots.photos.map(\.photo)
+
+    #expect(photos.count == 8)
+    #expect(
+      photos.filter(\.isScreenshot).map(\.id) == [
+        "screenshots-screenshot-of-the-second", "screenshots-screen-1", "screenshots-screen-2",
+      ])
+    #expect(photos.filter(\.isScreenshot).allSatisfy { $0.pixelSize.height > $0.pixelSize.width })
+  }
+
+  @Test func theScreenshotsOfTheScreenshotsFixtureLieCloserToWhatTheyShowThanTheDuplicateThreshold()
+    async
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.screenshots)
+    let close = [
+      ("screenshots-2", "screenshots-copy"),
+      ("screenshots-2", "screenshots-screenshot-of-the-second"),
+      ("screenshots-screen-1", "screenshots-screen-2"),
+    ]
+
+    let distances = close.compactMap { first, second in
+      prints[first].flatMap { featurePrint in prints[second].map(featurePrint.distance) }
+    }
+
+    #expect(distances.count == 3)
+    #expect(distances.allSatisfy { $0 < DefaultThreshold.duplicate })
+  }
+
   @Test func theEmptyFixtureHoldsNoPhoto() {
     #expect(Fixture.empty.photos.isEmpty)
   }
 
-  @Test(arguments: ["small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart"])
+  @Test(arguments: [
+    "small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart", "series",
+    "screenshots",
+  ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
   }
