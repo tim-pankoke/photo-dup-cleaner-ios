@@ -197,17 +197,24 @@ final class ClustersScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
 
-    scanTheCopiesFarApart(in: app)
+    scanUntilItIsComplete(app, photos: 8)
 
     assertTheDuplicateClusterOfTheCopiesFarApart(in: app)
     screenshot("30-copies-far-apart-in-time-form-a-duplicate-cluster")
+
+    // Copies far apart in time form no Similar Cluster.
+    app.segmentedControls.buttons["Similar"].tap()
+
+    XCTAssertTrue(app.staticTexts["No Similar Clusters"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.clusters.firstMatch.exists)
+    screenshot("37-the-filter-shows-no-similar-cluster-where-there-is-none")
   }
 
   @MainActor
   func testAtLaunchTheClustersOfTheLastScanShowWithoutAScan() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
-    scanTheCopiesFarApart(in: app)
+    scanUntilItIsComplete(app, photos: 8)
     app.terminate()
 
     app.launchAgainOnItsStore()
@@ -221,30 +228,134 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("31-at-launch-the-clusters-of-the-last-scan-show-without-a-scan")
   }
 
-  /// Taps Scan on the copies-far-apart Fixture, and waits until the Scan is
-  /// complete.
   @MainActor
-  private func scanTheCopiesFarApart(in app: XCUIApplication) {
+  func testAScanOfASeriesOfShotsShowsItAsASimilarClusterBesideADuplicateOne() {
+    let app = XCUIApplication.onStandIns(fixture: "series")
+    app.launch()
+
+    scanUntilItIsComplete(app, photos: 12)
+
+    // Newest first: the series, taken after the Photo whose copy was saved
+    // a month later.
+    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.clusters.count, 2)
+    assertCluster(app.clusters.element(boundBy: 0), tier: "Similar", photos: 4)
+    assertCluster(app.clusters.element(boundBy: 1), tier: "Duplicate", photos: 2)
+    screenshot("32-a-series-of-shots-forms-a-similar-cluster")
+  }
+
+  @MainActor
+  func testTheFilterByTierShowsTheClustersOfEachTierAlone() {
+    let app = XCUIApplication.onStandIns(fixture: "series")
+    app.launch()
+    scanUntilItIsComplete(app, photos: 12)
+    let tiers = app.segmentedControls.firstMatch
+    XCTAssertTrue(tiers.waitForExistence(timeout: 10))
+    XCTAssertTrue(tiers.buttons["All"].isSelected)
+    XCTAssertEqual(app.clusters.count, 2)
+
+    tiers.buttons["Duplicate"].tap()
+
+    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForNonExistence(timeout: 10))
+    assertCluster(app.clusters.element(boundBy: 0), tier: "Duplicate", photos: 2)
+    screenshot("33-the-filter-shows-the-duplicate-clusters-alone")
+
+    tiers.buttons["Similar"].tap()
+
+    XCTAssertTrue(app.clusters.firstMatch.staticTexts["Similar"].waitForExistence(timeout: 10))
+    XCTAssertEqual(app.clusters.count, 1)
+    assertCluster(app.clusters.element(boundBy: 0), tier: "Similar", photos: 4)
+    screenshot("34-the-filter-shows-the-similar-clusters-alone")
+
+    tiers.buttons["All"].tap()
+
+    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
+    XCTAssertEqual(app.clusters.count, 2)
+  }
+
+  @MainActor
+  func testAScanLeavesTheScreenshotsOutOfEveryCluster() {
+    let app = XCUIApplication.onStandIns(fixture: "screenshots")
+    app.launch()
+
+    scanUntilItIsComplete(app, photos: 8)
+
+    // The second Photo and its copy, without the screenshot of it; and no
+    // Cluster of the two screenshots of one screen.
+    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.clusters.count, 1)
+    assertCluster(app.clusters.element(boundBy: 0), tier: "Duplicate", photos: 2)
+    screenshot("35-screenshots-take-no-part-in-any-cluster")
+  }
+
+  /// The Stand-ins hold the Scan of the series Fixture once it is done with
+  /// its first seven Photos, which hold the shots of the series and not the
+  /// copy of the first Photo.
+  @MainActor
+  func testACancelledScanShowsTheClustersOfThePhotosItAnalyzedMarkedAsPartial() {
+    let app = XCUIApplication.onStandIns(fixture: "series", holdingTheScanAfter: 7)
+    app.launch()
     let scan = app.buttons["Scan"]
     XCTAssertTrue(scan.waitForExistence(timeout: 10))
     scan.tap()
-    XCTAssertTrue(app.photosAnalyzed("8", of: 8).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.progress(done: "7", of: 12).waitForExistence(timeout: 30))
+
+    app.buttons["Cancel"].tap()
+
+    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photosAnalyzed("7", of: 12).exists)
+    XCTAssertTrue(app.staticTexts["Partial: 7 of 12 Photos analyzed"].waitForExistence(timeout: 10))
+    XCTAssertEqual(app.clusters.count, 1)
+    assertCluster(app.clusters.element(boundBy: 0), tier: "Similar", photos: 4)
+    screenshot("36-a-cancelled-scan-shows-its-clusters-marked-as-partial")
+
+    // The hold ended with the cancel, so this Scan runs at the Fixture's pace.
+    scanUntilItIsComplete(app, photos: 12)
+
+    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticText(matching: "Partial: .*").exists)
+  }
+
+  /// Taps Scan, and waits until the Scan of the Fixture of that many Photos,
+  /// each of which it can analyze, is complete.
+  @MainActor
+  private func scanUntilItIsComplete(_ app: XCUIApplication, photos: Int) {
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+    scan.tap()
+    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 30))
   }
 
   /// Asserts that the screen lists one Cluster: the Duplicate of the second
   /// Photo of the copies-far-apart Fixture and its two copies, saved again
-  /// three months and a year later, with their three thumbnails.
+  /// three months and a year later.
   @MainActor
   private func assertTheDuplicateClusterOfTheCopiesFarApart(in app: XCUIApplication) {
-    let clusters = app.descendants(matching: .any).matching(identifier: "Cluster")
-    let cluster = clusters.firstMatch
+    let cluster = app.clusters.firstMatch
     XCTAssertTrue(cluster.waitForExistence(timeout: 10))
-    XCTAssertEqual(clusters.count, 1)
-    XCTAssertTrue(cluster.staticTexts["Duplicate"].exists)
-    XCTAssertTrue(cluster.staticTexts["3 Photos"].exists)
+    XCTAssertEqual(app.clusters.count, 1)
+    assertCluster(cluster, tier: "Duplicate", photos: 3)
+  }
+
+  /// Asserts that the Cluster in the list shows its tier, its number of
+  /// Photos, as many thumbnails, and its largest Distance, such as
+  /// "Largest Distance 0.21".
+  @MainActor
+  private func assertCluster(
+    _ cluster: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    XCTAssertTrue(cluster.staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
+    XCTAssertTrue(cluster.staticTexts["\(photos) Photos"].exists, file: file, line: line)
+    XCTAssertTrue(
+      cluster.staticTexts.matching(
+        NSPredicate(format: "label MATCHES %@", "Largest Distance [0-9]+[.,][0-9]{2}")
+      ).firstMatch.exists, "no largest Distance", file: file, line: line)
     let thumbnails = cluster.images.matching(identifier: "Thumbnail")
-    XCTAssertTrue(thumbnails.element(boundBy: 2).waitForExistence(timeout: 10))
-    XCTAssertEqual(thumbnails.count, 3)
+    XCTAssertTrue(
+      thumbnails.element(boundBy: photos - 1).waitForExistence(timeout: 10), file: file,
+      line: line)
+    XCTAssertEqual(thumbnails.count, photos, file: file, line: line)
   }
 
   /// Taps Scan on the large Fixture, and waits until the Scan, which the
@@ -275,6 +386,12 @@ final class ClustersScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
+  /// The Clusters the screen lists, in their order.
+  @MainActor
+  fileprivate var clusters: XCUIElementQuery {
+    descendants(matching: .any).matching(identifier: "Cluster")
+  }
+
   /// The running Scan's progress, "n of m", where n counts the Photos it is
   /// done with, analyzed or not, and `done` is a regular expression that
   /// matches n.

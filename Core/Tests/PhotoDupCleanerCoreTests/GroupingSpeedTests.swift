@@ -7,15 +7,21 @@
 
   /// A library the size of the User's, 8,000 Photos a minute apart (spec
   /// 0001), with an Analysis each whose feature print is a unit vector of 768
-  /// numbers, as Vision's are, which holds both kinds of pairs the app keeps:
+  /// numbers, as Vision's are, which holds every kind of pair the app keeps:
   ///
   /// - **Copies**: the last 1,000 Photos copy the first 1,000, each 0.0025 to
   ///   0.06 from the Photo it copies, and far from it in creation order.
   /// - **Series**: the 3,000 Photos after the first 1,000 come in 500 series
   ///   of six shots of one scene each, next to each other in creation order,
   ///   each about 0.2 to 0.4 from the others of its series: under the
-  ///   highest Duplicate threshold, so that the app keeps their 7,500 pairs,
-  ///   and over the default one, so that they form no Duplicate Cluster.
+  ///   highest Duplicate threshold, so that the app keeps their 7,500 pairs
+  ///   among those of every Photo, and over the default one. Each forms a
+  ///   Similar Cluster, joined by the shots within two minutes of each other.
+  /// - **Loose series**: the next 3,000 Photos come in 500 series of six
+  ///   shots of one scene each, about 0.65 to 0.9 from the others of its series:
+  ///   over the highest Duplicate threshold, so that the app keeps their 7,500
+  ///   pairs among those of the next Photos taken within ten minutes, and
+  ///   over the default Similar threshold, so that they form no Cluster.
   ///
   /// Any other two lie about 2 apart, as two unit vectors of random
   /// directions do.
@@ -28,16 +34,22 @@
       let step = Float.random(in: steps, using: &random)
       return unitVector(vDSP.add(multiplication: (unitVector(noise), step), print))
     }
-    let distinct = randomFeaturePrints(4_500, numbers: 768, in: -1..<1).map(unitVector)
-    let (copied, others, scenes) = (distinct[..<1_000], distinct[1_000..<4_000], distinct[4_000...])
+    let distinct = randomFeaturePrints(2_000, numbers: 768, in: -1..<1).map(unitVector)
+    let (copied, scenes, looseScenes) = (
+      distinct[..<1_000], distinct[1_000..<1_500], distinct[1_500...]
+    )
     let series = zip(
       scenes.flatMap { Array(repeating: $0, count: 6) },
       randomFeaturePrints(3_000, numbers: 768, in: -1..<1, seed: 4)
     ).map { stepped($0, toward: $1, by: 0.35..<0.48) }
+    let looseSeries = zip(
+      looseScenes.flatMap { Array(repeating: $0, count: 6) },
+      randomFeaturePrints(3_000, numbers: 768, in: -1..<1, seed: 5)
+    ).map { stepped($0, toward: $1, by: 0.75..<0.9) }
     let copies = zip(copied, randomFeaturePrints(1_000, numbers: 768, in: -1..<1, seed: 3))
       .map { stepped($0, toward: $1, by: 0.05..<0.25) }
     let photos = (0..<8_000).map { photo("photo-\($0 + 1)", takenDaysLater: Double($0) / 1_440) }
-    let analyses = zip(photos, copied + series + others + copies).map {
+    let analyses = zip(photos, Array(copied) + series + looseSeries + copies).map {
       analysis(of: $0.id, featurePrint: $1)
     }
     return (photos, analyses)
@@ -61,9 +73,13 @@
     }
 
     #expect(elapsed < .seconds(10))
-    // The pairs of the copies and of the series, and no other.
-    #expect(grouped.distances.count == 1_000 + 500 * 15)
-    #expect(grouped.clusters.count == 1_000)
-    #expect(grouped.clusters.allSatisfy { $0.photos.count == 2 && $0.tier == .duplicate })
+    // The pairs of the copies and of both kinds of series, and no other.
+    let pairsOfSeries = 500 * 15
+    #expect(grouped.distances.count == 1_000 + 2 * pairsOfSeries)
+    let tiers = Dictionary(grouping: grouped.clusters, by: \.tier)
+    #expect(tiers[.duplicate]?.count == 1_000)
+    #expect(tiers[.duplicate, default: []].allSatisfy { $0.photos.count == 2 })
+    #expect(tiers[.similar]?.count == 500)
+    #expect(tiers[.similar, default: []].allSatisfy { $0.photos.count == 6 })
   }
 #endif

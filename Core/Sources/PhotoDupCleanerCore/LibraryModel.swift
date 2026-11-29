@@ -71,14 +71,33 @@ public final class LibraryModel {
   public private(set) var progress: Double?
 
   /// The Clusters of the library's Photos, newest first, grouped from their
-  /// Analyses: once the last Scan was complete, or, until a Scan starts, at
-  /// launch from the stored ones (`groupThePhotosFromTheStoredAnalyses()`).
-  /// None before either. From when a Scan has read the library until it is
-  /// complete, they are those grouped last, less every Photo that is gone or
-  /// was edited since they were grouped, even one that a stopped Scan has
-  /// analyzed again since: the Distances that joined it are those of how it
-  /// looked before. A Scan that stops before it is complete leaves them so.
+  /// Analyses: once the last Scan was complete, or stopped, or, until a Scan
+  /// starts, at launch from the stored ones
+  /// (`groupThePhotosFromTheStoredAnalyses()`). None before either. From when
+  /// a Scan has read the library until it is complete or has stopped, they
+  /// are those grouped last, less every Photo that is gone or was edited
+  /// since they were grouped. A Scan that stops before it is complete groups
+  /// the Photos it has Analyses of, those it found up to date and those it
+  /// analyzed, so that they show what it analyzed (`isPartial`).
   public private(set) var clusters: [Cluster] = []
+
+  /// Which Clusters the screen lists: those of every tier, as at launch, or
+  /// of one tier alone.
+  public var tierFilter = TierFilter.all
+
+  /// The Clusters the screen lists, newest first: those of `clusters` that
+  /// the tier filter lists.
+  public var clustersListed: [Cluster] {
+    clusters.filter(tierFilter.lists)
+  }
+
+  /// Whether the Clusters are of only some of the library's Photos: those of
+  /// a Scan that stopped, cancelled or paused, before it was done with every
+  /// Photo. The screen marks them as partial, with how many Photos were
+  /// analyzed out of how many.
+  public var isPartial: Bool {
+    (scanState == .cancelled || scanState == .paused) && photosDone < photosInLibrary
+  }
 
   /// What grouping takes besides the Distances: the defaults of spec 0001.
   private let settings = GroupingSettings()
@@ -163,7 +182,8 @@ public final class LibraryModel {
   /// batches of `batchSize`, and the rest when it stops. A Photo that fails
   /// does not stop it. Once it has analyzed every Photo it could, it groups
   /// the Photos into Clusters from their Analyses, off the main actor, and
-  /// only then is complete.
+  /// only then is complete. A Scan that stops before groups the Photos it
+  /// has Analyses of all the same.
   public func scan() async {
     guard canStartScan else { return }
     if access == .notYetAsked {
@@ -178,8 +198,8 @@ public final class LibraryModel {
   /// Cancels the running Scan. Its state is cancelled at once, it starts no
   /// further analysis, and it saves every Analysis made at once. It stops
   /// once the analyses under way have ended, after counting and saving those
-  /// that made an Analysis all the same. Without a running Scan, it does
-  /// nothing.
+  /// that made an Analysis all the same, and grouping the Photos it has
+  /// Analyses of. Without a running Scan, it does nothing.
   public func cancel() {
     stop(as: .cancelled)
   }
@@ -229,7 +249,7 @@ public final class LibraryModel {
     let photos = await library.photos()
     await publishClusters(
       of: photos, from: analyses(describing: photos, in: await storedAnalyses()),
-      unless: { scanState != .idle })
+      unless: { Task.isCancelled || scanState != .idle })
   }
 
   /// A thumbnail of the Photo for the screens, as the library hands it to a
@@ -240,9 +260,10 @@ public final class LibraryModel {
 
   /// Returns once the running Scan, or the last one, has stopped, as
   /// `scan()` does: a paused or cancelled one once its analyses under way
-  /// have ended, after saving what it analyzed. Without a Scan, it returns
-  /// at once. The app waits with it in the background, where iOS would
-  /// otherwise suspend it before a paused Scan has saved.
+  /// have ended, after saving what it analyzed and grouping the Photos it
+  /// has Analyses of. Without a Scan, it returns at once. The app waits with
+  /// it in the background, where iOS would otherwise suspend it before a
+  /// paused Scan has saved.
   public func waitUntilTheScanStops() async {
     await scanTask?.value
   }
@@ -271,9 +292,10 @@ public final class LibraryModel {
   /// The Scan of `scan()`, in its task, which a stop cancels. Once
   /// cancelled, it changes no state of the model but its Photos, its counts
   /// and its Clusters as what it read from the library and the store gives
-  /// them, where it stopped before it published them, and the counts of the
-  /// analyses under way that end all the same. `resuming`, it keeps the
-  /// Photos the paused Scan fetched from iCloud.
+  /// them, where it stopped before it published them, the counts of the
+  /// analyses under way that end all the same, and the Clusters it groups
+  /// once it has stopped. `resuming`, it keeps the Photos the paused Scan
+  /// fetched from iCloud.
   private func run(resuming: Bool) async {
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
@@ -288,7 +310,8 @@ public final class LibraryModel {
     // grouped again from the kept Distances, which join no Photo not given,
     // off the main actor.
     let regrouped = await Grouping.clustersGroupedAgain(
-      of: photos.filter(distances.areOf), distances: distances.pairs, settings: settings)
+      of: photos.filter(distances.areOf), featurePrints: distances.featurePrints,
+      distances: distances.pairs, settings: settings)
     // Published even by a Scan that stopped while it read or grouped: they
     // are what the library and the store hold. Published together, so that
     // no Cluster shows a Photo that the counts no longer hold.
@@ -298,7 +321,10 @@ public final class LibraryModel {
     photosNotAnalyzed = 0
     if !resuming { photoIDsFetchedFromICloud = [] }
     clusters = regrouped
-    guard !Task.isCancelled else { return }
+    guard !Task.isCancelled else {
+      await publishClusters(of: photos, from: upToDate)
+      return
+    }
     progress = share(photosDone, of: photosInLibrary)
     // Every Analysis but those that still describe their Photo: those of the
     // Photos that are gone, and of those to analyze, so that one that fails
@@ -368,7 +394,8 @@ public final class LibraryModel {
       await save(unsaved)
       return made
     }
-    guard !Task.isCancelled else { return }
+    // Grouped even once the Scan has stopped, before or while it groups, so
+    // that the Clusters show the Photos it has Analyses of.
     await publishClusters(of: photos, from: upToDate + made)
     guard !Task.isCancelled else { return }
     progress = nil
@@ -397,24 +424,25 @@ public final class LibraryModel {
 
   /// Groups the Photos from their Analyses off the main actor: it computes
   /// the Distances of their pairs that the widest settings can need, keeps
-  /// them, and publishes the Clusters grouped from them. Once its task is
-  /// cancelled, or where `isOutdated` comes true while it computes, it
-  /// publishes nothing.
+  /// them, and publishes the Clusters grouped from them. Where `isOutdated`
+  /// comes true while it computes, it publishes nothing.
   private func publishClusters(
     of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
     let grouped = await Grouping.distancesAndClusters(
       of: photos, from: analyses, settings: settings)
-    guard !Task.isCancelled, !isOutdated() else { return }
+    guard !isOutdated() else { return }
     distances = KeptDistances(grouped.distances, from: analyses)
     clusters = grouped.clusters
   }
 
-  /// The Distances the model keeps of the Photos it last grouped, and which
-  /// Analysis of each Photo they were computed from, so that it can tell
-  /// whose Distances they still are.
+  /// The Distances the model keeps of the Photos it last grouped, the
+  /// feature prints they were computed from, which give each Cluster its
+  /// largest Distance, and which Analysis of each Photo those came from, so
+  /// that it can tell whose Distances they still are.
   private struct KeptDistances {
     let pairs: [PhotoPair]
+    let featurePrints: [Photo.ID: FeaturePrint]
     /// Of each Photo, the modification date at which its Analysis was made.
     /// It tells the Analysis, since every Analysis the model groups carries
     /// the version it analyzes with.
@@ -423,12 +451,14 @@ public final class LibraryModel {
     /// None, as before the model has grouped.
     init() {
       pairs = []
+      featurePrints = [:]
       photoModificationDates = [:]
     }
 
     /// The pairs given, computed from the Analyses given.
     init(_ pairs: [PhotoPair], from analyses: [Analysis]) {
       self.pairs = pairs
+      featurePrints = Grouping.featurePrints(of: analyses)
       photoModificationDates = Dictionary(
         analyses.map { ($0.photoID, $0.photoModificationDate) }, uniquingKeysWith: { $1 })
     }

@@ -28,4 +28,21 @@ The Analyses hold feature prints of 768 numbers, unit vectors as Vision's are. A
 
 **The matrix product**: Accelerate's `cblas_sgemm` is deprecated since macOS 13.3 in favour of a new interface that needs a C macro defined for the importer, and under warnings as errors its use fails the build. `vDSP_mmul` is not deprecated, and multiplied 8,000 feature prints of 768 numbers with all 8,000 again, the whole matrix rather than the half above its diagonal that the app computes, in 0.06 s in an optimized build on the same Mac.
 
-**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); the time-window Distances of the Similar tier; grouping again after a changed setting, whose limit is 1 second; and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbors of their series, where the pass Photo by Photo would run for most blocks.
+## Computing the Distances and grouping: Duplicates and Similar
+
+Measured on 2026-11-29, while building the Similar Clusters (ticket #12), by the same test on the same machine and build. It now also times what the Similar tier adds: the time-window Distances, of each Photo with its next 20 Photos in creation order taken within 10 minutes of it, at most 1.2 apart, computed Photo by Photo with `vDSP.distanceSquared`, once among the Photos with an Analysis and once more without the screenshots; merging them with the pairs of every Photo, each pair once; grouping with the Similar threshold of 0.50 and the time window of 120 seconds; and each Cluster's largest Distance, from its Photos' feature prints.
+
+The library holds 8,000 Photos a minute apart, so that each Photo's next 10 lie within 10 minutes of it, and the time-window pass computes about 160,000 Distances.
+
+| Library | Pairs kept | Clusters |
+| ------- | ---------- | -------- |
+| **Copies, series and loose series**: the copies and the series of the library above, and in place of its 3,000 other Photos, 500 loose series of six shots of one scene, next to each other in creation order, at Distances of about 0.65 to 0.90 within each series: over the highest Duplicate threshold, so that only the time-window pass keeps them, and over the default Similar threshold. | 16,000 | 1,000 Duplicates of two, 500 Similar Clusters of six |
+
+| Library                         | Run                                                                         | Time             |
+| ------------------------------- | --------------------------------------------------------------------------- | ---------------- |
+| Copies, series and loose series | Five runs, the test alone                                                   | 0.317–0.345 s    |
+| Copies, series and loose series | Twice within the whole `swift test`, run in parallel with the other tests   | 0.341 s, 0.415 s |
+
+So the test takes about 0.1 s more than the 0.21 s it measured before the Similar tier, on a library whose 3,000 Photos in place of the loose series lay far from every other. During the same session, while the UI tests of another branch kept the machine at a load of about 140, the same test measured 0.42–0.83 s.
+
+**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); grouping again after a changed setting, whose limit is 1 second; and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbors of their series, where the pass Photo by Photo would run for most blocks.

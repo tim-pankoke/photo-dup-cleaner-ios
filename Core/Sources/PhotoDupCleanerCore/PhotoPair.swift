@@ -1,4 +1,5 @@
 import Accelerate
+import Foundation
 
 /// Two Photos, and their Distance.
 public struct PhotoPair: Sendable, Hashable {
@@ -10,6 +11,57 @@ public struct PhotoPair: Sendable, Hashable {
     self.first = first
     self.second = second
     self.distance = distance
+  }
+
+  /// Its two Photos, in either order.
+  var photos: Unordered {
+    Unordered(first, second)
+  }
+
+  /// Two Photos, in either order: equal for a pair and the same pair the
+  /// other way round.
+  struct Unordered: Hashable {
+    private let lesser: Photo.ID
+    private let greater: Photo.ID
+
+    init(_ first: Photo.ID, _ second: Photo.ID) {
+      (lesser, greater) = first < second ? (first, second) : (second, first)
+    }
+  }
+}
+
+extension PhotoPair {
+  /// The pairs of each of the Photos, given in creation order, with its
+  /// next `limit` Photos taken within `window` seconds of it, whose Distance
+  /// is at most `distanceLimit`, each pair once, its first Photo the earlier.
+  /// Each Photo has a feature print, and every feature print holds as many
+  /// numbers.
+  ///
+  /// It computes the Distances from the feature prints' numbers, never with
+  /// Vision, with Accelerate (`FeaturePrint.distance(to:)`).
+  static func pairs(
+    ofNeighbours photos: [Photo], featurePrints: [Photo.ID: FeaturePrint], limit: Int,
+    within window: TimeInterval, atMost distanceLimit: Distance
+  ) -> [PhotoPair] {
+    let prints = photos.map { photo in
+      guard let featurePrint = featurePrints[photo.id] else {
+        preconditionFailure("No feature print of \(photo.id)")
+      }
+      return featurePrint
+    }
+    var pairs: [PhotoPair] = []
+    for (earlier, photo) in photos.enumerated() {
+      for later in (earlier + 1)..<min(earlier + 1 + limit, photos.count) {
+        guard photos[later].creationDate.timeIntervalSince(photo.creationDate) <= window else {
+          break
+        }
+        let distance = prints[earlier].distance(to: prints[later])
+        if distance <= distanceLimit {
+          pairs.append(PhotoPair(photo.id, photos[later].id, distance: distance))
+        }
+      }
+    }
+    return pairs
   }
 }
 

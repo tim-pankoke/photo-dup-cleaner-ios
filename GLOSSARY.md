@@ -33,11 +33,11 @@ Two or more Photos that the app judges to show the same thing.
 _Avoid_: Group, set, series
 
 **Duplicate**:
-The closer of the two tiers of a Cluster: every pair of its Photos that the app compared is close enough to count as the same picture.
+The closer of the two tiers of a Cluster: every pair of its Photos that joins them is close enough to count as the same picture, whenever each was taken.
 _Avoid_: Exact, identical
 
 **Similar**:
-The looser of the two tiers of a Cluster: its Photos show the same thing, and at least one pair is no Duplicate.
+The looser of the two tiers of a Cluster: at least one pair of its Photos that joins them is too far apart to count as the same picture, but close enough for two Photos taken one soon after the other, within the time window and among the next 20 Photos, as the shots of a series of one moment are.
 _Avoid_: Near-duplicate, alike
 
 **Calibration**:
