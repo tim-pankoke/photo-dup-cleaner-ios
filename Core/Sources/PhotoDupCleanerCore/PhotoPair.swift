@@ -36,13 +36,12 @@ extension PhotoPair {
   public static func pairs(of analyses: [Analysis], atMost limit: Distance) -> [PhotoPair] {
     guard analyses.count > 1 else { return [] }
     let limit = limit.value
-    let length = analyses[0].findings.featurePrint.numbers.count
-    precondition(
-      analyses.allSatisfy { $0.findings.featurePrint.numbers.count == length },
-      "Feature prints of different lengths")
+    let numbers = analyses.map(\.findings.featurePrint.numbers)
+    let length = numbers[0].count
+    precondition(numbers.allSatisfy { $0.count == length }, "Feature prints of different lengths")
     // The feature prints, one row each, and their squared norms.
-    let prints = analyses.flatMap(\.findings.featurePrint.numbers)
-    let norms = analyses.map { vDSP.sumOfSquares($0.findings.featurePrint.numbers) }
+    let prints = numbers.flatMap { $0 }
+    let norms = numbers.map { vDSP.sumOfSquares($0) }
     var pairs: [PhotoPair] = []
     // The feature prints of a block of columns, each one a column; the dot
     // products of a block of rows with them, row by row; and of one row, its
