@@ -2,18 +2,30 @@ import XCTest
 
 /// The app on the simulator's own library, read through the PhotoKit adapter
 /// (spec 0001, The photo library protocol), where iOS's own alert asks for
-/// Access: the smoke test, which analyzes with the Stand-in analyzer, and the
-/// app as the iPhone runs it, without a launch argument. The library holds
-/// the stock photos of a new simulator, which no UI test changes
-/// (`docs/research/vision-photokit-swiftdata-in-tests.md`), and iOS's alert
-/// says how many.
+/// Access (ADR 0003): the smoke test, which analyzes with the Stand-in
+/// analyzer, the app as the iPhone runs it, without a launch argument, and
+/// iOS's alert denied.
 ///
-/// No test keeps a screenshot of iOS's alert, since it shows four of those
-/// photos, which are Apple's, and no photo enters the repo that is not
-/// generated or in the public domain (CLAUDE.md, Data and secrets).
+/// They run on the stock photos of a new simulator alone, which no UI test
+/// changes (`docs/research/vision-photokit-swiftdata-in-tests.md`): each
+/// checks the count that iOS's alert gives, and fails before the app reads
+/// anything where it is another, since a library of other photos may be a
+/// person's. No test keeps a screenshot of iOS's alert, since it shows four
+/// of the library's photos, which are Apple's, and no photo enters the repo
+/// that is not generated or in the public domain (CLAUDE.md, Data and
+/// secrets). An alert left unanswered, as by a test that fails, would stay
+/// on the screen after the app, into every later test and run on the
+/// simulator; so each test answers it "Don’t Allow" once it is done.
 final class RealLibraryTests: XCTestCase {
+  /// The photos a new simulator's library holds.
+  private static let stockPhotos = 6
+
   override func setUp() {
     continueAfterFailure = false
+    addTeardownBlock { @MainActor in
+      let alert = XCUIApplication.springboard.alerts.firstMatch
+      if alert.exists { alert.answer("Don’t Allow") }
+    }
   }
 
   /// The smoke test of spec 0001. Vision gives no usable results in the
@@ -27,16 +39,15 @@ final class RealLibraryTests: XCTestCase {
     app.launch()
 
     let alert = firstScanAsksForAccess(in: app)
-    let photos = try photosInTheLibrary(as: alert)
+    let photos = try stockPhotos(in: alert)
     XCTAssertGreaterThan(photos, 0)
-    answer(alert, "Allow Full Access")
+    alert.answer("Allow Full Access")
 
     XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 60))
     XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
     // The stock photos are on the simulator: none came from iCloud.
     XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
-    // Each Cluster shows its tier (spec 0001, The screens).
-    XCTAssertFalse(app.staticText(matching: ".*\\b(Duplicate|Similar)\\b.*").exists)
+    XCTAssertEqual(app.clusters.count, 0)
     screenshot("27-the-smoke-test-scans-the-simulators-own-library")
   }
 
@@ -51,8 +62,8 @@ final class RealLibraryTests: XCTestCase {
     app.launch()
 
     let alert = firstScanAsksForAccess(in: app)
-    let photos = try photosInTheLibrary(as: alert)
-    answer(alert, "Allow Full Access")
+    let photos = try stockPhotos(in: alert)
+    alert.answer("Allow Full Access")
 
     XCTAssertTrue(app.photosAnalyzed("0", of: photos).waitForExistence(timeout: 60))
     XCTAssertTrue(app.notAnalyzed(matching: "\(photos) Photos?").exists)
@@ -66,7 +77,7 @@ final class RealLibraryTests: XCTestCase {
     let app = XCUIApplication.onTheSimulatorsLibrary()
     app.launch()
 
-    answer(firstScanAsksForAccess(in: app), "Don’t Allow")
+    firstScanAsksForAccess(in: app).answer("Don’t Allow")
 
     XCTAssertTrue(app.staticTexts["No Access to Photos"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Scan"].exists)
@@ -89,38 +100,34 @@ final class RealLibraryTests: XCTestCase {
   }
 
   /// How many Photos the library holds, as iOS's alert says, such as
-  /// "6 Photos".
+  /// "6 Photos": the stock photos alone, or the test fails.
   @MainActor
-  private func photosInTheLibrary(as alert: XCUIElement) throws -> Int {
-    let count = alert.staticTexts.matching(
-      NSPredicate(format: "label MATCHES %@", "[0-9]+ Photos?")
-    )
-    .firstMatch
+  private func stockPhotos(in alert: XCUIElement) throws -> Int {
+    let count = alert.staticText(matching: "[0-9]+ Photos?")
     XCTAssertTrue(count.waitForExistence(timeout: 5))
-    return try XCTUnwrap(Int(count.label.prefix { $0.isNumber }))
+    let photos = try XCTUnwrap(Int(count.label.prefix { $0.isNumber }))
+    XCTAssertEqual(
+      photos, Self.stockPhotos,
+      "The simulator's library holds other photos than its stock photos, which may be a person's")
+    return photos
   }
+}
 
+extension XCUIElement {
   /// Taps the button of iOS's alert, until the alert goes: it is there for
   /// XCUITest before it has appeared on the screen, and a tap until then
   /// goes nowhere.
   @MainActor
-  private func answer(_ alert: XCUIElement, _ button: String) {
+  fileprivate func answer(_ button: String) {
     for _ in 0..<5 {
-      alert.buttons[button].tap()
-      if alert.waitForNonExistence(timeout: 2) { return }
+      buttons[button].tap()
+      if waitForNonExistence(timeout: 2) { return }
     }
     XCTFail("iOS's alert stayed after five taps on “\(button)”")
   }
 }
 
 extension XCUIApplication {
-  /// Springboard, which shows iOS's alerts, such as the one that asks for
-  /// Access to the photo library.
-  @MainActor
-  fileprivate static var springboard: XCUIApplication {
-    XCUIApplication(bundleIdentifier: "com.apple.springboard")
-  }
-
   /// The app on the simulator's own library, with the launch arguments given,
   /// where iOS has not yet asked it for Access, as on a new simulator: a grant
   /// would last until the simulator is erased.
