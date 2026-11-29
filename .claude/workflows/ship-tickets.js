@@ -42,9 +42,13 @@ export const meta = {
 
 const SPEC = args && args.spec;
 if (!Number.isInteger(SPEC)) throw new Error('args.spec must be the tracking issue number');
-// One ticket at a time: two runs of the UI tests would share the simulator and
-// xcodebuild's DerivedData (docs/agents/pipeline.md).
-const PARALLEL = 1;
+// Up to two tickets at a time, one per slot (docs/agents/pipeline.md). Each
+// ticket has its own worktree, and with it its own builds; each slot runs its
+// UI tests on its own simulator. ship-spec's preflight creates the slots'
+// simulators past the first with .github/scripts/slot-simulators.sh, which
+// names them as this list does.
+const SLOT_DEVICES = ['iPhone 17', 'iPhone 17 (slot 2)'];
+const PARALLEL = SLOT_DEVICES.length;
 // With merging on, a ticket whose PR is green is merged, and the run goes on
 // with the tickets that unblocks until the spec has no frontier ticket left.
 // A release stays with the User, who tags main.
@@ -229,14 +233,23 @@ function oneAtATime(fn) {
   return run;
 }
 
-async function shipTicket(t) {
+// What every agent of a slot that may run the UI tests is told: another slot
+// may run its own at the same time, on another simulator.
+function onTheSimulator(device) {
+  return `The simulator: another ticket may run its UI tests at the same time as you, on another simulator. Yours is "${device}". Pass \`DEVICE='${device}'\` to every make target that uses a simulator (\`make e2e\`, \`make run\`), and never touch another simulator. Wherever a command names a simulator, such as \`xcrun simctl\` to seed or to shut one down, give it yours by the UDID \`xcrun simctl list devices booted\` shows for its name, never \`booted\` or \`all\`, which reach the other slot's too.`;
+}
+
+async function shipTicket(t, device) {
   const tag = `#${t.number}`;
   const branch = `ticket/${t.number}-${t.slug}`;
   const reviewLog = [];
   let attempts = 0;
+  const sim = onTheSimulator(device);
 
   const impl = await agent(
     `Implement ticket ${tag} "${t.title}".
+
+${sim}
 
 1. Claim it: \`gh issue edit ${t.number} --add-label in-progress\`.
 2. Create your worktree from the primary checkout. Run \`git fetch origin\`, then:
@@ -252,7 +265,7 @@ async function shipTicket(t) {
   const here = `Your worktree: ${impl.worktree} (branch ${branch}).`;
 
   const fix = async (task, label, phaseTitle) => {
-    const r = await agent(`${here}\n\nTicket ${tag}: ${task}`, {
+    const r = await agent(`${here}\n\n${sim}\n\nTicket ${tag}: ${task}`, {
       label: `fix ${tag} ${label}`,
       phase: phaseTitle,
       schema: FIXED,
@@ -323,7 +336,7 @@ async function shipTicket(t) {
   let verify = null;
   while (checks.checksPassed) {
     verify = await agent(
-      `${here}\n\nCheck ticket ${tag} in the simulator, screenshots in artifacts/verify/${t.number}/ of the worktree. The acceptance criteria:\n${impl.acceptance.map((a) => '- ' + a.criterion).join('\n')}`,
+      `${here}\n\n${sim}\n\nCheck ticket ${tag} in the simulator, screenshots in artifacts/verify/${t.number}/ of the worktree. The acceptance criteria:\n${impl.acceptance.map((a) => '- ' + a.criterion).join('\n')}`,
       { label: `verify ${tag}`, phase: 'Verify', schema: VERIFIED, agentType: VERIFIER }
     );
     const failed = verify ? verify.criteria.filter((c) => c.result === 'fail') : null;
@@ -357,7 +370,7 @@ async function shipTicket(t) {
     `${here} Begin every Bash command with \`cd ${impl.worktree} &&\`.\n\nHand off ticket ${tag}.
 
 1. Push: \`git push -u origin ${branch}\`.
-2. Screenshots: put artifacts/verify/${t.number}/*.png under verify/${branch}/ on the \`screenshots\` branch (create it as an orphan branch if missing) through a separate temporary worktree, push, and remove that worktree. Embed each image in the PR as https://github.com/<owner>/<repo>/raw/screenshots/verify/${branch}/<file>, wrapped in a link to its file page https://github.com/<owner>/<repo>/blob/screenshots/verify/${branch}/<file>, and name it in its table cell as a Markdown link to that page too.
+2. Screenshots: put artifacts/verify/${t.number}/*.png under verify/${branch}/ on the \`screenshots\` branch (create it as an orphan branch if missing) through a separate temporary worktree, push, and remove that worktree. Another ticket's hand-off may push to that branch at the same time: when the push is rejected, fetch, rebase onto \`origin/screenshots\` and push again. Embed each image in the PR as https://github.com/<owner>/<repo>/raw/screenshots/verify/${branch}/<file>, wrapped in a link to its file page https://github.com/<owner>/<repo>/blob/screenshots/verify/${branch}/<file>, and name it in its table cell as a Markdown link to that page too.
 3. Open the PR against main. Title: one Conventional Commit subject for the whole ticket. Body sections: Summary; Acceptance criteria (table: criterion, code, test, screenshot); Review (open findings first with your view on each, then the fixed findings per round); Verification (commands and results); then \`Closes #${t.number}\`.
    If an earlier run already opened a PR for the branch (\`gh pr list --head ${branch} --state open\`), update that one instead of opening another: replace its title and body, and remove its needs-human label.
 ${
@@ -382,13 +395,13 @@ ${JSON.stringify(report, null, 2)}`,
   };
   if (stuck || !opened || !MERGE) return result;
   const pr = Number(opened.url.split('/').pop());
-  const landed = await oneAtATime(() => land(t, pr, branch));
+  const landed = await oneAtATime(() => land(t, pr, branch, sim));
   return { ...result, status: landed.merged ? 'merged' : 'needs-human', note: landed.note };
 }
 
 // Lands a ready PR through the merge gate. A conflict goes to the
 // resolve-conflicts agent, a red check to a fix agent; then the gate runs again.
-async function land(t, pr, branch) {
+async function land(t, pr, branch, sim) {
   const tag = `#${t.number}`;
   let note = '';
   for (let attempt = 1; attempt <= MAX_LAND_ATTEMPTS; attempt++) {
@@ -413,7 +426,7 @@ async function land(t, pr, branch) {
     }
     if (gated.exitCode === 2) {
       await agent(
-        `Resolve the merge conflicts of PR #${pr} (ticket ${tag}, branch ${branch}) against main.`,
+        `Resolve the merge conflicts of PR #${pr} (ticket ${tag}, branch ${branch}) against main.\n\n${sim}`,
         {
           label: `conflicts ${tag} ${attempt}`,
           phase: 'Land',
@@ -423,6 +436,8 @@ async function land(t, pr, branch) {
     } else if (gated.exitCode === 4) {
       await agent(
         `A check of PR #${pr} (ticket ${tag}) failed in CI. Gate output:\n${gated.output}
+
+${sim}
 
 1. Create your worktree: \`git fetch origin && git worktree add .claude/worktrees/ticket-${t.number} ${branch} && git -C .claude/worktrees/ticket-${t.number} merge --ff-only origin/${branch}\`.
 2. Read the failed job's log: \`gh pr checks ${pr}\` names the run, \`gh run view <run> --log-failed\` shows it. Find the cause and fix it. A failure that depends on the date or on timing is a test bug: fix the test.
@@ -457,7 +472,7 @@ async function fill() {
     const slot = freeSlots.shift();
     started.add(t.number);
     log(`Shipping #${t.number} ${t.title}`);
-    const done = shipTicket(t)
+    const done = shipTicket(t, SLOT_DEVICES[slot])
       .catch(() => null)
       .then((r) => {
         freeSlots.push(slot);
