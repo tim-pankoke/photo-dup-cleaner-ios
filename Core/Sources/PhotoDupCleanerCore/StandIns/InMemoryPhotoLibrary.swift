@@ -185,9 +185,7 @@
     /// (`Thumbnail.onTheIPhoneOrFromICloud(_:)`): without network access
     /// first, and again with it where none came. Each request takes the pace.
     public func thumbnail(of photo: Photo) async throws -> Thumbnail {
-      let generated = generatedPhotos.withLock { photos in
-        photos.first { $0.photo.id == photo.id }
-      }
+      let generated = generated(photo)
       let thumbnail = try await Thumbnail.onTheIPhoneOrFromICloud { networkAccessAllowed in
         record(photo.id, networkAccessAllowed: networkAccessAllowed)
         guard let generated else { throw Error.noSuchPhoto(photo.id) }
@@ -214,10 +212,7 @@
     /// network access allowed.
     public func original(of photo: Photo) async throws -> CGImage {
       originalsAskedFor.withLock { $0.append(photo.id) }
-      let generated = generatedPhotos.withLock { photos in
-        photos.first { $0.photo.id == photo.id }
-      }
-      guard let generated else { throw Error.noSuchPhoto(photo.id) }
+      guard let generated = generated(photo) else { throw Error.noSuchPhoto(photo.id) }
       guard generated.availability != .unavailable else { throw Error.unavailable(photo.id) }
       return generated.image.render(generated.photo.pixelSize)
     }
@@ -226,6 +221,14 @@
     /// a test can tell that a Scan asks for none.
     public var originalRequests: [Photo.ID] {
       originalsAskedFor.withLock { $0 }
+    }
+
+    /// The generated Photo the library holds of the Photo's identifier, or nil
+    /// where it holds none, as once the Photo was deleted.
+    private func generated(_ photo: Photo) -> GeneratedPhoto? {
+      generatedPhotos.withLock { photos in
+        photos.first { $0.photo.id == photo.id }
+      }
     }
 
     /// Whether the library holds back the Photo's thumbnail: one of a Photo it
