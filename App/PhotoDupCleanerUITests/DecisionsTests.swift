@@ -1,0 +1,175 @@
+import XCTest
+
+// The User's Decisions on the Cluster screen (spec 0001, Decisions), mostly
+// on the one Cluster of the copies-far-apart Fixture: its second Photo, the
+// largest, which ranks first and is its Suggestion's Keeper, and the copies
+// of it saved again three months and a year later, each smaller.
+final class DecisionsTests: XCTestCase {
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  @MainActor
+  func testATapMarksAPhotoAsAKeeperAndTheDecisionIsKeptAfterARelaunch() {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    openTheClusterOfTheCopies(in: app, photos: 3)
+    assertKeepers([0], of: 3, in: app)
+
+    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+
+    assertKeepers([0, 1], of: 3, in: app)
+    screenshot("53-a-tap-marks-a-photo-as-a-keeper")
+
+    app.terminate()
+    app.launchAgainOnItsStore()
+
+    // The Clusters of the last Scan show at launch, without a Scan, with the
+    // Decision: the list shows both Keepers first.
+    let cluster = app.clusters.firstMatch
+    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+    assertThumbnails(3, in: cluster)
+    XCTAssertEqual(cluster.keeperBadges.count, 2)
+    XCTAssertFalse(app.staticTexts["Scanning…"].exists)
+    screenshot("54-after-a-relaunch-the-clusters-list-shows-the-keepers-of-the-decision")
+    cluster.tap()
+    openTheClusterOfTheCopies(in: app, photos: 3, tapping: false)
+    assertKeepers([0, 1], of: 3, in: app)
+    screenshot("55-after-a-relaunch-the-cluster-screen-shows-the-keepers-of-the-decision")
+  }
+
+  @MainActor
+  func testTappingTheLastKeeperOfAClusterLeavesItMarkedAndTheScreenSaysWhy() {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    openTheClusterOfTheCopies(in: app, photos: 3)
+
+    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+
+    let alert = app.alerts["A Cluster Keeps at Least One Photo"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 10))
+    XCTAssertTrue(
+      alert.staticTexts[
+        "This Photo is the Cluster's last Keeper. Mark another Photo as a Keeper first."
+      ].exists)
+    screenshot("56-the-last-keeper-of-a-cluster-stays-and-the-screen-says-why")
+    alert.buttons["OK"].tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 10))
+    assertKeepers([0], of: 3, in: app)
+  }
+
+  /// The oldest of the three Clusters of the favorites-and-edited Fixture:
+  /// its first Photo and two copies of it, both marked favorites, which are
+  /// its two Keepers, ranked ahead of the first Photo.
+  @MainActor
+  func testTappingAFavoriteLeavesItAKeeperAndTheScreenSaysWhy() {
+    let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 13)
+    XCTAssertTrue(app.clusters.element(boundBy: 2).waitForExistence(timeout: 10))
+    app.clusters.element(boundBy: 2).tap()
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    assertKeepers([0, 1], of: 3, in: app)
+
+    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+
+    let alert = app.alerts["Favorites Stay Keepers"]
+    XCTAssertTrue(alert.waitForExistence(timeout: 10))
+    XCTAssertTrue(
+      alert.staticTexts[
+        "This Photo is a favorite, and a Cluster keeps every favorite. To stop keeping it, unfavorite it in Photos first."
+      ].exists)
+    screenshot("57-a-favorite-stays-a-keeper-and-the-screen-says-why")
+    alert.buttons["OK"].tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 10))
+    assertKeepers([0, 1], of: 3, in: app)
+  }
+
+  /// The copies-far-apart-with-another-copy Fixture is the library once the
+  /// User saved a third copy of the second Photo, two years after it, at
+  /// 800 × 600: the app launched on it, on its store, finds the Photos of
+  /// the copies-far-apart Fixture with their Analyses, and its Scan
+  /// analyzes the third copy alone, which joins the Cluster. The app
+  /// launched on the copies-far-apart Fixture again is the library once the
+  /// User deleted that copy again.
+  @MainActor
+  func testAClusterThatGainedACopyIsMarkedAsChangedAndItsDecisionReturnsOnceTheCopyIsGone() {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    openTheClusterOfTheCopies(in: app, photos: 3)
+    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    assertKeepers([0, 1], of: 3, in: app)
+    app.terminate()
+
+    app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-another-copy")
+    app.scanUntilItIsComplete(photos: 9)
+
+    // Its Suggestion applies, which keeps the second Photo alone.
+    let cluster = app.clusters.firstMatch
+    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+    assertThumbnails(4, in: cluster)
+    XCTAssertTrue(cluster.staticTexts["Changed since your Decision"].exists)
+    XCTAssertEqual(cluster.keeperBadges.count, 1)
+    screenshot("58-a-cluster-that-gained-a-copy-is-marked-as-changed-since-the-decision")
+    cluster.tap()
+    openTheClusterOfTheCopies(in: app, photos: 4, tapping: false)
+    XCTAssertTrue(app.staticTexts["Changed since your Decision"].exists)
+    assertKeepers([0], of: 4, in: app)
+    screenshot("59-the-cluster-screen-marks-the-change-and-shows-the-suggestion")
+    app.terminate()
+
+    app.launchAgainOnItsStore(onFixture: "copies-far-apart")
+    app.scanUntilItIsComplete(photos: 8)
+
+    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+    assertThumbnails(3, in: cluster)
+    XCTAssertFalse(cluster.staticTexts["Changed since your Decision"].exists)
+    XCTAssertEqual(cluster.keeperBadges.count, 2)
+    screenshot("60-the-decision-returns-once-the-copy-is-gone")
+  }
+
+  /// Opens the one Cluster of the copies-far-apart Fixture from the list,
+  /// where `tapping`, and waits until its screen shows its Photos, as many
+  /// as given.
+  @MainActor
+  private func openTheClusterOfTheCopies(
+    in app: XCUIApplication, photos: Int, tapping: Bool = true, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    if tapping {
+      XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10), file: file, line: line)
+      app.clusters.firstMatch.tap()
+    }
+    XCTAssertTrue(
+      app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10), file: file, line: line)
+    assertThumbnails(photos, in: app.grid, file: file, line: line)
+  }
+
+  /// Asserts that the Cluster screen's grid shows `count` Photos, and the
+  /// Keeper badge on those at the positions given, in rank order from 0, and
+  /// on no other.
+  @MainActor
+  private func assertKeepers(
+    _ keepers: Set<Int>, of count: Int, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    XCTAssertTrue(
+      app.rankedPhotos.element(boundBy: count - 1).waitForExistence(timeout: 10), file: file,
+      line: line)
+    XCTAssertEqual(app.rankedPhotos.count, count, file: file, line: line)
+    for index in 0..<count {
+      let badges = app.rankedPhotos.element(boundBy: index).keeperBadges
+      if keepers.contains(index) {
+        XCTAssertTrue(
+          badges.firstMatch.waitForExistence(timeout: 10), "no Keeper badge on Photo \(index + 1)",
+          file: file, line: line)
+      }
+      XCTAssertEqual(
+        badges.count, keepers.contains(index) ? 1 : 0, "Keeper badges of Photo \(index + 1)",
+        file: file, line: line)
+    }
+  }
+}

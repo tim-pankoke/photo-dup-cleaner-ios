@@ -50,4 +50,16 @@ extension XCUIApplication {
     launchArguments.removeAll { $0 == "--empty-store" }
     launch()
   }
+
+  /// Launches the app again on the store it left, as `launchAgainOnItsStore()`
+  /// does, on the Stand-ins of the Fixture named in place of its own: the
+  /// library as the User changed it in Photos while the app was away, such
+  /// as with a Photo saved, or deleted.
+  @MainActor
+  func launchAgainOnItsStore(onFixture fixture: String) {
+    if let flag = launchArguments.firstIndex(of: "--stand-ins") {
+      launchArguments[flag + 1] = fixture
+    }
+    launchAgainOnItsStore()
+  }
 }

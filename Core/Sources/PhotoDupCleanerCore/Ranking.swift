@@ -87,8 +87,9 @@ public struct Suggestion: Sendable, Hashable {
     /// Its place in rank order, from 1 for the first-ranked.
     public let rank: Int
     /// Whether the Suggestion keeps it: as a favorite, or, in a Cluster
-    /// without one, as its first-ranked Photo. The screens mark it with the
-    /// Keeper badge.
+    /// without one, as its first-ranked Photo. The screens mark the Keepers
+    /// of its Cluster with the Keeper badge (`Cluster.keepers`), which are
+    /// these unless a Decision applies.
     public let isKeeper: Bool
     /// The weighted sum of its scores of the components that count in its
     /// Cluster, divided by the sum of their weights. 0 where no component

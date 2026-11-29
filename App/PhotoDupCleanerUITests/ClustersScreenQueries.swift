@@ -19,6 +19,13 @@ extension XCUIApplication {
     descendants(matching: .any).matching(identifier: "Grid").firstMatch
   }
 
+  /// The Photos of the Cluster screen's grid, each with its rank, score and
+  /// components, in rank order.
+  @MainActor
+  var rankedPhotos: XCUIElementQuery {
+    grid.descendants(matching: .any).matching(identifier: "Ranked Photo")
+  }
+
   /// The running Scan's progress, "n of m", where n counts the Photos it is
   /// done with, analyzed or not, and `done` is a regular expression that
   /// matches n.
