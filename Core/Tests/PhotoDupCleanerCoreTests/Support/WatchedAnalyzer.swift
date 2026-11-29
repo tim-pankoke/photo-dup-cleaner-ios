@@ -11,6 +11,7 @@
   final class WatchedAnalyzer: PhotoAnalyzer {
     private struct Watch {
       var calls = 0
+      var finished = 0
       var running = 0
       var mostAtOnce = 0
       var onTheMainThread = 0
@@ -30,10 +31,19 @@
     /// How many thumbnails it was asked to analyze, held back or not.
     var calls: Int { watch.withLock { $0.calls } }
 
+    /// How many analyses it finished, with findings.
+    var finished: Int { watch.withLock { $0.finished } }
+
     /// The most analyses that ran at the same time.
     var mostAtOnce: Int { watch.withLock { $0.mostAtOnce } }
 
     var analysesOnTheMainThread: Int { watch.withLock { $0.onTheMainThread } }
+
+    /// Lets one more analysis finish: the first one held back, or else the
+    /// next to come.
+    func letOneMoreThrough() {
+      gate.letOneMoreThrough()
+    }
 
     /// Lets every analysis held back, and every later one, finish.
     func letGo() {
@@ -51,7 +61,9 @@
       defer { watch.withLock { $0.running -= 1 } }
       await gate.pass()
       try await Task.sleep(for: duration)
-      return try await StandInAnalyzer().analyze(thumbnail)
+      let findings = try await StandInAnalyzer().analyze(thumbnail)
+      watch.withLock { $0.finished += 1 }
+      return findings
     }
 
     /// Synchronous, since `Thread.isMainThread` is unavailable in an async

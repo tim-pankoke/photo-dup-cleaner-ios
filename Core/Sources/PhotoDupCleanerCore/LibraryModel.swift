@@ -79,9 +79,10 @@ public final class LibraryModel {
     await start()
   }
 
-  /// Cancels the running Scan. Its state is cancelled at once, its counts
-  /// stay as they are, and it stops after saving every Analysis it counted.
-  /// Without a running Scan, it does nothing.
+  /// Cancels the running Scan. Its state is cancelled at once, and it starts
+  /// no further analysis. It stops once the analyses under way have ended,
+  /// after counting and saving every Analysis made. Without a running Scan,
+  /// it does nothing.
   public func cancel() {
     stop(as: .cancelled)
   }
@@ -125,7 +126,8 @@ public final class LibraryModel {
   }
 
   /// The Scan of `scan()`, in its task, which a stop cancels. Once
-  /// cancelled, it changes no state of the model.
+  /// cancelled, it changes no state of the model but its count of the
+  /// Analyses made.
   private func run() async {
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
@@ -139,29 +141,31 @@ public final class LibraryModel {
     let analyzer = analyzer
     await withTaskGroup(of: Analysis?.self) { group in
       var waiting = toAnalyze.makeIterator()
+      // A stopped Scan starts no further analysis.
       func analyzeNext() {
-        guard let photo = waiting.next() else { return }
+        guard !Task.isCancelled, let photo = waiting.next() else { return }
         group.addTask { await Self.analysis(of: photo, library: library, analyzer: analyzer) }
       }
       for _ in 0..<Self.analysesAtOnce {
         analyzeNext()
       }
       var unsaved: [Analysis] = []
+      // A stopped Scan still takes every Analysis made: those made before the
+      // stop that it had not yet taken, and those of the analyses under way
+      // that end with one all the same.
       for await analysis in group {
-        // A stopped Scan takes no further Analysis: it keeps those it counted.
-        if Task.isCancelled { break }
         analyzeNext()
         guard let analysis else { continue }
         unsaved.append(analysis)
         photosAnalyzed += 1
-        progress = share(photosAnalyzed, of: photosInLibrary)
+        if !Task.isCancelled {
+          progress = share(photosAnalyzed, of: photosInLibrary)
+        }
         if unsaved.count == Self.batchSize {
           await save(unsaved)
           unsaved = []
         }
       }
-      // Saved before the task group waits for the analyses still running,
-      // which the stop cancelled.
       await save(unsaved)
     }
     guard !Task.isCancelled else { return }

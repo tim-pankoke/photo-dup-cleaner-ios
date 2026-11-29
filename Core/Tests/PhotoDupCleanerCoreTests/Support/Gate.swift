@@ -48,6 +48,18 @@ final class Gate: Sendable {
     }
   }
 
+  /// Lets one more task pass: the first one held back, or else the next to
+  /// come.
+  func letOneMoreThrough() {
+    let held = state.withLock { state in
+      // Once the test let them go, every task passes already.
+      guard state.letThrough < .max else { return nil as CheckedContinuation<Void, Never>? }
+      state.letThrough += 1
+      return state.held.keys.min().flatMap { state.held.removeValue(forKey: $0) }
+    }
+    held?.resume()
+  }
+
   /// Lets every task held back, and every later one, pass.
   func letGo() {
     let held = state.withLock { state in

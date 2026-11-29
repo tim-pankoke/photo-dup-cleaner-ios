@@ -11,7 +11,7 @@ public protocol PhotoLibrary: Sendable {
   /// `photo.pixelSize.thumbnailSize`: fitted into 512 × 512.
   ///
   /// A Scan that stops cancels the thumbnails it is waiting for, and saves
-  /// what it analyzed once the first of them has ended, so the library ends a
-  /// cancelled request at once.
+  /// what it analyzed once they have ended, so the library ends a cancelled
+  /// request at once.
   func thumbnail(of photo: Photo) async throws -> CGImage
 }

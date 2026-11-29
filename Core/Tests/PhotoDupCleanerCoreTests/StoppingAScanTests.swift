@@ -28,6 +28,25 @@
   }
 
   @MainActor @Test(.waitLimit)
+  func cancellingSavesAnAnalysisMadeBeforeTheCancelThatTheScanHadNotYetCounted() async throws {
+    let store = try SwiftDataStore()
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store)
+
+    // The sixth Analysis is made while the main actor, where the Scan counts
+    // it, is busy until the cancel.
+    analyzer.letOneMoreThrough()
+    holdingTheMainActor(until: { analyzer.finished == 6 })
+    model.cancel()
+    await scan.value
+
+    #expect(model.scanState == .cancelled)
+    #expect(model.photosAnalyzed == 6)
+    #expect(try await store.analyses().count == 6)
+    analyzer.letGo()
+  }
+
+  @MainActor @Test(.waitLimit)
   func aScanStartedAtOnceAfterACancelStartsFromWhatTheCancelledOneSaved() async throws {
     let store = try SwiftDataStore()
     let (model, analyzer, cancelled) = try await scanCaught(
