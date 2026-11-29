@@ -9,8 +9,9 @@
   @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentAndRunsOnAnEmptyLibrary()
     async throws
   {
-    let model = try LibraryModel.launching(
-      arguments: ["PhotoDupCleaner", "--stand-ins", "small"], storeDirectory: temporaryDirectory())
+    let model = try Launch(
+      arguments: ["PhotoDupCleaner", "--stand-ins", "small"], storeDirectory: temporaryDirectory()
+    ).model
 
     await model.scan()
 
@@ -19,15 +20,31 @@
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentEvenWithAnUnknownFixture() throws {
-    _ = try LibraryModel.launching(
+    _ = try Launch(
       arguments: ["PhotoDupCleaner", "--stand-ins", "unknown"],
       storeDirectory: temporaryDirectory())
   }
 
+  @MainActor @Test func aReleaseBuildIgnoresTheAccessArgumentAndRunsWithFullAccess() throws {
+    let model = try Launch(
+      arguments: ["PhotoDupCleaner", "--stand-ins", "small", "--access", "denied"],
+      storeDirectory: temporaryDirectory()
+    ).model
+
+    #expect(model.access == .full)
+    #expect(model.canStartScan)
+  }
+
+  @MainActor @Test func aReleaseBuildIgnoresTheAccessArgumentEvenWithoutTheStandIns() throws {
+    _ = try Launch(
+      arguments: ["PhotoDupCleaner", "--access", "unknown"], storeDirectory: temporaryDirectory())
+  }
+
   @MainActor @Test func aReleaseBuildIgnoresTheHoldAfterArgumentEvenWithoutACount() async throws {
-    let model = try LibraryModel.launching(
+    let model = try Launch(
       arguments: ["PhotoDupCleaner", "--stand-ins", "small", "--hold-after"],
-      storeDirectory: temporaryDirectory())
+      storeDirectory: temporaryDirectory()
+    ).model
 
     await model.scan()
 
@@ -39,7 +56,7 @@
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])
 
-    _ = try LibraryModel.launching(
+    _ = try Launch(
       arguments: ["PhotoDupCleaner", "--empty-store"], storeDirectory: directory)
 
     #expect(

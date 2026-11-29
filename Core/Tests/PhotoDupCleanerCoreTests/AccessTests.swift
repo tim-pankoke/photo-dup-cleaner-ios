@@ -1,0 +1,241 @@
+// The Library Model under test runs on the Stand-ins, which exist in debug
+// builds only.
+#if DEBUG
+  import PhotoDupCleanerCore
+  import Testing
+
+  /// The library of most of these tests: three different Photos, none of
+  /// them selected for limited Access.
+  private let threePhotos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+
+  @MainActor
+  @Test(arguments: [LibraryAccess.notYetAsked, .full, .limited, .denied, .restricted])
+  func theModelExposesTheAccessOfItsLibrary(access: LibraryAccess) throws {
+    let model = try model(of: threePhotos, access: access)
+
+    #expect(model.access == access)
+  }
+
+  @MainActor
+  @Test(arguments: [
+    (LibraryAccess.notYetAsked, false), (.full, false), (.limited, false), (.denied, true),
+    (.restricted, true),
+  ])
+  func theModelIsWithoutAccessOnlyWhereTheUserDeniedItOrItIsRestricted(
+    access: LibraryAccess, isWithoutAccess: Bool
+  ) throws {
+    let model = try model(of: threePhotos, access: access)
+
+    #expect(model.isWithoutAccess == isWithoutAccess)
+  }
+
+  @MainActor @Test func aModelOfALibraryNotYetAskedAsksForNoAccessBeforeTheFirstScan() throws {
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: .notYetAsked)
+
+    #expect(library.fullAccessRequests == 0)
+    #expect(model.access == .notYetAsked)
+    #expect(model.scanState == .idle)
+  }
+
+  @MainActor @Test func theFirstScanAsksForFullAccessAndOnceItIsGrantedScansTheLibrary()
+    async throws
+  {
+    let (model, library) = try modelAndLibrary(
+      of: threePhotos, access: .notYetAsked, whenAsked: .full)
+
+    await model.scan()
+
+    #expect(library.fullAccessRequests == 1)
+    #expect(model.access == .full)
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 3)
+  }
+
+  @MainActor @Test func aScanAfterTheUserGrantedAccessAsksNoMore() async throws {
+    let (model, library) = try modelAndLibrary(
+      of: threePhotos, access: .notYetAsked, whenAsked: .full)
+    await model.scan()
+
+    await model.scan()
+
+    #expect(library.fullAccessRequests == 1)
+    #expect(model.scanState == .complete)
+  }
+
+  @MainActor @Test(arguments: [LibraryAccess.full, .limited])
+  func aScanWithAccessGrantedBeforeAsksForNone(access: LibraryAccess) async throws {
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: access)
+
+    await model.scan()
+
+    #expect(library.fullAccessRequests == 0)
+    #expect(model.access == access)
+    #expect(model.scanState == .complete)
+  }
+
+  @MainActor @Test func underLimitedAccessAScanAnalyzesOnlyTheSelectedPhotos() async throws {
+    let photos = GeneratedPhoto.distinct(6, idPrefix: "photo")
+    let store = try SwiftDataStore()
+    let (model, library) = try modelAndLibrary(
+      of: photos.enumerated().map { index, photo in
+        index.isMultiple(of: 3) ? photo.selected() : photo
+      },
+      access: .limited, store: store)
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 2)
+    #expect(model.photosAnalyzed == 2)
+    #expect(Set(library.thumbnailRequests) == ["photo-1", "photo-4"])
+    #expect(try await store.analyses().map(\.photoID) == ["photo-1", "photo-4"])
+  }
+
+  @MainActor @Test func afterTheUserSelectsMorePhotosTheNextScanAnalyzesThoseToo() async throws {
+    let photos = GeneratedPhoto.distinct(4, idPrefix: "photo")
+    let (model, library) = try modelAndLibrary(
+      of: [photos[0].selected(), photos[1].selected(), photos[2], photos[3]], access: .limited)
+    await model.scan()
+
+    library.select(["photo-1", "photo-2", "photo-4"])
+    await model.scan()
+
+    #expect(model.photosInLibrary == 3)
+    #expect(model.photosAnalyzed == 3)
+    #expect(library.thumbnailRequests.count == 3)
+    #expect(library.thumbnailRequests.last == "photo-4")
+  }
+
+  @MainActor @Test func underLimitedAccessWithNoPhotoSelectedAScanCompletesWithNothingAnalyzed()
+    async throws
+  {
+    let model = try model(of: threePhotos, access: .limited)
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 0)
+    #expect(model.photosAnalyzed == 0)
+  }
+
+  @MainActor @Test(arguments: [LibraryAccess.denied, .restricted])
+  func withoutAccessTheModelOffersNoScanAndAScanReadsNothing(access: LibraryAccess)
+    async throws
+  {
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: access)
+    #expect(!model.canStartScan)
+
+    await model.scan()
+
+    #expect(library.fullAccessRequests == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(model.access == access)
+    #expect(model.scanState == .idle)
+    #expect(model.photosInLibrary == 0)
+  }
+
+  @MainActor @Test(arguments: [LibraryAccess.denied, .restricted])
+  func whenTheUserIsAskedAndGrantsNoAccessTheScanDoesNotRunAndNoneIsOffered(
+    answer: LibraryAccess
+  ) async throws {
+    let (model, library) = try modelAndLibrary(
+      of: threePhotos, access: .notYetAsked, whenAsked: answer)
+
+    await model.scan()
+
+    #expect(library.fullAccessRequests == 1)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(model.access == answer)
+    #expect(model.scanState == .idle)
+    #expect(!model.canStartScan)
+  }
+
+  @MainActor @Test(arguments: [LibraryAccess.full, .limited])
+  func readingTheAccessAgainTakesWhatTheUserChangedInSettings(access: LibraryAccess) throws {
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: .denied)
+    library.changeAccess(to: access)
+    #expect(model.access == .denied)
+
+    model.refreshAccess()
+
+    #expect(model.access == access)
+    #expect(model.canStartScan)
+    #expect(library.fullAccessRequests == 0)
+  }
+
+  @MainActor @Test(.waitLimit, arguments: [LibraryAccess.denied, .restricted])
+  func aPausedScanWhoseAccessWasTakenAwayStaysPausedAndReadsNothingWhenTheAppReturns(
+    access: LibraryAccess
+  ) async throws {
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo"))
+    let (model, analyzer, paused) = try await scanCaught(after: 5, in: library)
+    model.pause()
+    await paused.value
+    analyzer.letGo()
+    let requestsBefore = library.thumbnailRequests.count
+    library.changeAccess(to: access)
+
+    await model.resume()
+
+    #expect(model.scanState == .paused)
+    #expect(model.access == access)
+    #expect(model.isWithoutAccess)
+    #expect(library.thumbnailRequests.count == requestsBefore)
+    #expect(model.photosAnalyzed == 5)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aPausedScanResumesOnceTheAccessThatWasTakenAwayIsBack() async throws {
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo"))
+    let (model, analyzer, paused) = try await scanCaught(after: 5, in: library)
+    model.pause()
+    await paused.value
+    analyzer.letGo()
+    library.changeAccess(to: .denied)
+    await model.resume()
+    library.changeAccess(to: .full)
+
+    await model.resume()
+
+    #expect(model.access == .full)
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 12)
+  }
+
+  @MainActor @Test func readingTheAccessOfALibraryNotYetAskedAsksNothing() throws {
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: .notYetAsked)
+
+    model.refreshAccess()
+
+    #expect(model.access == .notYetAsked)
+    #expect(library.fullAccessRequests == 0)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func whileTheUserIsAskedTheModelSaysSoAndOffersNoScanAndAScanStartedThenAsksNothing()
+    async throws
+  {
+    // The User answers only once the test does, as in an alert.
+    let (model, library) = try modelAndLibrary(
+      of: threePhotos, access: .notYetAsked, whenAsked: nil)
+    #expect(!model.isAskingForAccess)
+
+    let first = Task { await model.scan() }
+    #expect(await eventually { model.isAskingForAccess })
+    #expect(!model.canStartScan)
+    let second = Task { await model.scan() }
+    // Gives the second start the main actor, which it would use to begin.
+    try await Task.sleep(for: .milliseconds(50))
+
+    #expect(model.access == .notYetAsked)
+    #expect(model.scanState == .idle)
+    library.answer(.full)
+    await first.value
+    await second.value
+    #expect(!model.isAskingForAccess)
+    #expect(library.fullAccessRequests == 1)
+    #expect(model.access == .full)
+    #expect(model.scanState == .complete)
+    #expect(library.thumbnailRequests.count == 3)
+  }
+#endif

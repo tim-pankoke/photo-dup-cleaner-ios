@@ -2,10 +2,17 @@ import CoreGraphics
 
 /// The library the app runs on without a launch argument, until it reads the
 /// real one with PhotoKit and analyzes it with Vision (spec 0001): it holds no
-/// Photo, so a Scan of it asks no analyzer anything.
+/// Photo, so a Scan of it asks no analyzer anything. It has full Access, so
+/// that it never asks the User for any.
 struct EmptyPhotoLibrary: PhotoLibrary {
   enum Error: Swift.Error {
     case noPhoto
+  }
+
+  var access: LibraryAccess { .full }
+
+  func requestFullAccess() async -> LibraryAccess {
+    access
   }
 
   func photos() async -> [Photo] {

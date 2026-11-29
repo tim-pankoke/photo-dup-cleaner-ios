@@ -2,25 +2,39 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// The app's screen: the Scan's status at the top, with the Scan button.
-/// Before the first Scan, an empty state offers the Scan instead.
+/// Before the first Scan, an empty state offers the Scan instead, whose first
+/// tap asks for Access. Under limited Access, a line above says so; without
+/// Access, the screen explains why nothing can be scanned.
 struct ClustersView: View {
   let model: LibraryModel
 
   var body: some View {
     NavigationStack {
       Group {
-        if model.scanState == .idle {
-          ContentUnavailableView {
-            Label("No Clusters Yet", systemImage: "square.stack.3d.up")
-          } description: {
-            Text("Scan your library to find the Photos that show the same thing.")
-          } actions: {
-            ScanButton(model: model)
-          }
+        if model.isWithoutAccess {
+          NoAccessView()
         } else {
           List {
-            Section {
-              ScanStatus(model: model)
+            if model.access == .limited {
+              Section {
+                LimitedAccessNote()
+              }
+            }
+            if model.scanState != .idle {
+              Section {
+                ScanStatus(model: model)
+              }
+            }
+          }
+          .overlay {
+            if model.scanState == .idle {
+              ContentUnavailableView {
+                Label("No Clusters Yet", systemImage: "square.stack.3d.up")
+              } description: {
+                Text("Scan your library to find the Photos that show the same thing.")
+              } actions: {
+                ScanButton(model: model)
+              }
             }
           }
         }

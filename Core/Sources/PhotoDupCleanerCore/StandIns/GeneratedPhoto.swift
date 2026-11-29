@@ -3,7 +3,8 @@
 
   /// A Photo of the in-memory library: its values as the library hands them
   /// out, the image it shows, generated in code, whether it is hidden, and
-  /// where the library finds its thumbnail.
+  /// where the library finds its thumbnail, and whether the User selected it
+  /// for limited Access.
   public struct GeneratedPhoto: Sendable {
     /// Where the in-memory library finds a Photo's thumbnail, as PhotoKit
     /// finds a real one on the iPhone or in iCloud Photos.
@@ -25,15 +26,19 @@
     /// as spec 0001 has the PhotoKit adapter hand out none.
     public private(set) var isHidden: Bool
     public private(set) var availability: Availability
+    /// Whether the User selected the Photo in iOS's picker when the in-memory
+    /// library starts: under limited Access, it hands out only those.
+    public private(set) var isSelected: Bool
 
     public init(
       _ photo: Photo, image: GeneratedImage, isHidden: Bool = false,
-      availability: Availability = .onTheIPhone
+      availability: Availability = .onTheIPhone, isSelected: Bool = false
     ) {
       self.photo = photo
       self.image = image
       self.isHidden = isHidden
       self.availability = availability
+      self.isSelected = isSelected
     }
 
     /// The same Photo, hidden.
@@ -41,6 +46,13 @@
       var hidden = self
       hidden.isHidden = true
       return hidden
+    }
+
+    /// The same Photo, selected for limited Access.
+    public func selected() -> GeneratedPhoto {
+      var selected = self
+      selected.isSelected = true
+      return selected
     }
 
     /// The same Photo, only in iCloud Photos.

@@ -12,6 +12,16 @@
     /// run. A unit test that launches the app on the Fixture takes this pace
     /// too; one that builds an in-memory library of its Photos runs unpaced.
     public let pace: Duration
+    /// The Access the app starts with on the Fixture, unless a launch
+    /// argument chooses another.
+    public let access: LibraryAccess
+
+    init(name: String, photos: [GeneratedPhoto], pace: Duration, access: LibraryAccess = .full) {
+      self.name = name
+      self.photos = photos
+      self.pace = pace
+      self.access = access
+    }
 
     /// Twelve different Photos, an hour apart, and two hidden ones. In the
     /// app, a Scan of them takes about three seconds.
@@ -54,7 +64,17 @@
       },
       pace: .seconds(1))
 
-    public static let all = [small, large, empty, failingAndICloud]
+    /// Twelve different Photos, an hour apart, under limited Access: the User
+    /// selected the first five. In the app, a Scan of them takes about two
+    /// seconds.
+    public static let limited = Fixture(
+      name: "limited",
+      photos: GeneratedPhoto.distinct(12, idPrefix: "limited").enumerated().map { index, photo in
+        index < 5 ? photo.selected() : photo
+      },
+      pace: .seconds(1), access: .limited)
+
+    public static let all = [small, large, empty, failingAndICloud, limited]
 
     public static func named(_ name: String) -> Fixture? {
       all.first { $0.name == name }

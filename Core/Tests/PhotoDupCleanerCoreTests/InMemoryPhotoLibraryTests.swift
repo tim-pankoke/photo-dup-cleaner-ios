@@ -32,6 +32,155 @@
     #expect(await InMemoryPhotoLibrary([]).photos() == [])
   }
 
+  @Test func underLimitedAccessTheInMemoryLibraryHandsOutOnlyTheSelectedPhotos() async {
+    let photos = GeneratedPhoto.distinct(5, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(
+      [photos[0], photos[1].selected(), photos[2], photos[3].selected(), photos[4]],
+      access: .limited)
+
+    #expect(await library.photos().map(\.id) == ["photo-2", "photo-4"])
+  }
+
+  @Test func underLimitedAccessTheInMemoryLibraryHandsOutNoHiddenPhotoThoughSelected() async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(2, idPrefix: "shown").map { $0.selected() }
+        + GeneratedPhoto.distinct(1, idPrefix: "hidden").map { $0.selected().hidden() },
+      access: .limited)
+
+    #expect(await library.photos().map(\.id) == ["shown-1", "shown-2"])
+  }
+
+  @Test func underLimitedAccessWithNoPhotoSelectedTheInMemoryLibraryHandsOutNone() async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(3, idPrefix: "photo"), access: .limited)
+
+    #expect(await library.photos() == [])
+  }
+
+  @Test func underFullAccessTheInMemoryLibraryHandsOutSelectedAndOtherPhotosAlike() async {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary([photos[0].selected(), photos[1], photos[2]])
+
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-2", "photo-3"])
+  }
+
+  @Test func selectingOtherPhotosChangesWhichTheInMemoryLibraryHandsOutUnderLimitedAccess() async {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(
+      [photos[0].selected(), photos[1], photos[2]], access: .limited)
+    #expect(library.selectedPhotoIDs == ["photo-1"])
+
+    library.select(["photo-2", "photo-3"])
+
+    #expect(library.selectedPhotoIDs == ["photo-2", "photo-3"])
+    #expect(await library.photos().map(\.id) == ["photo-2", "photo-3"])
+  }
+
+  @Test func selectingNoPhotoLeavesTheInMemoryLibraryNoneToHandOutUnderLimitedAccess() async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(2, idPrefix: "photo").map { $0.selected() }, access: .limited)
+
+    library.select([])
+
+    #expect(library.selectedPhotoIDs.isEmpty)
+    #expect(await library.photos() == [])
+  }
+
+  @Test func thePickerOfTheInMemoryLibraryOffersEveryPhotoButTheHiddenOnesInCreationOrder() {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(
+      [photos[2], photos[0].selected(), photos[1].hidden()], access: .limited)
+
+    #expect(library.photosToPickFrom.map(\.id) == ["photo-1", "photo-3"])
+  }
+
+  @Test func thePickerOfAnEmptyInMemoryLibraryOffersNoPhoto() {
+    #expect(InMemoryPhotoLibrary([], access: .limited).photosToPickFrom.isEmpty)
+  }
+
+  @Test func theInMemoryLibraryStartsWithFullAccessUnlessGivenAnother() {
+    #expect(InMemoryPhotoLibrary([]).access == .full)
+    #expect(InMemoryPhotoLibrary([], access: .restricted).access == .restricted)
+  }
+
+  @Test(arguments: [LibraryAccess.full, .limited, .denied])
+  func anInMemoryLibraryNotYetAskedGrantsTheAccessGivenWhenAskedAndKeepsIt(
+    answer: LibraryAccess
+  ) async {
+    let library = InMemoryPhotoLibrary([], access: .notYetAsked, whenAsked: answer)
+
+    #expect(await library.requestFullAccess() == answer)
+    #expect(library.access == answer)
+    #expect(await library.requestFullAccess() == answer)
+    #expect(library.fullAccessRequests == 2)
+  }
+
+  @MainActor @Test(.waitLimit, arguments: [LibraryAccess.full, .limited, .denied])
+  func anInMemoryLibraryNotYetAskedWithoutAnAnswerGivenWaitsForTheUsersAnswer(
+    answer: LibraryAccess
+  ) async {
+    let library = InMemoryPhotoLibrary([], access: .notYetAsked, whenAsked: nil)
+    let request = Task { await library.requestFullAccess() }
+    #expect(await eventually { library.fullAccessRequests == 1 })
+    #expect(library.access == .notYetAsked)
+
+    library.answer(answer)
+
+    #expect(await request.value == answer)
+    #expect(library.access == answer)
+  }
+
+  @Test func answeringAnInMemoryLibraryAskedBeforeChangesNothing() {
+    let library = InMemoryPhotoLibrary([], access: .denied, whenAsked: nil)
+
+    library.answer(.full)
+
+    #expect(library.access == .denied)
+  }
+
+  @Test(arguments: [LibraryAccess.full, .limited, .denied, .restricted])
+  func anInMemoryLibraryAskedBeforeKeepsItsAccessWhenAskedAgain(access: LibraryAccess) async {
+    let library = InMemoryPhotoLibrary([], access: access, whenAsked: .full)
+
+    #expect(await library.requestFullAccess() == access)
+    #expect(library.access == access)
+    #expect(library.fullAccessRequests == 1)
+  }
+
+  @Test func changingTheAccessOfTheInMemoryLibraryChangesWhatItHandsOut() async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(2, idPrefix: "photo"), access: .denied)
+
+    library.changeAccess(to: .full)
+
+    #expect(library.access == .full)
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-2"])
+  }
+
+  @Test(arguments: [LibraryAccess.denied, .limited, .full])
+  func onTheAppsPageInSettingsTheUserChoosesBetweenNoLimitedAndFullAccess(access: LibraryAccess) {
+    let library = InMemoryPhotoLibrary([], access: access)
+
+    #expect(library.accessesToChooseInSettings == [.denied, .limited, .full])
+  }
+
+  @Test(arguments: [LibraryAccess.notYetAsked, .restricted])
+  func onTheAppsPageInSettingsTheUserChoosesNoAccessBeforeTheAppAskedOrUnderRestrictions(
+    access: LibraryAccess
+  ) {
+    let library = InMemoryPhotoLibrary([], access: access)
+
+    #expect(library.accessesToChooseInSettings.isEmpty)
+  }
+
+  @Test(arguments: [LibraryAccess.notYetAsked, .denied, .restricted])
+  func withoutAccessTheInMemoryLibraryHandsOutNoPhoto(access: LibraryAccess) async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(3, idPrefix: "photo").map { $0.selected() }, access: access)
+
+    #expect(await library.photos() == [])
+  }
+
   /// The pixels of the thumbnail the Photo's image gives at 512 × 384, the
   /// thumbnail size of a Photo of 4032 × 3024.
   private func thumbnailPixels(of generated: GeneratedPhoto) -> [UInt8] {
@@ -220,6 +369,17 @@
     #expect(pixels(of: thumbnail) == thumbnailPixels(of: after[0]))
   }
 
+  @Test func underLimitedAccessAChangedLibraryHandsOutTheSelectedPhotosItStillHolds() async {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(
+      [photos[0].selected(), photos[1].selected(), photos[2]], access: .limited)
+
+    library.change(to: [photos[1], photos[2]])
+
+    #expect(library.selectedPhotoIDs == ["photo-1", "photo-2"])
+    #expect(await library.photos().map(\.id) == ["photo-2"])
+  }
+
   @Test func aLibraryChangedToNoPhotoHandsOutNone() async {
     let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(3, idPrefix: "photo"))
 
@@ -251,6 +411,25 @@
     let first = try await library.thumbnail(of: generated[0].photo)
 
     #expect(pixels(of: first.image) == thumbnailPixels(of: generated[0]))
+    #expect(pixels(of: second.image) == thumbnailPixels(of: generated[1]))
+    third.cancel()
+    await #expect(throws: CancellationError.self) { try await third.value }
+  }
+
+  /// The first Photo is not selected, so that only counting the Photos the
+  /// Access lets it hand out hands out the second's thumbnail.
+  @Test(.waitLimit)
+  func underLimitedAccessALibraryHoldingAfterOneHandsOutTheThumbnailOfTheFirstSelectedPhoto()
+    async throws
+  {
+    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(
+      [generated[0], generated[1].selected(), generated[2].selected()], access: .limited,
+      holdingAfter: 1)
+    let third = Task { try await library.thumbnail(of: generated[2].photo) }
+
+    let second = try await library.thumbnail(of: generated[1].photo)
+
     #expect(pixels(of: second.image) == thumbnailPixels(of: generated[1]))
     third.cancel()
     await #expect(throws: CancellationError.self) { try await third.value }

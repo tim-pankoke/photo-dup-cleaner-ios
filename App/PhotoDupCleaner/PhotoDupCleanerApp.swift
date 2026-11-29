@@ -4,12 +4,11 @@ import UIKit
 
 @main
 struct PhotoDupCleanerApp: App {
-  @State private var model: LibraryModel
+  @State private var launch: Launch
 
   init() {
     do {
-      _model = State(
-        initialValue: try LibraryModel.launching(arguments: ProcessInfo.processInfo.arguments))
+      _launch = State(initialValue: try Launch(arguments: ProcessInfo.processInfo.arguments))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown Fixture learns it at once.
@@ -19,9 +18,28 @@ struct PhotoDupCleanerApp: App {
 
   var body: some Scene {
     WindowGroup {
-      ClustersView(model: model)
-        .modifier(ScanFollowsTheApp(model: model))
+      ClustersView(model: launch.model)
+        .modifier(ScanFollowsTheApp(model: launch.model))
+        .modifier(AccessFollowsSettings(model: launch.model))
+        #if DEBUG
+          .standInAccessDialogs(over: launch.standIns, model: launch.model)
+        #endif
     }
+  }
+}
+
+/// Reads the Access again whenever the app returns to the foreground, since
+/// the User may have changed it in Settings meanwhile, so that the screen
+/// shows the Access as it is (spec 0001, Access to the library).
+private struct AccessFollowsSettings: ViewModifier {
+  let model: LibraryModel
+  @Environment(\.scenePhase) private var scenePhase
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active { model.refreshAccess() }
+      }
   }
 }
 

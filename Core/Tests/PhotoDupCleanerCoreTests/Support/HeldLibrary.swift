@@ -20,6 +20,14 @@
       gate.letGo()
     }
 
+    var access: LibraryAccess {
+      library.access
+    }
+
+    func requestFullAccess() async -> LibraryAccess {
+      await library.requestFullAccess()
+    }
+
     func photos() async -> [Photo] {
       await gate.pass()
       return await library.photos()

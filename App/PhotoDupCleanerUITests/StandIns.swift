@@ -2,15 +2,16 @@ import XCTest
 
 extension XCUIApplication {
   /// The app on the Stand-ins of ADR 0003, with the Fixture named and an
-  /// empty store, and with its Scan held after `holdingTheScanAfter` Photos
-  /// as `holdTheScan(after:)` holds it. Core reads these arguments in
-  /// `LibraryModel.launching`.
+  /// empty store, with the Access named, such as `denied`, or else the
+  /// Fixture's, and with its Scan held after `holdingTheScanAfter` Photos as
+  /// `holdTheScan(after:)` holds it. Core reads these arguments in `Launch`.
   @MainActor
-  static func onStandIns(fixture: String, holdingTheScanAfter photos: Int? = nil)
-    -> XCUIApplication
-  {
+  static func onStandIns(
+    fixture: String, access: String? = nil, holdingTheScanAfter photos: Int? = nil
+  ) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["--stand-ins", fixture, "--empty-store"]
+    if let access { app.launchArguments += ["--access", access] }
     if let photos { app.holdTheScan(after: photos) }
     return app
   }

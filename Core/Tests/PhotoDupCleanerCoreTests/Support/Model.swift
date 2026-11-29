@@ -2,26 +2,30 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// A Library Model of the in-memory library of the Photos given, unpaced,
-  /// with the analyzer given and the store given or a new one in memory.
+  /// A Library Model of the in-memory library of the Photos given, unpaced
+  /// and with the Access given, with the analyzer given and the store given
+  /// or a new one in memory.
   @MainActor
   func model(
-    of photos: [GeneratedPhoto], analyzer: any PhotoAnalyzer = StandInAnalyzer(),
-    store: (any AnalysisStore)? = nil
+    of photos: [GeneratedPhoto], access: LibraryAccess = .full,
+    analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
   ) throws -> LibraryModel {
-    try modelAndLibrary(of: photos, analyzer: analyzer, store: store).model
+    try modelAndLibrary(of: photos, access: access, analyzer: analyzer, store: store).model
   }
 
-  /// A Library Model as `model(of:analyzer:store:)` builds it, taking `pace`
-  /// for each thumbnail and holding after `holdingAfter` Photos, as the
-  /// in-memory library does, together with its in-memory library, for a test
-  /// that watches the library or changes it between Scans.
+  /// A Library Model as `model(of:access:analyzer:store:)` builds it, taking
+  /// `pace` for each thumbnail, holding after `holdingAfter` Photos, and
+  /// granting `whenAsked` when the app asks for full Access, as the in-memory
+  /// library does, together with its in-memory library, for a test that
+  /// watches the library or changes it between Scans.
   @MainActor
   func modelAndLibrary(
-    of photos: [GeneratedPhoto], pace: Duration = .zero, holdingAfter held: Int? = nil,
+    of photos: [GeneratedPhoto], pace: Duration = .zero, access: LibraryAccess = .full,
+    whenAsked: LibraryAccess? = .full, holdingAfter held: Int? = nil,
     analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
   ) throws -> (model: LibraryModel, library: InMemoryPhotoLibrary) {
-    let library = InMemoryPhotoLibrary(photos, pace: pace, holdingAfter: held)
+    let library = InMemoryPhotoLibrary(
+      photos, pace: pace, access: access, whenAsked: whenAsked, holdingAfter: held)
     let model = LibraryModel(
       library: library, analyzer: analyzer, store: try store ?? SwiftDataStore())
     return (model, library)

@@ -3,7 +3,7 @@
   import PhotoDupCleanerCore
   import Testing
 
-  @Test(arguments: ["small", "large", "empty"])
+  @Test(arguments: ["small", "large", "empty", "limited"])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
 
@@ -18,6 +18,21 @@
   @Test func theLargeFixtureHoldsAHundredPhotosToHandOutAndNoHiddenOne() {
     #expect(Fixture.large.photos.filter { !$0.isHidden }.count == 100)
     #expect(Fixture.large.photos.filter(\.isHidden).isEmpty)
+  }
+
+  @Test func theLimitedFixtureHoldsTwelvePhotosOfWhichTheUserSelectedFiveForLimitedAccess() {
+    #expect(Fixture.limited.access == .limited)
+    #expect(Fixture.limited.photos.count == 12)
+    #expect(Fixture.limited.photos.filter(\.isHidden).isEmpty)
+    #expect(
+      Fixture.limited.photos.filter(\.isSelected).map(\.photo.id) == [
+        "limited-1", "limited-2", "limited-3", "limited-4", "limited-5",
+      ])
+  }
+
+  @Test(arguments: ["small", "large", "empty", "failing-and-icloud"])
+  func everyOtherFixtureStartsWithFullAccess(name: String) throws {
+    #expect(try #require(Fixture.named(name)).access == .full)
   }
 
   @Test func theFailingAndICloudFixtureHoldsTwelvePhotosToHandOutAndNoHiddenOne() {
@@ -80,7 +95,7 @@
     return prints
   }
 
-  @Test(arguments: [("small", 12), ("large", 100), ("failing-and-icloud", 10)])
+  @Test(arguments: [("small", 12), ("large", 100), ("failing-and-icloud", 10), ("limited", 12)])
   func aFixturesPhotosThatCanBeAnalyzedLieFartherApartThanTheSimilarThreshold(
     name: String, analyzable: Int
   ) async throws {
@@ -96,7 +111,7 @@
     #expect(Fixture.empty.photos.isEmpty)
   }
 
-  @Test(arguments: ["small", "large", "empty", "failing-and-icloud"])
+  @Test(arguments: ["small", "large", "empty", "failing-and-icloud", "limited"])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
   }
