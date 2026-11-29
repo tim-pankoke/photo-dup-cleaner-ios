@@ -63,6 +63,15 @@ extension XCUIElement {
     images.matching(identifier: "Thumbnail")
   }
 
+  /// The Keeper badges it shows, one on the thumbnail of each Keeper. Each
+  /// one, as the text inside it, reads "Keeper", which
+  /// `matching(identifier:)` would match too, so it is found by its
+  /// identifier alone.
+  @MainActor
+  var keeperBadges: XCUIElementQuery {
+    descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", "Keeper"))
+  }
+
   /// The first text inside the element whose whole label the regular
   /// expression matches: on a screen of the app, in a row or a pair of it, or
   /// in iOS's alert.
@@ -71,12 +80,18 @@ extension XCUIElement {
     staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
   }
 
-  /// The text of a Distance it shows, as every screen shows one: the label
-  /// given, such as "Largest Distance", and the Distance with three
-  /// decimals, such as "Largest Distance 0.213", or "0,213" by the locale.
+  /// The text of a number it shows with three decimals, as the screens show
+  /// a Distance, a score, a component of one and a confidence: the label
+  /// given, such as "Largest Distance", and the number, such as "Largest
+  /// Distance 0.213", or "0,213" by the locale, or of a confidence below 0,
+  /// "Confidence -0.843". `value`, a regular expression, matches the number,
+  /// by default any with three decimals; one that matches a value alone,
+  /// such as "0[.,]157", takes either decimal mark.
   @MainActor
-  func distance(labelled label: String) -> XCUIElement {
-    staticText(matching: "\(label) [0-9]+[.,][0-9]{3}")
+  func number(
+    labelled label: String, matching value: String = "[-−]?[0-9]+[.,][0-9]{3}"
+  ) -> XCUIElement {
+    staticText(matching: "\(label) \(value)")
   }
 }
 

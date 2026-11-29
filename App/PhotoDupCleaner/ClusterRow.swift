@@ -2,7 +2,8 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// A Cluster in the list of the Clusters screen: its tier, how many Photos it
-/// holds, their thumbnails in a row, in creation order, and its largest
+/// holds, their thumbnails in a row, in the rank order of its Suggestion, so
+/// that its Keepers come first, each with the Keeper badge, and its largest
 /// Distance. The row is the link to the Cluster screen, so its thumbnails do
 /// not scroll, which would take a tap on them: those that do not fit are cut
 /// off at its edge, and the Cluster screen shows them all.
@@ -21,9 +22,15 @@ struct ClusterRow: View {
           .foregroundStyle(.secondary)
       }
       HStack(spacing: 4) {
-        ForEach(cluster.photos) { photo in
-          PhotoThumbnail(photo: photo, model: model)
+        ForEach(cluster.suggestion.rankedPhotos) { ranked in
+          PhotoThumbnail(photo: ranked.photo, model: model)
             .frame(width: 72, height: 72)
+            .overlay(alignment: .topLeading) {
+              if cluster.suggestion.keepers.contains(ranked.id) {
+                KeeperBadge(showsItsName: false)
+                  .padding(4)
+              }
+            }
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,6 +82,33 @@ extension TierFilter {
     case .all: "All"
     case .only(let tier): tier.name
     }
+  }
+}
+
+/// The mark of a Keeper on its thumbnail: a seal, with the word "Keeper"
+/// beside it where `showsItsName`, as the Cluster screen's grid has room for;
+/// the Clusters list's thumbnails have the seal alone. It reads "Keeper"
+/// either way.
+struct KeeperBadge: View {
+  let showsItsName: Bool
+
+  var body: some View {
+    Group {
+      let label = Label("Keeper", systemImage: "checkmark.seal.fill")
+      if showsItsName {
+        label.labelStyle(.titleAndIcon)
+      } else {
+        label.labelStyle(.iconOnly)
+      }
+    }
+    .font(.caption.bold())
+    .foregroundStyle(.white)
+    .padding(.horizontal, showsItsName ? 6 : 3)
+    .padding(.vertical, 3)
+    .background(.tint, in: .capsule)
+    // One element, whether it shows the word or not.
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("Keeper")
   }
 }
 

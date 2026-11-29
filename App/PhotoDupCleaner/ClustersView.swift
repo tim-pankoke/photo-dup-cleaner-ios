@@ -3,10 +3,11 @@ import SwiftUI
 
 /// The app's first screen: the Scan's status at the top, with the Scan
 /// button, and below it the Clusters, newest first, each with its tier, its
-/// number of Photos, their thumbnails and its largest Distance, under a
-/// filter by tier. A tap on a Cluster opens its Cluster screen. Clusters of a
-/// Scan that stopped before it was done with every Photo are marked as
-/// partial, with how many Photos it analyzed out of how many.
+/// number of Photos, their thumbnails with its Keepers first, and its largest
+/// Distance, under a filter by tier. A tap on a Cluster opens its Cluster
+/// screen. Clusters of a Scan that stopped before it was done with every
+/// Photo are marked as partial, with how many Photos it analyzed out of how
+/// many.
 /// Before the first Scan, and until the Clusters of the last one show at
 /// launch, an empty state offers the Scan instead, whose first tap asks for
 /// Access. Under limited Access, a line above says so; without Access, the

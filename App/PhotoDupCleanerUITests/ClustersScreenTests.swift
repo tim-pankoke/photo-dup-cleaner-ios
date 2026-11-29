@@ -282,6 +282,32 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("35-screenshots-take-no-part-in-any-cluster")
   }
 
+  /// The Clusters of the favorites-and-edited Fixture, newest first: its
+  /// series of three shots, whose Keeper is the last of them, edited; and its
+  /// second Photo with two copies of it, whose Keeper is the last of them, a
+  /// favorite.
+  @MainActor
+  func testEachClusterInTheListShowsItsKeeperFirstAmongItsThumbnails() {
+    let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
+    app.launch()
+
+    app.scanUntilItIsComplete(photos: 11)
+
+    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
+    XCTAssertEqual(app.clusters.count, 2)
+    for (index, tier) in ["Similar", "Duplicate"].enumerated() {
+      let cluster = app.clusters.element(boundBy: index)
+      assertCluster(cluster, tier: tier, photos: 3)
+      XCTAssertEqual(cluster.keeperBadges.count, 1, "Keepers of the \(tier) Cluster")
+      let badge = cluster.keeperBadges.firstMatch.frame
+      XCTAssertTrue(
+        cluster.thumbnails.element(boundBy: 0).frame.contains(
+          CGPoint(x: badge.midX, y: badge.midY)),
+        "the Keeper of the \(tier) Cluster is not its first thumbnail")
+    }
+    screenshot("38-the-clusters-list-shows-each-clusters-keeper-first")
+  }
+
   /// The Stand-ins hold the Scan of the series Fixture once it is done with
   /// its first seven Photos, which hold the shots of the series and not the
   /// copy of the first Photo.
@@ -332,7 +358,7 @@ final class ClustersScreenTests: XCTestCase {
     XCTAssertTrue(cluster.staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
     XCTAssertTrue(cluster.staticTexts["\(photos) Photos"].exists, file: file, line: line)
     XCTAssertTrue(
-      cluster.distance(labelled: "Largest Distance").exists, "no largest Distance", file: file,
+      cluster.number(labelled: "Largest Distance").exists, "no largest Distance", file: file,
       line: line)
     assertThumbnails(photos, in: cluster, file: file, line: line)
   }
