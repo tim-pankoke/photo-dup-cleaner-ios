@@ -1,0 +1,52 @@
+#if DEBUG
+  import PhotoDupCleanerCore
+  import Synchronization
+
+  /// A store whose first reading of its Analyses reads them at once, and
+  /// hands them out only once the test lets it go, so that what it hands out
+  /// is what the store held then, whatever a Scan saved or deleted since.
+  /// Every later reading hands them out at once.
+  final class StoreHeldAfterItsFirstReading: AnalysisStore {
+    private let store: any AnalysisStore
+    private let gate = Gate(letThrough: 0)
+    private let readings = Mutex(0)
+    private let holding = Mutex(false)
+
+    init(_ store: any AnalysisStore) {
+      self.store = store
+    }
+
+    /// Whether the first reading has read the Analyses, and waits for the
+    /// test to let it go.
+    var isHolding: Bool {
+      holding.withLock { $0 }
+    }
+
+    /// Hands out the first reading's Analyses.
+    func letGo() {
+      gate.letGo()
+    }
+
+    func analyses() async throws -> [Analysis] {
+      let analyses = try await store.analyses()
+      let isFirst = readings.withLock { readings in
+        readings += 1
+        return readings == 1
+      }
+      if isFirst {
+        holding.withLock { $0 = true }
+        await gate.pass()
+        holding.withLock { $0 = false }
+      }
+      return analyses
+    }
+
+    func save(_ analyses: [Analysis]) async throws {
+      try await store.save(analyses)
+    }
+
+    func deleteAnalyses(of photoIDs: Set<Photo.ID>) async throws {
+      try await store.deleteAnalyses(of: photoIDs)
+    }
+  }
+#endif

@@ -28,9 +28,9 @@
     resized(image, width: image.width / 2, height: image.height / 2)
   }
 
-  /// The distance of the two images' thumbnails, as the app computes it from
+  /// The Distance of the two images' thumbnails, as the app computes it from
   /// the feature prints the analyzer finds.
-  private func distance(_ image: CGImage, _ other: CGImage) async throws -> Float {
+  private func distance(_ image: CGImage, _ other: CGImage) async throws -> Distance {
     let print = try await analyzer.analyze(thumbnail(of: image)).featurePrint
     return print.distance(to: try await analyzer.analyze(thumbnail(of: other)).featurePrint)
   }
@@ -75,9 +75,32 @@
       let one = image(seed: 1)
       let other = counterpart.image(from: one)
 
-      let appsDistance = Double(try await distance(one, other))
+      let appsDistance = Double(try await distance(one, other).value)
 
       #expect(abs(appsDistance - (try await visionsDistance(one, other))) < 1e-4)
+    }
+
+    @Test func theDistancesTheAppKeepsOfTheAnalyzersFeaturePrintsAreVisionsOwn() async throws {
+      let one = image(seed: 1)
+      let images = [one] + Counterpart.allCases.map { $0.image(from: one) }
+      var analyses: [Analysis] = []
+      var observations: [Photo.ID: FeaturePrintObservation] = [:]
+      for (index, image) in images.enumerated() {
+        let photoID = "photo-\(index + 1)"
+        let thumbnail = thumbnail(of: image)
+        analyses.append(analysis(of: photoID, findings: try await analyzer.analyze(thumbnail)))
+        observations[photoID] = try await VisionAnalyzer.featurePrintRequest.perform(on: thumbnail)
+      }
+
+      // Without a limit, so that every pair is kept.
+      let pairs = PhotoPair.pairs(of: analyses, atMost: Distance(.infinity))
+
+      #expect(pairs.count == 6)
+      for pair in pairs {
+        let first = try #require(observations[pair.first])
+        let second = try #require(observations[pair.second])
+        #expect(abs(Double(pair.distance.value) - (try first.distance(to: second))) < 1e-4)
+      }
     }
 
     @Test func anImageAndItsCopyAreAtDistanceZero() async throws {
@@ -210,8 +233,8 @@
       #expect(try await analyzer.analyze(flat).sharpness == 0)
     }
 
-    /// The distance of every pair of the Analyses' feature prints, in order.
-    private func distances(_ analyses: [Analysis]) -> [Float] {
+    /// The Distance of every pair of the Analyses' feature prints, in order.
+    private func distances(_ analyses: [Analysis]) -> [Distance] {
       pairs(of: analyses).map { $0.findings.featurePrint.distance(to: $1.findings.featurePrint) }
     }
 

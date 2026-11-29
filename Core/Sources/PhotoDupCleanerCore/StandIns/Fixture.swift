@@ -1,4 +1,6 @@
 #if DEBUG
+  import Foundation
+
   /// A named library of generated Photos for the Stand-ins, which unit tests
   /// and UI tests share. Each is built so that the default thresholds hold
   /// for its Photos that the Stand-in analyzer can analyze: copies lie closer
@@ -74,7 +76,29 @@
       },
       pace: .seconds(1), access: .limited)
 
-    public static let all = [small, large, empty, failingAndICloud, limited]
+    /// Six different Photos, an hour apart, and two copies of the second,
+    /// saved again as from a messenger, each smaller: three months later at
+    /// 1600 × 1200, and a year later at 400 × 300. A Scan groups the second
+    /// and its copies into one Duplicate Cluster, and the rest into none. In
+    /// the app, a Scan of them takes about two seconds.
+    public static let copiesFarApart: Fixture = {
+      let photos = GeneratedPhoto.distinct(6, idPrefix: "copies-far-apart")
+      let copied = photos[1]
+      let taken = copied.photo.creationDate
+      return Fixture(
+        name: "copies-far-apart",
+        photos: photos + [
+          copied.copy(
+            id: "copies-far-apart-copy-1", savedAt: taken + 90 * 86_400,
+            pixelSize: PixelSize(width: 1600, height: 1200)),
+          copied.copy(
+            id: "copies-far-apart-copy-2", savedAt: taken + 365 * 86_400,
+            pixelSize: PixelSize(width: 400, height: 300)),
+        ],
+        pace: .seconds(1))
+    }()
+
+    public static let all = [small, large, empty, failingAndICloud, limited, copiesFarApart]
 
     public static func named(_ name: String) -> Fixture? {
       all.first { $0.name == name }

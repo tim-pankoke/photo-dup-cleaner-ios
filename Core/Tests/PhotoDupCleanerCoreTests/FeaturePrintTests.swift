@@ -6,7 +6,7 @@ import Testing
   let b = FeaturePrint([0, 0.6, 0.8])
 
   // (1 - 0)² + (0 - 0.6)² + (0 - 0.8)² = 1 + 0.36 + 0.64
-  #expect(abs(a.distance(to: b) - 2) < 1e-6)
+  #expect(abs(a.distance(to: b).value - 2) < 1e-6)
 }
 
 @Test func aFeaturePrintIsAtDistanceZeroFromItself() {
