@@ -329,7 +329,7 @@ final class ClustersScreenTests: XCTestCase {
 
   /// Asserts that the Cluster in the list shows its tier, its number of
   /// Photos, as many thumbnails, and its largest Distance, such as
-  /// "Largest Distance 0.21".
+  /// "Largest Distance 0.213".
   @MainActor
   private func assertCluster(
     _ cluster: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,

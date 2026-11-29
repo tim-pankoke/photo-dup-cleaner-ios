@@ -52,11 +52,11 @@ extension XCUIElement {
   }
 
   /// The text of a Distance it shows, as every screen shows one: the label
-  /// given, such as "Largest Distance", and the Distance with two decimals,
-  /// such as "Largest Distance 0.21", or "0,21" by the locale.
+  /// given, such as "Largest Distance", and the Distance with three
+  /// decimals, such as "Largest Distance 0.213", or "0,213" by the locale.
   @MainActor
   func distance(labelled label: String) -> XCUIElement {
-    staticText(matching: "\(label) [0-9]+[.,][0-9]{2}")
+    staticText(matching: "\(label) [0-9]+[.,][0-9]{3}")
   }
 }
 

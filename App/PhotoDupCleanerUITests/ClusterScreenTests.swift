@@ -105,7 +105,7 @@ final class ClusterScreenTests: XCTestCase {
   }
 
   /// Asserts that the pair shows the thumbnails of its two Photos, their
-  /// Distance, such as "Distance 0.02", and their time gap, such as
+  /// Distance, such as "Distance 0.012", and their time gap, such as
   /// "Time gap 90 days".
   @MainActor
   private func assertPair(
