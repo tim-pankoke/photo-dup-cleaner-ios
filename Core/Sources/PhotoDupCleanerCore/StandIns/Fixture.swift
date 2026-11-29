@@ -23,8 +23,8 @@
 
     /// A library too large to scan quickly: a hundred different Photos, an
     /// hour apart. In the app, a Scan of them takes about twelve seconds, so
-    /// that a UI test can cancel it, or send the app to the background,
-    /// mid-way.
+    /// that it can be watched as it runs; a UI test holds it mid-way, with
+    /// `--hold-after`, to cancel it or send the app to the background.
     public static let large = Fixture(
       name: "large", photos: GeneratedPhoto.distinct(100, idPrefix: "large"),
       pace: .milliseconds(500))
@@ -38,8 +38,9 @@
     /// all, one shows a single gray level, which the Stand-in analyzer cannot
     /// analyze, and one is only in iCloud while the iPhone is offline, so
     /// that its thumbnail does not come even so. In the app, a Scan of them
-    /// takes about four seconds, and the first two Photos it is done with,
-    /// after one, include one it could not analyze.
+    /// takes about four seconds; held once it is done with four, with
+    /// `--hold-after 4`, it could not analyze two of them and fetched one
+    /// from iCloud.
     public static let failingAndICloud = Fixture(
       name: "failing-and-icloud",
       photos: GeneratedPhoto.distinct(12, idPrefix: "failing-and-icloud").enumerated().map {

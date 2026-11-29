@@ -1,12 +1,12 @@
 import XCTest
 
 final class ClustersScreenTests: XCTestCase {
-  /// A count of Photos analyzed that a Scan of the large Fixture reaches only
-  /// well under way, 50 to 99: after six seconds, while the UI test reads a
-  /// Scan's progress within one or two of its start. So a next Scan that
-  /// started over shows fewer when the test first reads it. Every Photo of
-  /// the Fixture can be analyzed, so its progress counts them too.
-  private static let wellUnderWay = "[5-9][0-9]"
+  /// How many Photos of the large Fixture its Scan is done with where the
+  /// Stand-ins hold it (`holdTheScan(after:)`): it stays running at
+  /// "20 of 100", however slow the runner, until the test cancels it or
+  /// sends the app to the background. Every Photo of the Fixture can be
+  /// analyzed, so these are its Photos analyzed too.
+  private static let heldAfter = 20
 
   override func setUp() {
     continueAfterFailure = false
@@ -62,20 +62,21 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("13-the-next-scan-tries-the-photos-not-analyzed-again")
   }
 
-  /// The Fixture's first Photo fails after a second, and the Scan runs for
-  /// about four: from "2 of 12" on, its bar counts a Photo not analyzed as
-  /// done. The counts of Photos not analyzed and fetched from iCloud come
-  /// once the Scan has stopped.
+  /// The Stand-ins hold the Scan once it is done with the Fixture's first
+  /// four Photos, of which it could not analyze two and fetched one from
+  /// iCloud: its bar and its text count the two not analyzed as done, at
+  /// "4 of 12". The counts of Photos not analyzed and fetched from iCloud
+  /// come once the Scan has stopped.
   @MainActor
   func testARunningScanShowsItsProgressOnlyAndItsTextCountsWhatItsBarCounts() throws {
-    let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud")
+    let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud", holdingTheScanAfter: 4)
     app.launch()
     let scan = app.buttons["Scan"]
     XCTAssertTrue(scan.waitForExistence(timeout: 10))
 
     scan.tap()
 
-    XCTAssertTrue(app.progress(done: "([2-9]|1[01])", of: 12).waitForExistence(timeout: 10))
+    XCTAssertTrue(app.progress(done: "4", of: 12).waitForExistence(timeout: 30))
     let screen = try app.atOneInstant()
     screenshot("14-a-running-scan-counts-the-photos-it-could-not-analyze-as-done")
     XCTAssertTrue(screen.labels.contains("Scanning…"))
@@ -89,8 +90,13 @@ final class ClustersScreenTests: XCTestCase {
       screen.labels.contains {
         $0.hasSuffix("could not be analyzed") || $0.hasSuffix("fetched from iCloud")
       })
-    XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
+
+    app.buttons["Cancel"].tap()
+
+    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photosAnalyzed("2", of: 12).exists)
     XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
+    XCTAssertTrue(app.fetchedFromICloud(matching: "1 Photo").exists)
   }
 
   @MainActor
@@ -108,31 +114,26 @@ final class ClustersScreenTests: XCTestCase {
 
   @MainActor
   func testACancelledScanShowsItsPartialCountAndTheNextScanCompletesIt() throws {
-    let app = XCUIApplication.onStandIns(fixture: "large")
+    let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
+    startAHeldScan(in: app)
     let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-
-    scan.tap()
     let cancel = app.buttons["Cancel"]
-    XCTAssertTrue(cancel.waitForExistence(timeout: 5))
-    XCTAssertTrue(
-      app.progress(done: Self.wellUnderWay, of: 100).waitForExistence(timeout: 10))
+    XCTAssertTrue(cancel.exists)
     screenshot("05-a-running-scan-with-its-cancel-button")
     cancel.tap()
 
-    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 5))
-    let partial = app.photosAnalyzed(Self.wellUnderWay, of: 100)
-    XCTAssertTrue(partial.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photosAnalyzed("\(Self.heldAfter)", of: 100).exists)
     XCTAssertFalse(cancel.exists)
     XCTAssertTrue(scan.exists)
     screenshot("06-a-cancelled-scan-with-its-partial-count")
-    let analyzedBefore = try XCTUnwrap(leadingNumber(of: partial.label))
 
+    // The hold ended with the cancel, so this Scan runs at the Fixture's pace.
     scan.tap()
     let progress = app.progress(done: "[0-9]+", of: 100)
     XCTAssertTrue(progress.waitForExistence(timeout: 10))
-    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: progress.label)), analyzedBefore)
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: progress.label)), Self.heldAfter)
     XCTAssertTrue(app.photosAnalyzed("100", of: 100).waitForExistence(timeout: 30))
     XCTAssertFalse(app.staticTexts["Scan Cancelled"].exists)
     screenshot("07-the-next-scan-completes-the-library")
@@ -140,17 +141,19 @@ final class ClustersScreenTests: XCTestCase {
 
   @MainActor
   func testAScanPausesWhenTheAppLeavesTheForegroundAndContinuesWhenItReturns() throws {
-    let app = XCUIApplication.onStandIns(fixture: "large")
+    let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
-    let analyzedBefore = try startAScanWellUnderWay(in: app)
+    startAHeldScan(in: app)
 
     sendToTheBackground(app)
     app.activate()
 
+    // The hold ended with the pause, so the resumed Scan runs at the
+    // Fixture's pace.
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
     let continued = app.progress(done: "[0-9]+", of: 100)
     XCTAssertTrue(continued.waitForExistence(timeout: 10))
-    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), analyzedBefore)
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), Self.heldAfter)
     XCTAssertTrue(app.staticTexts["Scanning…"].exists)
     XCTAssertTrue(app.buttons["Cancel"].exists)
     screenshot("08-a-scan-continued-after-the-app-returned")
@@ -158,22 +161,23 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("09-the-continued-scan-completes-the-library")
   }
 
-  /// A Scan that kept running in the background would have saved nothing
-  /// before its first batch of 100, which the large Fixture reaches only at
-  /// its end; what the Scan analyzed before the app left the foreground
-  /// survives only where the pause saved it.
+  /// The Stand-ins hold the Scan before its first batch of 100, so a Scan
+  /// that kept running in the background would have saved nothing; what the
+  /// Scan analyzed before the app left the foreground survives only where
+  /// the pause saved it. The next launch holds its Scan before it analyzes a
+  /// Photo, so that Scan shows exactly what the store kept.
   @MainActor
   func testAScanPausedInTheBackgroundKeepsWhatItAnalyzedWhereIOSTerminatesTheApp() throws {
-    let app = XCUIApplication.onStandIns(fixture: "large")
+    let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
-    let analyzedBefore = try startAScanWellUnderWay(in: app)
+    startAHeldScan(in: app)
 
     sendToTheBackground(app)
     // A short stay, as before iOS suspends an app: the simulator never
-    // reports a suspended app, and a Scan that kept running would come
-    // nowhere near its first batch.
+    // reports a suspended app.
     RunLoop.current.run(until: .now + 2)
     app.terminate()
+    app.holdTheScan(after: 0)
     app.launchAgainOnItsStore()
 
     // The paused Scan lived in memory, so the app starts idle.
@@ -183,21 +187,19 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("10-the-app-launched-again-after-ios-terminated-it-in-the-background")
     scan.tap()
     let continued = app.progress(done: "[0-9]+", of: 100)
-    XCTAssertTrue(continued.waitForExistence(timeout: 10))
-    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), analyzedBefore)
+    XCTAssertTrue(continued.waitForExistence(timeout: 30))
+    XCTAssertEqual(try XCTUnwrap(leadingNumber(of: continued.label)), Self.heldAfter)
     screenshot("11-the-next-scan-continues-from-what-the-paused-one-saved")
   }
 
-  /// Taps Scan on the large Fixture, and returns the count of Photos
-  /// analyzed once the Scan is well under way.
+  /// Taps Scan on the large Fixture, and waits until the Scan, which the
+  /// Stand-ins hold, is done with the first `heldAfter` Photos.
   @MainActor
-  private func startAScanWellUnderWay(in app: XCUIApplication) throws -> Int {
+  private func startAHeldScan(in app: XCUIApplication) {
     let scan = app.buttons["Scan"]
     XCTAssertTrue(scan.waitForExistence(timeout: 10))
     scan.tap()
-    let running = app.progress(done: Self.wellUnderWay, of: 100)
-    XCTAssertTrue(running.waitForExistence(timeout: 10))
-    return try XCTUnwrap(leadingNumber(of: running.label))
+    XCTAssertTrue(app.progress(done: "\(Self.heldAfter)", of: 100).waitForExistence(timeout: 30))
   }
 
   /// Goes to the Home Screen, as the User does to leave the app, and waits
