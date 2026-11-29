@@ -507,4 +507,66 @@
     #expect(model.scanState == .complete)
     #expect(model.photosInLibrary == 0)
   }
+
+  /// Larger than its thumbnail of 512 × 384, and small enough to draw fast.
+  private let originalSize = PixelSize(width: 640, height: 480)
+
+  @Test func theOriginalOfAPhotoShowsItsOwnImageAtThePhotosFullSize() async throws {
+    let generated = GeneratedPhoto.distinct(2, idPrefix: "photo", pixelSize: originalSize)
+    let library = InMemoryPhotoLibrary(generated)
+
+    let original = try await library.original(of: generated[1].photo)
+
+    #expect(PixelSize(width: original.width, height: original.height) == originalSize)
+    #expect(pixels(of: original) == pixels(of: generated[1].image.render(originalSize)))
+  }
+
+  /// The original comes with network access allowed, so iOS fetches it from
+  /// iCloud Photos where the iPhone lacks it.
+  @Test func theOriginalOfAPhotoOnlyInICloudComes() async throws {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo", pixelSize: originalSize)[0]
+    let library = InMemoryPhotoLibrary([generated.onlyInICloud()])
+
+    let original = try await library.original(of: generated.photo)
+
+    #expect(pixels(of: original) == pixels(of: generated.image.render(originalSize)))
+  }
+
+  @Test func theOriginalOfAnUnavailablePhotoNeverComes() async {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].unavailable()
+    let library = InMemoryPhotoLibrary([generated])
+
+    await #expect(throws: InMemoryPhotoLibrary.Error.unavailable("photo-1")) {
+      try await library.original(of: generated.photo)
+    }
+  }
+
+  @Test func aPhotoTheInMemoryLibraryDoesNotHoldHasNoOriginal() async {
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(1, idPrefix: "held"))
+    let stranger = GeneratedPhoto.distinct(1, idPrefix: "stranger")[0].photo
+
+    await #expect(throws: InMemoryPhotoLibrary.Error.noSuchPhoto("stranger-1")) {
+      try await library.original(of: stranger)
+    }
+  }
+
+  @Test func theInMemoryLibraryRecordsWhichOriginalsWereAskedFor() async throws {
+    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo", pixelSize: originalSize)
+    let library = InMemoryPhotoLibrary(generated)
+
+    _ = try await library.original(of: generated[2].photo)
+    _ = try await library.original(of: generated[0].photo)
+
+    #expect(library.originalRequests == ["photo-3", "photo-1"])
+    #expect(library.thumbnailRequests == [])
+  }
+
+  @Test func aLibraryThatAskedForNoOriginalRecordsNone() async throws {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated)
+
+    _ = try await library.thumbnail(of: generated[0].photo)
+
+    #expect(library.originalRequests == [])
+  }
 #endif

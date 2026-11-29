@@ -1,6 +1,10 @@
-/// The photo library a Scan reads. For the app, the PhotoKit adapter of spec
-/// 0001 is to implement it and read the real one; tests and UI tests read the
-/// in-memory library of generated Photos (ADR 0003).
+import CoreGraphics
+
+/// The photo library a Scan reads. For the app, the PhotoKit adapter
+/// (`App/PhotoDupCleaner/PhotoKitLibrary.swift`) implements it and reads the
+/// real one; tests and UI tests read the in-memory library of generated
+/// Photos (ADR 0003), and the smoke test reads the simulator's own library
+/// through the adapter.
 public protocol PhotoLibrary: Sendable {
   /// What the User lets the app read of the library now. Reading it asks the
   /// User nothing.
@@ -28,4 +32,10 @@ public protocol PhotoLibrary: Sendable {
   /// once they have ended, so the library ends a cancelled request as soon as
   /// it can, and asks no more with network access.
   func thumbnail(of photo: Photo) async throws -> Thumbnail
+
+  /// The Photo's original, at its full size and upright, for the full-screen
+  /// view. The library asks for it with network access allowed, so that iOS
+  /// fetches it from iCloud Photos where the iPhone lacks it. A Scan never
+  /// asks for one. It throws where none comes.
+  func original(of photo: Photo) async throws -> CGImage
 }

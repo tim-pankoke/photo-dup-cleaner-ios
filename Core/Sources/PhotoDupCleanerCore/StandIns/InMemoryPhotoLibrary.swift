@@ -20,6 +20,7 @@
     private let generatedPhotos: Mutex<[GeneratedPhoto]>
     private let pace: Duration
     private let thumbnailsAskedFor = Mutex<[Request]>([])
+    private let originalsAskedFor = Mutex<[Photo.ID]>([])
     /// How many of the Photos it hands out, in creation order, the library
     /// hands out the thumbnails of before it holds back the rest; nil where
     /// it holds back none, as once a request it held back was cancelled.
@@ -206,6 +207,25 @@
       }
       guard let thumbnail else { throw Error.unavailable(photo.id) }
       return thumbnail
+    }
+
+    /// The Photo's own image at its pixel size, which comes from the iPhone
+    /// or from iCloud Photos alike, since the library asks for it with
+    /// network access allowed.
+    public func original(of photo: Photo) async throws -> CGImage {
+      originalsAskedFor.withLock { $0.append(photo.id) }
+      let generated = generatedPhotos.withLock { photos in
+        photos.first { $0.photo.id == photo.id }
+      }
+      guard let generated else { throw Error.noSuchPhoto(photo.id) }
+      guard generated.availability != .unavailable else { throw Error.unavailable(photo.id) }
+      return generated.image.render(generated.photo.pixelSize)
+    }
+
+    /// The Photos whose originals were asked for, in the order asked, so that
+    /// a test can tell that a Scan asks for none.
+    public var originalRequests: [Photo.ID] {
+      originalsAskedFor.withLock { $0 }
     }
 
     /// Whether the library holds back the Photo's thumbnail: one of a Photo it

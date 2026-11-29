@@ -22,6 +22,10 @@ struct EmptyPhotoLibrary: PhotoLibrary {
   func thumbnail(of photo: Photo) async throws -> Thumbnail {
     throw Error.noPhoto
   }
+
+  func original(of photo: Photo) async throws -> CGImage {
+    throw Error.noPhoto
+  }
 }
 
 /// The analyzer beside the empty library, which never hands it a thumbnail:
