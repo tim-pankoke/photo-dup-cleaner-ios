@@ -40,4 +40,15 @@ public struct PixelSize: Sendable, Hashable {
     self.width = width
     self.height = height
   }
+
+  /// The size of the thumbnail of a Photo of this size, which a Scan
+  /// analyzes, and which every photo library hands out: fitted into 512 × 512
+  /// with the Photo's aspect, as spec 0001 has the PhotoKit adapter ask for,
+  /// and never larger than the Photo.
+  public var thumbnailSize: PixelSize {
+    let scale = min(1, 512 / Double(max(width, height)))
+    return PixelSize(
+      width: Int((Double(width) * scale).rounded()),
+      height: Int((Double(height) * scale).rounded()))
+  }
 }

@@ -11,7 +11,7 @@
   private let analyzer = VisionAnalyzer()
   /// The size of a Photo from an iPhone's camera, and of the generated Photos.
   private let photoSize = PixelSize(width: 4032, height: 3024)
-  private let thumbnailSize = InMemoryPhotoLibrary.thumbnailSize(of: photoSize)
+  private let thumbnailSize = photoSize.thumbnailSize
 
   /// An image at a Photo's size. The copies of a Photo are made of it at that
   /// size, and the analyzer sees each one's thumbnail, as a Scan does.

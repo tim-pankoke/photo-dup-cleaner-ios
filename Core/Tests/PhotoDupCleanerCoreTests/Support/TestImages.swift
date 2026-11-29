@@ -31,8 +31,7 @@
   /// The image's thumbnail, as the photo library hands it to a Scan: fitted
   /// into 512 × 512 and never larger than the image.
   func thumbnail(of image: CGImage) -> CGImage {
-    let size = InMemoryPhotoLibrary.thumbnailSize(
-      of: PixelSize(width: image.width, height: image.height))
+    let size = PixelSize(width: image.width, height: image.height).thumbnailSize
     return resized(image, width: size.width, height: size.height)
   }
 

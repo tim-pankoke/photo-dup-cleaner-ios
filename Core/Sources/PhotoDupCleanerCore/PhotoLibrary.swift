@@ -7,6 +7,7 @@ public protocol PhotoLibrary: Sendable {
   /// Every Photo of the library, hidden ones excluded, in creation order.
   func photos() async -> [Photo]
 
-  /// A thumbnail of the Photo, fitted into 512 × 512, which a Scan analyzes.
+  /// A thumbnail of the Photo, which a Scan analyzes, of the size
+  /// `photo.pixelSize.thumbnailSize`: fitted into 512 × 512.
   func thumbnail(of photo: Photo) async throws -> CGImage
 }
