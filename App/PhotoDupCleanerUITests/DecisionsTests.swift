@@ -78,6 +78,41 @@ final class DecisionsTests: XCTestCase {
     assertKeepers([0, 1], of: 3, in: app)
   }
 
+  /// The copies-far-apart-with-a-favorite Fixture is the library once the
+  /// User marked the copied Photo a favorite in Photos, which leaves its
+  /// Analysis as it is: the app launched on it, on its store, finds every
+  /// Photo with its Analysis, and the copied Photo still ranks first, now
+  /// as a favorite.
+  @MainActor
+  func testADecisionKeepsAPhotoMarkedAFavoriteSinceBesideItsOwnKeepers() {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    openTheClusterOfTheCopies(in: app, photos: 3)
+    // The Decision keeps the second-ranked Photo alone, and not the copied
+    // one, which ranks first.
+    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    assertKeepers([0, 1], of: 3, in: app)
+    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    assertKeepers([1], of: 3, in: app)
+    app.terminate()
+
+    app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-a-favorite")
+    app.scanUntilItIsComplete(photos: 8)
+
+    // The Decision applies, and keeps the favorite besides.
+    let cluster = app.clusters.firstMatch
+    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+    assertThumbnails(3, in: cluster)
+    XCTAssertFalse(cluster.staticTexts["Changed since your Decision"].exists)
+    XCTAssertEqual(cluster.keeperBadges.count, 2)
+    cluster.tap()
+    openTheClusterOfTheCopies(in: app, photos: 3, tapping: false)
+    XCTAssertTrue(app.rankedPhotos.element(boundBy: 0).staticTexts["Favorite"].exists)
+    assertKeepers([0, 1], of: 3, in: app)
+    screenshot("61-a-decision-keeps-a-photo-marked-a-favorite-since-beside-its-own-keepers")
+  }
+
   /// The copies-far-apart-with-another-copy Fixture is the library once the
   /// User saved a third copy of the second Photo, two years after it, at
   /// 800 × 600: the app launched on it, on its store, finds the Photos of

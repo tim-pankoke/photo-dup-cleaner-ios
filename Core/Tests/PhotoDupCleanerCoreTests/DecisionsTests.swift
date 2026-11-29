@@ -150,6 +150,24 @@
     #expect(decided.keepers == [firstCopy, secondCopy])
   }
 
+  @MainActor @Test func aDecisionKeepsThePhotoItUnmarkedOnceTheUserMarksItAFavoriteInPhotos()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let (model, cluster) = try await copiesScanned(store: store)
+    await model.toggleKeeper(firstCopy, in: cluster.id)
+    await model.toggleKeeper(copied, in: cluster.id)
+
+    let launched = try PhotoDupCleanerCoreTests.model(
+      of: Fixture.copiesFarApartWithAFavorite.photos, store: store)
+    await launched.scan()
+
+    let decided = try #require(launched.clusters.first)
+    #expect(decided.decision == Decision(photoIDs: copies, keepers: [firstCopy]))
+    #expect(decided.keepers == [copied, firstCopy])
+    #expect(!decided.hasChangedSinceItsDecision)
+  }
+
   @MainActor @Test func aDecisionSurvivesANewModelOnTheSameStoreAtLaunch() async throws {
     let store = try SwiftDataStore()
     let (model, cluster) = try await copiesScanned(store: store)

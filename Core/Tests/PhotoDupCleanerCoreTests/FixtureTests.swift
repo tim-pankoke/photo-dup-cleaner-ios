@@ -5,7 +5,7 @@
 
   @Test(arguments: [
     "small", "large", "empty", "limited", "copies-far-apart", "copies-far-apart-with-another-copy",
-    "series", "screenshots", "favorites-and-edited",
+    "copies-far-apart-with-a-favorite", "series", "screenshots", "favorites-and-edited",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -35,7 +35,9 @@
 
   @Test(arguments: [
     "small", "large", "empty", "failing-and-icloud", "copies-far-apart",
-    "copies-far-apart-with-another-copy", "series", "screenshots", "favorites-and-edited",
+    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
+    "screenshots",
+    "favorites-and-edited",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -182,6 +184,22 @@
       prints[..<6].indices.allSatisfy {
         $0 == 1 || prints[$0].distance(to: added) > DefaultThreshold.similar
       })
+  }
+
+  @Test
+  func theCopiesFarApartWithAFavoriteFixtureHoldsTheCopiesFarApartFixturesPhotosTheSecondAFavorite()
+  {
+    let photos = Fixture.copiesFarApartWithAFavorite.photos.map(\.photo)
+    let before = Fixture.copiesFarApart.photos.map(\.photo)
+
+    #expect(photos.map(\.id) == before.map(\.id))
+    #expect(photos.map(\.isFavorite) == [false, true, false, false, false, false, false, false])
+    #expect(Fixture.copiesFarApartWithAFavorite.photos.allSatisfy { !$0.isHidden })
+    // Marked a favorite, which leaves its modification date, and so its
+    // Analysis, as they are.
+    #expect(photos.map(\.modificationDate) == before.map(\.modificationDate))
+    #expect(photos.map(\.pixelSize) == before.map(\.pixelSize))
+    #expect(photos.allSatisfy { !$0.isEdited })
   }
 
   /// The feature prints of the Fixture's Photos that can be analyzed, by
@@ -403,7 +421,9 @@
 
   @Test(arguments: [
     "small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart",
-    "copies-far-apart-with-another-copy", "series", "screenshots", "favorites-and-edited",
+    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
+    "screenshots",
+    "favorites-and-edited",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
