@@ -46,13 +46,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-      # Xcode opens the bundle: each failed test with its log and screen recording.
-      - name: Keep the result bundle of failed tests
+      # The failures as text, and the result bundle, which Xcode opens: each
+      # failed test with its log and screen recording. The bundle is left out
+      # when a failed test may show the simulator's own photos, which are
+      # Apple's: an artifact of a public repo is public too.
+      - name: Pick what to keep of the failed tests
+        if: ${{ failure() }}
+        run: bash .github/scripts/keep-e2e-failures.sh .build/e2e.xcresult .build/e2e-failures
+
+      - name: Keep the failed tests
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-result
-          path: .build/e2e.xcresult
+          name: e2e-failures
+          path: .build/e2e-failures/
           if-no-files-found: ignore
           retention-days: 7
 
