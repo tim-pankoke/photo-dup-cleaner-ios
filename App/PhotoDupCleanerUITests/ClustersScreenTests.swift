@@ -197,7 +197,7 @@ final class ClustersScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
 
-    scanUntilItIsComplete(app, photos: 8)
+    app.scanUntilItIsComplete(photos: 8)
 
     assertTheDuplicateClusterOfTheCopiesFarApart(in: app)
     screenshot("30-copies-far-apart-in-time-form-a-duplicate-cluster")
@@ -214,7 +214,7 @@ final class ClustersScreenTests: XCTestCase {
   func testAtLaunchTheClustersOfTheLastScanShowWithoutAScan() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
-    scanUntilItIsComplete(app, photos: 8)
+    app.scanUntilItIsComplete(photos: 8)
     app.terminate()
 
     app.launchAgainOnItsStore()
@@ -233,7 +233,7 @@ final class ClustersScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
 
-    scanUntilItIsComplete(app, photos: 12)
+    app.scanUntilItIsComplete(photos: 12)
 
     // Newest first: the series, taken after the Photo whose copy was saved
     // a month later.
@@ -248,7 +248,7 @@ final class ClustersScreenTests: XCTestCase {
   func testTheFilterByTierShowsTheClustersOfEachTierAlone() {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
-    scanUntilItIsComplete(app, photos: 12)
+    app.scanUntilItIsComplete(photos: 12)
     let tiers = app.segmentedControls.firstMatch
     XCTAssertTrue(tiers.waitForExistence(timeout: 10))
     XCTAssertTrue(tiers.buttons["All"].isSelected)
@@ -278,7 +278,7 @@ final class ClustersScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "screenshots")
     app.launch()
 
-    scanUntilItIsComplete(app, photos: 8)
+    app.scanUntilItIsComplete(photos: 8)
 
     // The second Photo and its copy, without the screenshot of it; and no
     // Cluster of the two screenshots of one screen.
@@ -310,20 +310,10 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("36-a-cancelled-scan-shows-its-clusters-marked-as-partial")
 
     // The hold ended with the cancel, so this Scan runs at the Fixture's pace.
-    scanUntilItIsComplete(app, photos: 12)
+    app.scanUntilItIsComplete(photos: 12)
 
     XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
     XCTAssertFalse(app.staticText(matching: "Partial: .*").exists)
-  }
-
-  /// Taps Scan, and waits until the Scan of the Fixture of that many Photos,
-  /// each of which it can analyze, is complete.
-  @MainActor
-  private func scanUntilItIsComplete(_ app: XCUIApplication, photos: Int) {
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 30))
   }
 
   /// Asserts that the screen lists one Cluster: the Duplicate of the second
@@ -351,11 +341,7 @@ final class ClustersScreenTests: XCTestCase {
       cluster.staticTexts.matching(
         NSPredicate(format: "label MATCHES %@", "Largest Distance [0-9]+[.,][0-9]{2}")
       ).firstMatch.exists, "no largest Distance", file: file, line: line)
-    let thumbnails = cluster.images.matching(identifier: "Thumbnail")
-    XCTAssertTrue(
-      thumbnails.element(boundBy: photos - 1).waitForExistence(timeout: 10), file: file,
-      line: line)
-    XCTAssertEqual(thumbnails.count, photos, file: file, line: line)
+    assertThumbnails(photos, in: cluster, file: file, line: line)
   }
 
   /// Taps Scan on the large Fixture, and waits until the Scan, which the
@@ -386,25 +372,12 @@ final class ClustersScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  /// The Clusters the screen lists, in their order.
-  @MainActor
-  fileprivate var clusters: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Cluster")
-  }
-
   /// The running Scan's progress, "n of m", where n counts the Photos it is
   /// done with, analyzed or not, and `done` is a regular expression that
   /// matches n.
   @MainActor
   fileprivate func progress(done: String, of photos: Int) -> XCUIElement {
     staticText(matching: "\(done) of \(photos)")
-  }
-
-  /// The count of a Scan that is not running, "n of m Photos analyzed",
-  /// where `analyzed` is a regular expression that matches n.
-  @MainActor
-  fileprivate func photosAnalyzed(_ analyzed: String, of photos: Int) -> XCUIElement {
-    staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
   }
 
   /// How many Photos a Scan that is not running could not analyze, such as
@@ -437,11 +410,5 @@ extension XCUIApplication {
       elements.filter { [.staticText, .button].contains($0.elementType) }.map(\.label),
       elements.first { $0.elementType == .progressIndicator }?.value as? String
     )
-  }
-
-  /// The first text whose whole label the regular expression matches.
-  @MainActor
-  fileprivate func staticText(matching pattern: String) -> XCUIElement {
-    staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
   }
 }
