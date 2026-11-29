@@ -44,36 +44,31 @@ public struct GroupingSettings: Sendable, Hashable {
   }
 }
 
-/// Groups Photos into Clusters (spec 0001, Grouping), and ranks each one's
-/// Photos into its Suggestion (`Ranking`). It does no I/O.
-/// `clusters(of:findings:distances:settings:ranking:)` takes the findings
-/// and the Distances as given, so that tests can give it any they need. The
-/// app runs it off the main actor:
-/// `distancesAndClusters(of:from:settings:ranking:)` computes the Distances
-/// from the Analyses first, as the app does after a Scan and at launch, and
-/// the Library Model groups the Photos again from Distances computed before,
-/// and the Analyses it keeps, when a Scan starts.
+/// Groups Photos into Clusters (spec 0001, Grouping) with the grouping
+/// settings, and ranks each one's Photos into its Suggestion with the
+/// ranking settings (`Ranking`). It does no I/O.
+/// `clusters(of:findings:distances:settings:)` takes the findings and the
+/// Distances as given, so that tests can give it any they need. The app runs
+/// it off the main actor: `distancesAndClusters(of:from:settings:)` computes
+/// the Distances from the Analyses first, as the app does after a Scan and at
+/// launch, and the Library Model groups the Photos again from Distances
+/// computed before, and the Analyses it keeps, when a Scan starts.
 public enum Grouping {
   /// What the app computes once per Scan, and at launch from the stored
   /// Analyses (spec 0001, Distances): the Distances that the widest settings
   /// can need, which grouping again after a changed setting only filters,
-  /// and the Clusters of the Photos grouped from them with the settings
-  /// given, and ranked with the ranking settings given. It runs off the
-  /// caller's actor, since a library of thousands of Photos takes it a
-  /// while.
+  /// and the Clusters of the Photos grouped from them, and ranked, with the
+  /// settings given. It runs off the caller's actor, since a library of
+  /// thousands of Photos takes it a while.
   @concurrent
   public static func distancesAndClusters(
-    of photos: [Photo], from analyses: [Analysis], settings: GroupingSettings,
-    ranking: RankingSettings
+    of photos: [Photo], from analyses: [Analysis], settings: Settings
   ) async -> (distances: KeptDistances, clusters: [Cluster]) {
     let findings = Dictionary(
       analyses.map { ($0.photoID, $0.findings) }, uniquingKeysWith: { $1 })
     let distances = keptDistances(of: photos, from: analyses, findings: findings)
     return (
-      distances,
-      clusters(
-        of: photos, findings: findings, distances: distances, settings: settings,
-        ranking: ranking)
+      distances, clusters(of: photos, findings: findings, distances: distances, settings: settings)
     )
   }
 
@@ -108,11 +103,11 @@ public enum Grouping {
   }
 
   /// The Clusters of the Photos, given in creation order as the library hands
-  /// them out, from the Distances of their pairs, each with its Suggestion,
-  /// ranked with the ranking settings given from its Photos and their
-  /// findings, given by Photo. The Photos with findings take part, those
-  /// without, which have no Analysis, take none, and neither do screenshots,
-  /// unless the settings group them.
+  /// them out, from the Distances of their pairs, grouped with the grouping
+  /// settings given, each with its Suggestion, ranked with the ranking
+  /// settings given from its Photos and their findings, given by Photo. The
+  /// Photos with findings take part, those without, which have no Analysis,
+  /// take none, and neither do screenshots, unless the settings group them.
   ///
   /// A pair joins its two Photos where it lies under the Duplicate
   /// threshold, whenever they were taken; or under the Similar threshold,
@@ -132,9 +127,10 @@ public enum Grouping {
   /// library hands out later first.
   public static func clusters(
     of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
-    settings: GroupingSettings, ranking: RankingSettings
+    settings: Settings
   ) -> [Cluster] {
-    let lineUp = LineUp(photos, findings: findings, groupsScreenshots: settings.groupsScreenshots)
+    let grouping = settings.grouping
+    let lineUp = LineUp(photos, findings: findings, groupsScreenshots: grouping.groupsScreenshots)
     let photos = lineUp.photos
     // The positions of the Photos that take part, by their identifiers.
     let positions = Dictionary(
@@ -148,10 +144,10 @@ public enum Grouping {
       guard let first = positions[pair.first], let second = positions[pair.second] else {
         continue
       }
-      if pair.distance < settings.duplicateThreshold {
+      if pair.distance < grouping.duplicateThreshold {
         joined.join(first, second)
-      } else if pair.distance < settings.similarThreshold,
-        lineUp.areNeighbours(first, second, within: settings.timeWindow)
+      } else if pair.distance < grouping.similarThreshold,
+        lineUp.areNeighbours(first, second, within: grouping.timeWindow)
       {
         joined.join(first, second)
         similar.append(first)
@@ -173,7 +169,8 @@ public enum Grouping {
       Cluster(
         // Every Photo joined takes part, and so has its findings.
         photos: positions.compactMap { lineUp.analyzedPhoto(at: $0) },
-        tier: similarRoots.contains(root) ? .similar : .duplicate, ranking: ranking)
+        tier: similarRoots.contains(root) ? .similar : .duplicate,
+        rankingSettings: settings.ranking)
     }
   }
 }

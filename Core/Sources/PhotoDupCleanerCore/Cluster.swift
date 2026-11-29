@@ -34,12 +34,12 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   /// Analysis: from their feature prints come the Distances of their pairs,
   /// and from the Photos and their findings its Suggestion, ranked with the
   /// ranking settings given.
-  init(photos: [AnalyzedPhoto], tier: Tier, ranking: RankingSettings) {
+  init(photos: [AnalyzedPhoto], tier: Tier, rankingSettings: RankingSettings) {
     self.photos = photos.map(\.photo)
     self.tier = tier
     pairDistances = eachPair(of: photos.map(\.findings.featurePrint)).map { $0.distance(to: $1) }
     largestDistance = pairDistances.max() ?? 0
-    suggestion = Ranking.suggestion(for: photos, settings: ranking)
+    suggestion = Ranking.suggestion(for: photos, settings: rankingSettings)
   }
 
   /// The identifiers of its Photos, in creation order: no other Cluster holds

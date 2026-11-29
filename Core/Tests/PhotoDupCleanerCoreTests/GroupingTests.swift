@@ -6,13 +6,14 @@ import Testing
 // default settings unless a test says otherwise. Photos taken a day apart lie
 // beyond the time window of each other, so that they join only as Duplicates.
 
-/// The Clusters of the Photos, from the Distances given, with the settings
-/// given. Each Photo has findings with the feature print given, or else one
-/// made up, the same for every Photo: only the Distances of a Cluster's
-/// pairs, and so its largest Distance, come from them.
+/// The Clusters of the Photos, from the Distances given, with the grouping
+/// settings given and the default ranking settings. Each Photo has findings
+/// with the feature print given, or else one made up, the same for every
+/// Photo: only the Distances of a Cluster's pairs, and so its largest
+/// Distance, come from them.
 private func clusters(
   of photos: [Photo], _ distances: [PhotoPair], featurePrints: [Photo.ID: [Float]]? = nil,
-  settings: GroupingSettings = GroupingSettings()
+  grouping: GroupingSettings = GroupingSettings()
 ) -> [Cluster] {
   let featurePrints =
     featurePrints ?? Dictionary(uniqueKeysWithValues: photos.map { ($0.id, [0.6, 0.8]) })
@@ -22,7 +23,7 @@ private func clusters(
       uniqueKeysWithValues: featurePrints.map { id, featurePrint in
         (id, analysis(of: id, featurePrint: featurePrint).findings)
       }),
-    distances: KeptDistances(pairs: distances), settings: settings, ranking: RankingSettings())
+    distances: KeptDistances(pairs: distances), settings: Settings(grouping: grouping))
 }
 
 @Test func copiesOfAPhotoTakenAYearApartFormADuplicateCluster() {
@@ -72,7 +73,7 @@ private func clustersOfTwo(takenSecondsApart seconds: TimeInterval, distance: Di
   let pairs = [PhotoPair("first", "second", distance: 0.3)]
 
   #expect(
-    clusters(of: photos, pairs, settings: GroupingSettings(timeWindow: 600)).map(\.tier)
+    clusters(of: photos, pairs, grouping: GroupingSettings(timeWindow: 600)).map(\.tier)
       == [.similar])
 }
 
@@ -154,7 +155,7 @@ private let aPhotoAndAScreenshotOfIt = (
 @Test func withScreenshotsGroupedAScreenshotTakesPartLikeAnyPhoto() {
   let clusters = clusters(
     of: aPhotoAndAScreenshotOfIt.photos, aPhotoAndAScreenshotOfIt.distances,
-    settings: GroupingSettings(groupsScreenshots: true))
+    grouping: GroupingSettings(groupsScreenshots: true))
 
   #expect(clusters.map(\.id) == [["photo", "screenshot-of-it"]])
 }
@@ -177,7 +178,7 @@ private let twoShotsWithTwentyScreenshotsBetween =
 @Test func withScreenshotsGroupedTheyCountAmongTheNeighboursOfAPhoto() {
   let clusters = clusters(
     of: twoShotsWithTwentyScreenshotsBetween, [PhotoPair("shot-1", "shot-2", distance: 0.3)],
-    settings: GroupingSettings(groupsScreenshots: true))
+    grouping: GroupingSettings(groupsScreenshots: true))
 
   #expect(clusters.isEmpty)
 }
@@ -329,7 +330,7 @@ private let twoShotsWithTwentyScreenshotsBetween =
 
   #expect(clusters(of: photos, pairs).isEmpty)
   #expect(
-    clusters(of: photos, pairs, settings: GroupingSettings(duplicateThreshold: 0.3)).map(\.id)
+    clusters(of: photos, pairs, grouping: GroupingSettings(duplicateThreshold: 0.3)).map(\.id)
       == [["a", "b"]])
 }
 

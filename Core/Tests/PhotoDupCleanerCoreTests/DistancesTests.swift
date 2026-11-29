@@ -24,7 +24,7 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
   let photos = analyses.enumerated().map { photo($1.photoID, takenDaysLater: Double($0)) }
 
   let grouped = await Grouping.distancesAndClusters(
-    of: photos, from: analyses, settings: GroupingSettings(), ranking: RankingSettings())
+    of: photos, from: analyses, settings: Settings())
 
   #expect(
     Set(grouped.distances.pairs) == [
@@ -38,7 +38,7 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
 /// given, as the pairs of Photos they join.
 private func keptPairs(of photos: [Photo], from analyses: [Analysis]) async -> [Set<Photo.ID>] {
   await Grouping.distancesAndClusters(
-    of: photos, from: analyses, settings: GroupingSettings(), ranking: RankingSettings()
+    of: photos, from: analyses, settings: Settings()
   )
   .distances.pairs.map { [$0.first, $0.second] }
 }

@@ -72,16 +72,16 @@ public final class LibraryModel {
 
   /// The Clusters of the library's Photos, newest first, grouped from their
   /// Analyses, each with its Suggestion, ranked from its Photos as the
-  /// library handed them out and their Analyses: once the last Scan was complete, or stopped, or, until a Scan
-  /// starts, at launch from the stored ones
-  /// (`groupThePhotosFromTheStoredAnalyses()`). None before either. From when
-  /// a Scan has read the library until it is complete or has stopped, they
-  /// are grouped again from the Distances kept when they were grouped last,
-  /// among the Photos that Scan read: less every Photo that is gone or was
-  /// edited since, and with each Photo new to the library counted among the
-  /// next Photos of another. A Scan that stops before it is complete groups
-  /// the Photos it has Analyses of, those it found up to date and those it
-  /// analyzed, so that they show what it analyzed (`isPartial`).
+  /// library handed them out and their Analyses: once the last Scan was
+  /// complete, or stopped, or, until a Scan starts, at launch from the stored
+  /// ones (`groupThePhotosFromTheStoredAnalyses()`). None before either.
+  /// From when a Scan has read the library until it is complete or has
+  /// stopped, they are grouped again from the Distances kept when they were
+  /// grouped last, among the Photos that Scan read: less every Photo that is
+  /// gone or was edited since, and with each Photo new to the library counted
+  /// among the next Photos of another. A Scan that stops before it is
+  /// complete groups the Photos it has Analyses of, those it found up to date
+  /// and those it analyzed, so that they show what it analyzed (`isPartial`).
   public private(set) var clusters: [Cluster] = []
 
   /// Which Clusters the screen lists: those of every tier, as at launch, or
@@ -102,11 +102,9 @@ public final class LibraryModel {
     (scanState == .cancelled || scanState == .paused) && photosDone < photosInLibrary
   }
 
-  /// What grouping takes besides the Distances: the defaults of spec 0001.
-  private let settings = GroupingSettings()
-  /// What ranking takes besides a Cluster's Photos and their Analyses: the
-  /// defaults of spec 0001.
-  private let ranking = RankingSettings()
+  /// What grouping and ranking take besides the Distances and the Analyses:
+  /// the defaults of spec 0001.
+  private let settings = Settings()
   /// The Distances of every pair of the Photos last grouped that the widest
   /// settings can need, kept so that grouping them again after a changed
   /// setting only filters them (spec 0001, Distances), with the Analyses
@@ -315,7 +313,7 @@ public final class LibraryModel {
     // whose kept Distances are not those of its feature print as it is (spec
     // 0001, Distances): grouped again from the kept Distances, among the
     // Photos this Scan read.
-    let regrouped = await lastGrouping.clusters(of: photos, settings: settings, ranking: ranking)
+    let regrouped = await lastGrouping.clusters(of: photos, settings: settings)
     // Published even by a Scan that stopped while it read or grouped: they
     // are what the library and the store hold. Published together, so that
     // no Cluster shows a Photo that the counts no longer hold.
@@ -434,7 +432,7 @@ public final class LibraryModel {
     of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
     let grouped = await Grouping.distancesAndClusters(
-      of: photos, from: analyses, settings: settings, ranking: ranking)
+      of: photos, from: analyses, settings: settings)
     guard !isOutdated() else { return }
     lastGrouping = LastGrouping(grouped.distances, from: analyses)
     clusters = grouped.clusters
@@ -477,13 +475,11 @@ public final class LibraryModel {
     /// Analysis takes none, and still counts among the Photos after another,
     /// as every Photo given does; a pair of a Photo not given joins nothing.
     @concurrent
-    func clusters(of photos: [Photo], settings: GroupingSettings, ranking: RankingSettings) async
-      -> [Cluster]
-    {
+    func clusters(of photos: [Photo], settings: Settings) async -> [Cluster] {
       let asTheyAre = Set(photos.filter(isOf).map(\.id))
       let findings = analyses.filter { asTheyAre.contains($0.key) }.mapValues(\.findings)
       return Grouping.clusters(
-        of: photos, findings: findings, distances: distances, settings: settings, ranking: ranking)
+        of: photos, findings: findings, distances: distances, settings: settings)
     }
   }
 
