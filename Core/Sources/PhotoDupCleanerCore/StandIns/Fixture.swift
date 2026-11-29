@@ -16,9 +16,7 @@
     /// argument chooses another.
     public let access: LibraryAccess
 
-    public init(
-      name: String, photos: [GeneratedPhoto], pace: Duration, access: LibraryAccess = .full
-    ) {
+    init(name: String, photos: [GeneratedPhoto], pace: Duration, access: LibraryAccess = .full) {
       self.name = name
       self.photos = photos
       self.pace = pace
