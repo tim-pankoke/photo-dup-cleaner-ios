@@ -18,7 +18,7 @@ final class ClusterScreenTests: XCTestCase {
     cluster.tap()
 
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticText(matching: "Largest Distance 0[.,][0-9]{2}").exists)
+    XCTAssertTrue(app.distance(labelled: "Largest Distance").exists)
     assertThumbnails(3, in: app.grid)
     // Each Photo with every later one, the earlier first.
     XCTAssertTrue(app.pairs.element(boundBy: 2).waitForExistence(timeout: 10))
@@ -112,8 +112,7 @@ final class ClusterScreenTests: XCTestCase {
     _ pair: XCUIElement, timeGap: String, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      pair.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Distance 0[.,][0-9]{2}"))
-        .firstMatch.exists, "no Distance", file: file, line: line)
+      pair.distance(labelled: "Distance").exists, "no Distance", file: file, line: line)
     XCTAssertTrue(
       pair.staticTexts["Time gap \(timeGap)"].exists, "no time gap \(timeGap)", file: file,
       line: line)

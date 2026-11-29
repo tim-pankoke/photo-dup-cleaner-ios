@@ -338,9 +338,8 @@ final class ClustersScreenTests: XCTestCase {
     XCTAssertTrue(cluster.staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
     XCTAssertTrue(cluster.staticTexts["\(photos) Photos"].exists, file: file, line: line)
     XCTAssertTrue(
-      cluster.staticTexts.matching(
-        NSPredicate(format: "label MATCHES %@", "Largest Distance [0-9]+[.,][0-9]{2}")
-      ).firstMatch.exists, "no largest Distance", file: file, line: line)
+      cluster.distance(labelled: "Largest Distance").exists, "no largest Distance", file: file,
+      line: line)
     assertThumbnails(photos, in: cluster, file: file, line: line)
   }
 

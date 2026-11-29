@@ -25,12 +25,6 @@ extension XCUIApplication {
     staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
   }
 
-  /// The first text whose whole label the regular expression matches.
-  @MainActor
-  func staticText(matching pattern: String) -> XCUIElement {
-    staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
-  }
-
   /// Taps Scan, and waits until the Scan of the Fixture of that many Photos,
   /// each of which it can analyze, is complete.
   @MainActor
@@ -48,6 +42,21 @@ extension XCUIElement {
   @MainActor
   var thumbnails: XCUIElementQuery {
     images.matching(identifier: "Thumbnail")
+  }
+
+  /// The first text it shows whose whole label the regular expression
+  /// matches.
+  @MainActor
+  func staticText(matching pattern: String) -> XCUIElement {
+    staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
+  }
+
+  /// The text of a Distance it shows, as every screen shows one: the label
+  /// given, such as "Largest Distance", and the Distance with two decimals,
+  /// such as "Largest Distance 0.21", or "0,21" by the locale.
+  @MainActor
+  func distance(labelled label: String) -> XCUIElement {
+    staticText(matching: "\(label) [0-9]+[.,][0-9]{2}")
   }
 }
 
