@@ -45,4 +45,4 @@ The library holds 8,000 Photos a minute apart, so that each Photo's next 10 lie 
 
 So the test takes about 0.1 s more than the 0.21 s it measured before the Similar tier, on a library whose 3,000 Photos in place of the loose series lay far from every other. During the same session, while the UI tests of another branch kept the machine at a load of about 140, the same test measured 0.42–0.83 s.
 
-**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); grouping again after a changed setting, whose limit is 1 second; and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbors of their series, where the pass Photo by Photo would run for most blocks.
+**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); grouping again after a changed setting, whose limit is 1 second; and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.
