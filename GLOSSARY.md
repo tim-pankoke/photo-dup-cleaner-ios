@@ -52,6 +52,10 @@ _Avoid_: Candidate, nearby Photo
 How long after a Photo its neighbours can be taken: a setting.
 _Avoid_: Interval, time span
 
+**Time gap**:
+How long apart two Photos were taken: the time from the earlier one's creation to the later one's. Beside their Distance, it tells how far apart a pair of Photos lies in time.
+_Avoid_: Time difference, age, interval
+
 **Calibration**:
 Finding the Distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
 _Avoid_: Tuning, debugging

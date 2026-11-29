@@ -112,8 +112,9 @@ public enum Grouping {
   /// or through others, form a Cluster, found by union-find: a Duplicate
   /// where every pair that joins them lies under the Duplicate threshold,
   /// and Similar otherwise. A Photo joined to none forms none. A pair of a
-  /// Photo that takes no part joins nothing. Each Cluster's largest Distance
-  /// comes from the feature prints.
+  /// Photo that takes no part joins nothing. The Distance of each pair of a
+  /// Cluster's Photos, and so its largest Distance, comes from the feature
+  /// prints.
   ///
   /// The Clusters come newest first, by the creation date of each one's
   /// earliest Photo, and of two as old, the one whose earliest Photo the
@@ -159,23 +160,11 @@ public enum Grouping {
         return first.value[0] > second.value[0]
       }
     return clusters.map { root, positions in
-      let members = positions.map { photos[$0] }
-      return Cluster(
-        photos: members, tier: similarRoots.contains(root) ? .similar : .duplicate,
-        largestDistance: largestDistance(among: positions.compactMap { lineUp.featurePrints[$0] }))
+      Cluster(
+        photos: positions.map { photos[$0] },
+        featurePrints: positions.compactMap { lineUp.featurePrints[$0] },
+        tier: similarRoots.contains(root) ? .similar : .duplicate)
     }
-  }
-
-  /// The largest Distance between any two of the feature prints; 0 where
-  /// there are fewer than two.
-  private static func largestDistance(among featurePrints: [FeaturePrint]) -> Distance {
-    var largest: Distance = 0
-    for (index, featurePrint) in featurePrints.enumerated() {
-      for other in featurePrints[(index + 1)...] {
-        largest = max(largest, featurePrint.distance(to: other))
-      }
-    }
-    return largest
   }
 }
 

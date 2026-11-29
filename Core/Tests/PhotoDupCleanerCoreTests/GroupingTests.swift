@@ -8,8 +8,8 @@ import Testing
 
 /// The Clusters of the Photos, from the Distances given, with the settings
 /// given. Each Photo has the feature print given, or else one made up, the
-/// same for every Photo: only the largest Distance of a Cluster comes from
-/// them.
+/// same for every Photo: only the Distances of a Cluster's pairs, and so its
+/// largest Distance, come from them.
 private func clusters(
   of photos: [Photo], _ distances: [PhotoPair], featurePrints: [Photo.ID: [Float]]? = nil,
   settings: GroupingSettings = GroupingSettings()
@@ -263,6 +263,48 @@ private let twoShotsWithTwentyScreenshotsBetween =
     featurePrints: ["photo": [0.5, 0.5], "copy": [0.5, 0.75]])
 
   #expect(clusters.map(\.largestDistance) == [0.0625])
+}
+
+@Test func aClusterOfTwoHasOnePairOfItsPhotosWithTheirDistanceAndTimeGap() throws {
+  let photos = [photo("photo"), photo("copy", takenDaysLater: 365)]
+
+  let clusters = clusters(
+    of: photos, [PhotoPair("photo", "copy", distance: 0.01)],
+    featurePrints: ["photo": [0.5, 0.5], "copy": [0.5, 0.75]])
+
+  let pairs = try #require(clusters.first).pairs
+  #expect(pairs.map { [$0.first.id, $0.second.id] } == [["photo", "copy"]])
+  #expect(pairs.map(\.distance) == [0.0625])
+  #expect(pairs.map(\.timeGap) == [365 * 86_400])
+}
+
+@Test func aClusterOfThreeHasThreePairsEachWithItsDistanceAndTimeGapEarlierPhotoFirst() throws {
+  // Three shots along a line, half a minute apart, each a quarter from the
+  // next, and the ends 1 apart.
+  let photos = [
+    photo("shot-1", takenSecondsLater: 0), photo("shot-2", takenSecondsLater: 30),
+    photo("shot-3", takenSecondsLater: 60),
+  ]
+
+  let clusters = clusters(
+    of: photos,
+    [PhotoPair("shot-1", "shot-2", distance: 0.25), PhotoPair("shot-2", "shot-3", distance: 0.25)],
+    featurePrints: ["shot-1": [0, 0], "shot-2": [0.5, 0], "shot-3": [1, 0]])
+
+  let pairs = try #require(clusters.first).pairs
+  #expect(
+    pairs.map { [$0.first.id, $0.second.id] } == [
+      ["shot-1", "shot-2"], ["shot-1", "shot-3"], ["shot-2", "shot-3"],
+    ])
+  #expect(pairs.map(\.distance) == [0.25, 1, 0.25])
+  #expect(pairs.map(\.timeGap) == [30, 60, 30])
+}
+
+@Test func twoCopiesTakenAtOnceHaveATimeGapOfNothing() throws {
+  let clusters = clusters(
+    of: [photo("photo"), photo("copy")], [PhotoPair("photo", "copy", distance: 0.01)])
+
+  #expect(try #require(clusters.first).pairs.map(\.timeGap) == [0])
 }
 
 @Test func aPairJustUnderTheDefaultDuplicateThresholdOfTenHundredthsFormsACluster() {
