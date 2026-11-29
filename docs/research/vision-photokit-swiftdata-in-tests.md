@@ -26,6 +26,34 @@ Distances from one generated image, as a first sense of the scale, not as thresh
 - **Aesthetics**: both APIs return the same scores; generated images scored 0.31 to 0.56, none as utility.
 - **Face capture quality**: both APIs run and find no face in a generated image, not even a drawn one. Scores on real faces are unknown.
 
+## Vision on the analyzer's thumbnails
+
+Run on 2026-11-29, on the same Mac, macOS 27.2 and Xcode 27.2, with the newer API's default compute device, while building the Vision analyzer (`Core/Tests/PhotoDupCleanerCoreTests/VisionAnalyzerTests.swift`). The images are `GeneratedImage`'s, shapes on a gradient, at the seeds named, unless a line says otherwise. A copy is made of the image at its size, and Vision sees each one's thumbnail, fitted into 512 × 512 as the photo library hands it to a Scan, unless a line says otherwise.
+
+**How large the image is decides much of a copy's distance.** Vision sees a thumbnail of 512 × 384 in each case:
+
+| Image                     | JPEG 0.9      | Half size, plain | Half size, then JPEG 0.6 |
+| ------------------------- | ------------- | ---------------- | ------------------------ |
+| 4032 × 3024, seeds 1–4    | 0.0021–0.0114 | 0.0000–0.0001    | 0.0031–0.0165            |
+| 2048 × 1536, seeds 1–4    | 0.0112–0.0518 | 0.0001–0.0007    | 0.0109–0.0686            |
+| 1024 × 768, seeds 1–4     | 0.0039–0.0794 | 0.0000           | 0.2131–0.2725            |
+
+A half-size copy of an image of 1024 × 768 or more has a thumbnail of the same size as the image's own, so Vision barely tells them apart.
+
+**Where Vision sees the copy's own size**, as with a copy smaller than 512 × 512, the copy lies farther away. On images of 512 × 384 themselves, seeds 1–3:
+
+- a plain half-size copy, 256 × 192: 0.289, 0.153 and 0.389, above the default Duplicate threshold of 0.10;
+- a JPEG copy at quality 0.9: 0.077, 0.165 and 0.169.
+
+So a copy smaller than 512 px across, which Vision sees at its own size, or a copy of about 512 px across saved again at JPEG quality 0.6, may fall outside the Duplicate tier at its default. Real Photos may behave otherwise: this is for the User's checklist (`docs/setup.md`).
+
+**Different `GeneratedImage`s lie close together for Vision**: 0.16–0.46 over the 36 pairs of seeds 1–9, closer than the default Similar threshold of 0.5. Vision sees shapes on a gradient as one kind of image, whatever their colors and places. This does not touch the Stand-ins, whose analyzer works on the pixels. Drawings of different kinds lie 0.72–1.33 apart: stripes, a checkerboard, rings, a landscape, a page of text and `GeneratedImage`'s shapes (`Drawing` in the tests).
+
+- **The app's own distance** from the stored 768 `Float`s equals `distance(to:)` within 1e-4 on these images.
+- **Utility**: a page of drawn text is a utility image, with an overall score of 0.0. The landscape and the shapes are not.
+- **Small images**: all three requests take images as small as 2 × 3 pixels and an image of one gray level without an error.
+- **Face capture quality on regions**: given regions through `inputFaceObservations`, the request scores them even where they hold no face, at about 0.40.
+
 ## Vision in the simulator: unusable for these three requests
 
 Run, in a package test and inside an app.

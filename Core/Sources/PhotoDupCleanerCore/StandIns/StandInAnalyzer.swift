@@ -19,7 +19,8 @@
   /// - **A utility image** is one of which more than half is a single gray
   ///   level, as a screenshot's flat background is.
   /// - **The sharpness** is the variance of the Laplacian of the whole
-  ///   thumbnail (`Analysis.Findings.sharpness(of:)`).
+  ///   thumbnail, as the Vision analyzer finds it too
+  ///   (`Analysis.Findings.sharpness(of:)`).
   /// - **No face**: Vision finds none in a generated image either
   ///   (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   public struct StandInAnalyzer: PhotoAnalyzer {

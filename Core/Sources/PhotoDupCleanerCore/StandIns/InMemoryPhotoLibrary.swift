@@ -42,9 +42,10 @@
       return generated.image.render(Self.thumbnailSize(of: generated.photo.pixelSize))
     }
 
-    /// The size spec 0001 has the PhotoKit adapter ask for: 512 × 512, aspect
-    /// fit, and never larger than the Photo.
-    private static func thumbnailSize(of size: PixelSize) -> PixelSize {
+    /// The size of a thumbnail of a Photo of the size given, the size spec
+    /// 0001 has the PhotoKit adapter ask for: 512 × 512, aspect fit, and never
+    /// larger than the Photo.
+    public static func thumbnailSize(of size: PixelSize) -> PixelSize {
       let scale = min(1, 512 / Double(max(size.width, size.height)))
       return PixelSize(
         width: Int((Double(size.width) * scale).rounded()),
