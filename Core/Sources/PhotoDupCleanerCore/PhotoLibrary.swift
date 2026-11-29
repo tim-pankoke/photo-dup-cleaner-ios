@@ -15,7 +15,9 @@ public protocol PhotoLibrary: Sendable {
   ///
   /// A Scan asks without network access first, and with it only where no
   /// thumbnail came, so that it fetches from iCloud only what the iPhone
-  /// lacks.
+  /// lacks, and counts what it fetched. So the library follows
+  /// `networkAccessAllowed` and nothing else: asked without it, it never
+  /// asks again with it on its own.
   ///
   /// A Scan that stops cancels the thumbnails it is waiting for. It saves
   /// what it analyzed at once, but it ends, and the next Scan starts, only

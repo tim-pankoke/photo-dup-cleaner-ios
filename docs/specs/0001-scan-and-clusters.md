@@ -147,7 +147,7 @@ One observable type, on the main actor, which the screens bind to. It is built f
   - the original of a Photo, for the full-screen view.
 - **The PhotoKit adapter**:
   - fetches images only, hidden ones excluded, and of a burst only its key photo, sorted by creation date;
-  - asks for thumbnails of 512 × 512, aspect fit, high-quality delivery, first without network access and, where no image comes, again with it, and reports which;
+  - asks for thumbnails of 512 × 512, aspect fit, high-quality delivery, with network access allowed exactly when the Scan allows it. It never asks again with network access on its own, since the Scan does (The Scan, iCloud): so iOS fetches from iCloud only what a Scan asked for, and the Scan knows which thumbnails came from there;
   - never loads an original during a Scan.
 - The app sets `PHPhotoLibraryPreventAutomaticLimitedAccessAlert`, so that iOS does not ask about the selection on its own, and offers its own button that presents the limited-library picker.
 - The purpose string reads: "Photo Dup Cleaner looks through the photos on this iPhone to find duplicates. They never leave your device."
@@ -159,6 +159,7 @@ One observable type, on the main actor, which the screens bind to. It is built f
   - An Analysis whose Photo is gone is deleted.
 - **Analyzing**: up to 4 Photos are analyzed at once, with a task group. Each new Analysis is saved in batches of 100, and the rest when the Scan stops for any reason. Progress is published as Photos complete.
 - **Stopping**: cancelling stops the Scan after saving what is analyzed. Pausing does the same, and resuming starts a Scan that, by reconciling, continues where the last one stopped. There is no background processing.
+- **iCloud**: a Scan asks the photo library for each thumbnail first without network access and, only where no image comes, again with it. A Photo whose thumbnail came only then is counted as fetched from iCloud.
 - **Failures**: a Photo whose thumbnail does not come, even with network access, or that the analyzer cannot analyze, is counted as not analyzed and gets no Analysis; the next Scan tries it again.
 - While a Scan runs, the app keeps the screen awake (`isIdleTimerDisabled`).
 - Screenshots are analyzed like every Photo; whether they are grouped is a setting.
