@@ -21,21 +21,26 @@
 
   /// Starts a Scan of the in-memory library of the Photos given, unpaced,
   /// on the store given or a new one in memory, and returns it once it has
-  /// analyzed `analyzed` Photos, where its analyzer holds it back.
+  /// analyzed `analyzed` Photos, where its analyzer holds it back: until the
+  /// Scan stops, or, `holdingThroughAStop`, until the test lets them go.
   @MainActor
   func scanCaught(
-    after analyzed: Int, of photos: [GeneratedPhoto], store: (any AnalysisStore)? = nil
+    after analyzed: Int, of photos: [GeneratedPhoto], store: (any AnalysisStore)? = nil,
+    holdingThroughAStop: Bool = false
   ) async throws -> CaughtScan {
-    try await scanCaught(after: analyzed, in: InMemoryPhotoLibrary(photos), store: store)
+    try await scanCaught(
+      after: analyzed, in: InMemoryPhotoLibrary(photos), store: store,
+      holdingThroughAStop: holdingThroughAStop)
   }
 
   /// Starts a Scan of the library given, as `scanCaught(after:of:store:)`
   /// does, for a test that watches the library too.
   @MainActor
   func scanCaught(
-    after analyzed: Int, in library: any PhotoLibrary, store: (any AnalysisStore)? = nil
+    after analyzed: Int, in library: any PhotoLibrary, store: (any AnalysisStore)? = nil,
+    holdingThroughAStop: Bool = false
   ) async throws -> CaughtScan {
-    let analyzer = WatchedAnalyzer(letThrough: analyzed)
+    let analyzer = WatchedAnalyzer(letThrough: analyzed, holdingThroughAStop: holdingThroughAStop)
     let model = LibraryModel(
       library: library, analyzer: analyzer, store: try store ?? SwiftDataStore())
     let scan = Task { await model.scan() }

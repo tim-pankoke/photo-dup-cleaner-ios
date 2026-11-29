@@ -27,6 +27,29 @@
     #expect(try await store.analyses().count == 5)
   }
 
+  @MainActor
+  @Test(
+    "A paused or cancelled Scan saves what it analyzed at once, before the analyses under way end",
+    .waitLimit, arguments: [LibraryModel.ScanState.paused, .cancelled])
+  func aStoppedScanSavesWhatItAnalyzedAtOnce(stoppedAs state: LibraryModel.ScanState)
+    async throws
+  {
+    let store = try SwiftDataStore()
+    // The analyses held back go on through the stop, as a thumbnail that
+    // comes over the network may, until the test lets them go.
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
+      holdingThroughAStop: true)
+
+    if state == .paused { model.pause() } else { model.cancel() }
+
+    #expect(try await eventually { try await store.analyses().count == 5 })
+    #expect(model.scanState == state)
+    analyzer.letGo()
+    await scan.value
+    #expect(try await store.analyses().count == 5)
+  }
+
   @MainActor @Test(.waitLimit)
   func cancellingSavesAnAnalysisMadeBeforeTheCancelThatTheScanHadNotYetCounted() async throws {
     let store = try SwiftDataStore()

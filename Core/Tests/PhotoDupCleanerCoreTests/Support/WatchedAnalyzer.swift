@@ -22,9 +22,10 @@
     private let duration: Duration
 
     /// Lets the first `letThrough` analyses finish, and each one take
-    /// `duration` at least.
-    init(letThrough: Int = .max, duration: Duration = .zero) {
-      gate = Gate(letThrough: letThrough)
+    /// `duration` at least. Where it is `holdingThroughAStop`, the analyses
+    /// held back stay held when the Scan stops, until the test lets them go.
+    init(letThrough: Int = .max, duration: Duration = .zero, holdingThroughAStop: Bool = false) {
+      gate = Gate(letThrough: letThrough, holdsCancelledTasks: holdingThroughAStop)
       self.duration = duration
     }
 

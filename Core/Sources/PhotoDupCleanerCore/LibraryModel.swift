@@ -61,8 +61,8 @@ public final class LibraryModel {
   /// How many new Analyses a Scan saves together.
   private static let batchSize = 100
 
-  /// The running Scan, or the last one, which may still be saving what it
-  /// analyzed after it stopped.
+  /// The running Scan, or the last one, which may still be waiting for its
+  /// analyses under way after it stopped.
   private var scanTask: Task<Void, Never>?
 
   /// Runs a Scan, and returns once it has stopped: complete, cancelled or
@@ -79,10 +79,11 @@ public final class LibraryModel {
     await start()
   }
 
-  /// Cancels the running Scan. Its state is cancelled at once, and it starts
-  /// no further analysis. It stops once the analyses under way have ended,
-  /// after counting and saving every Analysis made. Without a running Scan,
-  /// it does nothing.
+  /// Cancels the running Scan. Its state is cancelled at once, it starts no
+  /// further analysis, and it saves every Analysis made at once. It stops
+  /// once the analyses under way have ended, after counting and saving those
+  /// that made an Analysis all the same. Without a running Scan, it does
+  /// nothing.
   public func cancel() {
     stop(as: .cancelled)
   }
@@ -139,22 +140,41 @@ public final class LibraryModel {
     progress = share(photosAnalyzed, of: photosInLibrary)
     let library = library
     let analyzer = analyzer
-    await withTaskGroup(of: Analysis?.self) { group in
+    await withTaskGroup(of: Step.self) { group in
+      // Ends once the Scan stops, so that it saves what it analyzed then,
+      // and not only once an analysis under way ends; or once it has nothing
+      // left to analyze.
+      group.addTask {
+        await Self.untilCancelled()
+        return .stopped
+      }
       var waiting = toAnalyze.makeIterator()
+      var underWay = 0
       // A stopped Scan starts no further analysis.
       func analyzeNext() {
         guard !Task.isCancelled, let photo = waiting.next() else { return }
-        group.addTask { await Self.analysis(of: photo, library: library, analyzer: analyzer) }
+        underWay += 1
+        group.addTask {
+          .analyzed(await Self.analysis(of: photo, library: library, analyzer: analyzer))
+        }
       }
       for _ in 0..<Self.analysesAtOnce {
         analyzeNext()
       }
+      if underWay == 0 { group.cancelAll() }
       var unsaved: [Analysis] = []
       // A stopped Scan still takes every Analysis made: those made before the
       // stop that it had not yet taken, and those of the analyses under way
       // that end with one all the same.
-      for await analysis in group {
+      for await step in group {
+        guard case .analyzed(let analysis) = step else {
+          await save(unsaved)
+          unsaved = []
+          continue
+        }
+        underWay -= 1
         analyzeNext()
+        if underWay == 0 { group.cancelAll() }
         guard let analysis else { continue }
         unsaved.append(analysis)
         photosAnalyzed += 1
@@ -171,6 +191,24 @@ public final class LibraryModel {
     guard !Task.isCancelled else { return }
     progress = nil
     scanState = .complete
+  }
+
+  /// What a task of a Scan's task group ends with: an analysis, or the watch
+  /// for the Scan's stop.
+  private enum Step: Sendable {
+    /// The Analysis of a Photo, or nil where the Photo could not be analyzed.
+    case analyzed(Analysis?)
+    case stopped
+  }
+
+  /// Returns once its task is cancelled.
+  private nonisolated static func untilCancelled() async {
+    let (cancelled, cancel) = AsyncStream<Void>.makeStream()
+    await withTaskCancellationHandler {
+      for await _ in cancelled {}
+    } onCancel: {
+      cancel.finish()
+    }
   }
 
   /// The share `part` is of `whole`, from 0 to 1; 0 of a library without a
