@@ -133,8 +133,15 @@ public final class LibraryModel {
   /// foreground: it runs a Scan, which continues where the paused one
   /// stopped, and returns once that has stopped. Without a paused Scan, it
   /// does nothing.
+  ///
+  /// It first reads the Access again, as `refreshAccess()` does, since the
+  /// User may have changed it in Settings while the app was away. Where that
+  /// lets a Scan read nothing, the Scan stays paused, until a later return
+  /// finds the Access back.
   public func resume() async {
     guard scanState == .paused else { return }
+    refreshAccess()
+    guard access.letsAScanRead else { return }
     await start()
   }
 

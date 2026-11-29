@@ -204,6 +204,45 @@
     #expect(library.fullAccessRequests == 0)
   }
 
+  @MainActor @Test(.waitLimit, arguments: [LibraryAccess.denied, .restricted])
+  func aPausedScanWhoseAccessWasTakenAwayStaysPausedAndReadsNothingWhenTheAppReturns(
+    access: LibraryAccess
+  ) async throws {
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo"))
+    let (model, analyzer, paused) = try await scanCaught(after: 5, in: library)
+    model.pause()
+    await paused.value
+    analyzer.letGo()
+    let requestsBefore = library.thumbnailRequests.count
+    library.changeAccess(to: access)
+
+    await model.resume()
+
+    #expect(model.scanState == .paused)
+    #expect(model.access == access)
+    #expect(model.isWithoutAccess)
+    #expect(library.thumbnailRequests.count == requestsBefore)
+    #expect(model.photosAnalyzed == 5)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aPausedScanResumesOnceTheAccessThatWasTakenAwayIsBack() async throws {
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo"))
+    let (model, analyzer, paused) = try await scanCaught(after: 5, in: library)
+    model.pause()
+    await paused.value
+    analyzer.letGo()
+    library.changeAccess(to: .denied)
+    await model.resume()
+    library.changeAccess(to: .full)
+
+    await model.resume()
+
+    #expect(model.access == .full)
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 12)
+  }
+
   @MainActor @Test func readingTheAccessOfALibraryNotYetAskedAsksNothing() throws {
     let library = InMemoryPhotoLibrary(
       GeneratedPhoto.distinct(3, idPrefix: "photo"), access: .notYetAsked)
