@@ -236,4 +236,96 @@
       try await library.thumbnail(of: stranger)
     }
   }
+
+  /// The Photos are given latest first, and the one held is asked for first,
+  /// so that only counting in creation order hands out these two.
+  @Test(.waitLimit)
+  func aLibraryHoldingAfterTwoHandsOutTheThumbnailsOfItsFirstTwoPhotosInCreationOrder()
+    async throws
+  {
+    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated.reversed(), holdingAfter: 2)
+    let third = Task { try await library.thumbnail(of: generated[2].photo) }
+
+    let second = try await library.thumbnail(of: generated[1].photo)
+    let first = try await library.thumbnail(of: generated[0].photo)
+
+    #expect(pixels(of: first.image) == thumbnailPixels(of: generated[0]))
+    #expect(pixels(of: second.image) == thumbnailPixels(of: generated[1]))
+    third.cancel()
+    await #expect(throws: CancellationError.self) { try await third.value }
+  }
+
+  /// Unpaced, a thumbnail the library does not hold comes long before the
+  /// test cancels its request.
+  @Test(.waitLimit, arguments: [0, 2])
+  func aHoldingLibraryHoldsTheThumbnailOfEveryLaterPhotoUntilItsTaskIsCancelled(
+    holdingAfter held: Int
+  ) async throws {
+    let generated = GeneratedPhoto.distinct(4, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated, holdingAfter: held)
+    let next = Task { try await library.thumbnail(of: generated[held].photo) }
+    let last = Task { try await library.thumbnail(of: generated[3].photo) }
+
+    #expect(await eventually { library.thumbnailRequests.count == 2 })
+    try await Task.sleep(for: .milliseconds(50))
+    next.cancel()
+    last.cancel()
+
+    await #expect(throws: CancellationError.self) { try await next.value }
+    await #expect(throws: CancellationError.self) { try await last.value }
+  }
+
+  /// So that the Scans after the one held, which a stop cancelled, run.
+  @Test(.waitLimit)
+  func onceARequestItHeldIsCancelledAHoldingLibraryHoldsNoMore() async throws {
+    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated, holdingAfter: 1)
+    let held = Task { try await library.thumbnail(of: generated[1].photo) }
+    #expect(await eventually { library.thumbnailRequests == ["photo-2"] })
+    held.cancel()
+    await #expect(throws: CancellationError.self) { try await held.value }
+
+    let second = try await library.thumbnail(of: generated[1].photo)
+    let third = try await library.thumbnail(of: generated[2].photo)
+
+    #expect(pixels(of: second.image) == thumbnailPixels(of: generated[1]))
+    #expect(pixels(of: third.image) == thumbnailPixels(of: generated[2]))
+  }
+
+  /// As a UI test holds a Scan, to see it run and stop it however slow the
+  /// runner.
+  @MainActor @Test(.waitLimit)
+  func aScanOfAHoldingLibraryStaysRunningOnceItIsDoneWithThatManyPhotosUntilItIsCancelled()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let (model, _) = try modelAndLibrary(
+      of: GeneratedPhoto.distinct(12, idPrefix: "photo"), holdingAfter: 5, store: store)
+    let scan = Task { await model.scan() }
+
+    #expect(await eventually { model.photosDone == 5 })
+    // Unpaced, a Scan that is not held is done with the rest long before.
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(model.photosDone == 5)
+    #expect(model.scanState == .running)
+    model.cancel()
+    await scan.value
+
+    #expect(model.scanState == .cancelled)
+    #expect(model.photosAnalyzed == 5)
+    #expect(try await store.analyses().count == 5)
+    await model.scan()
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 12)
+  }
+
+  @MainActor @Test(.waitLimit) func aScanOfAnEmptyHoldingLibraryCompletes() async throws {
+    let model = try modelAndLibrary(of: [], holdingAfter: 0).model
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 0)
+  }
 #endif

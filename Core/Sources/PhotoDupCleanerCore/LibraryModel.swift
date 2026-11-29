@@ -210,7 +210,7 @@ public final class LibraryModel {
       // and not only once an analysis under way ends; or once it has nothing
       // left to analyze.
       group.addTask {
-        await Self.untilCancelled()
+        await untilCancelled()
         return .stopped
       }
       var waiting = toAnalyze.makeIterator()
@@ -272,16 +272,6 @@ public final class LibraryModel {
   private enum Step: Sendable {
     case analyzed(Outcome)
     case stopped
-  }
-
-  /// Returns once its task is cancelled.
-  private nonisolated static func untilCancelled() async {
-    let (cancelled, cancel) = AsyncStream<Void>.makeStream()
-    await withTaskCancellationHandler {
-      for await _ in cancelled {}
-    } onCancel: {
-      cancel.finish()
-    }
   }
 
   /// The share `part` is of `whole`, from 0 to 1; 0 of a library without a

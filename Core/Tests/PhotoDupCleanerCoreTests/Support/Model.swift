@@ -13,14 +13,15 @@
   }
 
   /// A Library Model as `model(of:analyzer:store:)` builds it, taking `pace`
-  /// for each thumbnail, together with its in-memory library, for a test
+  /// for each thumbnail and holding after `holdingAfter` Photos, as the
+  /// in-memory library does, together with its in-memory library, for a test
   /// that watches the library or changes it between Scans.
   @MainActor
   func modelAndLibrary(
-    of photos: [GeneratedPhoto], pace: Duration = .zero,
+    of photos: [GeneratedPhoto], pace: Duration = .zero, holdingAfter held: Int? = nil,
     analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
   ) throws -> (model: LibraryModel, library: InMemoryPhotoLibrary) {
-    let library = InMemoryPhotoLibrary(photos, pace: pace)
+    let library = InMemoryPhotoLibrary(photos, pace: pace, holdingAfter: held)
     let model = LibraryModel(
       library: library, analyzer: analyzer, store: try store ?? SwiftDataStore())
     return (model, library)
