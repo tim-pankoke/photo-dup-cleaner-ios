@@ -78,10 +78,29 @@
     /// a Photo saved again from a messenger is, and never edited since. It is
     /// on the iPhone.
     public func copy(id: Photo.ID, savedAt date: Date, pixelSize: PixelSize) -> GeneratedPhoto {
+      .taken(id: id, at: date, image: image, pixelSize: pixelSize)
+    }
+
+    /// A Photo identified as given, of the image given, taken at the date
+    /// given and never edited since, at the pixel size given, by default that
+    /// of a Photo from an iPhone's camera; or a screenshot. It is on the
+    /// iPhone.
+    public static func taken(
+      id: Photo.ID, at date: Date, image: GeneratedImage, pixelSize: PixelSize = cameraSize,
+      isScreenshot: Bool = false
+    ) -> GeneratedPhoto {
       GeneratedPhoto(
-        Photo(id: id, creationDate: date, modificationDate: date, pixelSize: pixelSize),
+        Photo(
+          id: id, creationDate: date, modificationDate: date, pixelSize: pixelSize,
+          isScreenshot: isScreenshot),
         image: image)
     }
+
+    /// The pixel size of a Photo from an iPhone's camera.
+    public static let cameraSize = PixelSize(width: 4032, height: 3024)
+
+    /// The pixel size of a screenshot of an iPhone 17.
+    public static let screenSize = PixelSize(width: 1206, height: 2622)
 
     /// The same Photo, found where the availability given says.
     private func with(_ availability: Availability) -> GeneratedPhoto {
@@ -95,16 +114,12 @@
     /// Their images are drawn from the seeds `firstSeed` onwards, so that two
     /// calls whose seeds overlap give copies of the same images.
     public static func distinct(
-      _ count: Int, idPrefix: String, firstSeed: UInt64 = 1,
-      pixelSize: PixelSize = PixelSize(width: 4032, height: 3024)
+      _ count: Int, idPrefix: String, firstSeed: UInt64 = 1, pixelSize: PixelSize = cameraSize
     ) -> [GeneratedPhoto] {
       (0..<count).map { index in
-        let created = firstDate + Double(index) * 3_600
-        return GeneratedPhoto(
-          Photo(
-            id: "\(idPrefix)-\(index + 1)", creationDate: created, modificationDate: created,
-            pixelSize: pixelSize),
-          image: GeneratedImage(seed: firstSeed + UInt64(index)))
+        .taken(
+          id: "\(idPrefix)-\(index + 1)", at: firstDate + Double(index) * 3_600,
+          image: GeneratedImage(seed: firstSeed + UInt64(index)), pixelSize: pixelSize)
       }
     }
 

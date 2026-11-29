@@ -3,12 +3,14 @@
 
   /// An image drawn in code, never taken from a real photo (CLAUDE.md, Data
   /// and secrets): a gradient with shapes on it, whose colors and places a
-  /// seed decides, or a single gray level all over. It is drawn in proportion
+  /// seed decides, with a ball rolling across them from one shot of a series
+  /// to the next, or a single gray level all over. It is drawn in proportion
   /// to the size it is rendered at, so that a thumbnail shows what a larger
   /// rendering shows.
   public struct GeneratedImage: Sendable, Hashable {
     private enum Kind: Sendable, Hashable {
-      case shapes(seed: UInt64)
+      /// Where `shot` is nil, without the ball.
+      case shapes(seed: UInt64, shot: Int?)
       case flat(gray: CGFloat)
     }
 
@@ -16,7 +18,26 @@
 
     /// Shapes on a gradient, whose colors and places the seed decides.
     public init(seed: UInt64) {
-      kind = .shapes(seed: seed)
+      kind = .shapes(seed: seed, shot: nil)
+    }
+
+    /// The shots of a series can number from 1 to 5.
+    public static let shots = 1...5
+
+    /// The same shapes, as shot `number` of a series of them, from 1 to 5: a
+    /// ball, white with a black middle, lies in front of them, rolled a fifth
+    /// of the way further across with each shot. So under the Stand-in
+    /// analyzer any two shots of one series lie about as far apart, farther
+    /// than the default Duplicate threshold of 0.10 and closer than the
+    /// default Similar threshold of 0.5, where the shapes behind the ball give
+    /// it enough contrast (`Fixture.series`). An image of one gray level has
+    /// no shots.
+    public func shot(_ number: Int) -> GeneratedImage {
+      precondition(Self.shots.contains(number), "No shot \(number) of a series")
+      guard case .shapes(let seed, _) = kind else {
+        preconditionFailure("No shots of an image of one gray level")
+      }
+      return GeneratedImage(.shapes(seed: seed, shot: number))
     }
 
     private init(_ kind: Kind) {
@@ -32,7 +53,7 @@
 
     public func render(_ size: PixelSize) -> CGImage {
       switch kind {
-      case .shapes(let seed): shapes(seed: seed, size: size)
+      case .shapes(let seed, let shot): shapes(seed: seed, shot: shot, size: size)
       case .flat(let gray):
         Bitmap.image(width: size.width, height: size.height) { context in
           context.setFillColor(CGColor(gray: gray, alpha: 1))
@@ -41,7 +62,7 @@
       }
     }
 
-    private func shapes(seed: UInt64, size: PixelSize) -> CGImage {
+    private func shapes(seed: UInt64, shot: Int?, size: PixelSize) -> CGImage {
       var random = SeededRandomNumbers(seed: seed)
       let width = CGFloat(size.width)
       let height = CGFloat(size.height)
@@ -72,6 +93,18 @@
           } else {
             context.fill(shape)
           }
+        }
+        if let shot {
+          // A fifth of the height across, a fifth of the width further on
+          // with each shot, so that the balls of two shots never overlap.
+          let side = 0.2 * height
+          let ball = CGRect(
+            x: (0.05 + 0.2 * CGFloat(shot - 1)) * width, y: 0.4 * height, width: side,
+            height: side)
+          context.setFillColor(CGColor(gray: 1, alpha: 1))
+          context.fillEllipse(in: ball)
+          context.setFillColor(CGColor(gray: 0, alpha: 1))
+          context.fillEllipse(in: ball.insetBy(dx: side / 4, dy: side / 4))
         }
       }
     }
