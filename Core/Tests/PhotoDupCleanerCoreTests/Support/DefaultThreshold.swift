@@ -7,5 +7,5 @@ enum DefaultThreshold {
   /// The Duplicate threshold.
   static let duplicate = GroupingSettings().duplicateThreshold
   /// The Similar threshold.
-  static let similar: Float = 0.50
+  static let similar: Distance = 0.50
 }

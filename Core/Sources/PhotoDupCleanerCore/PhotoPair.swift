@@ -1,14 +1,12 @@
 import Accelerate
 
-/// Two Photos, and their distance: the squared Euclidean distance of their
-/// feature prints, the scale of Vision's `FeaturePrintObservation.distance(to:)`
-/// on which every threshold lies (ADR 0003).
+/// Two Photos, and their Distance.
 public struct PhotoPair: Sendable, Hashable {
   public let first: Photo.ID
   public let second: Photo.ID
-  public let distance: Float
+  public let distance: Distance
 
-  public init(_ first: Photo.ID, _ second: Photo.ID, distance: Float) {
+  public init(_ first: Photo.ID, _ second: Photo.ID, distance: Distance) {
     self.first = first
     self.second = second
     self.distance = distance
@@ -35,8 +33,9 @@ extension PhotoPair {
   /// product. So its distances round otherwise than
   /// `FeaturePrint.distance(to:)`'s, by a hair, and one that rounds below 0
   /// counts as 0.
-  public static func pairs(of analyses: [Analysis], atMost limit: Float) -> [PhotoPair] {
+  public static func pairs(of analyses: [Analysis], atMost limit: Distance) -> [PhotoPair] {
     guard analyses.count > 1 else { return [] }
+    let limit = limit.value
     let length = analyses[0].findings.featurePrint.numbers.count
     precondition(
       analyses.allSatisfy { $0.findings.featurePrint.numbers.count == length },
@@ -89,7 +88,7 @@ extension PhotoPair {
               pairs.append(
                 PhotoPair(
                   analyses[first].photoID, analyses[firstColumn + skipped + column].photoID,
-                  distance: max(0, distance)))
+                  distance: Distance(max(0, distance))))
             }
           }
         }

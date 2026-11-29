@@ -9,10 +9,9 @@ public struct FeaturePrint: Sendable, Hashable {
     self.numbers = numbers
   }
 
-  /// The squared Euclidean distance, the scale of Vision's
-  /// `FeaturePrintObservation.distance(to:)` (ADR 0003), on which every
-  /// threshold lies. Both feature prints hold as many numbers.
-  public func distance(to other: FeaturePrint) -> Float {
-    vDSP.distanceSquared(numbers, other.numbers)
+  /// The Distance of the two feature prints' Photos: the squared Euclidean
+  /// distance of their numbers. Both feature prints hold as many numbers.
+  public func distance(to other: FeaturePrint) -> Distance {
+    Distance(vDSP.distanceSquared(numbers, other.numbers))
   }
 }

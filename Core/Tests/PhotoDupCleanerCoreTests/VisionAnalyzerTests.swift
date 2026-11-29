@@ -30,7 +30,7 @@
 
   /// The distance of the two images' thumbnails, as the app computes it from
   /// the feature prints the analyzer finds.
-  private func distance(_ image: CGImage, _ other: CGImage) async throws -> Float {
+  private func distance(_ image: CGImage, _ other: CGImage) async throws -> Distance {
     let print = try await analyzer.analyze(thumbnail(of: image)).featurePrint
     return print.distance(to: try await analyzer.analyze(thumbnail(of: other)).featurePrint)
   }
@@ -75,7 +75,7 @@
       let one = image(seed: 1)
       let other = counterpart.image(from: one)
 
-      let appsDistance = Double(try await distance(one, other))
+      let appsDistance = Double(try await distance(one, other).value)
 
       #expect(abs(appsDistance - (try await visionsDistance(one, other))) < 1e-4)
     }
@@ -93,13 +93,13 @@
       }
 
       // Without a limit, so that every pair is kept.
-      let pairs = PhotoPair.pairs(of: analyses, atMost: .infinity)
+      let pairs = PhotoPair.pairs(of: analyses, atMost: Distance(.infinity))
 
       #expect(pairs.count == 6)
       for pair in pairs {
         let first = try #require(observations[pair.first])
         let second = try #require(observations[pair.second])
-        #expect(abs(Double(pair.distance) - (try first.distance(to: second))) < 1e-4)
+        #expect(abs(Double(pair.distance.value) - (try first.distance(to: second))) < 1e-4)
       }
     }
 
@@ -234,7 +234,7 @@
     }
 
     /// The distance of every pair of the Analyses' feature prints, in order.
-    private func distances(_ analyses: [Analysis]) -> [Float] {
+    private func distances(_ analyses: [Analysis]) -> [Distance] {
       pairs(of: analyses).map { $0.findings.featurePrint.distance(to: $1.findings.featurePrint) }
     }
 

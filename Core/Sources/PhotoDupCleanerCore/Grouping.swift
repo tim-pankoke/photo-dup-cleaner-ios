@@ -3,13 +3,13 @@ public struct GroupingSettings: Sendable, Hashable {
   /// The values the Duplicate threshold can take. After a Scan, the app keeps
   /// the distances of every pair at most the highest of them apart, so that
   /// any Duplicate threshold only filters those.
-  public static let duplicateThresholds: ClosedRange<Float> = 0...0.5
+  public static let duplicateThresholds: ClosedRange<Distance> = 0...0.5
 
   /// The distance under which a pair of Photos counts as the same picture,
   /// and joins them in a Duplicate Cluster.
-  public var duplicateThreshold: Float
+  public var duplicateThreshold: Distance
 
-  public init(duplicateThreshold: Float = 0.10) {
+  public init(duplicateThreshold: Distance = 0.10) {
     self.duplicateThreshold = duplicateThreshold
   }
 }

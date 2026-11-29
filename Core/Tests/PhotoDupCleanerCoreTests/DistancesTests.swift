@@ -77,10 +77,12 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
         let distance = analysis.findings.featurePrint.distance(to: other.findings.featurePrint)
         let pair = Unordered(photoIDs: [analysis.photoID, other.photoID])
         if let keptDistance = kept[pair] {
-          if abs(keptDistance - distance) > 1e-5 || distance > highestDuplicateThreshold + 1e-5 {
+          if abs(keptDistance.value - distance.value) > 1e-5
+            || distance.value > highestDuplicateThreshold.value + 1e-5
+          {
             mismatches.append("\(pair.photoIDs): \(keptDistance) kept, \(distance) between them")
           }
-        } else if distance <= highestDuplicateThreshold - 1e-5 {
+        } else if distance.value <= highestDuplicateThreshold.value - 1e-5 {
           mismatches.append("\(pair.photoIDs): \(distance) between them, not kept")
         }
         if distance <= highestDuplicateThreshold { within += 1 }
