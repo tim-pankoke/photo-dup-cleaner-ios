@@ -7,12 +7,9 @@
 
   @MainActor @Test(.waitLimit)
   func cancellingARunningScanStopsItAfterSavingEveryAnalysisMadeSoFar() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 5)
     let store = try SwiftDataStore()
-    let model = try model(
-      of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer, store: store)
-    let scan = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 5 })
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store)
 
     model.cancel()
     #expect(model.scanState == .cancelled)
@@ -32,12 +29,9 @@
 
   @MainActor @Test(.waitLimit)
   func aScanStartedAtOnceAfterACancelStartsFromWhatTheCancelledOneSaved() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 5)
     let store = try SwiftDataStore()
-    let model = try model(
-      of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer, store: store)
-    let cancelled = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 5 })
+    let (model, analyzer, cancelled) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store)
     model.cancel()
 
     // Started before the cancelled Scan has stopped; the gate holds back its
@@ -91,12 +85,9 @@
 
   @MainActor @Test(.waitLimit)
   func pausingARunningScanStopsItAfterSavingWhatItAnalyzed() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 5)
     let store = try SwiftDataStore()
-    let model = try model(
-      of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer, store: store)
-    let scan = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 5 })
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store)
 
     model.pause()
     #expect(model.scanState == .paused)
@@ -112,12 +103,9 @@
 
   @MainActor @Test(.waitLimit)
   func resumingAPausedScanContinuesWhereItStoppedAndCompletes() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 5)
     let store = try SwiftDataStore()
     let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo"))
-    let model = LibraryModel(library: library, analyzer: analyzer, store: store)
-    let scan = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 5 })
+    let (model, analyzer, scan) = try await scanCaught(after: 5, in: library, store: store)
     model.pause()
     await scan.value
     let saved = Set(try await store.analyses().map(\.photoID))
@@ -136,10 +124,8 @@
 
   @MainActor @Test(.waitLimit)
   func aScanResumedAtOnceAfterAPauseStartsFromWhatThePausedOneSaved() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 5)
-    let model = try model(of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer)
-    let paused = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 5 })
+    let (model, analyzer, paused) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"))
     model.pause()
 
     // Resumed before the paused Scan has stopped, as when the User comes
@@ -167,10 +153,8 @@
   }
 
   @MainActor @Test(.waitLimit) func pausingACancelledScanKeepsItCancelled() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 2)
-    let model = try model(of: GeneratedPhoto.distinct(6, idPrefix: "photo"), analyzer: analyzer)
-    let scan = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 2 })
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 2, of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
     model.cancel()
     await scan.value
 
@@ -191,10 +175,8 @@
   }
 
   @MainActor @Test(.waitLimit) func resumingACancelledScanStartsNone() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 2)
-    let model = try model(of: GeneratedPhoto.distinct(6, idPrefix: "photo"), analyzer: analyzer)
-    let scan = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 2 })
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 2, of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
     model.cancel()
     await scan.value
     analyzer.letGo()
@@ -214,15 +196,13 @@
   func aScanAfterACancelledOneAnalyzesExactlyThePhotosWithoutAnAnalysis(stoppedAt: Int)
     async throws
   {
-    let analyzer = WatchedAnalyzer(letThrough: stoppedAt)
     let store = try SwiftDataStore()
     // Small, so that their thumbnails are quick to draw.
     let photos = GeneratedPhoto.distinct(
       250, idPrefix: "photo", pixelSize: PixelSize(width: 64, height: 48))
     let library = InMemoryPhotoLibrary(photos)
-    let model = LibraryModel(library: library, analyzer: analyzer, store: store)
-    let cancelled = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == stoppedAt })
+    let (model, analyzer, cancelled) = try await scanCaught(
+      after: stoppedAt, in: library, store: store)
     model.cancel()
     await cancelled.value
     let saved = Set(try await store.analyses().map(\.photoID))

@@ -12,6 +12,7 @@
     #expect(model.photosInLibrary == 0)
     #expect(model.photosAnalyzed == 0)
     #expect(model.progress == nil)
+    #expect(!model.keepsScreenAwake)
   }
 
   @MainActor @Test func aScanAnalyzesEveryPhotoOfTheLibrary() async throws {
@@ -115,12 +116,9 @@
   @MainActor @Test(.waitLimit) func aRunningScanPublishesItsProgressAsTheShareOfPhotosAnalyzed()
     async throws
   {
-    let analyzer = WatchedAnalyzer(letThrough: 3)
-    let model = try model(of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer)
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 3, of: GeneratedPhoto.distinct(12, idPrefix: "photo"))
 
-    let scan = Task { await model.scan() }
-
-    #expect(await eventually { model.photosAnalyzed == 3 })
     #expect(model.progress == 0.25)
     analyzer.letGo()
     await scan.value
@@ -184,16 +182,13 @@
     "A Scan saves its Analyses in batches of 100, and the rest when it ends", .waitLimit,
     arguments: [(99, 0), (100, 100), (101, 100), (200, 200)])
   func aScanSavesItsAnalysesInBatchesOf100(analyzed: Int, saved: Int) async throws {
-    let analyzer = WatchedAnalyzer(letThrough: analyzed)
     let store = try SwiftDataStore()
     // Small, so that their thumbnails are quick to draw.
     let photos = GeneratedPhoto.distinct(
       250, idPrefix: "photo", pixelSize: PixelSize(width: 64, height: 48))
-    let model = try model(of: photos, analyzer: analyzer, store: store)
 
-    let scan = Task { await model.scan() }
+    let (_, analyzer, scan) = try await scanCaught(after: analyzed, of: photos, store: store)
 
-    #expect(await eventually { model.photosAnalyzed == analyzed })
     #expect(try await eventually { try await store.analyses().count == saved })
     // Held back, the Scan saves nothing more.
     try await Task.sleep(for: .milliseconds(100))
@@ -204,11 +199,8 @@
   }
 
   @MainActor @Test(.waitLimit) func aScanStartedWhileOneRunsStartsNoOther() async throws {
-    let analyzer = WatchedAnalyzer(letThrough: 2)
     let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo"))
-    let model = LibraryModel(library: library, analyzer: analyzer, store: try SwiftDataStore())
-    let first = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 2 })
+    let (model, analyzer, first) = try await scanCaught(after: 2, in: library)
 
     let second = Task { await model.scan() }
     // Gives the second start the main actor, which it would use to begin.
@@ -293,12 +285,8 @@
   @MainActor @Test(.waitLimit) func theScreenStaysAwakeWhileAScanRunsAndNotOnceItIsCancelled()
     async throws
   {
-    let analyzer = WatchedAnalyzer(letThrough: 2)
-    let model = try model(of: GeneratedPhoto.distinct(6, idPrefix: "photo"), analyzer: analyzer)
-    #expect(!model.keepsScreenAwake)
-
-    let scan = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 2 })
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 2, of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
     #expect(model.keepsScreenAwake)
     model.cancel()
 
@@ -311,10 +299,8 @@
   @MainActor @Test(.waitLimit) func theScreenStaysAwakeWhileAScanRunsAgainAfterAPause()
     async throws
   {
-    let analyzer = WatchedAnalyzer(letThrough: 2)
-    let model = try model(of: GeneratedPhoto.distinct(6, idPrefix: "photo"), analyzer: analyzer)
-    let scan = Task { await model.scan() }
-    #expect(await eventually { model.photosAnalyzed == 2 })
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 2, of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
 
     model.pause()
     #expect(!model.keepsScreenAwake)
