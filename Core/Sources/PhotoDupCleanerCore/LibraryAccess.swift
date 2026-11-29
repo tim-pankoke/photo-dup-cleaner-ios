@@ -13,6 +13,16 @@ public enum LibraryAccess: Sendable, Hashable {
   /// Something other than the User, such as Screen Time, keeps the app from
   /// the library, and the app cannot ask for it.
   case restricted
+
+  /// Whether a Scan reads the library under this Access: under full or
+  /// limited Access, and under no other. The model, the Stand-ins and the
+  /// screen all follow this one rule.
+  var letsAScanRead: Bool {
+    switch self {
+    case .full, .limited: true
+    case .notYetAsked, .denied, .restricted: false
+    }
+  }
 }
 
 /// Where the User answers about the app's Access to a library: the alert that

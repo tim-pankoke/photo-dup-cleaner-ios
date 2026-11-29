@@ -124,15 +124,13 @@
     }
 
     /// The Photos the Access lets the app read, as PhotoKit hands them out:
-    /// under full Access every one, under limited Access the selected ones,
-    /// and otherwise none.
+    /// none where it lets a Scan read nothing, under limited Access the
+    /// selected ones, and under full Access every one.
     public func photos() async -> [Photo] {
       let (access, selected) = state.withLock { ($0.access, $0.selected) }
-      switch access {
-      case .full: return photosToPickFrom
-      case .limited: return photosToPickFrom.filter { selected.contains($0.id) }
-      case .notYetAsked, .denied, .restricted: return []
-      }
+      guard access.letsAScanRead else { return [] }
+      guard access == .limited else { return photosToPickFrom }
+      return photosToPickFrom.filter { selected.contains($0.id) }
     }
 
     public func thumbnail(of photo: Photo) async throws -> CGImage {

@@ -53,13 +53,20 @@ public final class LibraryModel {
     scanState == .running
   }
 
+  /// Whether the User was asked, or cannot be, and a Scan reads nothing of
+  /// the library: under denied or restricted Access, which no request of the
+  /// app changes. The screen then explains why nothing can be scanned, and
+  /// offers no Scan.
+  public var isWithoutAccess: Bool {
+    access != .notYetAsked && !access.letsAScanRead
+  }
+
   /// Whether `scan()` starts a Scan, and so whether the screen offers it:
   /// while no Scan runs and none is paused, since the app's return resumes a
   /// paused one, and while the Access lets a Scan read the library or the
   /// User has not yet been asked, but not while they are.
   public var canStartScan: Bool {
-    scanState != .running && scanState != .paused && !isAskingForAccess
-      && access != .denied && access != .restricted
+    scanState != .running && scanState != .paused && !isAskingForAccess && !isWithoutAccess
   }
 
   private let library: any PhotoLibrary
@@ -101,7 +108,7 @@ public final class LibraryModel {
       isAskingForAccess = true
       access = await library.requestFullAccess()
       isAskingForAccess = false
-      guard canStartScan else { return }
+      guard access.letsAScanRead else { return }
     }
     await start()
   }

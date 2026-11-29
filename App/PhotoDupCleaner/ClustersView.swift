@@ -11,36 +11,33 @@ struct ClustersView: View {
   var body: some View {
     NavigationStack {
       Group {
-        switch model.access {
-        case .denied, .restricted:
+        if model.isWithoutAccess {
           NoAccessView()
-        case .notYetAsked, .full, .limited:
-          if model.scanState == .idle {
-            VStack(spacing: 0) {
-              if model.access == .limited {
+        } else if model.scanState == .idle {
+          VStack(spacing: 0) {
+            if model.access == .limited {
+              LimitedAccessNote(model: model)
+                .padding()
+                .background(.background.secondary, in: .rect(cornerRadius: 16))
+                .padding()
+            }
+            ContentUnavailableView {
+              Label("No Clusters Yet", systemImage: "square.stack.3d.up")
+            } description: {
+              Text("Scan your library to find the Photos that show the same thing.")
+            } actions: {
+              ScanButton(model: model)
+            }
+          }
+        } else {
+          List {
+            if model.access == .limited {
+              Section {
                 LimitedAccessNote(model: model)
-                  .padding()
-                  .background(.background.secondary, in: .rect(cornerRadius: 16))
-                  .padding()
-              }
-              ContentUnavailableView {
-                Label("No Clusters Yet", systemImage: "square.stack.3d.up")
-              } description: {
-                Text("Scan your library to find the Photos that show the same thing.")
-              } actions: {
-                ScanButton(model: model)
               }
             }
-          } else {
-            List {
-              if model.access == .limited {
-                Section {
-                  LimitedAccessNote(model: model)
-                }
-              }
-              Section {
-                ScanStatus(model: model)
-              }
+            Section {
+              ScanStatus(model: model)
             }
           }
         }

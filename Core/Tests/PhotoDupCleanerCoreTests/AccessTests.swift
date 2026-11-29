@@ -12,6 +12,19 @@
     #expect(model.access == access)
   }
 
+  @MainActor
+  @Test(arguments: [
+    (LibraryAccess.notYetAsked, false), (.full, false), (.limited, false), (.denied, true),
+    (.restricted, true),
+  ])
+  func theModelIsWithoutAccessOnlyWhereTheUserDeniedItOrItIsRestricted(
+    access: LibraryAccess, isWithoutAccess: Bool
+  ) throws {
+    let model = try model(of: GeneratedPhoto.distinct(3, idPrefix: "photo"), access: access)
+
+    #expect(model.isWithoutAccess == isWithoutAccess)
+  }
+
   @MainActor @Test func aModelOfALibraryNotYetAskedAsksForNoAccessBeforeTheFirstScan() throws {
     let library = InMemoryPhotoLibrary(
       GeneratedPhoto.distinct(3, idPrefix: "photo"), access: .notYetAsked)
