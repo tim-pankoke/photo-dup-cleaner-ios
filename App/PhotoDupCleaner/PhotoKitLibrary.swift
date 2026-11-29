@@ -12,23 +12,29 @@ import UIKit
 /// - **Photos**: it fetches the library's Photos, which are its still images
 ///   and no video, hidden ones excluded, and of a burst only its key photo,
 ///   sorted by creation date.
-/// - **Thumbnails**: it loads them fitted into 512 × 512, in high quality,
-///   first without network access and, where no image comes, again with it
-///   (`Thumbnail.onTheIPhoneOrFromICloud(_:)`). It follows the request's
-///   network access and nothing else, so that iOS fetches from iCloud only
-///   what the Scan counts.
+/// - **Thumbnails**: it asks for them at 512 × 512, aspect fit, with
+///   high-quality delivery, first without network access and, where no image
+///   comes, again with it (`Thumbnail.onTheIPhoneOrFromICloud(_:)`). PhotoKit
+///   fits each into 512 × 512, and never scales a smaller Photo up, so that
+///   each has the size `PixelSize.thumbnailSize` gives. It follows the
+///   request's network access and nothing else, so that iOS fetches from
+///   iCloud only what the Scan counts.
 /// - **Originals**: it loads them with network access allowed, for the
 ///   full-screen view, in their own colors and dynamic range. A Scan never
 ///   asks for one.
+///
+/// The Readout's UI test checks each on the Seed, in the simulator
+/// (`RealLibraryTests`).
 ///
 /// No PhotoKit callback runs code isolated to the main actor. The adapter is
 /// nonisolated, and so is every closure it hands PhotoKit, which calls some
 /// on queues of its own: a closure isolated to the main actor would crash
 /// there (`docs/research/vision-photokit-swiftdata-in-tests.md`, the Swift 6
 /// trap of `performChanges`). It asks for Access with PhotoKit's async API,
-/// which takes no closure of the app's. The image manager calls its handler
-/// on the main thread, where nothing would crash, and the adapter's handler
-/// only hands the image on.
+/// which takes no closure of the app's. PhotoKit's image manager calls the
+/// handler on the main thread, where a handler isolated to the main actor
+/// would not crash; so the Readout runs the adapter on an image manager that
+/// calls it off the main thread (`OffMainThreadImageManager`).
 nonisolated struct PhotoKitLibrary: PhotoLibrary {
   enum Error: Swift.Error {
     /// The library holds no Photo of the identifier, as once the User
@@ -39,6 +45,15 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     case noThumbnail(Photo.ID)
     /// No Original came, even with network access.
     case noOriginal(Photo.ID)
+  }
+
+  /// The image manager that loads thumbnails and Originals.
+  private let imageManager: PHImageManager
+
+  /// The adapter, which loads images through the image manager given:
+  /// PhotoKit's own, or in debug builds the Readout's.
+  init(imageManager: PHImageManager = .default()) {
+    self.imageManager = imageManager
   }
 
   var access: LibraryAccess {
@@ -61,13 +76,9 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
 
   func thumbnail(of photo: Photo) async throws -> Thumbnail {
     let asset = try Self.asset(of: photo)
-    // 512 × 512, or the Photo's own size where it is smaller, since a
-    // thumbnail is never larger than its Photo (`PixelSize.thumbnailSize`).
-    let fitted = photo.pixelSize.thumbnailSize
-    let side = CGFloat(max(fitted.width, fitted.height))
     let thumbnail = try await Thumbnail.onTheIPhoneOrFromICloud { networkAccessAllowed in
-      try await Self.image(
-        of: asset, fitting: CGSize(width: side, height: side), contentMode: .aspectFit,
+      try await image(
+        of: asset, fitting: CGSize(width: 512, height: 512), contentMode: .aspectFit,
         networkAccessAllowed: networkAccessAllowed, keepingItsRange: false)
     }
     guard let thumbnail else { throw Error.noThumbnail(photo.id) }
@@ -75,7 +86,7 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   }
 
   func original(of photo: Photo) async throws -> CGImage {
-    let original = try await Self.image(
+    let original = try await image(
       of: try Self.asset(of: photo), fitting: PHImageManagerMaximumSize, contentMode: .default,
       networkAccessAllowed: true, keepingItsRange: true)
     guard let original else { throw Error.noOriginal(photo.id) }
@@ -89,13 +100,13 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     return asset
   }
 
-  /// The image of the asset's current version, with its edits, as PhotoKit's
-  /// image manager delivers it in high quality at the size given, once, on
-  /// the main thread, and drawn upright, `keepingItsRange` or not
-  /// (`upright(_:keepingItsRange:)`); nil where none came. Where its task is
-  /// cancelled, it cancels the request and throws `CancellationError` at
-  /// once, since PhotoKit may then deliver nothing (`withCancellableRequest`).
-  private static func image(
+  /// The image of the asset's current version, with its edits, as the image
+  /// manager delivers it in high quality at the size given, once, and drawn
+  /// upright, `keepingItsRange` or not (`upright(_:keepingItsRange:)`); nil
+  /// where none came. Where its task is cancelled, it cancels the request and
+  /// throws `CancellationError` at once, since PhotoKit may then deliver
+  /// nothing (`withCancellableRequest`).
+  private func image(
     of asset: PHAsset, fitting size: CGSize, contentMode: PHImageContentMode,
     networkAccessAllowed: Bool, keepingItsRange: Bool
   ) async throws -> CGImage? {
@@ -104,17 +115,18 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     options.deliveryMode = .highQualityFormat
     options.resizeMode = .exact
     options.isNetworkAccessAllowed = networkAccessAllowed
+    let imageManager = imageManager
     let image: UIImage? = try await withCancellableRequest { end in
-      PHImageManager.default().requestImage(
+      imageManager.requestImage(
         for: asset, targetSize: size, contentMode: contentMode, options: options
       ) { image, info in
         let cancelled = info?[PHImageCancelledKey] as? Bool ?? false
         end(cancelled ? .failure(CancellationError()) : .success(image))
       }
     } cancel: { id in
-      PHImageManager.default().cancelImageRequest(id)
+      imageManager.cancelImageRequest(id)
     }
-    return image.flatMap { upright($0, keepingItsRange: keepingItsRange) }
+    return image.flatMap { Self.upright($0, keepingItsRange: keepingItsRange) }
   }
 
   /// The image as it shows: PhotoKit hands out some with an orientation that

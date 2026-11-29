@@ -20,13 +20,26 @@ struct PhotoDupCleanerApp: App {
 
   var body: some Scene {
     WindowGroup {
-      ClustersView(model: launch.model)
-        .modifier(ScanFollowsTheApp(model: launch.model))
-        .modifier(AccessFollowsSettings(model: launch.model))
-        #if DEBUG
-          .standInAccessDialogs(over: launch.standIns, model: launch.model)
-        #endif
+      #if DEBUG
+        if launch.showsTheReadout {
+          ReadoutView()
+        } else {
+          clustersScreen
+        }
+      #else
+        clustersScreen
+      #endif
     }
+  }
+
+  /// The Clusters screen, bound to the model and to the app's life.
+  private var clustersScreen: some View {
+    ClustersView(model: launch.model)
+      .modifier(ScanFollowsTheApp(model: launch.model))
+      .modifier(AccessFollowsSettings(model: launch.model))
+      #if DEBUG
+        .standInAccessDialogs(over: launch.standIns, model: launch.model)
+      #endif
   }
 }
 

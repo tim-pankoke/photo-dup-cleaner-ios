@@ -3,8 +3,8 @@ import CoreGraphics
 /// The photo library a Scan reads. For the app, the PhotoKit adapter
 /// (`App/PhotoDupCleaner/PhotoKitLibrary.swift`) implements it and reads the
 /// real one; tests and UI tests read the in-memory library of generated
-/// Photos (ADR 0003), and the smoke test reads the simulator's own library
-/// through the adapter.
+/// Photos (ADR 0003), and the smoke test and the Readout read the
+/// simulator's own library through the adapter.
 public protocol PhotoLibrary: Sendable {
   /// What the User lets the app read of the library now. Reading it asks the
   /// User nothing.

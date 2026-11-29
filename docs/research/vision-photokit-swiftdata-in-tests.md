@@ -98,6 +98,20 @@ Run on 2026-11-29, on the simulator iPhone 17 under iOS 26.3.1, with Xcode 27.2,
 - **The result handler ran on the main thread** each time, as `PHImageManager.h` says of an asynchronous request. The header also says that a cancelled request "may not be called at all", read, not run: so the adapter ends a cancelled request itself.
 - **The app without a launch argument**, on PhotoKit and Vision, counted the six photos and analyzed none: "0 of 6 Photos analyzed", "6 Photos could not be analyzed", since Vision fails in the simulator (above).
 
+## Seeding the simulator's library through PhotoKit
+
+Run on 2026-11-29, on the simulator iPhone 17 under iOS 26.3.1, with Xcode 27.2, from an app with full Access, while building the Seed and the Readout (`App/PhotoDupCleaner/Seed.swift`, `App/PhotoDupCleaner/ReadoutView.swift`). Every image was generated in code. What the library held was read through PhotoKit, and in the simulator's `Photos.sqlite`.
+
+- **Adding**: `PHAssetCreationRequest` adds an image from its data and a video from its file, with the creation date set on the request, and iOS asks nothing, also where the request sets `isFavorite` or `isHidden`. The modification date is the time of adding.
+- **An edit**: a `PHContentEditingOutput(placeholderForCreatedAsset:)`, with adjustment data and a JPEG written to its `renderedContentURL`, set as the creation request's `contentEditingOutput`, adds an asset with `hasAdjustments`, whose current version is that JPEG.
+- **A screenshot**: a PNG or a JPEG whose EXIF `UserComment` is "Screenshot" becomes an asset of the subtype `photoScreenshot`.
+- **A burst**: JPEGs that carry the same identifier in Apple's maker note (`kCGImagePropertyMakerAppleDictionary`), under the tag "11", become one burst, and the first by creation date `representsBurst`. A fetch without `includeAllBurstAssets` hands out that one alone, by local identifiers too.
+- **A video**: a `.mov` of gray frames written with `AVAssetWriter` becomes a video, which a fetch of `.image` leaves out.
+- **Hidden**: a hidden asset is handed out to the app no more: neither by a fetch with `includeHiddenAssets` nor by its local identifier. Hiding an asset that exists asks "Allow “Photo Dup Cleaner” to hide this photo?", with "Don’t Allow" and "Hide". A `PHAsset` fetched before it was hidden still deletes it, while the app runs; once the app has ended, only erasing the simulator removes it.
+- **Deleting**: what `deleteAssets` deletes goes to Recently Deleted. Neither those nor hidden assets count in iOS's alert for Access: it said "6 Photos" while the library held 22 deleted and 2 hidden assets besides the stock photos.
+- **Thumbnails of Photos at the edge**: `requestImage` with `.highQualityFormat`, `.exact` and `.aspectFit` into 512 × 512 delivered 1179 × 2556 as 236 × 512, 513 × 385 as 512 × 384, 512 × 384 and 511 × 383 at their own size, and 300 × 200 too: PhotoKit never scales a Photo up.
+- **A handler isolated to the main actor, off the main thread**: a subclass of `PHImageManager` that calls each result handler on a queue of its own crashed the app where the handler was formed in a `@MainActor` function, and ran it where it was formed in a nonisolated one. So did the Readout's UI test, with the PhotoKit adapter's request made `@MainActor` for one run: the app crashed.
+
 ## SwiftData under `swift test`: works
 
 Run: a `@Model` with a unique attribute, an in-memory `ModelContainer`, insert, save and a fetch with `#Predicate` pass on the Mac in a plain package test, without an app, and in the simulator too.
