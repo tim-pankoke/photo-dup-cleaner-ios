@@ -3,7 +3,7 @@ name: verify-in-simulator
 description: Check acceptance criteria on this app in the iOS simulator, each by the UI test that covers it and the screenshot it takes. Use when verifying a ticket, checking a UI change in the simulator, or taking screenshots of the app.
 ---
 
-Checks of the app run as its own UI tests (XCUITest) in the simulator, never on a device and never with a person's photo library: the simulator holds only what the tests seed.
+Checks of the app run as its own UI tests (XCUITest) in the simulator, never on a device and never with a person's photo library: the simulator holds what the tests seed and the six stock photos of a new simulator, which `RealLibraryTests` checks for before the app reads the library.
 
 1. **Map.** For each criterion, find the UI test in `App/PhotoDupCleanerUITests/` that covers it, and the screenshot it keeps with `screenshot("<NN>-<slug>")`. Read the test: it covers the criterion only if it drives the app as a person would and asserts what the criterion's wording says.
    - A criterion with a surface on the screen and no such test is a `fail`: "no UI test covers it". You write no test yourself; the implementer does.

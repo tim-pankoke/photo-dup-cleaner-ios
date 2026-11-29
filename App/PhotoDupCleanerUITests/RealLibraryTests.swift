@@ -1,0 +1,417 @@
+import XCTest
+
+/// The app on the simulator's own library, read through the PhotoKit adapter
+/// (spec 0001, The photo library protocol), where iOS's own alert asks for
+/// Access (ADR 0003): the smoke test, which analyzes with the Stand-in
+/// analyzer, the app as the iPhone runs it, without a launch argument, iOS's
+/// alert denied, and the Readout of the Seed.
+///
+/// They run on the stock photos of a new simulator alone
+/// (`docs/research/vision-photokit-swiftdata-in-tests.md`), which only the
+/// Readout's test changes, by adding the Seed and removing it once done:
+/// each checks the count that iOS's alert gives, and fails before the app
+/// reads anything where it is another, since a library of other photos may
+/// be a person's. Where a run stopped, as by a crash, while the library held
+/// the Seed, the other photos are the Seed's, and only erasing the simulator
+/// removes them all: PhotoKit hands out the Seed's hidden Photo no more.
+///
+/// No test keeps a screenshot of iOS's alert, since it shows four of the
+/// library's photos, which are Apple's, and no photo enters the repo that is
+/// not generated or in the public domain (CLAUDE.md, Data and secrets). For
+/// the same reason, a test that scans the library keeps a screenshot of the
+/// Scan's counts alone, never of the Clusters below them. An alert left
+/// unanswered, as by a test that fails, would stay on the screen after the
+/// app, into every later test and run on the simulator; so each test answers
+/// it "Don’t Allow" once it is done.
+final class RealLibraryTests: XCTestCase {
+  /// The photos a new simulator's library holds.
+  private static let stockPhotoCount = 6
+
+  override func setUp() {
+    continueAfterFailure = false
+    addTeardownBlock { @MainActor in
+      let alert = XCUIApplication.iOSAlert
+      if alert.exists { alert.answer("Don’t Allow") }
+    }
+  }
+
+  /// The smoke test of spec 0001. Vision gives no usable results in the
+  /// simulator (ADR 0003), so it analyzes with the Stand-in analyzer, which
+  /// analyzes a Photo only where its thumbnail came: that the Scan analyzes
+  /// every Photo shows that PhotoKit loaded each one's.
+  @MainActor
+  func testTheSmokeTestScansTheSimulatorsOwnLibraryThroughPhotoKit() throws {
+    let app = XCUIApplication.onTheSimulatorsLibrary("--stand-in-analyzer")
+    app.launch()
+
+    let alert = firstScanAsksForAccess(in: app)
+    let photos = try photoCount(in: alert)
+    XCTAssertGreaterThan(photos, 0)
+    alert.answer("Allow Full Access")
+
+    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 60))
+    XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
+    // The stock photos are on the simulator: none came from iCloud.
+    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
+    screenshotOfTheCounts(
+      "27-the-smoke-test-scans-the-simulators-own-library", in: app, analyzed: photos, of: photos)
+  }
+
+  /// Without a launch argument, the app runs as on the iPhone: on the
+  /// PhotoKit adapter, with the Vision analyzer. Vision gives no usable
+  /// results in the simulator (ADR 0003,
+  /// `docs/research/vision-photokit-swiftdata-in-tests.md`), and what it
+  /// gives depends on the iOS. Under iOS 26 it fails, so the Scan counts
+  /// every Photo of the library as not analyzed, where the Stand-in analyzer
+  /// analyzes them all, as the smoke test shows. Under iOS 27, as on CI, it
+  /// returns one feature print for every Photo, so the Scan analyzes them
+  /// all, and the counts no longer tell Vision from the Stand-in analyzer.
+  @MainActor
+  func testWithoutALaunchArgumentTheAppScansTheRealLibraryWithVision() throws {
+    let app = XCUIApplication.onTheSimulatorsLibrary()
+    app.launch()
+
+    let alert = firstScanAsksForAccess(in: app)
+    let photos = try photoCount(in: alert)
+    alert.answer("Allow Full Access")
+
+    let visionFails = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
+    let analyzed = visionFails ? 0 : photos
+    XCTAssertTrue(app.photosAnalyzed("\(analyzed)", of: photos).waitForExistence(timeout: 60))
+    if visionFails {
+      XCTAssertTrue(app.notAnalyzed(matching: "\(photos) Photos?").exists)
+    } else {
+      XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
+    }
+    screenshotOfTheCounts("04-without-a-launch-argument", in: app, analyzed: analyzed, of: photos)
+  }
+
+  /// The adapter reports iOS's answer as the model expects it: the screen of
+  /// denied Access, which offers no Scan.
+  @MainActor
+  func testDeniedInIOSsAlertTheAppExplainsThatNothingCanBeScanned() throws {
+    let app = XCUIApplication.onTheSimulatorsLibrary()
+    app.launch()
+
+    let alert = firstScanAsksForAccess(in: app)
+    _ = try photoCount(in: alert)
+    alert.answer("Don’t Allow")
+
+    XCTAssertTrue(app.staticTexts["No Access to Photos"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["Scan"].exists)
+    screenshot("28-denied-in-ios-alert-the-app-explains-why-nothing-is-scanned")
+  }
+
+  /// The PhotoKit adapter on the Seed, in the Readout, which lists what the
+  /// adapter hands out (spec 0001, The photo library protocol). The Readout
+  /// asks for full Access, adds the Seed beside the stock photos once iOS's
+  /// alert counts those alone, and hides the Seed's hidden Photo, which iOS
+  /// asks about too. It loads every thumbnail and Original through the
+  /// adapter, on an image manager that hands PhotoKit's results to the
+  /// adapter off the main thread, and notes each request the adapter makes.
+  /// Then it removes the Seed, which iOS asks about once more, and the
+  /// library holds the stock photos alone again.
+  ///
+  /// Each section checks one criterion of ticket #10 and keeps its
+  /// screenshot: the Photos the adapter hands out, their thumbnails, their
+  /// Originals and that the adapter asks for each with network access
+  /// allowed, and that no PhotoKit callback of the adapter runs code isolated
+  /// to the main actor, which the Readout's count of results handed over off
+  /// the main thread shows above each tab. The simulator's library is on the
+  /// simulator alone, so no Original comes from iCloud Photos: the Readout
+  /// shows the network access the request allowed, as the image manager saw
+  /// it.
+  @MainActor
+  func testTheReadoutOfTheSeedShowsWhatThePhotoKitAdapterHandsOut() throws {
+    let seeded = Date()
+    let app = try readoutOfTheSeed()
+
+    try XCTContext.runActivity(
+      named: "The Photos handed out, in creation order"
+    ) { _ in
+      let photos = app.readoutRows("Photo")
+      XCTAssertEqual(photos.count, Self.stockPhotoCount + 7)
+      XCTAssertEqual(photos.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
+      let created = try photos.map { try XCTUnwrap(Self.date(in: $0.lines[2], after: "Created ")) }
+      XCTAssertEqual(created, created.sorted(), "The Photos are in creation order")
+      let seed = photos.filter { $0.name != "Not seeded" }
+      // Of the burst, its key photo alone, whichever of its frames iOS keys.
+      let burst = try XCTUnwrap(seed.first { $0.name.hasPrefix("burst ") }).name
+      let frame = try XCTUnwrap(Int(burst.dropFirst("burst ".count)))
+      XCTAssertEqual(
+        seed.map(\.name),
+        ["favorite", "edited", "screenshot", burst, "513 wide", "512 wide", "511 wide"])
+      XCTAssertEqual(
+        seed.map { $0.lines[1] },
+        [
+          "4032 × 3024 · Favorite", "4032 × 3024 · Edited", "1179 × 2556 · Screenshot",
+          "4032 × 3024", "513 × 385", "512 × 384", "511 × 383",
+        ])
+      XCTAssertEqual(
+        seed.map { $0.lines[2].components(separatedBy: " · ").first },
+        [
+          "2008-05-01T10:00:00Z", "2010-06-15T10:00:00Z", "2012-08-08T20:00:00Z",
+          "2014-07-04T10:00:0\(frame - 1)Z", "2020-01-01T10:00:00Z", "2021-01-01T10:00:00Z",
+          "2022-01-01T10:00:00Z",
+        ].map { "Created \($0)" })
+      // Neither the video nor the hidden Photo, nor the burst's other frames.
+      XCTAssertEqual(
+        app.staticTexts["Seeded, Not Handed Out"].label,
+        "Seeded, not handed out: "
+          + (["video"] + (1...3).filter { $0 != frame }.map { "burst \($0)" } + ["hidden"])
+          .joined(separator: ", "))
+      for photo in seed {
+        // The Readout added the Seed: so the library modified each then.
+        let modified = try XCTUnwrap(Self.date(in: photo.lines[2], after: "Modified "))
+        XCTAssertGreaterThan(modified, seeded.addingTimeInterval(-60), photo.name)
+      }
+      // The identifiers are PhotoKit's, by which the Readout names the
+      // Seed's Photos.
+      let identifiers = photos.map { $0.lines[3] }
+      XCTAssertEqual(Set(identifiers).count, identifiers.count)
+      for identifier in identifiers {
+        XCTAssertNotNil(identifier.wholeMatch(of: /[0-9A-F-]{36}\/L0\/001/), identifier)
+      }
+      screenshot("29-the-adapter-hands-out-the-librarys-photos-in-creation-order")
+      // The Photos are more than one screen holds.
+      app.scrollDown(to: app.staticTexts["Photo \(photos.count)"])
+      screenshot("30-the-adapter-hands-out-the-librarys-photos-in-creation-order-to-the-last")
+      app.scrollUp(to: app.buttons["Thumbnails"])
+    }
+
+    XCTContext.runActivity(named: "The thumbnails: fitted into 512 × 512") { _ in
+      app.buttons["Thumbnails"].tap()
+      let thumbnails = app.readoutRows("Thumbnail")
+      XCTAssertEqual(thumbnails.count, Self.stockPhotoCount + 7)
+      for thumbnail in thumbnails {
+        XCTAssertTrue(thumbnail.lines[1].hasSuffix(", on the iPhone"), thumbnail.lines[1])
+      }
+      XCTAssertEqual(
+        thumbnails.filter { $0.name != "Not seeded" }.map { $0.lines[1] },
+        [
+          "4032 × 3024 → 512 × 384", "4032 × 3024 → 512 × 384", "1179 × 2556 → 236 × 512",
+          "4032 × 3024 → 512 × 384", "513 × 385 → 512 × 384", "512 × 384 → 512 × 384",
+          "511 × 383 → 511 × 383",
+        ].map { $0 + ", on the iPhone" })
+      screenshot("31-the-adapter-loads-thumbnails-fitted-into-512-by-512")
+    }
+
+    XCTContext.runActivity(
+      named: "The Originals: at their full size, with network access allowed"
+    ) { _ in
+      app.buttons["Originals"].tap()
+      let originals = app.readoutRows("Original")
+      XCTAssertEqual(originals.count, Self.stockPhotoCount + 7)
+      // As the image manager saw each request for an Original: it allowed
+      // network access, which an Original only in iCloud Photos needs.
+      let allowed = ", network access allowed"
+      for original in originals {
+        let line = original.lines[1]
+        XCTAssertTrue(line.hasSuffix(allowed), "\(original.name): \(line)")
+        let sizes = line.dropLast(allowed.count).components(separatedBy: " → ")
+        XCTAssertEqual(sizes.count, 2, line)
+        XCTAssertEqual(sizes.first, sizes.last, "\(original.name): the Original's own size")
+      }
+      XCTAssertEqual(
+        originals.filter { $0.name != "Not seeded" }.map { $0.lines[1] },
+        [
+          "4032 × 3024 → 4032 × 3024", "4032 × 3024 → 4032 × 3024", "1179 × 2556 → 1179 × 2556",
+          "4032 × 3024 → 4032 × 3024", "513 × 385 → 513 × 385", "512 × 384 → 512 × 384",
+          "511 × 383 → 511 × 383",
+        ].map { $0 + allowed })
+      screenshot("32-the-adapter-loads-originals-at-their-full-size-with-network-access-allowed")
+    }
+
+    XCTContext.runActivity(named: "No PhotoKit callback on the main actor") { _ in
+      // A thumbnail and an Original of each Photo, each one result, each
+      // handed to the adapter off the main thread, where a handler isolated
+      // to the main actor would have crashed the app.
+      XCTAssertEqual(app.state, .runningForeground)
+      XCTAssertEqual(
+        app.staticTexts["Off The Main Thread"].label,
+        "\(2 * (Self.stockPhotoCount + 7)) image results handed to the adapter off the main thread")
+      screenshot("33-photokit-hands-the-adapter-its-results-off-the-main-thread")
+    }
+
+    XCTContext.runActivity(named: "The Seed removed") { _ in
+      app.removeTheSeed()
+      XCTAssertFalse(app.buttons["Remove the Seed"].exists)
+      app.buttons["Photos"].tap()
+      let photos = app.readoutRows("Photo")
+      XCTAssertEqual(photos.count, Self.stockPhotoCount)
+      XCTAssertEqual(photos.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
+    }
+  }
+
+  /// Opens the Readout on the simulator's own library, once iOS's alert says
+  /// that it holds the stock photos alone, and returns the app once the
+  /// Readout lists the Photos with the Seed. The test removes the Seed once
+  /// it is done, even where it fails: the next run, and every later test of
+  /// the real library, would otherwise find other photos than the stock ones.
+  @MainActor
+  private func readoutOfTheSeed() throws -> XCUIApplication {
+    let app = XCUIApplication.onTheSimulatorsLibrary("--readout")
+    app.launch()
+    let alert = alertAskingForAccess()
+    _ = try photoCount(in: alert)
+    addTeardownBlock { @MainActor in app.removeTheSeed() }
+    alert.answer("Allow Full Access")
+
+    let failure = app.staticText(matching: "Failed: .*")
+    XCTAssertTrue(
+      alert.staticText(matching: ".*hide this photo.*").waitForExistence(timeout: 60),
+      failure.exists ? failure.label : "iOS did not ask to hide the Seed's hidden Photo")
+    alert.answer("Hide")
+    XCTAssertTrue(
+      app.staticTexts["Photo 1"].waitForExistence(timeout: 120),
+      failure.exists ? failure.label : "The Readout lists no Photo")
+    return app
+  }
+
+  /// The date in ISO 8601 that follows the prefix in the line, such as
+  /// "Created 2008-05-01T10:00:00Z · Modified …".
+  private static func date(in line: String, after prefix: String) -> Date? {
+    guard let start = line.range(of: prefix)?.upperBound else { return nil }
+    return ISO8601DateFormatter().date(from: String(line[start...].prefix(20)))
+  }
+
+  /// Taps Scan before the first Scan, where iOS has not yet asked for
+  /// Access, and returns iOS's alert, which asks only then.
+  @MainActor
+  private func firstScanAsksForAccess(in app: XCUIApplication) -> XCUIElement {
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
+    XCTAssertFalse(XCUIApplication.iOSAlert.exists)
+
+    scan.tap()
+    return alertAskingForAccess()
+  }
+
+  /// iOS's alert that asks for Access, once it has come. The first on a
+  /// simulator just booted can take longer than 10 seconds, as it took 11 on
+  /// CI's runner.
+  @MainActor
+  private func alertAskingForAccess() -> XCUIElement {
+    let alert = XCUIApplication.iOSAlert
+    XCTAssertTrue(alert.waitForExistence(timeout: 60), "iOS did not ask for Access")
+    return alert
+  }
+
+  /// Keeps a screenshot of the row of the Scan's counts alone, "n of m Photos
+  /// analyzed" and the lines below it, under the name given. Below that row
+  /// the screen lists the Clusters, whose thumbnails would be photos of the
+  /// simulator's library, which are Apple's; the screenshot leaves them out
+  /// whether there are any or not, which the stock photos decide.
+  @MainActor
+  private func screenshotOfTheCounts(
+    _ name: String, in app: XCUIApplication, analyzed: Int, of photos: Int
+  ) {
+    let counts = app.cells.containing(
+      NSPredicate(format: "label == %@", "\(analyzed) of \(photos) Photos analyzed")
+    ).firstMatch
+    XCTAssertTrue(counts.exists, "No row shows the Scan's counts")
+    screenshot(name, of: counts)
+  }
+
+  /// How many Photos the library holds, as iOS's alert says, such as
+  /// "6 Photos": the stock photos alone, or the test fails.
+  @MainActor
+  private func photoCount(in alert: XCUIElement) throws -> Int {
+    let count = alert.staticText(matching: "[0-9]+ Photos?")
+    XCTAssertTrue(count.waitForExistence(timeout: 5))
+    let photos = try XCTUnwrap(Int(count.label.prefix { $0.isNumber }))
+    XCTAssertEqual(
+      photos, Self.stockPhotoCount,
+      "The simulator's library holds other photos than its stock photos, which may be a person's;"
+        + " where they are the Seed of a run that stopped, erase the simulator")
+    return photos
+  }
+}
+
+extension XCUIElement {
+  /// Taps the button of iOS's alert, until the button goes: the alert is
+  /// there for XCUITest before it has appeared on the screen, and a tap until
+  /// then goes nowhere. It waits for the button, not the alert, to go, since
+  /// iOS may ask its next question at once, in an alert that this query
+  /// finds in place of the one answered. On iOS 27, XCUITest finds each
+  /// button of the alert twice, the one inside the other, so it taps the
+  /// first.
+  @MainActor
+  fileprivate func answer(_ button: String) {
+    let choice = buttons[button].firstMatch
+    for _ in 0..<5 {
+      choice.tap()
+      if choice.waitForNonExistence(timeout: 2) { return }
+    }
+    XCTFail("iOS's alert stayed after five taps on “\(button)”")
+  }
+}
+
+extension XCUIApplication {
+  /// The app on the simulator's own library, with the launch arguments given,
+  /// where iOS has not yet asked it for Access, as on a new simulator: a grant
+  /// would last until the simulator is erased.
+  @MainActor
+  fileprivate static func onTheSimulatorsLibrary(_ arguments: String...) -> XCUIApplication {
+    let app = withItsLogOffStandardError()
+    app.launchArguments = arguments
+    app.resetAuthorizationStatus(for: .photos)
+    return app
+  }
+
+  /// The rows of the Readout's tab shown, each of the kind given, "Photo",
+  /// "Thumbnail" or "Original", in the order the adapter handed out the
+  /// Photos, by the accessibility identifier each row carries, such as
+  /// "Photo 1" (`App/PhotoDupCleaner/ReadoutView.swift`).
+  @MainActor
+  fileprivate func readoutRows(_ kind: String) -> [ReadoutRow] {
+    var rows: [ReadoutRow] = []
+    while true {
+      let row = staticTexts["\(kind) \(rows.count + 1)"]
+      guard row.exists else { return rows }
+      rows.append(ReadoutRow(lines: row.label.components(separatedBy: "\n")))
+    }
+  }
+
+  /// Swipes up until the element is on the screen, up to ten times.
+  @MainActor
+  fileprivate func scrollDown(to element: XCUIElement) {
+    for _ in 0..<10 where !element.isHittable { swipeUp() }
+    XCTAssertTrue(element.isHittable)
+  }
+
+  /// Swipes down until the element is on the screen, up to ten times.
+  @MainActor
+  fileprivate func scrollUp(to element: XCUIElement) {
+    for _ in 0..<10 where !element.isHittable { swipeDown() }
+    XCTAssertTrue(element.isHittable)
+  }
+
+  /// Removes the Seed from the library, where the Readout still holds it, and
+  /// answers iOS's question "Delete": first "Don’t Allow" to a question left
+  /// up, as by a test that failed while iOS asked to hide the Seed's hidden
+  /// Photo, which the removal then removes all the same.
+  @MainActor
+  fileprivate func removeTheSeed() {
+    let alert = XCUIApplication.iOSAlert
+    if alert.exists { alert.answer("Don’t Allow") }
+    let remove = buttons["Remove the Seed"]
+    guard remove.waitForExistence(timeout: 10) else { return }
+    remove.tap()
+    XCTAssertTrue(alert.staticText(matching: ".*delete.*").waitForExistence(timeout: 30))
+    alert.answer("Delete")
+    XCTAssertTrue(remove.waitForNonExistence(timeout: 60))
+  }
+}
+
+/// A row of the Readout: its lines, the first of which is its position and
+/// the name of the Seed's Photo it shows, or "Not seeded", such as
+/// "1. favorite".
+private struct ReadoutRow {
+  let lines: [String]
+
+  var name: String {
+    lines[0].split(separator: ". ", maxSplits: 1).last.map(String.init) ?? ""
+  }
+}

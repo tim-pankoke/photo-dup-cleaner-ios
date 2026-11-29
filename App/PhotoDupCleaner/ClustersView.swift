@@ -11,6 +11,10 @@ import SwiftUI
 /// launch, an empty state offers the Scan instead, whose first tap asks for
 /// Access. Under limited Access, a line above says so; without Access, the
 /// screen explains why nothing can be scanned.
+///
+/// Each Cluster's link, which holds its `ClusterRow`, carries the
+/// accessibility identifier "Cluster", by which the UI tests count the
+/// Clusters and open them, whatever else the screen shows of their tiers.
 struct ClustersView: View {
   @Bindable var model: LibraryModel
 

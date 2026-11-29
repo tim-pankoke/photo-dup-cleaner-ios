@@ -27,6 +27,22 @@
     #expect(model.progress == nil)
   }
 
+  /// A Scan analyzes thumbnails only: the Original is the full-screen
+  /// view's, which may fetch it from iCloud (spec 0001, The photo library
+  /// protocol). The Photos are on the iPhone, only in iCloud, and nowhere.
+  @MainActor @Test func aScanNeverAsksForAnOriginal() async throws {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let (model, library) = try modelAndLibrary(
+      of: [photos[0], photos[1].onlyInICloud(), photos[2].unavailable()])
+
+    await model.scan()
+
+    #expect(model.photosDone == 3)
+    // Asked for at once, in no fixed order.
+    #expect(Set(library.thumbnailRequests) == ["photo-1", "photo-2", "photo-3"])
+    #expect(library.originalRequests == [])
+  }
+
   @MainActor @Test func aScanOfAnEmptyLibraryCompletesWithNothingAnalyzed() async throws {
     let store = try SwiftDataStore()
     let model = try model(of: [], store: store)

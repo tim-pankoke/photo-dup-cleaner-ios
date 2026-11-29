@@ -14,6 +14,11 @@ public enum LibraryAccess: Sendable, Hashable {
   /// the library, and the app cannot ask for it.
   case restricted
 
+  /// The Access where iOS reports a status the app does not know, as one a
+  /// later iOS may add: denied, so that a Scan reads nothing, and the screen
+  /// sends the User to Settings, where they can grant full Access.
+  public static let ofAnUnknownStatus = LibraryAccess.denied
+
   /// Whether a Scan reads the library under this Access: under full or
   /// limited Access, and under no other. The model, the Stand-ins and the
   /// screen all follow this one rule.

@@ -22,6 +22,10 @@ _Avoid_: Analysis run, sync
 What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one.
 _Avoid_: Cache entry, fingerprint
 
+**Original**:
+A Photo at its full size, as the library holds it with its edits, which only the full-screen view loads, from iCloud Photos where the iPhone lacks it. A Scan analyzes a small thumbnail of each Photo instead. Every Photo has its Original, copies too: which of a Cluster's Photos stay is a matter of Keepers.
+_Avoid_: Full-size image, master
+
 ### Grouping
 
 **Distance**:
@@ -89,9 +93,17 @@ _Avoid_: Test mode, simulation
 ### Testing
 
 **Stand-in**:
-A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, or for Vision, so that tests and the simulator scan generated Photos instead of a real library.
+A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, or for Vision, so that tests and the simulator scan generated Photos instead of a real library. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
 _Avoid_: Mock, fake, dummy
 
 **Fixture**:
 A named library of generated Photos for the Stand-ins, built for one scenario.
 _Avoid_: Sample library, test data
+
+**Seed**:
+Photos generated in code, and a video, that the Readout adds to the simulator's own library through PhotoKit and removes once its UI test is done, so that the PhotoKit adapter meets what the six stock photos lack: a favorite, an edited Photo, a screenshot, a burst, a hidden Photo, Photos on either side of a thumbnail's 512 pixels, and a video.
+_Avoid_: Test photos, seed data
+
+**Readout**:
+A screen of debug builds that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library.
+_Avoid_: Inspector, debug screen

@@ -1,7 +1,10 @@
 import XCTest
 
-// What the tests of the Clusters screen and of the Cluster screen find on
-// them, the Scan they start, and how they leave the app.
+// What the UI tests find on the Clusters screen and on the Cluster screen,
+// the Scan they start, and how they leave the app: the Clusters the list
+// shows, which the tests on the Stand-ins count and open, and what it shows of
+// a Scan, which those tests and the tests on the simulator's own library
+// share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -25,6 +28,22 @@ extension XCUIApplication {
     staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
   }
 
+  /// How many Photos a Scan that is not running could not analyze, such as
+  /// "2 Photos could not be analyzed", where `photos` is a regular expression
+  /// that matches "2 Photos".
+  @MainActor
+  func notAnalyzed(matching photos: String) -> XCUIElement {
+    staticText(matching: "\(photos) could not be analyzed")
+  }
+
+  /// How many Photos a Scan that is not running fetched from iCloud, such as
+  /// "2 Photos fetched from iCloud", where `photos` is a regular expression
+  /// that matches "2 Photos".
+  @MainActor
+  func fetchedFromICloud(matching photos: String) -> XCUIElement {
+    staticText(matching: "\(photos) fetched from iCloud")
+  }
+
   /// Taps Scan, and waits until the Scan of the Fixture of that many Photos,
   /// each of which it can analyze, is complete.
   @MainActor
@@ -44,8 +63,9 @@ extension XCUIElement {
     images.matching(identifier: "Thumbnail")
   }
 
-  /// The first text it shows whose whole label the regular expression
-  /// matches.
+  /// The first text inside the element whose whole label the regular
+  /// expression matches: on a screen of the app, in a row or a pair of it, or
+  /// in iOS's alert.
   @MainActor
   func staticText(matching pattern: String) -> XCUIElement {
     staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch

@@ -35,3 +35,7 @@ _Not checked yet._
 ## Access
 
 _Not checked yet._
+
+## What a Scan reads
+
+_Not checked yet._

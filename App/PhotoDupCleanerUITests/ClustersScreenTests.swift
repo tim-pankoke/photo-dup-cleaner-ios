@@ -107,19 +107,6 @@ final class ClustersScreenTests: XCTestCase {
   }
 
   @MainActor
-  func testWithoutALaunchArgumentAScanFindsAnEmptyLibrary() {
-    let app = XCUIApplication.withItsLogOffStandardError()
-    app.launch()
-
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-
-    XCTAssertTrue(app.staticTexts["0 of 0 Photos analyzed"].waitForExistence(timeout: 10))
-    screenshot("04-without-a-launch-argument")
-  }
-
-  @MainActor
   func testACancelledScanShowsItsPartialCountAndTheNextScanCompletesIt() throws {
     let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
@@ -367,22 +354,6 @@ final class ClustersScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  /// How many Photos a Scan that is not running could not analyze, such as
-  /// "2 Photos could not be analyzed", where `photos` is a regular expression
-  /// that matches "2 Photos".
-  @MainActor
-  fileprivate func notAnalyzed(matching photos: String) -> XCUIElement {
-    staticText(matching: "\(photos) could not be analyzed")
-  }
-
-  /// How many Photos a Scan that is not running fetched from iCloud, such as
-  /// "2 Photos fetched from iCloud", where `photos` is a regular expression
-  /// that matches "2 Photos".
-  @MainActor
-  fileprivate func fetchedFromICloud(matching photos: String) -> XCUIElement {
-    staticText(matching: "\(photos) fetched from iCloud")
-  }
-
   /// What the screen shows at one instant: the labels of its texts and
   /// buttons, and the value of its bar, if it has one. Two queries of the
   /// screen can each find a later state of a running Scan; this one

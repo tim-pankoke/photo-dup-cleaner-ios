@@ -20,6 +20,7 @@
     private let generatedPhotos: Mutex<[GeneratedPhoto]>
     private let pace: Duration
     private let thumbnailsAskedFor = Mutex<[Request]>([])
+    private let originalsAskedFor = Mutex<[Photo.ID]>([])
     /// How many of the Photos it hands out, in creation order, the library
     /// hands out the thumbnails of before it holds back the rest; nil where
     /// it holds back none, as once a request it held back was cancelled.
@@ -180,29 +181,54 @@
       return photosToPickFrom.filter { selected.contains($0.id) }
     }
 
-    /// Asks for the thumbnail as spec 0001 has the PhotoKit adapter ask:
-    /// without network access first, and again with it where none came.
+    /// Asks for the thumbnail as the PhotoKit adapter asks
+    /// (`Thumbnail.onTheIPhoneOrFromICloud(_:)`): without network access
+    /// first, and again with it where none came. Each request takes the pace.
     public func thumbnail(of photo: Photo) async throws -> Thumbnail {
-      record(photo.id, networkAccessAllowed: false)
-      let generated = generatedPhotos.withLock { photos in
+      let generated = generated(photo)
+      let thumbnail = try await Thumbnail.onTheIPhoneOrFromICloud { networkAccessAllowed in
+        record(photo.id, networkAccessAllowed: networkAccessAllowed)
+        guard let generated else { throw Error.noSuchPhoto(photo.id) }
+        if !networkAccessAllowed, holds(photo) {
+          await untilCancelled()
+          holdsAfter.withLock { $0 = nil }
+          throw CancellationError()
+        }
+        try await Task.sleep(for: pace)
+        let comes =
+          switch generated.availability {
+          case .onTheIPhone: true
+          case .onlyInICloud: networkAccessAllowed
+          case .unavailable: false
+          }
+        return comes ? thumbnailImage(of: generated) : nil
+      }
+      guard let thumbnail else { throw Error.unavailable(photo.id) }
+      return thumbnail
+    }
+
+    /// The Photo's own image at its pixel size, which comes from the iPhone
+    /// or from iCloud Photos alike, since the library asks for it with
+    /// network access allowed.
+    public func original(of photo: Photo) async throws -> CGImage {
+      originalsAskedFor.withLock { $0.append(photo.id) }
+      guard let generated = generated(photo) else { throw Error.noSuchPhoto(photo.id) }
+      guard generated.availability != .unavailable else { throw Error.unavailable(photo.id) }
+      return generated.image.render(generated.photo.pixelSize)
+    }
+
+    /// The Photos whose Originals were asked for, in the order asked, so that
+    /// a test can tell that a Scan asks for none.
+    public var originalRequests: [Photo.ID] {
+      originalsAskedFor.withLock { $0 }
+    }
+
+    /// The generated Photo the library holds of the Photo's identifier, or nil
+    /// where it holds none, as once the Photo was deleted.
+    private func generated(_ photo: Photo) -> GeneratedPhoto? {
+      generatedPhotos.withLock { photos in
         photos.first { $0.photo.id == photo.id }
       }
-      guard let generated else { throw Error.noSuchPhoto(photo.id) }
-      if holds(photo) {
-        await untilCancelled()
-        holdsAfter.withLock { $0 = nil }
-        throw CancellationError()
-      }
-      try await Task.sleep(for: pace)
-      if generated.availability == .onTheIPhone {
-        return Thumbnail(image: thumbnailImage(of: generated), fetchedFromICloud: false)
-      }
-      // A cancelled request asks no more.
-      try Task.checkCancellation()
-      record(photo.id, networkAccessAllowed: true)
-      try await Task.sleep(for: pace)
-      guard generated.availability == .onlyInICloud else { throw Error.unavailable(photo.id) }
-      return Thumbnail(image: thumbnailImage(of: generated), fetchedFromICloud: true)
     }
 
     /// Whether the library holds back the Photo's thumbnail: one of a Photo it

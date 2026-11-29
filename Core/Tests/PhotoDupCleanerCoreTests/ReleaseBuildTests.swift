@@ -6,60 +6,82 @@
   import PhotoDupCleanerCore
   import Testing
 
-  @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentAndRunsOnAnEmptyLibrary()
+  /// A release build's launch with the arguments given, after its own path,
+  /// on the library given in place of the real one, and with its store in
+  /// the directory given, or else in one of its own.
+  @MainActor
+  private func launch(
+    _ arguments: String..., library: any PhotoLibrary = StripedLibrary(2),
+    storeDirectory: URL = temporaryDirectory()
+  ) throws -> Launch {
+    try Launch(
+      arguments: ["PhotoDupCleaner"] + arguments, library: library,
+      storeDirectory: storeDirectory)
+  }
+
+  @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentAndRunsOnTheRealLibrary()
     async throws
   {
-    let model = try Launch(
-      arguments: ["PhotoDupCleaner", "--stand-ins", "small"], storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "small").model
 
     await model.scan()
 
     #expect(model.scanState == .complete)
-    #expect(model.photosInLibrary == 0)
+    #expect(model.photosInLibrary == 2)
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentEvenWithAnUnknownFixture() throws {
-    _ = try Launch(
-      arguments: ["PhotoDupCleaner", "--stand-ins", "unknown"],
-      storeDirectory: temporaryDirectory())
+    _ = try launch("--stand-ins", "unknown")
   }
 
-  @MainActor @Test func aReleaseBuildIgnoresTheAccessArgumentAndRunsWithFullAccess() throws {
-    let model = try Launch(
-      arguments: ["PhotoDupCleaner", "--stand-ins", "small", "--access", "denied"],
-      storeDirectory: temporaryDirectory()
-    ).model
+  @MainActor @Test func aReleaseBuildIgnoresTheAccessArgumentAndRunsWithTheRealLibrarysAccess()
+    throws
+  {
+    let model = try launch("--stand-ins", "small", "--access", "denied").model
 
     #expect(model.access == .full)
     #expect(model.canStartScan)
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheAccessArgumentEvenWithoutTheStandIns() throws {
-    _ = try Launch(
-      arguments: ["PhotoDupCleaner", "--access", "unknown"], storeDirectory: temporaryDirectory())
+    _ = try launch("--access", "unknown")
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheHoldAfterArgumentEvenWithoutACount() async throws {
-    let model = try Launch(
-      arguments: ["PhotoDupCleaner", "--stand-ins", "small", "--hold-after"],
-      storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "small", "--hold-after").model
 
     await model.scan()
 
     #expect(model.scanState == .complete)
-    #expect(model.photosInLibrary == 0)
+    #expect(model.photosInLibrary == 2)
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheEmptyStoreArgument() async throws {
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])
 
-    _ = try Launch(
-      arguments: ["PhotoDupCleaner", "--empty-store"], storeDirectory: directory)
+    _ = try launch("--empty-store", storeDirectory: directory)
 
     #expect(
       try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "kept-before")])
   }
+
+  // Vision gives real results on the Mac only (ADR 0003).
+  #if os(macOS)
+    /// It analyzes with Vision, the only analyzer a release build holds, and
+    /// keeps the Analyses in its store, where a debug build's Stand-in
+    /// analyzer keeps them in memory.
+    @MainActor @Test func aReleaseBuildIgnoresTheStandInAnalyzerArgument() async throws {
+      let directory = temporaryDirectory()
+      let model = try launch("--stand-in-analyzer", storeDirectory: directory).model
+
+      await model.scan()
+
+      #expect(model.photosAnalyzed == 2)
+      #expect(
+        try await SwiftDataStore(directory: directory).analyses().map(\.photoID) == [
+          "photo-1", "photo-2",
+        ])
+    }
+  #endif
 #endif
