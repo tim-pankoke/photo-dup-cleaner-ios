@@ -105,7 +105,7 @@ public final class LibraryModel {
   /// settings can need, kept so that grouping them again after a changed
   /// setting only filters them (spec 0001, Distances), with the Analyses
   /// they were computed from.
-  private var distances = KeptDistances()
+  private var lastGrouping = LastGrouping()
 
   /// Whether the app keeps the screen from locking: while a Scan runs, and
   /// only then, so that the Scan keeps going while the User watches it.
@@ -310,8 +310,8 @@ public final class LibraryModel {
     // grouped again from the kept Distances, which join no Photo not given,
     // off the main actor.
     let regrouped = await Grouping.clustersGroupedAgain(
-      of: photos.filter(distances.areOf), featurePrints: distances.featurePrints,
-      distances: distances.pairs, settings: settings)
+      of: photos.filter(lastGrouping.isOf), distances: lastGrouping.distances,
+      settings: settings)
     // Published even by a Scan that stopped while it read or grouped: they
     // are what the library and the store hold. Published together, so that
     // no Cluster shows a Photo that the counts no longer hold.
@@ -432,17 +432,16 @@ public final class LibraryModel {
     let grouped = await Grouping.distancesAndClusters(
       of: photos, from: analyses, settings: settings)
     guard !isOutdated() else { return }
-    distances = KeptDistances(grouped.distances, from: analyses)
+    lastGrouping = LastGrouping(grouped.distances, from: analyses)
     clusters = grouped.clusters
   }
 
-  /// The Distances the model keeps of the Photos it last grouped, the
-  /// feature prints they were computed from, which give each Cluster its
-  /// largest Distance, and which Analysis of each Photo those came from, so
-  /// that it can tell whose Distances they still are.
-  private struct KeptDistances {
-    let pairs: [PhotoPair]
-    let featurePrints: [Photo.ID: FeaturePrint]
+  /// What the model keeps of the Photos it last grouped: the Distances it
+  /// kept of them, with the feature prints they were computed from, and
+  /// which Analysis of each Photo those came from, so that it can tell whose
+  /// Distances they still are.
+  private struct LastGrouping {
+    let distances: KeptDistances
     /// Of each Photo, the modification date at which its Analysis was made.
     /// It tells the Analysis, since every Analysis the model groups carries
     /// the version it analyzes with.
@@ -450,24 +449,22 @@ public final class LibraryModel {
 
     /// None, as before the model has grouped.
     init() {
-      pairs = []
-      featurePrints = [:]
+      distances = KeptDistances()
       photoModificationDates = [:]
     }
 
-    /// The pairs given, computed from the Analyses given.
-    init(_ pairs: [PhotoPair], from analyses: [Analysis]) {
-      self.pairs = pairs
-      featurePrints = Grouping.featurePrints(of: analyses)
+    /// The Distances given, computed from the Analyses given.
+    init(_ distances: KeptDistances, from analyses: [Analysis]) {
+      self.distances = distances
       photoModificationDates = Dictionary(
         analyses.map { ($0.photoID, $0.photoModificationDate) }, uniquingKeysWith: { $1 })
     }
 
-    /// Whether they are the Distances of the Photo as it is: computed from an
-    /// Analysis made since its last edit. They are not those of a Photo
+    /// Whether its Distances are those of the Photo as it is: computed from
+    /// an Analysis made since its last edit. They are not those of a Photo
     /// edited since, even once a later Analysis describes it: they are those
     /// of how it looked before.
-    func areOf(_ photo: Photo) -> Bool {
+    func isOf(_ photo: Photo) -> Bool {
       photoModificationDates[photo.id] == photo.modificationDate
     }
   }

@@ -27,18 +27,31 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
     of: photos, from: analyses, settings: GroupingSettings())
 
   #expect(
-    Set(grouped.distances) == [
+    Set(grouped.distances.pairs) == [
       PhotoPair("photo-1", "photo-2", distance: 0.5),
       PhotoPair("photo-2", "photo-3", distance: 0.003_906_25),
     ])
   #expect(grouped.clusters.map(\.id) == [["photo-2", "photo-3"]])
 }
 
+@Test func theAppKeepsTheFeaturePrintsOfTheAnalysesWithTheDistances() async {
+  let analyses = analyses(of: [[0, 0], [0.5, 0.5]])
+  let photos = analyses.map { photo($0.photoID) }
+
+  let grouped = await Grouping.distancesAndClusters(
+    of: photos, from: analyses, settings: GroupingSettings())
+
+  #expect(
+    grouped.distances.featurePrints == [
+      "photo-1": FeaturePrint([0, 0]), "photo-2": FeaturePrint([0.5, 0.5]),
+    ])
+}
+
 /// The Distances the app keeps of the Photos given, from their Analyses
 /// given, as the pairs of Photos they join.
 private func keptPairs(of photos: [Photo], from analyses: [Analysis]) async -> [Set<Photo.ID>] {
   await Grouping.distancesAndClusters(of: photos, from: analyses, settings: GroupingSettings())
-    .distances.map { [$0.first, $0.second] }
+    .distances.pairs.map { [$0.first, $0.second] }
 }
 
 /// Feature prints of `count` numbers, one for each of the Photos "photo-0"

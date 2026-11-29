@@ -45,13 +45,12 @@ public struct GroupingSettings: Sendable, Hashable {
 }
 
 /// Groups Photos into Clusters (spec 0001, Grouping). It does no I/O.
-/// `clusters(of:featurePrints:distances:settings:)` takes the Distances as
-/// given, so that tests can give it any they need. The app runs it off the
-/// main actor: `distancesAndClusters(of:from:settings:)` computes the
-/// Distances from the Analyses first, as the app does after a Scan and at
-/// launch, and `clustersGroupedAgain(of:featurePrints:distances:settings:)`
-/// groups the Photos again from Distances computed before, as the app does
-/// when a Scan starts.
+/// `clusters(of:distances:settings:)` takes the Distances as given, so that
+/// tests can give it any they need. The app runs it off the main actor:
+/// `distancesAndClusters(of:from:settings:)` computes the Distances from the
+/// Analyses first, as the app does after a Scan and at launch, and
+/// `clustersGroupedAgain(of:distances:settings:)` groups the Photos again
+/// from Distances computed before, as the app does when a Scan starts.
 public enum Grouping {
   /// What the app computes once per Scan, and at launch from the stored
   /// Analyses (spec 0001, Distances): the Distances that the widest settings
@@ -62,27 +61,24 @@ public enum Grouping {
   @concurrent
   public static func distancesAndClusters(
     of photos: [Photo], from analyses: [Analysis], settings: GroupingSettings
-  ) async -> (distances: [PhotoPair], clusters: [Cluster]) {
-    let featurePrints = featurePrints(of: analyses)
-    let distances = keptDistances(of: photos, featurePrints: featurePrints, from: analyses)
-    return (
-      distances,
-      clusters(
-        of: photos, featurePrints: featurePrints, distances: distances, settings: settings)
-    )
+  ) async -> (distances: KeptDistances, clusters: [Cluster]) {
+    let distances = keptDistances(of: photos, from: analyses)
+    return (distances, clusters(of: photos, distances: distances, settings: settings))
   }
 
-  /// The Distances that the widest settings can need, each pair once: of
-  /// every pair of the Analyses' Photos at most the highest Duplicate
-  /// threshold apart, and of each Photo with its next `neighbourLimit`
-  /// Photos in creation order taken within the widest time window of it, at
-  /// most the highest Similar threshold and the Near Miss band above it
-  /// apart. Its next Photos are counted among the Photos with an Analysis,
-  /// with screenshots and again without, so that the Distances serve
-  /// screenshots grouped or not.
-  private static func keptDistances(
-    of photos: [Photo], featurePrints: [Photo.ID: FeaturePrint], from analyses: [Analysis]
-  ) -> [PhotoPair] {
+  /// The Distances that the widest settings can need, each pair once, with
+  /// the Analyses' feature prints: of every pair of the Analyses' Photos at
+  /// most the highest Duplicate threshold apart, and of each Photo with its
+  /// next `neighbourLimit` Photos in creation order taken within the widest
+  /// time window of it, at most the highest Similar threshold and the Near
+  /// Miss band above it apart. Its next Photos are counted among the Photos
+  /// with an Analysis, with screenshots and again without, so that the
+  /// Distances serve screenshots grouped or not.
+  private static func keptDistances(of photos: [Photo], from analyses: [Analysis])
+    -> KeptDistances
+  {
+    let featurePrints = Dictionary(
+      analyses.map { ($0.photoID, $0.findings.featurePrint) }, uniquingKeysWith: { $1 })
     let analyzed = photos.filter { featurePrints[$0.id] != nil }
     let neighbours = [analyzed, analyzed.filter { !$0.isScreenshot }].flatMap { photos in
       PhotoPair.pairs(
@@ -93,33 +89,25 @@ public enum Grouping {
           GroupingSettings.similarThresholds.upperBound.value
             + GroupingSettings.nearMissBand.value))
     }
-    var distances = PhotoPair.pairs(
+    var pairs = PhotoPair.pairs(
       of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
-    var kept = Set(distances.map(\.photos))
+    var kept = Set(pairs.map(\.photos))
     for pair in neighbours where kept.insert(pair.photos).inserted {
-      distances.append(pair)
+      pairs.append(pair)
     }
-    return distances
-  }
-
-  /// The feature prints of the Analyses, by their Photos' identifiers.
-  static func featurePrints(of analyses: [Analysis]) -> [Photo.ID: FeaturePrint] {
-    Dictionary(
-      analyses.map { ($0.photoID, $0.findings.featurePrint) }, uniquingKeysWith: { $1 })
+    return KeptDistances(pairs: pairs, featurePrints: featurePrints)
   }
 
   /// The Clusters of the Photos from Distances computed before, as
-  /// `clusters(of:featurePrints:distances:settings:)` groups them: what the
-  /// app runs from
+  /// `clusters(of:distances:settings:)` groups them: what the app runs from
   /// the Distances it keeps. It runs off the caller's actor, since the more
   /// pairs it keeps, the longer it takes, and a library whose Photos lie
   /// close to many others keeps many.
   @concurrent
   public static func clustersGroupedAgain(
-    of photos: [Photo], featurePrints: [Photo.ID: FeaturePrint], distances: [PhotoPair],
-    settings: GroupingSettings
+    of photos: [Photo], distances: KeptDistances, settings: GroupingSettings
   ) async -> [Cluster] {
-    clusters(of: photos, featurePrints: featurePrints, distances: distances, settings: settings)
+    clusters(of: photos, distances: distances, settings: settings)
   }
 
   /// The Clusters of the Photos, given in creation order as the library hands
@@ -141,9 +129,9 @@ public enum Grouping {
   /// earliest Photo, and of two as old, the one whose earliest Photo the
   /// library hands out later first.
   public static func clusters(
-    of photos: [Photo], featurePrints: [Photo.ID: FeaturePrint], distances: [PhotoPair],
-    settings: GroupingSettings
+    of photos: [Photo], distances: KeptDistances, settings: GroupingSettings
   ) -> [Cluster] {
+    let featurePrints = distances.featurePrints
     // The Photos that take part, in creation order.
     let photos = photos.filter {
       featurePrints[$0.id] != nil && (settings.groupsScreenshots || !$0.isScreenshot)
@@ -154,7 +142,7 @@ public enum Grouping {
     // The positions of the Photos joined by a pair at or above the Duplicate
     // threshold, which makes their Cluster Similar.
     var similar: [Int] = []
-    for pair in distances {
+    for pair in distances.pairs {
       guard let first = positions[pair.first], let second = positions[pair.second] else {
         continue
       }

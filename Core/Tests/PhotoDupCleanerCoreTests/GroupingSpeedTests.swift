@@ -65,7 +65,7 @@
     async
   {
     let (photos, analyses) = libraryWithCopiesAndSeries()
-    var grouped: (distances: [PhotoPair], clusters: [Cluster]) = ([], [])
+    var grouped: (distances: KeptDistances, clusters: [Cluster]) = (KeptDistances(), [])
 
     let elapsed = await ContinuousClock().measure {
       grouped = await Grouping.distancesAndClusters(
@@ -75,7 +75,7 @@
     #expect(elapsed < .seconds(10))
     // The pairs of the copies and of both kinds of series, and no other.
     let pairsOfSeries = 500 * 15
-    #expect(grouped.distances.count == 1_000 + 2 * pairsOfSeries)
+    #expect(grouped.distances.pairs.count == 1_000 + 2 * pairsOfSeries)
     let tiers = Dictionary(grouping: grouped.clusters, by: \.tier)
     #expect(tiers[.duplicate]?.count == 1_000)
     #expect(tiers[.duplicate, default: []].allSatisfy { $0.photos.count == 2 })
