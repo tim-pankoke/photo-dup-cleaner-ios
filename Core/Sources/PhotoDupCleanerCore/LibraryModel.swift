@@ -380,23 +380,11 @@ public final class LibraryModel {
   private func group(
     _ photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
-    let grouped = await Self.distancesAndClusters(of: photos, from: analyses, settings: settings)
+    let grouped = await Grouping.distancesAndClusters(
+      of: photos, from: analyses, settings: settings)
     guard !Task.isCancelled, !isOutdated() else { return }
     distances = grouped.distances
     clusters = grouped.clusters
-  }
-
-  /// The distances of the pairs of the Analyses' Photos at most the highest
-  /// Duplicate threshold apart, and the Clusters of the Photos grouped from
-  /// them with the settings given. It runs off the main actor, since a
-  /// library of thousands of Photos takes it a while.
-  @concurrent
-  private nonisolated static func distancesAndClusters(
-    of photos: [Photo], from analyses: [Analysis], settings: GroupingSettings
-  ) async -> (distances: [PhotoPair], clusters: [Cluster]) {
-    let distances = PhotoPair.pairs(
-      of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
-    return (distances, Grouping.clusters(of: photos, distances: distances, settings: settings))
   }
 
   /// What a task of a Scan's task group ends with: an analysis, or the watch

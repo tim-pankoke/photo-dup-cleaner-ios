@@ -28,15 +28,18 @@
     vDSP.divide(numbers, sqrt(vDSP.sumOfSquares(numbers)))
   }
 
-  /// The measured times are in `docs/research/grouping-speed.md`.
-  @Test func computingTheDistancesOfEightThousandAnalysesAndGroupingThemTakesUnderTenSeconds() {
+  /// It times what the app runs after a Scan, and the measured times are in
+  /// `docs/research/grouping-speed.md`.
+  @Test func computingTheDistancesOfEightThousandAnalysesAndGroupingThemTakesUnderTenSeconds()
+    async
+  {
     let (photos, analyses) = libraryWithAThousandCopies()
     var clusters: [Cluster] = []
 
-    let elapsed = ContinuousClock().measure {
-      let distances = PhotoPair.pairs(
-        of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
-      clusters = Grouping.clusters(of: photos, distances: distances, settings: GroupingSettings())
+    let elapsed = await ContinuousClock().measure {
+      clusters = await Grouping.distancesAndClusters(
+        of: photos, from: analyses, settings: GroupingSettings()
+      ).clusters
     }
 
     #expect(elapsed < .seconds(10))

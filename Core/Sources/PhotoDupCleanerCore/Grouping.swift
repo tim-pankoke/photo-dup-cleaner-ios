@@ -14,9 +14,27 @@ public struct GroupingSettings: Sendable, Hashable {
   }
 }
 
-/// Groups Photos into Clusters (spec 0001, Grouping). It does no I/O, and
-/// takes the distances as given, so that tests can give it any they need.
+/// Groups Photos into Clusters (spec 0001, Grouping). It does no I/O.
+/// `clusters(of:distances:settings:)` takes the distances as given, so that
+/// tests can give it any they need; `distancesAndClusters(of:from:settings:)`
+/// computes them from the Analyses first, as the app does.
 public enum Grouping {
+  /// What the app computes once per Scan, and at launch from the stored
+  /// Analyses (spec 0001, Distances): the distances of every pair of the
+  /// Analyses' Photos at most the highest Duplicate threshold apart, which
+  /// grouping again after a changed setting only filters, and the Clusters
+  /// of the Photos grouped from them with the settings given. It runs off
+  /// the caller's actor, since a library of thousands of Photos takes it a
+  /// while.
+  @concurrent
+  public static func distancesAndClusters(
+    of photos: [Photo], from analyses: [Analysis], settings: GroupingSettings
+  ) async -> (distances: [PhotoPair], clusters: [Cluster]) {
+    let distances = PhotoPair.pairs(
+      of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
+    return (distances, clusters(of: photos, distances: distances, settings: settings))
+  }
+
   /// The Clusters of the Photos, given in creation order as the library hands
   /// them out, from the distances of their pairs: every pair under the
   /// Duplicate threshold joins its two Photos, and the Photos joined,

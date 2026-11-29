@@ -14,18 +14,21 @@ private func analyses(of featurePrints: [[Float]]) -> [Analysis] {
 /// within.
 private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upperBound
 
-@Test func aPairAtExactlyTheHighestDuplicateThresholdOfHalfIsKeptAndOneJustAboveItIsNot() {
+@Test func theAppKeepsThePairsAtMostTheHighestDuplicateThresholdOfHalfApartAndGroupsThem() async {
   // From the first, the second lies 0.25 + 0.25 = 0.5 away, and the third
   // 0.5 + 0.0625² = 0.50390625; the second and the third 0.0625² apart.
   let analyses = analyses(of: [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0.5, 0.0625]])
+  let photos = analyses.map { photo($0.photoID) }
 
-  let pairs = PhotoPair.pairs(of: analyses, atMost: highestDuplicateThreshold)
+  let grouped = await Grouping.distancesAndClusters(
+    of: photos, from: analyses, settings: GroupingSettings())
 
   #expect(
-    Set(pairs) == [
+    Set(grouped.distances) == [
       PhotoPair("photo-1", "photo-2", distance: 0.5),
       PhotoPair("photo-2", "photo-3", distance: 0.003_906_25),
     ])
+  #expect(grouped.clusters.map(\.id) == [["photo-2", "photo-3"]])
 }
 
 @Test func noAnalysesHaveNoPair() {
