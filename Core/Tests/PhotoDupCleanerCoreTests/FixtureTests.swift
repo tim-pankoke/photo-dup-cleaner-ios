@@ -65,14 +65,14 @@
   }
 
   /// The feature prints of the Fixture's Photos that can be analyzed: whose
-  /// thumbnail comes with network access, and that the Stand-in analyzer can
-  /// analyze.
+  /// thumbnail comes, if only with network access, and that the Stand-in
+  /// analyzer can analyze.
   private func featurePrints(of fixture: Fixture) async -> [FeaturePrint] {
     let library = InMemoryPhotoLibrary(fixture.photos)
     var prints: [FeaturePrint] = []
     for photo in await library.photos() {
-      if let thumbnail = try? await library.thumbnail(of: photo, networkAccessAllowed: true),
-        let findings = try? await StandInAnalyzer().analyze(thumbnail)
+      if let thumbnail = try? await library.thumbnail(of: photo),
+        let findings = try? await StandInAnalyzer().analyze(thumbnail.image)
       {
         prints.append(findings.featurePrint)
       }

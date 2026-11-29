@@ -320,18 +320,14 @@ public final class LibraryModel {
   }
 
   /// Analyzes the Photo's thumbnail: the one on the iPhone, or, where the
-  /// iPhone holds none, one fetched with network access. A stopped Scan
-  /// fetches none. Its Analysis carries the version given.
+  /// iPhone holds none, the one the library fetched from iCloud. Its Analysis
+  /// carries the version given.
   private nonisolated static func analyze(
     _ photo: Photo, library: any PhotoLibrary, analyzer: any PhotoAnalyzer, version: Int
   ) async -> Outcome {
-    var thumbnail = try? await library.thumbnail(of: photo, networkAccessAllowed: false)
-    var fetchedFromICloud = false
-    if thumbnail == nil, !Task.isCancelled {
-      thumbnail = try? await library.thumbnail(of: photo, networkAccessAllowed: true)
-      fetchedFromICloud = thumbnail != nil
-    }
-    guard let thumbnail, let findings = try? await analyzer.analyze(thumbnail) else {
+    let thumbnail = try? await library.thumbnail(of: photo)
+    let fetchedFromICloud = thumbnail?.fetchedFromICloud ?? false
+    guard let thumbnail, let findings = try? await analyzer.analyze(thumbnail.image) else {
       // A stop cancels the thumbnails and analyses under way, which then end
       // without one.
       return Outcome(

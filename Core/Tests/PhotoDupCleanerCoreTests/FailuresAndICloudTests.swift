@@ -155,38 +155,13 @@
     #expect(model.photosFetchedFromICloud == 2)
   }
 
-  @MainActor @Test func aScanAsksForAThumbnailWithNetworkAccessOnlyWhereTheIPhoneHoldsNone()
-    async throws
-  {
-    let photos = GeneratedPhoto.distinct(4, idPrefix: "photo")
-    let (model, library) = try modelAndLibrary(of: [
-      photos[0], photos[1].onlyInICloud(), photos[2], photos[3].unavailable(),
-    ])
+  @MainActor @Test func aScanOfALibraryOnTheIPhoneCountsNoPhotoAsFetchedFromICloud() async throws {
+    let model = try model(of: GeneratedPhoto.distinct(4, idPrefix: "photo"))
 
     await model.scan()
 
-    #expect(library.thumbnailRequestsWithNetworkAccess.count == 2)
-    #expect(Set(library.thumbnailRequestsWithNetworkAccess) == ["photo-2", "photo-4"])
-  }
-
-  @MainActor @Test func aScanOfAPhotoOnlyInICloudAsksTheIPhoneFirst() async throws {
-    let (model, library) = try modelAndLibrary(of: [
-      GeneratedPhoto.distinct(1, idPrefix: "photo")[0].onlyInICloud()
-    ])
-
-    await model.scan()
-
-    #expect(library.thumbnailRequests == ["photo-1", "photo-1"])
-    #expect(library.thumbnailRequestsWithNetworkAccess == ["photo-1"])
-  }
-
-  @MainActor @Test func aScanOfALibraryOnTheIPhoneFetchesNothingFromICloud() async throws {
-    let (model, library) = try modelAndLibrary(of: GeneratedPhoto.distinct(4, idPrefix: "photo"))
-
-    await model.scan()
-
+    #expect(model.photosAnalyzed == 4)
     #expect(model.photosFetchedFromICloud == 0)
-    #expect(library.thumbnailRequestsWithNetworkAccess == [])
   }
 
   @MainActor @Test func aSecondScanCountsOnlyWhatItFetchedFromICloudItself() async throws {

@@ -44,7 +44,7 @@
       1, idPrefix: "photo", pixelSize: PixelSize(width: 3024, height: 4032))
     let library = InMemoryPhotoLibrary(generated)
 
-    let thumbnail = try await library.thumbnail(of: generated[0].photo, networkAccessAllowed: false)
+    let thumbnail = try await library.thumbnail(of: generated[0].photo).image
 
     #expect(
       PixelSize(width: thumbnail.width, height: thumbnail.height)
@@ -55,10 +55,9 @@
     let generated = GeneratedPhoto.distinct(2, idPrefix: "photo")
     let library = InMemoryPhotoLibrary(generated)
 
-    let first = try await library.thumbnail(of: generated[0].photo, networkAccessAllowed: false)
-    let second = try await library.thumbnail(of: generated[1].photo, networkAccessAllowed: false)
-    let firstAgain = try await library.thumbnail(
-      of: generated[0].photo, networkAccessAllowed: false)
+    let first = try await library.thumbnail(of: generated[0].photo).image
+    let second = try await library.thumbnail(of: generated[1].photo).image
+    let firstAgain = try await library.thumbnail(of: generated[0].photo).image
 
     #expect(pixels(of: first) == pixels(of: firstAgain))
     #expect(pixels(of: first) != pixels(of: second))
@@ -66,11 +65,12 @@
 
   @Test func theInMemoryLibraryRecordsWhichThumbnailsWereAskedFor() async throws {
     let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
-    let library = InMemoryPhotoLibrary(generated)
+    let library = InMemoryPhotoLibrary([generated[0], generated[1], generated[2].onlyInICloud()])
 
-    _ = try await library.thumbnail(of: generated[2].photo, networkAccessAllowed: false)
-    _ = try await library.thumbnail(of: generated[0].photo, networkAccessAllowed: false)
+    _ = try await library.thumbnail(of: generated[2].photo)
+    _ = try await library.thumbnail(of: generated[0].photo)
 
+    // Once each, though the first came only once asked again.
     #expect(library.thumbnailRequests == ["photo-3", "photo-1"])
   }
 
@@ -79,10 +79,28 @@
     let library = InMemoryPhotoLibrary(generated, pace: .milliseconds(200))
 
     let took = try await ContinuousClock().measure {
-      _ = try await library.thumbnail(of: generated[0].photo, networkAccessAllowed: false)
+      _ = try await library.thumbnail(of: generated[0].photo)
     }
 
     #expect(took >= .milliseconds(200))
+  }
+
+  /// The failing-and-icloud Fixture's Photos that are not on the iPhone take
+  /// twice as long as the others, as a Scan of it in the app shows.
+  @Test(arguments: [GeneratedPhoto.Availability.onlyInICloud, .unavailable])
+  func aPacedLibraryTakesItsPaceAgainWhereItAsksAgainWithNetworkAccess(
+    availability: GeneratedPhoto.Availability
+  ) async {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0]
+    let library = InMemoryPhotoLibrary(
+      [GeneratedPhoto(generated.photo, image: generated.image, availability: availability)],
+      pace: .milliseconds(200))
+
+    let took = await ContinuousClock().measure {
+      _ = try? await library.thumbnail(of: generated.photo)
+    }
+
+    #expect(took >= .milliseconds(400))
   }
 
   /// A stopped Scan cancels the thumbnails it asked for, and saves once one
@@ -91,7 +109,7 @@
     let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")
     let library = InMemoryPhotoLibrary(generated, pace: .seconds(60))
     let request = Task {
-      try await library.thumbnail(of: generated[0].photo, networkAccessAllowed: false)
+      try await library.thumbnail(of: generated[0].photo)
     }
 
     request.cancel()
@@ -99,55 +117,62 @@
     await #expect(throws: CancellationError.self) { try await request.value }
   }
 
-  @Test(arguments: [false, true])
-  func theThumbnailOfAPhotoOnTheIPhoneComesWithOrWithoutNetworkAccess(networkAccessAllowed: Bool)
-    async throws
-  {
+  @Test func aCancelledThumbnailOfAPhotoOnlyInICloudIsNotAskedForAgainWithNetworkAccess() async {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].onlyInICloud()
+    let library = InMemoryPhotoLibrary([generated], pace: .seconds(60))
+    let request = Task {
+      try await library.thumbnail(of: generated.photo)
+    }
+
+    request.cancel()
+
+    await #expect(throws: CancellationError.self) { try await request.value }
+    #expect(library.thumbnailRequestsWithNetworkAccess == [])
+  }
+
+  @Test func theThumbnailOfAPhotoOnTheIPhoneComesWithoutNetworkAccessAndSaysSo() async throws {
     let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")
     let library = InMemoryPhotoLibrary(generated)
 
-    let thumbnail = try await library.thumbnail(
-      of: generated[0].photo, networkAccessAllowed: networkAccessAllowed)
+    let thumbnail = try await library.thumbnail(of: generated[0].photo)
 
-    #expect(pixels(of: thumbnail) == thumbnailPixels(of: generated[0]))
+    #expect(pixels(of: thumbnail.image) == thumbnailPixels(of: generated[0]))
+    #expect(!thumbnail.fetchedFromICloud)
+    #expect(library.thumbnailRequestsWithNetworkAccess == [])
   }
 
-  @Test func theThumbnailOfAPhotoOnlyInICloudDoesNotComeWithoutNetworkAccess() async {
+  @Test
+  func theThumbnailOfAPhotoOnlyInICloudComesOnceTheLibraryAsksAgainWithNetworkAccessAndSaysSo()
+    async throws
+  {
     let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].onlyInICloud()
     let library = InMemoryPhotoLibrary([generated])
 
-    await #expect(throws: InMemoryPhotoLibrary.Error.notOnTheIPhone("photo-1")) {
-      try await library.thumbnail(of: generated.photo, networkAccessAllowed: false)
-    }
+    let thumbnail = try await library.thumbnail(of: generated.photo)
+
+    #expect(pixels(of: thumbnail.image) == thumbnailPixels(of: generated))
+    #expect(thumbnail.fetchedFromICloud)
+    #expect(library.thumbnailRequestsWithNetworkAccess == ["photo-1"])
   }
 
-  @Test func theThumbnailOfAPhotoOnlyInICloudComesWithNetworkAccess() async throws {
-    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].onlyInICloud()
-    let library = InMemoryPhotoLibrary([generated])
-
-    let thumbnail = try await library.thumbnail(of: generated.photo, networkAccessAllowed: true)
-
-    #expect(pixels(of: thumbnail) == thumbnailPixels(of: generated))
-  }
-
-  @Test(arguments: [false, true])
-  func theThumbnailOfAnUnavailablePhotoNeverComes(networkAccessAllowed: Bool) async {
+  @Test func theThumbnailOfAnUnavailablePhotoNeverComesEvenWithNetworkAccess() async {
     let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].unavailable()
     let library = InMemoryPhotoLibrary([generated])
 
     await #expect(throws: InMemoryPhotoLibrary.Error.unavailable("photo-1")) {
-      try await library.thumbnail(of: generated.photo, networkAccessAllowed: networkAccessAllowed)
+      try await library.thumbnail(of: generated.photo)
     }
+    #expect(library.thumbnailRequestsWithNetworkAccess == ["photo-1"])
   }
 
   @Test func anUnanalyzablePhotosThumbnailComesButTheStandInAnalyzerCannotAnalyzeIt() async throws {
     let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].unanalyzable()
     let library = InMemoryPhotoLibrary([generated])
 
-    let thumbnail = try await library.thumbnail(of: generated.photo, networkAccessAllowed: false)
+    let thumbnail = try await library.thumbnail(of: generated.photo)
 
     await #expect(throws: StandInAnalyzer.Error.noContrast) {
-      try await StandInAnalyzer().analyze(thumbnail)
+      try await StandInAnalyzer().analyze(thumbnail.image)
     }
   }
 
@@ -160,16 +185,20 @@
     #expect(await library.photos() == generated.map(\.photo))
   }
 
-  @Test func theInMemoryLibraryRecordsWhichThumbnailsWereAskedForWithNetworkAccess() async throws {
-    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
-    let library = InMemoryPhotoLibrary(generated)
+  @Test func theInMemoryLibraryAsksAgainWithNetworkAccessOnlyWhereTheIPhoneHoldsNoThumbnail()
+    async throws
+  {
+    let generated = GeneratedPhoto.distinct(4, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary([
+      generated[0], generated[1].onlyInICloud(), generated[2], generated[3].unavailable(),
+    ])
 
-    _ = try await library.thumbnail(of: generated[2].photo, networkAccessAllowed: false)
-    _ = try await library.thumbnail(of: generated[1].photo, networkAccessAllowed: true)
-    _ = try await library.thumbnail(of: generated[0].photo, networkAccessAllowed: true)
+    for photo in generated.reversed() {
+      _ = try? await library.thumbnail(of: photo.photo)
+    }
 
-    #expect(library.thumbnailRequests == ["photo-3", "photo-2", "photo-1"])
-    #expect(library.thumbnailRequestsWithNetworkAccess == ["photo-2", "photo-1"])
+    #expect(library.thumbnailRequests == ["photo-4", "photo-3", "photo-2", "photo-1"])
+    #expect(library.thumbnailRequestsWithNetworkAccess == ["photo-4", "photo-2"])
   }
 
   @Test func aLibraryThatAskedForNoThumbnailRecordsNone() {
@@ -187,7 +216,7 @@
     library.change(to: after)
 
     #expect(await library.photos() == after.map(\.photo))
-    let thumbnail = try await library.thumbnail(of: after[0].photo, networkAccessAllowed: false)
+    let thumbnail = try await library.thumbnail(of: after[0].photo).image
     #expect(pixels(of: thumbnail) == thumbnailPixels(of: after[0]))
   }
 
@@ -204,7 +233,7 @@
     let stranger = GeneratedPhoto.distinct(1, idPrefix: "stranger")[0].photo
 
     await #expect(throws: InMemoryPhotoLibrary.Error.noSuchPhoto("stranger-1")) {
-      try await library.thumbnail(of: stranger, networkAccessAllowed: false)
+      try await library.thumbnail(of: stranger)
     }
   }
 #endif

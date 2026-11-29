@@ -62,7 +62,7 @@
     let store = try SwiftDataStore()
     let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
     let expectedFindings = try await StandInAnalyzer().analyze(
-      try await library.thumbnail(of: edited, networkAccessAllowed: false))
+      try await library.thumbnail(of: edited).image)
 
     let before = Date.now
     await model.scan()
