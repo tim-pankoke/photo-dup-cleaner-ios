@@ -67,6 +67,55 @@
     #expect(model.photosInLibrary == 100)
   }
 
+  /// Held, the Scan does not go on in twice the time the Fixture's pace
+  /// gives the next four Photos.
+  @MainActor @Test(.waitLimit, arguments: [0, 4])
+  func theHoldAfterArgumentHoldsTheScanOfTheStandInsOnceItIsDoneWithThatManyPhotos(
+    holdingAfter held: Int
+  ) async throws {
+    let model = try LibraryModel.launching(
+      arguments: arguments("--stand-ins", "large", "--hold-after", "\(held)"),
+      storeDirectory: temporaryDirectory())
+    let scan = Task { await model.scan() }
+
+    #expect(await eventually { model.progress != nil && model.photosDone == held })
+    try await Task.sleep(for: Fixture.large.pace * 2)
+    #expect(model.photosDone == held)
+    #expect(model.scanState == .running)
+    model.cancel()
+    await scan.value
+    #expect(model.photosAnalyzed == held)
+  }
+
+  @MainActor @Test func withoutTheStandInsArgumentTheHoldAfterArgumentHoldsNothing() async throws {
+    let model = try LibraryModel.launching(
+      arguments: arguments("--hold-after", "0"), storeDirectory: temporaryDirectory())
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 0)
+  }
+
+  @MainActor @Test func theHoldAfterArgumentWithoutACountStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.missingHoldCount) {
+      try LibraryModel.launching(
+        arguments: arguments("--stand-ins", "small", "--hold-after"),
+        storeDirectory: temporaryDirectory())
+    }
+  }
+
+  /// The count is a whole number from 0 on: 0 holds the Scan before its
+  /// first Photo.
+  @MainActor @Test(arguments: ["-1", "four", "2.5", ""])
+  func theHoldAfterArgumentWithACountThatIsNoWholeNumberFromZeroOnStopsTheLaunch(count: String) {
+    #expect(throws: LaunchArgumentError.invalidHoldCount(count)) {
+      try LibraryModel.launching(
+        arguments: arguments("--stand-ins", "small", "--hold-after", count),
+        storeDirectory: temporaryDirectory())
+    }
+  }
+
   @MainActor @Test func theStandInsArgumentWithAnUnknownFixtureStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.unknownFixture("unknown")) {
       try LibraryModel.launching(

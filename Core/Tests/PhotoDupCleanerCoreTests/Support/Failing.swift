@@ -4,21 +4,6 @@
 
   struct Failure: Error {}
 
-  /// The in-memory library, which hands out one Photo more that it does not
-  /// hold, so that its thumbnail never comes.
-  struct HandingOutAStranger: PhotoLibrary {
-    let library: InMemoryPhotoLibrary
-    let stranger: Photo
-
-    func photos() async -> [Photo] {
-      await library.photos() + [stranger]
-    }
-
-    func thumbnail(of photo: Photo) async throws -> CGImage {
-      try await library.thumbnail(of: photo)
-    }
-  }
-
   /// An analyzer that can analyze no thumbnail.
   struct FailingAnalyzer: PhotoAnalyzer {
     func analyze(_ thumbnail: CGImage) async throws -> Analysis.Findings {
@@ -26,13 +11,17 @@
     }
   }
 
-  /// A store that can save nothing.
+  /// A store that can read, save and delete nothing.
   struct FailingStore: AnalysisStore {
     func analyses() async throws -> [Analysis] {
       throw Failure()
     }
 
     func save(_ analyses: [Analysis]) async throws {
+      throw Failure()
+    }
+
+    func deleteAnalyses(of photoIDs: Set<Photo.ID>) async throws {
       throw Failure()
     }
   }

@@ -1,5 +1,4 @@
 #if DEBUG
-  import CoreGraphics
   import PhotoDupCleanerCore
 
   /// The in-memory library, which hands out its Photos to the first few Scans
@@ -26,7 +25,7 @@
       return await library.photos()
     }
 
-    func thumbnail(of photo: Photo) async throws -> CGImage {
+    func thumbnail(of photo: Photo) async throws -> Thumbnail {
       try await library.thumbnail(of: photo)
     }
   }

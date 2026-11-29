@@ -22,17 +22,44 @@ public final class LibraryModel {
 
   public private(set) var scanState = ScanState.idle
   /// The Photos the library handed out when a Scan last read it: the running
-  /// one, or, until that has read the library, the last one. 0 until a Scan
-  /// has read the library.
-  public private(set) var photosInLibrary = 0
-  /// The Photos of those that have an Analysis: those the store held when
-  /// that Scan read it, and those analyzed since.
+  /// one, or, until that has read the library, the last one. None until a
+  /// Scan has read the library. Their favorite, edited and screenshot status
+  /// and their pixel size are the library's at that Scan, since an Analysis
+  /// holds none of them.
+  public private(set) var photos: [Photo] = []
+  /// How many `photos` there are.
+  public var photosInLibrary: Int {
+    photos.count
+  }
+  /// The Photos of those that have an Analysis of the Photo as it is: those
+  /// the store held one of when that Scan read it, and those analyzed since.
+  /// A Photo edited since its Analysis, or whose Analysis carries another
+  /// version, counts once it is analyzed again.
   public private(set) var photosAnalyzed = 0
+  /// The Photos of those that Scan could not analyze, and that so have no
+  /// Analysis: their thumbnail did not come, even with network access, or the
+  /// analyzer could not analyze it. The next Scan tries them again, and counts
+  /// afresh.
+  public private(set) var photosNotAnalyzed = 0
+  /// The Photos of those whose thumbnail that Scan had to fetch from iCloud
+  /// Photos, since the iPhone held none: it came only with network access.
+  /// A Scan resumed after a pause counts those the paused one fetched too,
+  /// each Photo once, since the User only switched apps; any other Scan
+  /// counts only what it fetched itself.
+  public var photosFetchedFromICloud: Int {
+    photoIDsFetchedFromICloud.count
+  }
+  private var photoIDsFetchedFromICloud: Set<Photo.ID> = []
+  /// How many of `photos` that Scan is done with: those analyzed, and those
+  /// it could not analyze. A running Scan's progress is their share.
+  public var photosDone: Int {
+    photosAnalyzed + photosNotAnalyzed
+  }
   /// How far the running Scan has come, from 0 to 1: the share of the
-  /// library's Photos that have an Analysis, so that a Scan that continues
-  /// where the last one stopped starts where that one was. Nil while no Scan
-  /// runs, and while the running one has not yet read the library and so
-  /// cannot know how many Photos there are.
+  /// library's Photos that it is done with, `photosDone`, so that a Scan that
+  /// continues where the last one stopped starts where that one was. Nil
+  /// while no Scan runs, and while the running one has not yet read the
+  /// library and so cannot know how many Photos there are.
   public private(set) var progress: Double?
 
   /// Whether the app keeps the screen from locking: while a Scan runs, and
@@ -51,11 +78,20 @@ public final class LibraryModel {
   private let library: any PhotoLibrary
   private let analyzer: any PhotoAnalyzer
   private let store: any AnalysisStore
+  private let analysisVersion: Int
 
-  public init(library: any PhotoLibrary, analyzer: any PhotoAnalyzer, store: any AnalysisStore) {
+  /// A model of the library, which analyzes with the analyzer and keeps the
+  /// Analyses in the store. Its Analyses carry `analysisVersion`, and a Scan
+  /// analyzes again each Photo whose Analysis carries another, as the app
+  /// does once `Analysis.currentVersion` is raised.
+  public init(
+    library: any PhotoLibrary, analyzer: any PhotoAnalyzer, store: any AnalysisStore,
+    analysisVersion: Int = Analysis.currentVersion
+  ) {
     self.library = library
     self.analyzer = analyzer
     self.store = store
+    self.analysisVersion = analysisVersion
   }
 
   /// How many Photos a Scan analyzes at once.
@@ -70,15 +106,17 @@ public final class LibraryModel {
   /// Runs a Scan, and returns once it has stopped: complete, cancelled or
   /// paused. Where `canStartScan` is false, it does nothing.
   ///
-  /// A Scan first reads the library and the stored Analyses, and analyzes
-  /// only the Photos without one, so that it continues where the last Scan
-  /// stopped. It analyzes them up to `analysesAtOnce` at a time and off the
-  /// main actor, publishing its counts and progress as each Photo completes,
-  /// and saves the Analyses in batches of `batchSize`, and the rest when it
-  /// stops.
+  /// A Scan first reconciles the library with the stored Analyses: it
+  /// analyzes only the Photos without an Analysis of the Photo as it is, so
+  /// that it continues where the last Scan stopped, and deletes the Analyses
+  /// that describe no Photo of the library as it is. It analyzes those Photos
+  /// up to `analysesAtOnce` at a time and off the main actor, publishing its
+  /// counts and progress as each Photo completes, and saves the Analyses in
+  /// batches of `batchSize`, and the rest when it stops. A Photo that fails
+  /// does not stop it.
   public func scan() async {
     guard canStartScan else { return }
-    await start()
+    await start(resuming: false)
   }
 
   /// Cancels the running Scan. Its state is cancelled at once, it starts no
@@ -99,11 +137,11 @@ public final class LibraryModel {
 
   /// Resumes a paused Scan, as the app does when it returns to the
   /// foreground: it runs a Scan, which continues where the paused one
-  /// stopped, and returns once that has stopped. Without a paused Scan, it
-  /// does nothing.
+  /// stopped and keeps its count of Photos fetched from iCloud, and returns
+  /// once that has stopped. Without a paused Scan, it does nothing.
   public func resume() async {
     guard scanState == .paused else { return }
-    await start()
+    await start(resuming: true)
   }
 
   /// Returns once the running Scan, or the last one, has stopped, as
@@ -116,13 +154,14 @@ public final class LibraryModel {
   }
 
   /// Runs the Scan of `scan()` and `resume()`.
-  private func start() async {
+  private func start(resuming: Bool) async {
     scanState = .running
     let stopped = scanTask
     let task = Task {
-      // A stopped Scan saves what it analyzed before this one reads the store.
+      // A stopped Scan saves what it analyzed, and counts what it fetched,
+      // before this one reads the store.
       await stopped?.value
-      await run()
+      await run(resuming: resuming)
     }
     scanTask = task
     await task.value
@@ -136,28 +175,42 @@ public final class LibraryModel {
   }
 
   /// The Scan of `scan()`, in its task, which a stop cancels. Once
-  /// cancelled, it changes no state of the model but its counts: those of
-  /// the library and the store, where it stopped while it read them, and of
-  /// the Analyses made.
-  private func run() async {
+  /// cancelled, it changes no state of the model but its Photos and counts:
+  /// those it read from the library and the store, where it stopped while it
+  /// read them, and those of the analyses under way that end all the same.
+  /// `resuming`, it keeps the Photos the paused Scan fetched from iCloud.
+  private func run(resuming: Bool) async {
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
-    let stored = Set((try? await store.analyses())?.map(\.photoID) ?? [])
-    let toAnalyze = photos.filter { !stored.contains($0.id) }
+    let stored = Dictionary(
+      ((try? await store.analyses()) ?? []).map { ($0.photoID, $0) }, uniquingKeysWith: { $1 })
+    let toAnalyze = photos.filter { photo in
+      stored[photo.id].map { !$0.describes(photo, version: analysisVersion) } ?? true
+    }
     // Counted even by a Scan that stopped while it read: they are what the
     // library and the store hold.
-    photosInLibrary = photos.count
+    self.photos = photos
     photosAnalyzed = photos.count - toAnalyze.count
+    // Those not analyzed are tried again, and so counted afresh.
+    photosNotAnalyzed = 0
+    if !resuming { photoIDsFetchedFromICloud = [] }
     guard !Task.isCancelled else { return }
-    progress = share(photosAnalyzed, of: photosInLibrary)
+    progress = share(photosDone, of: photosInLibrary)
+    // Every Analysis but those that still describe their Photo: those of the
+    // Photos that are gone, and of those to analyze, so that one that fails
+    // keeps none of how it looked before. Deleted before the Scan saves any
+    // Analysis, so that none it saves is deleted.
+    let stillDescribed = Set(photos.map(\.id)).subtracting(toAnalyze.map(\.id))
+    await delete(analysesOf: Set(stored.keys).subtracting(stillDescribed))
     let library = library
     let analyzer = analyzer
+    let analysisVersion = analysisVersion
     await withTaskGroup(of: Step.self) { group in
       // Ends once the Scan stops, so that it saves what it analyzed then,
       // and not only once an analysis under way ends; or once it has nothing
       // left to analyze.
       group.addTask {
-        await Self.untilCancelled()
+        await untilCancelled()
         return .stopped
       }
       var waiting = toAnalyze.makeIterator()
@@ -167,7 +220,9 @@ public final class LibraryModel {
         guard !Task.isCancelled, let photo = waiting.next() else { return }
         underWay += 1
         group.addTask {
-          .analyzed(await Self.analysis(of: photo, library: library, analyzer: analyzer))
+          .analyzed(
+            await Self.analyze(
+              photo, library: library, analyzer: analyzer, version: analysisVersion))
         }
       }
       for _ in 0..<Self.analysesAtOnce {
@@ -179,7 +234,7 @@ public final class LibraryModel {
       // stop that it had not yet taken, and those of the analyses under way
       // that end with one all the same.
       for await step in group {
-        guard case .analyzed(let analysis) = step else {
+        guard case .analyzed(let outcome) = step else {
           await save(unsaved)
           unsaved = []
           continue
@@ -187,11 +242,18 @@ public final class LibraryModel {
         underWay -= 1
         analyzeNext()
         if underWay == 0 { group.cancelAll() }
-        guard let analysis else { continue }
-        unsaved.append(analysis)
-        photosAnalyzed += 1
+        if outcome.fetchedFromICloud { photoIDsFetchedFromICloud.insert(outcome.photoID) }
+        switch outcome.ending {
+        case .analyzed(let analysis):
+          unsaved.append(analysis)
+          photosAnalyzed += 1
+        case .failed:
+          photosNotAnalyzed += 1
+        case .cutShort:
+          break
+        }
         if !Task.isCancelled {
-          progress = share(photosAnalyzed, of: photosInLibrary)
+          progress = share(photosDone, of: photosInLibrary)
         }
         if unsaved.count == Self.batchSize {
           await save(unsaved)
@@ -208,19 +270,8 @@ public final class LibraryModel {
   /// What a task of a Scan's task group ends with: an analysis, or the watch
   /// for the Scan's stop.
   private enum Step: Sendable {
-    /// The Analysis of a Photo, or nil where the Photo could not be analyzed.
-    case analyzed(Analysis?)
+    case analyzed(Outcome)
     case stopped
-  }
-
-  /// Returns once its task is cancelled.
-  private nonisolated static func untilCancelled() async {
-    let (cancelled, cancel) = AsyncStream<Void>.makeStream()
-    await withTaskCancellationHandler {
-      for await _ in cancelled {}
-    } onCancel: {
-      cancel.finish()
-    }
   }
 
   /// The share `part` is of `whole`, from 0 to 1; 0 of a library without a
@@ -236,17 +287,52 @@ public final class LibraryModel {
     try? await store.save(analyses)
   }
 
-  /// The Analysis of the Photo's thumbnail, or nil where the thumbnail does
-  /// not come or the analyzer cannot analyze it.
-  private nonisolated static func analysis(
-    of photo: Photo, library: any PhotoLibrary, analyzer: any PhotoAnalyzer
-  ) async -> Analysis? {
-    guard let thumbnail = try? await library.thumbnail(of: photo),
-      let findings = try? await analyzer.analyze(thumbnail)
-    else { return nil }
-    return Analysis(
-      photoID: photo.id, photoModificationDate: photo.modificationDate,
-      version: Analysis.currentVersion,
+  private func delete(analysesOf photoIDs: Set<Photo.ID>) async {
+    guard !photoIDs.isEmpty else { return }
+    // Analyses that cannot be deleted stay, not the Scan: a later Scan deletes
+    // them, and until then a Scan replaces each it analyzes again.
+    try? await store.deleteAnalyses(of: photoIDs)
+  }
+
+  /// What analyzing one Photo came to.
+  private struct Outcome: Sendable {
+    enum Ending: Sendable {
+      /// The Photo got its Analysis.
+      case analyzed(Analysis)
+      /// The Photo got no Analysis, since its thumbnail did not come even
+      /// with network access, or the analyzer could not analyze it.
+      case failed
+      /// A stop cancelled the Photo's thumbnail or its analysis under way,
+      /// which ended without one. The Photo did not fail.
+      case cutShort
+    }
+
+    let photoID: Photo.ID
+    let ending: Ending
+    /// Whether its thumbnail came only with network access, whatever came
+    /// of it after.
+    let fetchedFromICloud: Bool
+  }
+
+  /// Analyzes the Photo's thumbnail: the one on the iPhone, or, where the
+  /// iPhone holds none, the one the library fetched from iCloud. Its Analysis
+  /// carries the version given.
+  private nonisolated static func analyze(
+    _ photo: Photo, library: any PhotoLibrary, analyzer: any PhotoAnalyzer, version: Int
+  ) async -> Outcome {
+    let thumbnail = try? await library.thumbnail(of: photo)
+    let fetchedFromICloud = thumbnail?.fetchedFromICloud ?? false
+    guard let thumbnail, let findings = try? await analyzer.analyze(thumbnail.image) else {
+      // A stop cancels the thumbnails and analyses under way, which then end
+      // without one.
+      return Outcome(
+        photoID: photo.id, ending: Task.isCancelled ? .cutShort : .failed,
+        fetchedFromICloud: fetchedFromICloud)
+    }
+    let analysis = Analysis(
+      photoID: photo.id, photoModificationDate: photo.modificationDate, version: version,
       findings: findings, madeAt: .now)
+    return Outcome(
+      photoID: photo.id, ending: .analyzed(analysis), fetchedFromICloud: fetchedFromICloud)
   }
 }

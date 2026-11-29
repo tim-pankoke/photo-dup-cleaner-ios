@@ -36,6 +36,43 @@ import Testing
   #expect(try await store.analyses() == [newer])
 }
 
+@Test func deletingAnalysesRemovesThoseOfThePhotosNamedAndKeepsTheRest() async throws {
+  let store = try SwiftDataStore()
+  try await store.save([analysis(of: "a"), analysis(of: "b"), analysis(of: "c")])
+
+  try await store.deleteAnalyses(of: ["a", "c"])
+
+  #expect(try await store.analyses() == [analysis(of: "b")])
+}
+
+@Test func deletingTheAnalysesOfNoPhotoKeepsEveryAnalysis() async throws {
+  let store = try SwiftDataStore()
+  try await store.save([analysis(of: "a"), analysis(of: "b")])
+
+  try await store.deleteAnalyses(of: [])
+
+  #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
+}
+
+@Test func deletingTheAnalysisOfAPhotoTheStoreHoldsNoneOfChangesNothing() async throws {
+  let store = try SwiftDataStore()
+  try await store.save([analysis(of: "a")])
+
+  try await store.deleteAnalyses(of: ["unknown"])
+
+  #expect(try await store.analyses() == [analysis(of: "a")])
+}
+
+@Test func anAnalysisDeletedOnDiskStaysDeletedForTheNextStore() async throws {
+  let directory = temporaryDirectory()
+  let store = try SwiftDataStore(directory: directory)
+  try await store.save([analysis(of: "a"), analysis(of: "b")])
+
+  try await store.deleteAnalyses(of: ["a"])
+
+  #expect(try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "b")])
+}
+
 @Test func analysesOnDiskOutliveTheirStore() async throws {
   let directory = temporaryDirectory()
   try await SwiftDataStore(directory: directory).save([analysis(of: "a")])
