@@ -19,6 +19,7 @@
 
     private let generatedPhotos: Mutex<[GeneratedPhoto]>
     private let pace: Duration
+    private let originalPace: Duration
     private let thumbnailsAskedFor = Mutex<[Request]>([])
     private let originalsAskedFor = Mutex<[Photo.ID]>([])
     /// How many of the Photos it hands out, in creation order, the library
@@ -43,7 +44,11 @@
     /// A library of the Photos given, which takes `pace` for each request of
     /// a thumbnail, so that a Scan can be watched, and caught, as it runs: a
     /// thumbnail that comes only with network access takes it twice. A
-    /// thumbnail whose task is cancelled ends at once, without one.
+    /// thumbnail whose task is cancelled ends at once, without one. Each
+    /// Original takes `originalPace`, and not `pace`, so that the full-screen
+    /// view can be watched while it loads, as while iOS fetches one from
+    /// iCloud Photos; one that never comes takes it before it fails, and one
+    /// whose task is cancelled ends at once, as once the view closes.
     ///
     /// It starts with the Access given. Where that is not yet asked, the User
     /// grants `whenAsked` at once when the app asks for full Access, or,
@@ -58,11 +63,13 @@
     /// back was cancelled, the library holds back none, so that the Scans
     /// after that stop run at the pace.
     public init(
-      _ photos: [GeneratedPhoto], pace: Duration = .zero, access: LibraryAccess = .full,
-      whenAsked: LibraryAccess? = .full, holdingAfter held: Int? = nil
+      _ photos: [GeneratedPhoto], pace: Duration = .zero, originalPace: Duration = .zero,
+      access: LibraryAccess = .full, whenAsked: LibraryAccess? = .full,
+      holdingAfter held: Int? = nil
     ) {
       generatedPhotos = Mutex(photos)
       self.pace = pace
+      self.originalPace = originalPace
       holdsAfter = Mutex(held)
       answerWhenAsked = whenAsked
       state = Mutex(
@@ -209,10 +216,11 @@
 
     /// The Photo's own image at its pixel size, which comes from the iPhone
     /// or from iCloud Photos alike, since the library asks for it with
-    /// network access allowed.
+    /// network access allowed. It takes the Original pace.
     public func original(of photo: Photo) async throws -> CGImage {
       originalsAskedFor.withLock { $0.append(photo.id) }
       guard let generated = generated(photo) else { throw Error.noSuchPhoto(photo.id) }
+      try await Task.sleep(for: originalPace)
       guard generated.availability != .unavailable else { throw Error.unavailable(photo.id) }
       return generated.image.render(generated.photo.pixelSize)
     }

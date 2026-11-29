@@ -39,3 +39,7 @@ _Not checked yet._
 ## What a Scan reads
 
 _Not checked yet._
+
+## The full-screen view
+
+_Not checked yet._

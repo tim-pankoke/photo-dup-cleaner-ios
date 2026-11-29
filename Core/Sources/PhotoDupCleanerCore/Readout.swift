@@ -42,13 +42,9 @@
         let thumbnail = await result {
           let thumbnail = try await library.thumbnail(of: photo)
           return ThumbnailSize(
-            size: PixelSize(width: thumbnail.image.width, height: thumbnail.image.height),
-            fetchedFromICloud: thumbnail.fetchedFromICloud)
+            size: PixelSize(of: thumbnail.image), fetchedFromICloud: thumbnail.fetchedFromICloud)
         }
-        let original = await result {
-          let original = try await library.original(of: photo)
-          return PixelSize(width: original.width, height: original.height)
-        }
+        let original = await result { PixelSize(of: try await library.original(of: photo)) }
         entries.append(Entry(photo: photo, thumbnail: thumbnail, original: original))
       }
       return entries

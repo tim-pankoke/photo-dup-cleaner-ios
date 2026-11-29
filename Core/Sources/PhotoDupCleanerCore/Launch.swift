@@ -10,9 +10,10 @@ import Foundation
 /// builds ignore them all:
 ///
 /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
-///   in-memory library of the Fixture named, at the Fixture's pace and with
-///   the Fixture's Access, and the Stand-in analyzer. Where the app asks for
-///   Access, the User answers in the Stand-ins' alert.
+///   in-memory library of the Fixture named, at the Fixture's pace, taking
+///   `Fixture.originalPace` for each Original, and with the Fixture's Access,
+///   and the Stand-in analyzer. Where the app asks for Access, the User
+///   answers in the Stand-ins' alert.
 /// - `--access <access>`, beside `--stand-ins`, starts the in-memory library
 ///   with another Access: `not-yet-asked`, `full`, `limited`, `denied` or
 ///   `restricted`.
@@ -67,8 +68,9 @@ public struct Launch {
       showsTheReadout = options.showsTheReadout
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
-          fixture.photos, pace: fixture.pace, access: options.access ?? fixture.access,
-          whenAsked: nil, holdingAfter: options.holdsAfter)
+          fixture.photos, pace: fixture.pace, originalPace: Fixture.originalPace,
+          access: options.access ?? fixture.access, whenAsked: nil,
+          holdingAfter: options.holdsAfter)
         self.standIns = standIns
         model = LibraryModel(
           library: standIns, analyzer: StandInAnalyzer(), store: try storeOnDisk())

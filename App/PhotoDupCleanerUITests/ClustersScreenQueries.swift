@@ -13,6 +13,12 @@ extension XCUIApplication {
     descendants(matching: .any).matching(identifier: "Cluster")
   }
 
+  /// The grid of the Cluster screen's Photos.
+  @MainActor
+  var grid: XCUIElement {
+    descendants(matching: .any).matching(identifier: "Grid").firstMatch
+  }
+
   /// The running Scan's progress, "n of m", where n counts the Photos it is
   /// done with, analyzed or not, and `done` is a regular expression that
   /// matches n.

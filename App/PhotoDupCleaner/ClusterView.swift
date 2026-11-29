@@ -27,7 +27,9 @@ struct ClusterView: View {
 /// largest Distance; a grid of its Photos in the rank order of its
 /// Suggestion, each with its Keeper badge, its rank, its score and its
 /// components; and below them every pair of its Photos, with both
-/// thumbnails, the pair's Distance and its time gap.
+/// thumbnails, the pair's Distance and its time gap. A long press on the
+/// thumbnail of a Photo in the grid shows it full-screen
+/// (`FullScreenPhotoView`).
 private struct ClusterDetails: View {
   let cluster: Cluster
   let model: LibraryModel
@@ -74,7 +76,8 @@ private struct ClusterDetails: View {
 /// A Photo of the Cluster screen's grid: its thumbnail, with the Keeper badge
 /// where it is a Keeper; its rank and its score; whether it is a favorite or
 /// edited, which the ranking puts first; and its value of each component of
-/// the score, or – where the component does not count in its Cluster.
+/// the score, or – where the component does not count in its Cluster. A long
+/// press on its thumbnail shows the Photo full-screen.
 private struct RankedPhotoCell: View {
   let ranked: Suggestion.RankedPhoto
   let model: LibraryModel
@@ -83,6 +86,7 @@ private struct RankedPhotoCell: View {
     VStack(alignment: .leading, spacing: 6) {
       RankedPhotoThumbnail(ranked: ranked, model: model, namesTheKeeper: true)
         .aspectRatio(1, contentMode: .fit)
+        .showsFullScreenOnLongPress(ranked.photo, model: model)
       HStack(alignment: .firstTextBaseline) {
         Text("Rank \(ranked.rank)")
           .font(.headline)

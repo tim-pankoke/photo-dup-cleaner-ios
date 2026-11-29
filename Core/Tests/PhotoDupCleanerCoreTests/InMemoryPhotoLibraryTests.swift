@@ -195,9 +195,7 @@
 
     let thumbnail = try await library.thumbnail(of: generated[0].photo).image
 
-    #expect(
-      PixelSize(width: thumbnail.width, height: thumbnail.height)
-        == PixelSize(width: 384, height: 512))
+    #expect(PixelSize(of: thumbnail) == PixelSize(width: 384, height: 512))
   }
 
   @Test func aThumbnailShowsItsPhotosOwnImage() async throws {
@@ -508,16 +506,13 @@
     #expect(model.photosInLibrary == 0)
   }
 
-  /// Larger than its thumbnail of 512 × 384, and small enough to draw fast.
-  private let originalSize = PixelSize(width: 640, height: 480)
-
   @Test func theOriginalOfAPhotoShowsItsOwnImageAtThePhotosFullSize() async throws {
     let generated = GeneratedPhoto.distinct(2, idPrefix: "photo", pixelSize: originalSize)
     let library = InMemoryPhotoLibrary(generated)
 
     let original = try await library.original(of: generated[1].photo)
 
-    #expect(PixelSize(width: original.width, height: original.height) == originalSize)
+    #expect(PixelSize(of: original) == originalSize)
     #expect(pixels(of: original) == pixels(of: generated[1].image.render(originalSize)))
   }
 
@@ -559,6 +554,55 @@
 
     #expect(library.originalRequests == ["photo-3", "photo-1"])
     #expect(library.thumbnailRequests == [])
+  }
+
+  /// So that the full-screen view shows its progress while the Original
+  /// loads, as one that iOS fetches from iCloud Photos takes a while.
+  @Test func aPacedLibraryTakesItsOriginalPaceForEachOriginal() async throws {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo", pixelSize: originalSize)
+    let library = InMemoryPhotoLibrary(generated, originalPace: .milliseconds(200))
+
+    let took = try await ContinuousClock().measure {
+      _ = try await library.original(of: generated[0].photo)
+    }
+
+    #expect(took >= .milliseconds(200))
+  }
+
+  /// The full-screen view shows its progress first, and then that none came.
+  @Test func aPacedLibraryTakesItsOriginalPaceBeforeAnOriginalThatNeverComesFails() async {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].unavailable()
+    let library = InMemoryPhotoLibrary([generated], originalPace: .milliseconds(200))
+
+    let took = await ContinuousClock().measure {
+      _ = try? await library.original(of: generated.photo)
+    }
+
+    #expect(took >= .milliseconds(200))
+  }
+
+  /// The thumbnails' pace is theirs alone: under the wait limit, an Original
+  /// of a library paced for ten minutes a thumbnail comes all the same.
+  @Test(.waitLimit) func aLibraryPacedForThumbnailsAlonePacesNoOriginal() async throws {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo", pixelSize: originalSize)
+    let library = InMemoryPhotoLibrary(generated, pace: .seconds(600))
+
+    let original = try await library.original(of: generated[0].photo)
+
+    #expect(original.width == originalSize.width)
+  }
+
+  /// Closing the full-screen view cancels the Original it waits for.
+  @Test func aPacedOriginalWhoseTaskIsCancelledEndsWithoutTakingItsPace() async {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated, originalPace: .seconds(60))
+    let request = Task {
+      try await library.original(of: generated[0].photo)
+    }
+
+    request.cancel()
+
+    await #expect(throws: CancellationError.self) { try await request.value }
   }
 
   @Test func aLibraryThatAskedForNoOriginalRecordsNone() async throws {
