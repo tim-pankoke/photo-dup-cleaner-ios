@@ -263,6 +263,30 @@
     #expect(clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
+  @MainActor @Test(.waitLimit)
+  func aScanCancelledWhileItReadsTheLibraryLeavesAPhotoItFoundGoneOutOfTheClusters()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let inMemory = InMemoryPhotoLibrary(photos)
+    // Hands out its Photos at once at launch, and to the Scan only once it
+    // is cancelled.
+    let library = HeldLibrary(inMemory, letThrough: 1)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try await storeScanned(photos))
+    await model.groupThePhotosFromTheStoredAnalyses()
+    try #require(model.clusters.map(\.id) == [copiesFarApart])
+
+    inMemory.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
+    let scan = Task { await model.scan() }
+    try #require(await eventually { model.scanState == .running })
+    model.cancel()
+    await scan.value
+
+    #expect(model.scanState == .cancelled)
+    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
+
   /// A Photo taken a year after the last copy of the copies-far-apart
   /// Fixture, so that the library hands it out after every Photo of it, and
   /// of an image none of them shows.

@@ -16,8 +16,11 @@ public struct GroupingSettings: Sendable, Hashable {
 
 /// Groups Photos into Clusters (spec 0001, Grouping). It does no I/O.
 /// `clusters(of:distances:settings:)` takes the Distances as given, so that
-/// tests can give it any they need; `distancesAndClusters(of:from:settings:)`
-/// computes them from the Analyses first, as the app does.
+/// tests can give it any they need. The app runs it off the main actor:
+/// `distancesAndClusters(of:from:settings:)` computes the Distances from the
+/// Analyses first, as the app does after a Scan and at launch, and
+/// `clustersGroupedAgain(of:distances:settings:)` groups the Photos again
+/// from Distances computed before, as the app does when a Scan starts.
 public enum Grouping {
   /// What the app computes once per Scan, and at launch from the stored
   /// Analyses (spec 0001, Distances): the Distances of every pair of the
@@ -33,6 +36,18 @@ public enum Grouping {
     let distances = PhotoPair.pairs(
       of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
     return (distances, clusters(of: photos, distances: distances, settings: settings))
+  }
+
+  /// The Clusters of the Photos from Distances computed before, as
+  /// `clusters(of:distances:settings:)` groups them: what the app runs from
+  /// the Distances it keeps. It runs off the caller's actor, since the more
+  /// pairs it keeps, the longer it takes, and a library whose Photos lie
+  /// close to many others keeps many.
+  @concurrent
+  public static func clustersGroupedAgain(
+    of photos: [Photo], distances: [PhotoPair], settings: GroupingSettings
+  ) async -> [Cluster] {
+    clusters(of: photos, distances: distances, settings: settings)
   }
 
   /// The Clusters of the Photos, given in creation order as the library hands
