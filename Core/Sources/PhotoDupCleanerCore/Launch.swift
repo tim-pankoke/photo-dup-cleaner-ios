@@ -53,6 +53,10 @@ public struct Launch {
       path: "PhotoDupCleaner", directoryHint: .isDirectory)
   ) throws {
     let options = try LaunchOptions(arguments)
+    /// The app's store, which `--empty-store` erases first.
+    func storeOnDisk() throws -> SwiftDataStore {
+      try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore)
+    }
     #if DEBUG
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
@@ -60,8 +64,7 @@ public struct Launch {
           whenAsked: nil, holdingAfter: options.holdsAfter)
         self.standIns = standIns
         model = LibraryModel(
-          library: standIns, analyzer: StandInAnalyzer(),
-          store: try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore))
+          library: standIns, analyzer: StandInAnalyzer(), store: try storeOnDisk())
         return
       }
       standIns = nil
@@ -71,9 +74,7 @@ public struct Launch {
         return
       }
     #endif
-    model = LibraryModel(
-      library: library, analyzer: VisionAnalyzer(),
-      store: try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore))
+    model = LibraryModel(library: library, analyzer: VisionAnalyzer(), store: try storeOnDisk())
   }
 }
 
