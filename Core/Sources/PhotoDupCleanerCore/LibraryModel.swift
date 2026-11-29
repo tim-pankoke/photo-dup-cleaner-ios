@@ -79,9 +79,9 @@ public final class LibraryModel {
   /// that stops before it is complete leaves them so.
   public private(set) var clusters: [Cluster] = []
 
-  /// What grouping takes besides the distances: the defaults of spec 0001.
+  /// What grouping takes besides the Distances: the defaults of spec 0001.
   private let settings = GroupingSettings()
-  /// The distances of every pair of the Photos last grouped that the widest
+  /// The Distances of every pair of the Photos last grouped that the widest
   /// settings can need, kept so that grouping them again after a changed
   /// setting only filters them (spec 0001, Distances).
   private var distances: [PhotoPair] = []
@@ -390,7 +390,7 @@ public final class LibraryModel {
   }
 
   /// Groups the Photos from their Analyses off the main actor: it computes
-  /// the distances of their pairs that the widest settings can need, keeps
+  /// the Distances of their pairs that the widest settings can need, keeps
   /// them, and publishes the Clusters grouped from them. Once its task is
   /// cancelled, or where `isOutdated` comes true while it computes, it
   /// publishes nothing.

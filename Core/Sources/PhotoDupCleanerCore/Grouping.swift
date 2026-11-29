@@ -1,11 +1,11 @@
-/// What grouping takes besides the distances (spec 0001, Settings).
+/// What grouping takes besides the Distances (spec 0001, Settings).
 public struct GroupingSettings: Sendable, Hashable {
   /// The values the Duplicate threshold can take. After a Scan, the app keeps
-  /// the distances of every pair at most the highest of them apart, so that
+  /// the Distances of every pair at most the highest of them apart, so that
   /// any Duplicate threshold only filters those.
   public static let duplicateThresholds: ClosedRange<Distance> = 0...0.5
 
-  /// The distance under which a pair of Photos counts as the same picture,
+  /// The Distance under which a pair of Photos counts as the same picture,
   /// and joins them in a Duplicate Cluster.
   public var duplicateThreshold: Distance
 
@@ -15,12 +15,12 @@ public struct GroupingSettings: Sendable, Hashable {
 }
 
 /// Groups Photos into Clusters (spec 0001, Grouping). It does no I/O.
-/// `clusters(of:distances:settings:)` takes the distances as given, so that
+/// `clusters(of:distances:settings:)` takes the Distances as given, so that
 /// tests can give it any they need; `distancesAndClusters(of:from:settings:)`
 /// computes them from the Analyses first, as the app does.
 public enum Grouping {
   /// What the app computes once per Scan, and at launch from the stored
-  /// Analyses (spec 0001, Distances): the distances of every pair of the
+  /// Analyses (spec 0001, Distances): the Distances of every pair of the
   /// Analyses' Photos at most the highest Duplicate threshold apart, which
   /// grouping again after a changed setting only filters, and the Clusters
   /// of the Photos grouped from them with the settings given. It runs off
@@ -36,7 +36,7 @@ public enum Grouping {
   }
 
   /// The Clusters of the Photos, given in creation order as the library hands
-  /// them out, from the distances of their pairs: every pair under the
+  /// them out, from the Distances of their pairs: every pair under the
   /// Duplicate threshold joins its two Photos, and the Photos joined,
   /// directly or through others, form a Cluster, found by union-find. A
   /// Photo joined to none forms none. A pair of a Photo not given joins

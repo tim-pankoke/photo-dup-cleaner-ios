@@ -28,7 +28,7 @@
     resized(image, width: image.width / 2, height: image.height / 2)
   }
 
-  /// The distance of the two images' thumbnails, as the app computes it from
+  /// The Distance of the two images' thumbnails, as the app computes it from
   /// the feature prints the analyzer finds.
   private func distance(_ image: CGImage, _ other: CGImage) async throws -> Distance {
     let print = try await analyzer.analyze(thumbnail(of: image)).featurePrint
@@ -233,7 +233,7 @@
       #expect(try await analyzer.analyze(flat).sharpness == 0)
     }
 
-    /// The distance of every pair of the Analyses' feature prints, in order.
+    /// The Distance of every pair of the Analyses' feature prints, in order.
     private func distances(_ analyses: [Analysis]) -> [Distance] {
       pairs(of: analyses).map { $0.findings.featurePrint.distance(to: $1.findings.featurePrint) }
     }

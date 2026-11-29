@@ -49,7 +49,7 @@ So a copy smaller than 512 px across, which Vision sees at its own size, or a co
 
 **Different `GeneratedImage`s lie close together for Vision**: 0.16–0.46 over the 36 pairs of seeds 1–9, closer than the default Similar threshold of 0.5. Vision sees shapes on a gradient as one kind of image, whatever their colors and places. This does not touch the Stand-ins, whose analyzer works on the pixels. Drawings of different kinds lie 0.72–1.33 apart: stripes, a checkerboard, rings, a landscape, a page of text and `GeneratedImage`'s shapes (`Drawing` in the tests).
 
-- **The app's own distance** from the stored 768 `Float`s equals `distance(to:)` within 1e-4 on these images.
+- **The app's own Distance** from the stored 768 `Float`s equals `distance(to:)` within 1e-4 on these images.
 - **Utility**: a page of drawn text is a utility image, with an overall score of 0.0. The landscape and the shapes are not.
 - **Small images**: all three requests take images as small as 2 × 3 pixels and an image of one gray level without an error.
 - **Face capture quality on regions**: given regions through `inputFaceObservations`, the request scores them even where they hold no face, at about 0.40.

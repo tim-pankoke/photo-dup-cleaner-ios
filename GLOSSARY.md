@@ -41,7 +41,7 @@ The looser of the two tiers of a Cluster: its Photos show the same thing, and at
 _Avoid_: Near-duplicate, alike
 
 **Calibration**:
-Finding the distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
+Finding the Distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
 _Avoid_: Tuning, debugging
 
 **Near Miss**:

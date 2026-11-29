@@ -1,10 +1,10 @@
 import PhotoDupCleanerCore
 import Testing
 
-// Grouping on distances the tests choose (spec 0001, Grouping), with the
+// Grouping on Distances the tests choose (spec 0001, Grouping), with the
 // default settings unless a test says otherwise.
 
-/// The Clusters of the Photos, from the distances given, with the settings
+/// The Clusters of the Photos, from the Distances given, with the settings
 /// given.
 private func clusters(
   of photos: [Photo], _ distances: [PhotoPair], settings: GroupingSettings = GroupingSettings()

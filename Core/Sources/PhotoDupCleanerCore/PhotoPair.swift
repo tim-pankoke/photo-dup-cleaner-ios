@@ -22,15 +22,15 @@ extension PhotoPair {
   /// take 256 MB for 8,000 Photos.
   public static let photosPerBlock = 512
 
-  /// Every pair of the Analyses' Photos whose distance is at most `limit`,
+  /// Every pair of the Analyses' Photos whose Distance is at most `limit`,
   /// each pair once, its first Photo the one whose Analysis comes first. Every
   /// feature print holds as many numbers.
   ///
-  /// It computes the distances from the feature prints' numbers, never with
+  /// It computes the Distances from the feature prints' numbers, never with
   /// Vision, and with Accelerate: from each print's squared norm and the dot
   /// products of the pairs, as |a − b|² = |a|² + |b|² − 2 a·b, where the dot
   /// products of the Photos of one block with those of another are one matrix
-  /// product. So its distances round otherwise than
+  /// product. So its Distances round otherwise than
   /// `FeaturePrint.distance(to:)`'s, by a hair, and one that rounds below 0
   /// counts as 0.
   public static func pairs(of analyses: [Analysis], atMost limit: Distance) -> [PhotoPair] {
@@ -45,7 +45,7 @@ extension PhotoPair {
     var pairs: [PhotoPair] = []
     // The feature prints of a block of columns, each one a column; the dot
     // products of a block of rows with them, row by row; and of one row, its
-    // distances to them less its own squared norm.
+    // Distances to them less its own squared norm.
     var columns = [Float](repeating: 0, count: length * photosPerBlock)
     var products = [Float](repeating: 0, count: photosPerBlock * photosPerBlock)
     var partial = [Float](repeating: 0, count: photosPerBlock)

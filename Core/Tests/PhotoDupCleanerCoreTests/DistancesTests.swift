@@ -1,7 +1,7 @@
 import PhotoDupCleanerCore
 import Testing
 
-// The distances the app keeps after a Scan (spec 0001, Distances): those of
+// The Distances the app keeps after a Scan (spec 0001, Distances): those of
 // every pair of the Analyses' Photos at most a limit apart, computed from the
 // feature prints' numbers in blocks, as matrix products.
 
@@ -71,8 +71,8 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
       uniquingKeysWith: { first, _ in first })
     #expect(kept.count == pairs.count, "a pair comes twice")
     #expect(pairs.allSatisfy { $0.first != $0.second }, "a Photo pairs with itself")
-    // A pair whose distance lies within a hair of the limit may fall on
-    // either side of it, since the app's distances round otherwise.
+    // A pair whose Distance lies within a hair of the limit may fall on
+    // either side of it, since the app's Distances round otherwise.
     var mismatches: [String] = []
     var within = 0
     for (index, analysis) in analyses.enumerated() {
