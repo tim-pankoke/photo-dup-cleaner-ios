@@ -108,7 +108,7 @@ final class ClustersScreenTests: XCTestCase {
 
   @MainActor
   func testWithoutALaunchArgumentAScanFindsAnEmptyLibrary() {
-    let app = XCUIApplication()
+    let app = XCUIApplication.withItsLogOffStandardError()
     app.launch()
 
     let scan = app.buttons["Scan"]
