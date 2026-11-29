@@ -1,6 +1,7 @@
 // The Library Model under test runs on the Stand-ins, which exist in debug
 // builds only.
 #if DEBUG
+  import Foundation
   import PhotoDupCleanerCore
   import Testing
 
@@ -260,5 +261,57 @@
       to: Fixture.copiesFarApart.photos.map { $0.photo.id == edited ? $0.edited() : $0 })
 
     #expect(clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
+
+  /// A Photo taken a year after the last copy of the copies-far-apart
+  /// Fixture, so that the library hands it out after every Photo of it, and
+  /// of an image none of them shows.
+  private let takenSince: GeneratedPhoto = {
+    let taken = GeneratedPhoto.firstDate + 2 * 365 * 86_400
+    return GeneratedPhoto(
+      Photo(
+        id: "taken-since", creationDate: taken, modificationDate: taken,
+        pixelSize: PixelSize(width: 4032, height: 3024)),
+      image: GeneratedImage(seed: 100))
+  }()
+
+  @MainActor
+  @Test(
+    """
+    Until a Scan is complete, a Photo that a stopped Scan analyzed again since its edit takes \
+    no part in the Clusters, which the Distances of how it looked before joined
+    """,
+    .waitLimit, arguments: [LibraryModel.ScanState.paused, .cancelled])
+  func aPhotoAStoppedScanAnalyzedAgainTakesNoPartInTheClustersUntilAScanIsComplete(
+    stoppedAs state: LibraryModel.ScanState
+  ) async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let cropped = "copies-far-apart-copy-1"
+    // The analysis of the Photo taken since, by the Scan after the stopped
+    // one, is held back.
+    let analyzer = WatchedAnalyzer(letThrough: 1)
+    // The library hands out the thumbnail of every Photo of the Fixture, and
+    // holds back that of the Photo taken since until the Scan stops.
+    let (model, library) = try modelAndLibrary(
+      of: photos, holdingAfter: photos.count, analyzer: analyzer,
+      store: try await storeScanned(photos))
+    await model.groupThePhotosFromTheStoredAnalyses()
+    try #require(model.clusters.map(\.id) == [copiesFarApart])
+
+    // Cropped so heavily that it shows what no Photo of the Fixture shows.
+    library.change(
+      to: photos.map {
+        $0.photo.id == cropped ? $0.edited().changed(image: GeneratedImage(seed: 101)) : $0
+      } + [takenSince])
+    let stopped = Task { await model.scan() }
+    try #require(await eventually { model.photosAnalyzed == photos.count })
+    if state == .paused { model.pause() } else { model.cancel() }
+    await stopped.value
+    let next = Task { state == .paused ? await model.resume() : await model.scan() }
+    try #require(await eventually { analyzer.calls == 2 })
+
+    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    analyzer.letGo()
+    await next.value
   }
 #endif

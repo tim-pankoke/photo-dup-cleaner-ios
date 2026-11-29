@@ -75,16 +75,18 @@ public final class LibraryModel {
   /// launch from the stored ones (`groupThePhotosFromTheStoredAnalyses()`).
   /// None before either. From when a Scan has read the library until it is
   /// complete, they are those grouped last, less every Photo that is gone or
-  /// has no Analysis of the Photo as it is, such as one edited since; a Scan
-  /// that stops before it is complete leaves them so.
+  /// was edited since they were grouped, even one that a stopped Scan has
+  /// analyzed again since: the Distances that joined it are those of how it
+  /// looked before. A Scan that stops before it is complete leaves them so.
   public private(set) var clusters: [Cluster] = []
 
   /// What grouping takes besides the Distances: the defaults of spec 0001.
   private let settings = GroupingSettings()
   /// The Distances of every pair of the Photos last grouped that the widest
   /// settings can need, kept so that grouping them again after a changed
-  /// setting only filters them (spec 0001, Distances).
-  private var distances: [PhotoPair] = []
+  /// setting only filters them (spec 0001, Distances), with the Analyses
+  /// they were computed from.
+  private var distances = KeptDistances()
 
   /// Whether the app keeps the screen from locking: while a Scan runs, and
   /// only then, so that the Scan keeps going while the User watches it.
@@ -287,11 +289,12 @@ public final class LibraryModel {
     photosNotAnalyzed = 0
     if !resuming { photoIDsFetchedFromICloud = [] }
     // Until this Scan is complete, the Clusters grouped last show, less every
-    // Photo that is gone or has no Analysis of the Photo as it is, so that
-    // none shows a Photo that is gone (spec 0001, user story 15): grouped
-    // again from the kept Distances, which join no Photo not given.
+    // Photo that is gone, so that none shows a Photo that is gone (spec 0001,
+    // user story 15), and less every Photo edited since, whose kept Distances
+    // are not those of its feature print as it is (spec 0001, Distances):
+    // grouped again from the kept Distances, which join no Photo not given.
     clusters = Grouping.clusters(
-      of: photos.filter { described.contains($0.id) }, distances: distances, settings: settings)
+      of: photos.filter(distances.areOf), distances: distances.pairs, settings: settings)
     guard !Task.isCancelled else { return }
     progress = share(photosDone, of: photosInLibrary)
     // Every Analysis but those that still describe their Photo: those of the
@@ -400,8 +403,40 @@ public final class LibraryModel {
     let grouped = await Grouping.distancesAndClusters(
       of: photos, from: analyses, settings: settings)
     guard !Task.isCancelled, !isOutdated() else { return }
-    distances = grouped.distances
+    distances = KeptDistances(grouped.distances, from: analyses)
     clusters = grouped.clusters
+  }
+
+  /// The Distances the model keeps of the Photos it last grouped, and which
+  /// Analysis of each Photo they were computed from, so that it can tell
+  /// whose Distances they still are.
+  private struct KeptDistances {
+    let pairs: [PhotoPair]
+    /// Of each Photo, the modification date at which its Analysis was made.
+    /// It tells the Analysis, since every Analysis the model groups carries
+    /// the version it analyzes with.
+    private let photoModificationDates: [Photo.ID: Date]
+
+    /// None, as before the model has grouped.
+    init() {
+      pairs = []
+      photoModificationDates = [:]
+    }
+
+    /// The pairs given, computed from the Analyses given.
+    init(_ pairs: [PhotoPair], from analyses: [Analysis]) {
+      self.pairs = pairs
+      photoModificationDates = Dictionary(
+        analyses.map { ($0.photoID, $0.photoModificationDate) }, uniquingKeysWith: { $1 })
+    }
+
+    /// Whether they are the Distances of the Photo as it is: computed from an
+    /// Analysis made since its last edit. They are not those of a Photo
+    /// edited since, even once a later Analysis describes it: they are those
+    /// of how it looked before.
+    func areOf(_ photo: Photo) -> Bool {
+      photoModificationDates[photo.id] == photo.modificationDate
+    }
   }
 
   /// What a task of a Scan's task group ends with: an analysis, or the watch
