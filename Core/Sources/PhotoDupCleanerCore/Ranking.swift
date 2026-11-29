@@ -15,7 +15,7 @@ public struct RankingSettings: Sendable, Hashable {
 
   /// The weight of each component in a Photo's score, from 0 to 1. They need
   /// not sum to 1: a score is divided by the sum of the weights of the
-  /// components in use.
+  /// components that count in its Cluster.
   public struct Weights: Sendable, Hashable {
     public var faceQuality: Double
     public var sharpness: Double
@@ -66,8 +66,10 @@ public struct Suggestion: Sendable, Hashable {
     return Confidence(of: rankedPhotos[0].score, over: rankedPhotos[1].score)
   }
 
-  /// What a Photo's score is made of, each from 0 to 1: the higher, the
-  /// better.
+  /// What a Photo's score is made of: a component, of which the Photo has a
+  /// score of its own from 0 to 1, the higher, the better. It counts in a
+  /// Cluster unless its Photos are all equal on it, and face quality only
+  /// where every Photo has a face.
   public enum Component: Sendable, Hashable, CaseIterable {
     /// The lowest capture quality of the Photo's faces, as Vision gives it.
     case faceQuality
@@ -88,11 +90,11 @@ public struct Suggestion: Sendable, Hashable {
     /// without one, as its first-ranked Photo. The screens mark it with the
     /// Keeper badge.
     public let isKeeper: Bool
-    /// The weighted sum of its components, divided by the sum of their
-    /// weights. 0 where no component is in use, or every weight of those in
-    /// use is 0.
+    /// The weighted sum of its scores of the components that count in its
+    /// Cluster, divided by the sum of their weights. 0 where no component
+    /// counts, or every weight of those that count is 0.
     public let score: Score
-    /// Its score of each component in use for its Cluster.
+    /// Its score of each component that counts in its Cluster.
     public let components: [Component: Score]
 
     public var id: Photo.ID {
@@ -113,22 +115,22 @@ public enum Ranking {
   /// ranks first. Every favorite is a Keeper, or, where there is none, the
   /// first-ranked Photo.
   ///
-  /// A component is in use for the Cluster unless every Photo is equal on
-  /// it, and face quality only where every Photo has a face. A Photo's score
-  /// is the weighted sum of the components in use, divided by the sum of
-  /// their weights, so that the weight of a component that is not in use is
-  /// spread over the others in proportion to theirs.
+  /// A component counts in the Cluster unless every Photo is equal on it,
+  /// and face quality only where every Photo has a face. A Photo's score is
+  /// the weighted sum of its scores of the components that count, divided by
+  /// the sum of their weights, so that the weight of a component that does
+  /// not count is spread over the others in proportion to theirs.
   public static func suggestion(for photos: [AnalyzedPhoto], settings: RankingSettings)
     -> Suggestion
   {
-    let components = componentsInUse(of: photos)
-    let weightInUse = components.keys.map { settings.weights[$0] }.reduce(0, +)
+    let components = componentsThatCount(in: photos)
+    let weightThatCounts = components.keys.map { settings.weights[$0] }.reduce(0, +)
     let scored = photos.indices.map { index in
       let values = components.mapValues { $0[index] }
       let weighted = values.map { settings.weights[$0.key] * $0.value }.reduce(0, +)
       return (
         photo: photos[index].photo, components: values,
-        score: weightInUse > 0 ? weighted / weightInUse : 0
+        score: weightThatCounts > 0 ? weighted / weightThatCounts : 0
       )
     }
     let ranked = scored.indices.sorted { first, second in
@@ -154,9 +156,9 @@ public enum Ranking {
       })
   }
 
-  /// The value of each Photo, in the order given, of each component in use
-  /// for their Cluster.
-  private static func componentsInUse(of photos: [AnalyzedPhoto])
+  /// The score of each Photo, in the order given, of each component that
+  /// counts in their Cluster.
+  private static func componentsThatCount(in photos: [AnalyzedPhoto])
     -> [Suggestion.Component: [Double]]
   {
     var components: [Suggestion.Component: [Double]] = [

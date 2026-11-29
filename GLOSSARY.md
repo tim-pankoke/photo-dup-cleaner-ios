@@ -79,8 +79,12 @@ The app's proposal for one Cluster: its Photos ranked, favorites first, then edi
 _Avoid_: Recommendation, pick
 
 **Score**:
-How well a Photo does against the other Photos of its Cluster, from 0 to 1, on its faces, sharpness, aesthetics and pixel count, each weighted by a setting.
+How well a Photo does against the other Photos of its Cluster, from 0 to 1: its scores of the components that count in the Cluster, each weighted by a setting, summed and divided by the sum of their weights.
 _Avoid_: Rating, grade
+
+**Component**:
+One of the four things a Photo's score is made of, of which it has a score of its own from 0 to 1: face quality, sharpness, aesthetics and pixel count. A component counts in a Cluster unless its Photos are all equal on it, and face quality only where every Photo has a face; the weight of one that does not count is spread over those that do, in proportion to theirs.
+_Avoid_: Factor, criterion, metric
 
 **Confidence**:
 How close the choice of a Suggestion was: the score of its first-ranked Photo less that of the second, below 0 where a favorite or an edited Photo ranks ahead of one that scores higher.

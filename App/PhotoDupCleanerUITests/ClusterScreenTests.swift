@@ -191,20 +191,20 @@ final class ClusterScreenTests: XCTestCase {
     }
   }
 
-  /// Asserts that the ranked Photo shows its value of each of the
-  /// components given, such as "Sharpness 0.812", and of every other one,
-  /// that it does not count.
+  /// Asserts that the ranked Photo shows its score of each of the
+  /// components given, those that count in its Cluster, such as "Sharpness
+  /// 0.812", and of every other one, that it does not count.
   @MainActor
   private func assertComponents(
-    _ inUse: Set<String>, of photo: XCUIElement, file: StaticString = #filePath,
+    _ thatCount: Set<String>, of photo: XCUIElement, file: StaticString = #filePath,
     line: UInt = #line
   ) {
     for component in ["Face quality", "Sharpness", "Aesthetics", "Pixel count"] {
       XCTAssertEqual(
-        photo.number(labelled: component).exists, inUse.contains(component),
+        photo.number(labelled: component).exists, thatCount.contains(component),
         "\(component) counted", file: file, line: line)
       XCTAssertEqual(
-        photo.staticTexts["\(component) not counted"].exists, !inUse.contains(component),
+        photo.staticTexts["\(component) not counted"].exists, !thatCount.contains(component),
         "\(component) not counted", file: file, line: line)
     }
   }

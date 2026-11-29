@@ -307,7 +307,8 @@ private func isClose(_ score: Score, to expected: Double) -> Bool {
   #expect(suggestion.rankedPhotos.allSatisfy { $0.components.keys.contains(.sharpness) })
 }
 
-@Test func whereEveryWeightOfTheComponentsInUseIs0EveryPhotoScores0AndRanksInTheClustersOrder() {
+@Test func whereEveryWeightOfTheComponentsThatCountIs0EveryPhotoScores0AndRanksInTheClustersOrder()
+{
   var settings = RankingSettings()
   settings.weights.sharpness = 0
 
