@@ -10,18 +10,27 @@
   /// its store in the directory given, or else in one of its own.
   @MainActor
   private func launch(
-    _ arguments: String..., realLibrary: any PhotoLibrary = InMemoryPhotoLibrary([]),
+    _ arguments: String..., library: any PhotoLibrary = InMemoryPhotoLibrary([]),
     storeDirectory: URL = temporaryDirectory()
+  ) throws -> Launch {
+    try launch(arguments, library: library, storeDirectory: storeDirectory)
+  }
+
+  /// The app's launch with the arguments of the list, as a test with
+  /// arguments has them, and otherwise as above.
+  @MainActor
+  private func launch(
+    _ arguments: [String], library: any PhotoLibrary, storeDirectory: URL
   ) throws -> Launch {
     try Launch(
       arguments: ["/Applications/PhotoDupCleaner.app/PhotoDupCleaner"] + arguments,
-      library: realLibrary, storeDirectory: storeDirectory)
+      library: library, storeDirectory: storeDirectory)
   }
 
-  /// A library in place of the real one: three Photos that every analyzer
-  /// can analyze, under the Access given.
-  private func realLibrary(access: LibraryAccess = .full) -> InMemoryPhotoLibrary {
-    InMemoryPhotoLibrary(GeneratedPhoto.distinct(3, idPrefix: "real"), access: access)
+  /// A library of three Photos that every analyzer can analyze, under the
+  /// Access given, which a test hands the launch in place of the real one.
+  private func libraryOfThreePhotos(access: LibraryAccess = .full) -> InMemoryPhotoLibrary {
+    InMemoryPhotoLibrary(GeneratedPhoto.distinct(3, idPrefix: "photo"), access: access)
   }
 
   /// What the analyzer finds in the thumbnail the library hands out of each
@@ -49,7 +58,7 @@
   @MainActor @Test func theStandInsArgumentRunsTheAppOnTheFixtureInPlaceOfTheRealLibrary()
     async throws
   {
-    let model = try launch("--stand-ins", "small", realLibrary: realLibrary()).model
+    let model = try launch("--stand-ins", "small", library: libraryOfThreePhotos()).model
 
     await model.scan()
 
@@ -77,8 +86,8 @@
   @MainActor @Test func withoutALaunchArgumentTheAppRunsOnTheRealLibraryWithItsAccess()
     async throws
   {
-    let library = realLibrary(access: .notYetAsked)
-    let model = try launch(realLibrary: library).model
+    let library = libraryOfThreePhotos(access: .notYetAsked)
+    let model = try launch(library: library).model
     #expect(model.access == .notYetAsked)
 
     await model.scan()
@@ -90,11 +99,11 @@
   }
 
   @MainActor @Test func withoutALaunchArgumentTheLaunchHandsTheAppNoStandIns() throws {
-    #expect(try launch(realLibrary: realLibrary()).standIns == nil)
+    #expect(try launch(library: libraryOfThreePhotos()).standIns == nil)
   }
 
   @MainActor @Test func withoutALaunchArgumentAScanOfAnEmptyRealLibraryCompletes() async throws {
-    let model = try launch(realLibrary: InMemoryPhotoLibrary([])).model
+    let model = try launch(library: InMemoryPhotoLibrary([])).model
 
     await model.scan()
 
@@ -110,10 +119,10 @@
     @MainActor @Test func withoutALaunchArgumentTheAppAnalyzesTheRealLibraryWithVision()
       async throws
     {
-      let photos = GeneratedPhoto.distinct(3, idPrefix: "real")
+      let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
       let library = InMemoryPhotoLibrary([photos[0], photos[1].unanalyzable(), photos[2]])
       let directory = temporaryDirectory()
-      let model = try launch(realLibrary: library, storeDirectory: directory).model
+      let model = try launch(library: library, storeDirectory: directory).model
 
       await model.scan()
 
@@ -128,13 +137,13 @@
     async throws
   {
     let directory = temporaryDirectory()
-    let model = try launch(realLibrary: realLibrary(), storeDirectory: directory).model
+    let model = try launch(library: libraryOfThreePhotos(), storeDirectory: directory).model
 
     await model.scan()
 
     #expect(
       try await SwiftDataStore(directory: directory).analyses().map(\.photoID) == [
-        "real-1", "real-2", "real-3",
+        "photo-1", "photo-2", "photo-3",
       ])
   }
 
@@ -144,9 +153,9 @@
   @MainActor @Test func theStandInAnalyzerArgumentAnalyzesTheRealLibraryWithTheStandInAnalyzer()
     async throws
   {
-    let photos = GeneratedPhoto.distinct(3, idPrefix: "real")
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
     let library = InMemoryPhotoLibrary([photos[0], photos[1].unanalyzable(), photos[2]])
-    let launch = try launch("--stand-in-analyzer", realLibrary: library)
+    let launch = try launch("--stand-in-analyzer", library: library)
     let model = launch.model
 
     await model.scan()
@@ -167,8 +176,8 @@
   {
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])
-    let model = try Launch(
-      arguments: ["PhotoDupCleaner", "--stand-in-analyzer"] + arguments, library: realLibrary(),
+    let model = try launch(
+      ["--stand-in-analyzer"] + arguments, library: libraryOfThreePhotos(),
       storeDirectory: directory
     ).model
 
@@ -185,11 +194,11 @@
     async throws
   {
     let directory = temporaryDirectory()
-    let library = realLibrary()
-    await (try launch("--stand-in-analyzer", realLibrary: library, storeDirectory: directory))
+    let library = libraryOfThreePhotos()
+    await (try launch("--stand-in-analyzer", library: library, storeDirectory: directory))
       .model.scan()
 
-    let model = try launch("--stand-in-analyzer", realLibrary: library, storeDirectory: directory)
+    let model = try launch("--stand-in-analyzer", library: library, storeDirectory: directory)
       .model
     await model.scan()
 
@@ -200,7 +209,7 @@
   @MainActor @Test func theStandInAnalyzerArgumentBesideTheStandInsChangesNothing() async throws {
     let directory = temporaryDirectory()
     let launch = try launch(
-      "--stand-ins", "small", "--stand-in-analyzer", realLibrary: realLibrary(),
+      "--stand-ins", "small", "--stand-in-analyzer", library: libraryOfThreePhotos(),
       storeDirectory: directory)
 
     await launch.model.scan()
@@ -312,8 +321,10 @@
   }
 
   @MainActor @Test func withoutTheStandInsArgumentTheHoldAfterArgumentHoldsNothing() async throws {
-    let model = try launch("--hold-after", "0", "--stand-in-analyzer", realLibrary: realLibrary())
-      .model
+    let model = try launch(
+      "--hold-after", "0", "--stand-in-analyzer", library: libraryOfThreePhotos()
+    )
+    .model
 
     await model.scan()
 

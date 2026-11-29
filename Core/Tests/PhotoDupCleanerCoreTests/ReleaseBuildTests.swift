@@ -11,11 +11,11 @@
   /// the directory given, or else in one of its own.
   @MainActor
   private func launch(
-    _ arguments: String..., realLibrary: any PhotoLibrary = StripedLibrary(2),
+    _ arguments: String..., library: any PhotoLibrary = StripedLibrary(2),
     storeDirectory: URL = temporaryDirectory()
   ) throws -> Launch {
     try Launch(
-      arguments: ["PhotoDupCleaner"] + arguments, library: realLibrary,
+      arguments: ["PhotoDupCleaner"] + arguments, library: library,
       storeDirectory: storeDirectory)
   }
 
