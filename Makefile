@@ -64,11 +64,14 @@ run: build
 	xcrun simctl launch '$(DEVICE)' de.tim-pankoke.PhotoDupCleaner
 
 ## e2e: the UI tests on the simulator $(DEVICE); their screenshots in artifacts/e2e/
+# The device has finished booting before the build, so that the first test
+# does not launch the app on a device still starting up (boot-simulator.sh).
 # The screenshots are exported after a failed run too, as far as it took them.
 e2e: deps check-xcode
 	rm -rf '$(SCREENSHOTS)' $(RESULT)
-	@status=0; \
-	$(XCODEBUILD) -destination 'platform=iOS Simulator,name=$(DEVICE),OS=latest' -resultBundlePath $(RESULT) \
+	@device=$$(bash .github/scripts/boot-simulator.sh '$(DEVICE)') || exit 1; \
+	status=0; \
+	$(XCODEBUILD) -destination "platform=iOS Simulator,id=$$device" -resultBundlePath $(RESULT) \
 	  $(if $(ONLY),-only-testing:$(ONLY)) test || status=$$?; \
 	bash .github/scripts/export-screenshots.sh $(RESULT) '$(SCREENSHOTS)' || exit 1; \
 	exit $$status
