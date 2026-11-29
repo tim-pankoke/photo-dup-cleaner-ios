@@ -3,8 +3,9 @@
   import PhotoDupCleanerCore
 
   /// The in-memory library, which hands out its Photos to the first few Scans
-  /// at once and to every later one only once the test lets them go, so that
-  /// the test can look at a Scan before it has read the library.
+  /// at once and to every later one only once the test lets them go, or the
+  /// Scan stops, so that the test can look at a Scan before it has read the
+  /// library.
   struct HeldLibrary: PhotoLibrary {
     private let library: InMemoryPhotoLibrary
     private let gate: Gate

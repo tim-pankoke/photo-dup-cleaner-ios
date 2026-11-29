@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 /// Whether the condition comes true, checked again and again on the main
@@ -14,6 +15,17 @@ func eventually(_ condition: @MainActor () async throws -> Bool) async rethrows 
     if try await condition() { return true }
     if Task.isCancelled { return false }
     try? await Task.sleep(for: .milliseconds(5))
+  }
+}
+
+/// Waits until the condition comes true without giving up the main actor, so
+/// that the Library Model cannot act meanwhile, as while the main actor is
+/// busy with something else, such as the User's tap. Like `eventually`, it
+/// gives up once the test's `waitLimit` cancels it.
+@MainActor
+func holdingTheMainActor(until condition: () -> Bool) {
+  while !condition(), !Task.isCancelled {
+    usleep(1_000)
   }
 }
 
