@@ -6,7 +6,7 @@ import Foundation
 /// in `storeDirectory`, which is its own and kept out of backups
 /// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
 ///
-/// Debug builds know five launch arguments, which UI tests pass; release
+/// Debug builds know six launch arguments, which UI tests pass; release
 /// builds ignore them all:
 ///
 /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
@@ -33,11 +33,17 @@ import Foundation
 ///   it is, `--empty-store` beside it too. Beside `--stand-ins`, whose
 ///   analyzer it is already, it changes nothing.
 /// - `--empty-store` erases the store before the app opens it.
+/// - `--readout` shows the Readout in place of the Clusters screen: it adds
+///   the Seed to the real library and lists what the PhotoKit adapter hands
+///   out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as
+///   without it, and no screen shows it.
 @MainActor
 public struct Launch {
   /// The model the app's screens bind to.
   public let model: LibraryModel
   #if DEBUG
+    /// Whether `--readout` asks for the Readout.
+    public let showsTheReadout: Bool
     /// The Stand-ins' library, where `--stand-ins` chose it, and otherwise
     /// nil. The app presents the Stand-ins' alert, picker and page of the app
     /// in Settings over it, in place of iOS's, which show the real library
@@ -58,6 +64,7 @@ public struct Launch {
       try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore)
     }
     #if DEBUG
+      showsTheReadout = options.showsTheReadout
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
           fixture.photos, pace: fixture.pace, access: options.access ?? fixture.access,
@@ -108,6 +115,7 @@ private struct LaunchOptions {
     var holdsAfter: Int?
     /// Whether the real library is analyzed with the Stand-in analyzer.
     var analyzesWithTheStandIn = false
+    var showsTheReadout = false
 
     /// The Access that `--access` names, by its name.
     private static let accesses: [String: LibraryAccess] = [
@@ -120,6 +128,7 @@ private struct LaunchOptions {
     #if DEBUG
       emptiesStore = arguments.contains("--empty-store")
       analyzesWithTheStandIn = arguments.contains("--stand-in-analyzer")
+      showsTheReadout = arguments.contains("--readout")
       if let count = try Self.value(of: "--hold-after", in: arguments, missing: .missingHoldCount) {
         guard let held = Int(count), held >= 0 else {
           throw LaunchArgumentError.invalidHoldCount(count)
