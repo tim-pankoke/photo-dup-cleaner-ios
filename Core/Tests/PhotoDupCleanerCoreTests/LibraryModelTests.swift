@@ -5,16 +5,6 @@
   import PhotoDupCleanerCore
   import Testing
 
-  @MainActor
-  private func model(
-    of photos: [GeneratedPhoto], analyzer: any PhotoAnalyzer = StandInAnalyzer(),
-    store: (any AnalysisStore)? = nil
-  ) throws -> LibraryModel {
-    LibraryModel(
-      library: InMemoryPhotoLibrary(photos), analyzer: analyzer,
-      store: try store ?? SwiftDataStore())
-  }
-
   @MainActor @Test func beforeTheFirstScanTheModelIsIdleAndHasCountedNothing() throws {
     let model = try model(of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
 
@@ -298,5 +288,82 @@
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 3)
     #expect(try await store.analyses().map(\.photoID) == ["photo-1", "photo-2", "photo-3"])
+  }
+
+  @MainActor @Test(.waitLimit) func theScreenStaysAwakeWhileAScanRunsAndNotOnceItIsCancelled()
+    async throws
+  {
+    let analyzer = WatchedAnalyzer(letThrough: 2)
+    let model = try model(of: GeneratedPhoto.distinct(6, idPrefix: "photo"), analyzer: analyzer)
+    #expect(!model.keepsScreenAwake)
+
+    let scan = Task { await model.scan() }
+    #expect(await eventually { model.photosAnalyzed == 2 })
+    #expect(model.keepsScreenAwake)
+    model.cancel()
+
+    #expect(!model.keepsScreenAwake)
+    await scan.value
+    #expect(!model.keepsScreenAwake)
+    analyzer.letGo()
+  }
+
+  @MainActor @Test(.waitLimit) func theScreenStaysAwakeWhileAScanRunsAgainAfterAPause()
+    async throws
+  {
+    let analyzer = WatchedAnalyzer(letThrough: 2)
+    let model = try model(of: GeneratedPhoto.distinct(6, idPrefix: "photo"), analyzer: analyzer)
+    let scan = Task { await model.scan() }
+    #expect(await eventually { model.photosAnalyzed == 2 })
+
+    model.pause()
+    #expect(!model.keepsScreenAwake)
+    await scan.value
+    let resumed = Task { await model.resume() }
+    #expect(await eventually { model.scanState == .running })
+    #expect(model.keepsScreenAwake)
+    analyzer.letGo()
+    await resumed.value
+
+    #expect(model.scanState == .complete)
+    #expect(!model.keepsScreenAwake)
+  }
+
+  @MainActor @Test func aSecondScanOfAnUnchangedLibraryAnalyzesNoPhotoAndCompletes() async throws {
+    let analyzer = WatchedAnalyzer()
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo"))
+    let model = LibraryModel(library: library, analyzer: analyzer, store: try SwiftDataStore())
+    await model.scan()
+    #expect(analyzer.calls == 6)
+
+    await model.scan()
+
+    #expect(analyzer.calls == 6)
+    #expect(library.thumbnailRequests.count == 6)
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 6)
+    #expect(model.photosAnalyzed == 6)
+    #expect(model.progress == nil)
+  }
+
+  @MainActor @Test func aScanOnTheStoreOfAnEarlierLaunchAnalyzesNoPhotoTheStoreHoldsAnAnalysisOf()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let photos = GeneratedPhoto.distinct(6, idPrefix: "photo")
+    await LibraryModel(
+      library: InMemoryPhotoLibrary(Array(photos.prefix(4))), analyzer: StandInAnalyzer(),
+      store: store
+    ).scan()
+    let analyzer = WatchedAnalyzer()
+    let library = InMemoryPhotoLibrary(photos)
+    let model = LibraryModel(library: library, analyzer: analyzer, store: store)
+
+    await model.scan()
+
+    #expect(analyzer.calls == 2)
+    #expect(library.thumbnailRequests == ["photo-5", "photo-6"])
+    #expect(model.photosAnalyzed == 6)
+    #expect(try await store.analyses().count == 6)
   }
 #endif

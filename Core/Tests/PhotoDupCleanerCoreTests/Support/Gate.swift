@@ -2,12 +2,16 @@ import Synchronization
 
 /// Lets the first few tasks that pass it through, and holds back every later
 /// one until the test lets them go, so that the test can look at a Scan
-/// mid-way.
+/// mid-way. A task held back that is cancelled goes on at once, as a stopped
+/// Scan's thumbnails and analyses do.
 final class Gate: Sendable {
   private struct State {
     var passed = 0
     var letThrough: Int
-    var held: [CheckedContinuation<Void, Never>] = []
+    /// The tasks held back, by the number of their turn.
+    var held: [Int: CheckedContinuation<Void, Never>] = [:]
+    /// The turns of the tasks cancelled before they were held back.
+    var cancelled: Set<Int> = []
   }
 
   private let state: Mutex<State>
@@ -17,21 +21,30 @@ final class Gate: Sendable {
     state = Mutex(State(letThrough: letThrough))
   }
 
-  /// Returns at once for the first tasks and for every task once the test
-  /// has let them go; holds back the others until then.
+  /// Returns at once for the first tasks, for every task once the test has
+  /// let them go, and for a task that is cancelled; holds back the others
+  /// until then.
   func pass() async {
-    let isHeld = state.withLock { state in
+    let turn: Int? = state.withLock { state in
       state.passed += 1
-      return state.passed > state.letThrough
+      return state.passed > state.letThrough ? state.passed : nil
     }
-    guard isHeld else { return }
-    await withCheckedContinuation { continuation in
-      let goesOn = state.withLock { state in
-        if state.letThrough == .max { return true }
-        state.held.append(continuation)
-        return false
+    guard let turn else { return }
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { continuation in
+        let goesOn = state.withLock { state in
+          if state.letThrough == .max || state.cancelled.contains(turn) { return true }
+          state.held[turn] = continuation
+          return false
+        }
+        if goesOn { continuation.resume() }
       }
-      if goesOn { continuation.resume() }
+    } onCancel: {
+      let held = state.withLock { state in
+        state.cancelled.insert(turn)
+        return state.held.removeValue(forKey: turn)
+      }
+      held?.resume()
     }
   }
 
@@ -39,8 +52,8 @@ final class Gate: Sendable {
   func letGo() {
     let held = state.withLock { state in
       state.letThrough = .max
-      defer { state.held = [] }
-      return state.held
+      defer { state.held = [:] }
+      return state.held.values
     }
     for continuation in held {
       continuation.resume()

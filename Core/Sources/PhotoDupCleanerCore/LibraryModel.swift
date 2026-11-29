@@ -9,6 +9,12 @@ public final class LibraryModel {
     /// No Scan has run since the app started.
     case idle
     case running
+    /// The app left the foreground during the Scan, which stopped after
+    /// saving what it analyzed. The app's return resumes it.
+    case paused
+    /// The User cancelled the Scan, which stopped after saving what it
+    /// analyzed. The next Scan continues where it stopped.
+    case cancelled
     case complete
   }
 
@@ -16,13 +22,22 @@ public final class LibraryModel {
   /// The Photos the library handed out to the running Scan, or to the last
   /// one. A Scan counts from 0 until it has read the library.
   public private(set) var photosInLibrary = 0
-  /// The Photos the running Scan, or the last one, analyzed.
+  /// The Photos of the library that have an Analysis: those the store held
+  /// when the running Scan, or the last one, read it, and those that Scan has
+  /// analyzed since. A Scan counts from 0 until it has read the library.
   public private(set) var photosAnalyzed = 0
   /// How far the running Scan has come, from 0 to 1: the share of the
-  /// library's Photos it has analyzed. Nil while no Scan runs, and while the
-  /// running one has not yet read the library and so cannot know how many
-  /// Photos there are.
+  /// library's Photos that have an Analysis, so that a Scan that continues
+  /// where the last one stopped starts where that one was. Nil while no Scan
+  /// runs, and while the running one has not yet read the library and so
+  /// cannot know how many Photos there are.
   public private(set) var progress: Double?
+
+  /// Whether the app keeps the screen from locking: while a Scan runs, and
+  /// only then, so that the Scan keeps going while the User watches it.
+  public var keepsScreenAwake: Bool {
+    scanState == .running
+  }
 
   private let library: any PhotoLibrary
   private let analyzer: any PhotoAnalyzer
@@ -39,24 +54,79 @@ public final class LibraryModel {
   /// How many new Analyses a Scan saves together.
   private static let batchSize = 100
 
-  /// Runs a Scan: analyzes every Photo the library hands out, up to
-  /// `analysesAtOnce` at a time and off the main actor, publishing its counts
-  /// and progress as each Photo completes, and saves the Analyses in batches
-  /// of `batchSize`, and the rest when it ends. While a Scan runs, starting
-  /// another does nothing.
+  /// The running Scan, or the last one, which may still be saving what it
+  /// analyzed after it stopped.
+  private var scanTask: Task<Void, Never>?
+
+  /// Runs a Scan, and returns once it has stopped: complete, cancelled or
+  /// paused. While a Scan runs, starting another does nothing.
+  ///
+  /// A Scan first reads the library and the stored Analyses, and analyzes
+  /// only the Photos without one, so that it continues where the last Scan
+  /// stopped. It analyzes them up to `analysesAtOnce` at a time and off the
+  /// main actor, publishing its counts and progress as each Photo completes,
+  /// and saves the Analyses in batches of `batchSize`, and the rest when it
+  /// stops.
   public func scan() async {
     guard scanState != .running else { return }
     scanState = .running
     photosInLibrary = 0
     photosAnalyzed = 0
+    let stopped = scanTask
+    let task = Task {
+      // A stopped Scan saves what it analyzed before this one reads the store.
+      await stopped?.value
+      await run()
+    }
+    scanTask = task
+    await task.value
+  }
+
+  /// Cancels the running Scan. Its state is cancelled at once, its counts
+  /// stay as they are, and it stops after saving every Analysis it counted.
+  /// Without a running Scan, it does nothing.
+  public func cancel() {
+    stop(as: .cancelled)
+  }
+
+  /// Pauses the running Scan, as the app does when it leaves the foreground:
+  /// it stops as `cancel()` stops it, but its state is paused, so that
+  /// `resume()` starts it again. Without a running Scan, it does nothing.
+  public func pause() {
+    stop(as: .paused)
+  }
+
+  /// Resumes a paused Scan, as the app does when it returns to the
+  /// foreground: it runs a Scan, which continues where the paused one
+  /// stopped, and returns once that has stopped. Without a paused Scan, it
+  /// does nothing.
+  public func resume() async {
+    guard scanState == .paused else { return }
+    await scan()
+  }
+
+  private func stop(as state: ScanState) {
+    guard scanState == .running else { return }
+    scanState = state
+    progress = nil
+    scanTask?.cancel()
+  }
+
+  /// The Scan of `scan()`, in its task, which a stop cancels. Once
+  /// cancelled, it changes no state of the model.
+  private func run() async {
     let photos = await library.photos()
+    // Without the store's Analyses, every Photo is analyzed again.
+    let stored = Set((try? await store.analyses())?.map(\.photoID) ?? [])
+    guard !Task.isCancelled else { return }
+    let toAnalyze = photos.filter { !stored.contains($0.id) }
     photosInLibrary = photos.count
-    progress = 0
+    photosAnalyzed = photos.count - toAnalyze.count
+    progress = share(photosAnalyzed, of: photosInLibrary)
     let library = library
     let analyzer = analyzer
-    var unsaved: [Analysis] = []
     await withTaskGroup(of: Analysis?.self) { group in
-      var waiting = photos.makeIterator()
+      var waiting = toAnalyze.makeIterator()
       func analyzeNext() {
         guard let photo = waiting.next() else { return }
         group.addTask { await Self.analysis(of: photo, library: library, analyzer: analyzer) }
@@ -64,21 +134,33 @@ public final class LibraryModel {
       for _ in 0..<Self.analysesAtOnce {
         analyzeNext()
       }
+      var unsaved: [Analysis] = []
       for await analysis in group {
+        // A stopped Scan takes no further Analysis: it keeps those it counted.
+        if Task.isCancelled { break }
         analyzeNext()
         guard let analysis else { continue }
         unsaved.append(analysis)
         photosAnalyzed += 1
-        progress = Double(photosAnalyzed) / Double(photos.count)
+        progress = share(photosAnalyzed, of: photosInLibrary)
         if unsaved.count == Self.batchSize {
           await save(unsaved)
           unsaved = []
         }
       }
+      // Saved before the task group waits for the analyses still running,
+      // which the stop cancelled.
+      await save(unsaved)
     }
-    await save(unsaved)
+    guard !Task.isCancelled else { return }
     progress = nil
     scanState = .complete
+  }
+
+  /// The share `part` is of `whole`, from 0 to 1; 0 of a library without a
+  /// Photo.
+  private func share(_ part: Int, of whole: Int) -> Double {
+    whole == 0 ? 0 : Double(part) / Double(whole)
   }
 
   private func save(_ analyses: [Analysis]) async {
