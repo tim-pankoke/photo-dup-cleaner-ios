@@ -10,9 +10,23 @@
     of photos: [GeneratedPhoto], access: LibraryAccess = .full,
     analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
   ) throws -> LibraryModel {
-    LibraryModel(
-      library: InMemoryPhotoLibrary(photos, access: access), analyzer: analyzer,
-      store: try store ?? SwiftDataStore())
+    try libraryAndModel(of: photos, access: access, analyzer: analyzer, store: store).model
+  }
+
+  /// The in-memory library of the Photos given, unpaced, with the Access
+  /// given and the Access the User grants when the app asks (`whenAsked` of
+  /// `InMemoryPhotoLibrary`), and a Library Model of it, as `model(of:)`
+  /// builds it: for a test that watches the library as well as the model.
+  @MainActor
+  func libraryAndModel(
+    of photos: [GeneratedPhoto], access: LibraryAccess = .full,
+    whenAsked: LibraryAccess? = .full, analyzer: any PhotoAnalyzer = StandInAnalyzer(),
+    store: (any AnalysisStore)? = nil
+  ) throws -> (library: InMemoryPhotoLibrary, model: LibraryModel) {
+    let library = InMemoryPhotoLibrary(photos, access: access, whenAsked: whenAsked)
+    let model = LibraryModel(
+      library: library, analyzer: analyzer, store: try store ?? SwiftDataStore())
+    return (library, model)
   }
 
   /// A Scan that a test caught mid-way: the model, its analyzer, which holds
