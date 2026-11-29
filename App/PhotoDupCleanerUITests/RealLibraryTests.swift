@@ -23,12 +23,12 @@ import XCTest
 /// test answers it "Don’t Allow" once it is done.
 final class RealLibraryTests: XCTestCase {
   /// The photos a new simulator's library holds.
-  private static let stockPhotos = 6
+  private static let stockPhotoCount = 6
 
   override func setUp() {
     continueAfterFailure = false
     addTeardownBlock { @MainActor in
-      let alert = XCUIApplication.springboard.alerts.firstMatch
+      let alert = XCUIApplication.iOSAlert
       if alert.exists { alert.answer("Don’t Allow") }
     }
   }
@@ -44,7 +44,7 @@ final class RealLibraryTests: XCTestCase {
     app.launch()
 
     let alert = firstScanAsksForAccess(in: app)
-    let photos = try stockPhotos(in: alert)
+    let photos = try photoCount(in: alert)
     XCTAssertGreaterThan(photos, 0)
     alert.answer("Allow Full Access")
 
@@ -67,7 +67,7 @@ final class RealLibraryTests: XCTestCase {
     app.launch()
 
     let alert = firstScanAsksForAccess(in: app)
-    let photos = try stockPhotos(in: alert)
+    let photos = try photoCount(in: alert)
     alert.answer("Allow Full Access")
 
     XCTAssertTrue(app.photosAnalyzed("0", of: photos).waitForExistence(timeout: 60))
@@ -117,8 +117,8 @@ final class RealLibraryTests: XCTestCase {
       named: "The Photos handed out, in creation order"
     ) { _ in
       let photos = app.readoutRows("Photo")
-      XCTAssertEqual(photos.count, Self.stockPhotos + 7)
-      XCTAssertEqual(photos.filter { $0.name == "Not seeded" }.count, Self.stockPhotos)
+      XCTAssertEqual(photos.count, Self.stockPhotoCount + 7)
+      XCTAssertEqual(photos.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
       let created = try photos.map { try XCTUnwrap(Self.date(in: $0.lines[2], after: "Created ")) }
       XCTAssertEqual(created, created.sorted(), "The Photos are in creation order")
       let seed = photos.filter { $0.name != "Not seeded" }
@@ -169,7 +169,7 @@ final class RealLibraryTests: XCTestCase {
     XCTContext.runActivity(named: "The thumbnails: fitted into 512 × 512") { _ in
       app.buttons["Thumbnails"].tap()
       let thumbnails = app.readoutRows("Thumbnail")
-      XCTAssertEqual(thumbnails.count, Self.stockPhotos + 7)
+      XCTAssertEqual(thumbnails.count, Self.stockPhotoCount + 7)
       for thumbnail in thumbnails {
         XCTAssertTrue(thumbnail.lines[1].hasSuffix(", on the iPhone"), thumbnail.lines[1])
       }
@@ -188,7 +188,7 @@ final class RealLibraryTests: XCTestCase {
     ) { _ in
       app.buttons["Originals"].tap()
       let originals = app.readoutRows("Original")
-      XCTAssertEqual(originals.count, Self.stockPhotos + 7)
+      XCTAssertEqual(originals.count, Self.stockPhotoCount + 7)
       // As the image manager saw each request for an Original: it allowed
       // network access, which an Original only in iCloud Photos needs.
       let allowed = ", network access allowed"
@@ -216,7 +216,7 @@ final class RealLibraryTests: XCTestCase {
       XCTAssertEqual(app.state, .runningForeground)
       XCTAssertEqual(
         app.staticTexts["Off The Main Thread"].label,
-        "\(2 * (Self.stockPhotos + 7)) image results handed to the adapter off the main thread")
+        "\(2 * (Self.stockPhotoCount + 7)) image results handed to the adapter off the main thread")
       screenshot("33-photokit-hands-the-adapter-its-results-off-the-main-thread")
     }
 
@@ -225,8 +225,8 @@ final class RealLibraryTests: XCTestCase {
       XCTAssertFalse(app.buttons["Remove the Seed"].exists)
       app.buttons["Photos"].tap()
       let photos = app.readoutRows("Photo")
-      XCTAssertEqual(photos.count, Self.stockPhotos)
-      XCTAssertEqual(photos.filter { $0.name == "Not seeded" }.count, Self.stockPhotos)
+      XCTAssertEqual(photos.count, Self.stockPhotoCount)
+      XCTAssertEqual(photos.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
     }
   }
 
@@ -239,9 +239,9 @@ final class RealLibraryTests: XCTestCase {
   private func readoutOfTheSeed() throws -> XCUIApplication {
     let app = XCUIApplication.onTheSimulatorsLibrary("--readout")
     app.launch()
-    let alert = XCUIApplication.springboard.alerts.firstMatch
+    let alert = XCUIApplication.iOSAlert
     XCTAssertTrue(alert.waitForExistence(timeout: 10))
-    _ = try stockPhotos(in: alert)
+    _ = try photoCount(in: alert)
     addTeardownBlock { @MainActor in app.removeTheSeed() }
     alert.answer("Allow Full Access")
 
@@ -270,7 +270,7 @@ final class RealLibraryTests: XCTestCase {
     let scan = app.buttons["Scan"]
     XCTAssertTrue(scan.waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
-    let alert = XCUIApplication.springboard.alerts.firstMatch
+    let alert = XCUIApplication.iOSAlert
     XCTAssertFalse(alert.exists)
 
     scan.tap()
@@ -281,12 +281,12 @@ final class RealLibraryTests: XCTestCase {
   /// How many Photos the library holds, as iOS's alert says, such as
   /// "6 Photos": the stock photos alone, or the test fails.
   @MainActor
-  private func stockPhotos(in alert: XCUIElement) throws -> Int {
+  private func photoCount(in alert: XCUIElement) throws -> Int {
     let count = alert.staticText(matching: "[0-9]+ Photos?")
     XCTAssertTrue(count.waitForExistence(timeout: 5))
     let photos = try XCTUnwrap(Int(count.label.prefix { $0.isNumber }))
     XCTAssertEqual(
-      photos, Self.stockPhotos,
+      photos, Self.stockPhotoCount,
       "The simulator's library holds other photos than its stock photos, which may be a person's;"
         + " where they are the Seed of a run that stopped, erase the simulator")
     return photos
@@ -356,7 +356,7 @@ extension XCUIApplication {
   /// Photo, which the removal then removes all the same.
   @MainActor
   fileprivate func removeTheSeed() {
-    let alert = XCUIApplication.springboard.alerts.firstMatch
+    let alert = XCUIApplication.iOSAlert
     if alert.exists { alert.answer("Don’t Allow") }
     let remove = buttons["Remove the Seed"]
     guard remove.waitForExistence(timeout: 10) else { return }

@@ -11,7 +11,7 @@ extension XCTestCase {
   /// (`RealLibraryTests`).
   @MainActor
   func screenshot(_ name: String) {
-    guard !XCUIApplication.springboard.alerts.firstMatch.exists else {
+    guard !XCUIApplication.iOSAlert.exists else {
       XCTFail("No screenshot “\(name)”: iOS shows an alert, which may show the library’s photos")
       return
     }
@@ -23,10 +23,10 @@ extension XCTestCase {
 }
 
 extension XCUIApplication {
-  /// Springboard, which shows iOS's alerts, such as the one that asks for
-  /// Access to the photo library.
+  /// iOS's alert above the app, such as the one that asks for Access to the
+  /// photo library, which Springboard shows.
   @MainActor
-  static var springboard: XCUIApplication {
-    XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  static var iOSAlert: XCUIElement {
+    XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
   }
 }
