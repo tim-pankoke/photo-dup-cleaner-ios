@@ -62,10 +62,10 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("13-the-next-scan-tries-the-photos-not-analyzed-again")
   }
 
-  /// The Fixture's first two Photos fail, so that the Scan is done with six,
-  /// both among them, for about a second from its second on: "6 of 12", as
-  /// far as its bar, which counts them as done. The counts of Photos not
-  /// analyzed and fetched from iCloud come once the Scan has stopped.
+  /// The Fixture's first Photo fails after a second, and the Scan runs for
+  /// about four: from "2 of 12" on, its bar counts a Photo not analyzed as
+  /// done. The counts of Photos not analyzed and fetched from iCloud come
+  /// once the Scan has stopped.
   @MainActor
   func testARunningScanShowsItsProgressOnlyAndItsTextCountsWhatItsBarCounts() throws {
     let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud")
@@ -75,15 +75,20 @@ final class ClustersScreenTests: XCTestCase {
 
     scan.tap()
 
-    XCTAssertTrue(app.progress(done: "6", of: 12).waitForExistence(timeout: 10))
-    // The bar's value is a percentage, "50%" or "50 %" by the locale.
-    let bar = try XCTUnwrap(app.progressIndicators.firstMatch.value as? String)
-    XCTAssertEqual(leadingNumber(of: bar), 50)
-    XCTAssertTrue(app.staticTexts["Scanning…"].exists)
-    XCTAssertTrue(app.buttons["Cancel"].exists)
-    XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
-    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
+    XCTAssertTrue(app.progress(done: "([2-9]|1[01])", of: 12).waitForExistence(timeout: 10))
+    let screen = try app.atOneInstant()
     screenshot("14-a-running-scan-counts-the-photos-it-could-not-analyze-as-done")
+    XCTAssertTrue(screen.labels.contains("Scanning…"))
+    XCTAssertTrue(screen.labels.contains("Cancel"))
+    let text = try XCTUnwrap(screen.labels.first { $0.hasSuffix(" of 12") })
+    let done = try XCTUnwrap(leadingNumber(of: text))
+    // The bar's value is a percentage, "17%" or "17 %" by the locale.
+    let bar = try XCTUnwrap(screen.bar.flatMap(leadingNumber(of:)))
+    XCTAssertEqual(Double(bar), Double(done) / 12 * 100, accuracy: 1)
+    XCTAssertFalse(
+      screen.labels.contains {
+        $0.hasSuffix("could not be analyzed") || $0.hasSuffix("fetched from iCloud")
+      })
     XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
     XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
   }
@@ -242,6 +247,22 @@ extension XCUIApplication {
   @MainActor
   fileprivate func fetchedFromICloud(matching photos: String) -> XCUIElement {
     staticText(matching: "\(photos) fetched from iCloud")
+  }
+
+  /// What the screen shows at one instant: the labels of its texts and
+  /// buttons, and the value of its bar, if it has one. Two queries of the
+  /// screen can each find a later state of a running Scan; this one
+  /// snapshot cannot.
+  @MainActor
+  fileprivate func atOneInstant() throws -> (labels: [String], bar: String?) {
+    func withDescendants(_ element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
+      [element] + element.children.flatMap(withDescendants)
+    }
+    let elements = withDescendants(try snapshot())
+    return (
+      elements.filter { [.staticText, .button].contains($0.elementType) }.map(\.label),
+      elements.first { $0.elementType == .progressIndicator }?.value as? String
+    )
   }
 
   /// The first text whose whole label the regular expression matches.
