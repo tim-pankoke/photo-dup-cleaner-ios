@@ -48,10 +48,11 @@ struct ClustersView: View {
                 }
               } header: {
                 if model.isPartial {
-                  Label(
-                    "Partial: \(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed",
-                    systemImage: "circle.lefthalf.filled"
-                  )
+                  Label {
+                    Text("Partial: \(Text(photosAnalyzedOf: model))")
+                  } icon: {
+                    Image(systemName: "circle.lefthalf.filled")
+                  }
                   .textCase(nil)
                 }
               }
@@ -137,7 +138,7 @@ private struct ScanCounts: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text("\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
+      Text(photosAnalyzedOf: model)
       Group {
         if model.photosNotAnalyzed > 0 {
           Label(
@@ -153,6 +154,17 @@ private struct ScanCounts: View {
       .font(.subheadline)
       .foregroundStyle(.secondary)
     }
+  }
+}
+
+extension Text {
+  /// "n of m Photos analyzed": how many of the library's Photos have an
+  /// Analysis, out of how many, as the Scan's counts and the mark of partial
+  /// Clusters show it.
+  @MainActor
+  fileprivate init(photosAnalyzedOf model: LibraryModel) {
+    self.init(
+      "\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
   }
 }
 
