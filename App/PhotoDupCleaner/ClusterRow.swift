@@ -13,7 +13,6 @@ struct ClusterRow: View {
   let model: LibraryModel
 
   var body: some View {
-    let keepers = cluster.keepers
     VStack(alignment: .leading, spacing: 8) {
       HStack(alignment: .firstTextBaseline) {
         Text(cluster.tier.name)
@@ -28,8 +27,8 @@ struct ClusterRow: View {
       }
       HStack(spacing: 4) {
         ForEach(cluster.rankedPhotosKeepersFirst) { ranked in
-          RankedPhotoThumbnail(
-            photo: ranked.photo, isKeeper: keepers.contains(ranked.id), model: model,
+          KeeperBadgedThumbnail(
+            photo: ranked.photo, isKeeper: cluster.keeps(ranked.id), model: model,
             namesTheKeeper: false
           )
           .frame(width: 72, height: 72)
@@ -100,12 +99,13 @@ struct ChangedSinceTheDecisionMark: View {
   }
 }
 
-/// A ranked Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper
-/// badge at its top left where its Cluster keeps it (`Cluster.keepers`): the
-/// Clusters list's and the Cluster screen's alike. The badge shows the word
-/// "Keeper" beside its seal where `namesTheKeeper`, as the Cluster screen's
-/// grid has room for; the list's thumbnails have the seal alone.
-struct RankedPhotoThumbnail: View {
+/// A Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper badge
+/// at its top left where `isKeeper`, as where its Cluster keeps it
+/// (`Cluster.keeps(_:)`): the Clusters list's and the Cluster screen's alike.
+/// The badge shows the word "Keeper" beside its seal where `namesTheKeeper`,
+/// as the Cluster screen's grid has room for; the list's thumbnails have the
+/// seal alone.
+struct KeeperBadgedThumbnail: View {
   let photo: Photo
   let isKeeper: Bool
   let model: LibraryModel

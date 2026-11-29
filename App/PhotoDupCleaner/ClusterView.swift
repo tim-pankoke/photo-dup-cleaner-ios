@@ -42,7 +42,6 @@ private struct ClusterDetails: View {
   var body: some View {
     let pairs = cluster.pairsWithTimeGaps
     let suggestion = cluster.suggestion
-    let keepers = cluster.keepers
     List {
       Section {
         if cluster.hasChangedSinceItsDecision {
@@ -64,7 +63,7 @@ private struct ClusterDetails: View {
           columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 16
         ) {
           ForEach(suggestion.rankedPhotos) { ranked in
-            RankedPhotoCell(ranked: ranked, isKeeper: keepers.contains(ranked.id), model: model) {
+            RankedPhotoCell(ranked: ranked, isKeeper: cluster.keeps(ranked.id), model: model) {
               Task { refusal = await model.toggleKeeper(ranked.id, in: cluster.id) }
             }
           }
@@ -134,7 +133,7 @@ private struct RankedPhotoCell: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      RankedPhotoThumbnail(
+      KeeperBadgedThumbnail(
         photo: ranked.photo, isKeeper: isKeeper, model: model, namesTheKeeper: true
       )
       .aspectRatio(1, contentMode: .fit)

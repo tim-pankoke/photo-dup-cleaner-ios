@@ -24,7 +24,18 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   /// The User's Decision that applies to it, which takes precedence over its
   /// Suggestion: the one made while it held exactly its Photos. Nil where
   /// none does, and its Suggestion applies.
-  public internal(set) var decision: Decision?
+  public internal(set) var decision: Decision? {
+    didSet {
+      keepers =
+        decision.map { $0.keepers.union(photos.filter(\.isFavorite).map(\.id)) }
+        ?? suggestion.keepers
+    }
+  }
+  /// The Photos it keeps, which the screens mark with the Keeper badge
+  /// (`keeps(_:)`): where a Decision applies, the Keepers the User chose, and
+  /// every favorite besides, also one marked since; otherwise its
+  /// Suggestion's.
+  public private(set) var keepers: Set<Photo.ID>
   /// Whether it changed since the User's Decision: some Decision holds some
   /// of its Photos, and none holds exactly its Photos, so that its
   /// Suggestion applies, until the User decides again or it returns to the
@@ -49,6 +60,7 @@ public struct Cluster: Sendable, Hashable, Identifiable {
     pairDistances = eachPair(of: photos.map(\.findings.featurePrint)).map { $0.distance(to: $1) }
     largestDistance = pairDistances.max() ?? 0
     suggestion = Ranking.suggestion(for: photos, settings: rankingSettings)
+    keepers = suggestion.keepers
   }
 
   /// The identifiers of its Photos, in creation order: no other Cluster holds
@@ -57,12 +69,11 @@ public struct Cluster: Sendable, Hashable, Identifiable {
     photos.map(\.id)
   }
 
-  /// The Photos it keeps: where a Decision applies, the Keepers the User
-  /// chose, and every favorite besides, also one marked since; otherwise its
-  /// Suggestion's.
-  public var keepers: Set<Photo.ID> {
-    guard let decision else { return suggestion.keepers }
-    return decision.keepers.union(photos.filter(\.isFavorite).map(\.id))
+  /// Whether it keeps the Photo identified: whether the Photo is one of its
+  /// `keepers`, which are its Suggestion's unless a Decision applies. False
+  /// for a Photo that is none of its Photos.
+  public func keeps(_ photoID: Photo.ID) -> Bool {
+    keepers.contains(photoID)
   }
 
   /// Its Photos as its Suggestion ranks them, but its Keepers ahead of the

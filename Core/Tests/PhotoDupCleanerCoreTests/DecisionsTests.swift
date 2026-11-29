@@ -332,6 +332,37 @@
     await scan.value
   }
 
+  @MainActor @Test func aClusterWithoutADecisionKeepsThePhotosItsSuggestionKeepsAndNoOther()
+    async throws
+  {
+    let (_, cluster) = try await copiesScanned()
+
+    #expect(cluster.keeps(copied))
+    #expect(!cluster.keeps(firstCopy))
+    #expect(!cluster.keeps(secondCopy))
+  }
+
+  @MainActor @Test func aClusterKeepsThePhotosItsDecisionKeepsThoughItsSuggestionKeepsAnother()
+    async throws
+  {
+    let (model, cluster) = try await copiesScanned()
+    await model.toggleKeeper(firstCopy, in: cluster.id)
+    await model.toggleKeeper(copied, in: cluster.id)
+
+    let decided = try #require(model.clusters.first)
+
+    #expect(decided.suggestion.keepers == [copied])
+    #expect(!decided.keeps(copied))
+    #expect(decided.keeps(firstCopy))
+    #expect(!decided.keeps(secondCopy))
+  }
+
+  @MainActor @Test func aClusterKeepsNoPhotoThatIsNoneOfItsPhotos() async throws {
+    let (_, cluster) = try await copiesScanned()
+
+    #expect(!cluster.keeps("copies-far-apart-1"))
+  }
+
   @MainActor @Test func aClustersPhotosKeepersFirstPutTheKeepersOfItsDecisionAheadInRankOrder()
     async throws
   {
