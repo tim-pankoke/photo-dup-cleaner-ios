@@ -76,6 +76,26 @@ public struct Cluster: Sendable, Hashable, Identifiable {
     keepers.contains(photoID)
   }
 
+  /// What a toggle of the Keeper mark of the Photo identified makes, as the
+  /// User toggles it with a tap on the Cluster screen: the User's Decision
+  /// on exactly its Photos, with its `keepers` and the Photo marked, or
+  /// unmarked, so that the first toggle where no Decision applies starts
+  /// from its Suggestion's. A favorite's mark stays, and so does that of its
+  /// last Keeper: the toggle fails with why. Nil where the Photo is none of
+  /// its Photos.
+  public func decisionToggling(_ photoID: Photo.ID) -> Result<Decision, KeeperMarkRefusal>? {
+    guard let photo = photos.first(where: { $0.id == photoID }) else { return nil }
+    var keepers = keepers
+    if keepers.contains(photoID) {
+      guard !photo.isFavorite else { return .failure(.favorite) }
+      guard keepers.count > 1 else { return .failure(.lastKeeper) }
+      keepers.remove(photoID)
+    } else {
+      keepers.insert(photoID)
+    }
+    return .success(Decision(photoIDs: Set(id), keepers: keepers))
+  }
+
   /// Its Photos as its Suggestion ranks them, but its Keepers ahead of the
   /// rest, each in rank order, as the Clusters list shows their thumbnails.
   /// Without a Decision, the Suggestion's Keepers rank first, and so this is

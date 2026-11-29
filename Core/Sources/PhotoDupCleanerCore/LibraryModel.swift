@@ -271,9 +271,10 @@ public final class LibraryModel {
 
   /// Toggles the Keeper mark of the Photo in the Cluster, as the User does
   /// with a tap on it on the Cluster screen, and saves the User's Decision
-  /// on the Cluster's Photos: it returns once the store has saved it, or
-  /// could not, and the Decision applies at once. The first toggle in a
-  /// Cluster without a Decision starts from its Suggestion's Keepers.
+  /// that the toggle makes (`Cluster.decisionToggling(_:)`): it returns once
+  /// the store has saved it, or could not, and the Decision applies at once.
+  /// The first toggle in a Cluster without a Decision starts from its
+  /// Suggestion's Keepers.
   ///
   /// A favorite's mark stays, and so does that of the Cluster's last Keeper:
   /// it returns why, changes nothing, and saves nothing. Where the model has
@@ -284,21 +285,17 @@ public final class LibraryModel {
     -> KeeperMarkRefusal?
   {
     guard let cluster = clusters.first(where: { $0.id == clusterID }),
-      let photo = cluster.photos.first(where: { $0.id == photoID })
+      let toggled = cluster.decisionToggling(photoID)
     else { return nil }
-    var keepers = cluster.keepers
-    if keepers.contains(photoID) {
-      guard !photo.isFavorite else { return .favorite }
-      guard keepers.count > 1 else { return .lastKeeper }
-      keepers.remove(photoID)
-    } else {
-      keepers.insert(photoID)
+    switch toggled {
+    case .failure(let refusal):
+      return refusal
+    case .success(let decision):
+      decisions.insert(decision)
+      clusters = decisions.applied(to: clusters)
+      await save(decision)
+      return nil
     }
-    let decision = Decision(photoIDs: Set(clusterID), keepers: keepers)
-    decisions.insert(decision)
-    clusters = decisions.applied(to: clusters)
-    await save(decision)
-    return nil
   }
 
   /// A thumbnail of the Photo for the screens, as the library hands it to a

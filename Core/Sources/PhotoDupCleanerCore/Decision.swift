@@ -16,8 +16,9 @@ public struct Decision: Sendable, Hashable {
 }
 
 /// Why a Photo's Keeper mark stays when the User taps it on the Cluster
-/// screen (spec 0001, Decisions).
-public enum KeeperMarkRefusal: Sendable, Hashable {
+/// screen (spec 0001, Decisions): what a toggle fails with
+/// (`Cluster.decisionToggling(_:)`).
+public enum KeeperMarkRefusal: Error, Sendable, Hashable {
   /// The Photo is a favorite, which its Cluster always keeps: the User
   /// unfavorites it in Photos first.
   case favorite
