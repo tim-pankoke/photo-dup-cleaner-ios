@@ -65,15 +65,23 @@ run: build
 	xcrun simctl launch "$$device" de.tim-pankoke.PhotoDupCleaner
 
 ## e2e: the UI tests on the simulator $(DEVICE); their screenshots in artifacts/e2e/
-# The device has finished booting before the build, so that the first test
-# does not launch the app on a device still starting up (boot-simulator.sh).
+# It builds the app and its UI tests for the device first, then boots the
+# device, and runs the tests on that build once the boot has finished. A
+# simulator just booted keeps the machine busy for minutes, which slowed a
+# build after the boot on CI's runner. A device that xcodebuild boots itself can
+# still be starting up when the first test launches the app (boot-simulator.sh).
 # The screenshots are exported after a failed run too, as far as it took them.
 e2e: deps check-xcode
 	rm -rf '$(SCREENSHOTS)' $(RESULT)
-	@device=$$(bash .github/scripts/boot-simulator.sh '$(DEVICE)') || exit 1; \
+	@device=$$(bash .github/scripts/boot-simulator.sh --find '$(DEVICE)') || exit 1; \
+	destination="platform=iOS Simulator,id=$$device"; \
 	status=0; \
-	$(XCODEBUILD) -destination "platform=iOS Simulator,id=$$device" -resultBundlePath $(RESULT) \
-	  $(if $(ONLY),-only-testing:$(ONLY)) test || status=$$?; \
+	$(XCODEBUILD) -destination "$$destination" build-for-testing || status=$$?; \
+	if [ $$status -eq 0 ]; then \
+	  bash .github/scripts/boot-simulator.sh '$(DEVICE)' >/dev/null || exit 1; \
+	  $(XCODEBUILD) -destination "$$destination" -resultBundlePath $(RESULT) \
+	    $(if $(ONLY),-only-testing:$(ONLY)) test-without-building || status=$$?; \
+	fi; \
 	bash .github/scripts/export-screenshots.sh $(RESULT) '$(SCREENSHOTS)' || exit 1; \
 	exit $$status
 

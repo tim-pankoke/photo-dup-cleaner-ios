@@ -5,10 +5,18 @@
 # itself can still be starting up when the first UI test launches the app,
 # which then fails with "Timed out while launching application via Xcode".
 #
-# Usage: boot-simulator.sh <device name>
+# With --find it only prints the UDID, and boots nothing, so that make e2e can
+# build for the device before it boots it.
+#
+# Usage: boot-simulator.sh [--find] <device name>
 # Needs: xcrun (Xcode) and jq.
 set -euo pipefail
 
+find_only=false
+if [ "${1:-}" = --find ]; then
+  find_only=true
+  shift
+fi
 name=$1
 # simctl lists each runtime with its version, and the devices of a runtime
 # under its identifier. A version such as 26.10 compares by its numbers.
@@ -22,6 +30,11 @@ udid=$(xcrun simctl list --json | jq -r --arg name "$name" '
 if [ -z "$udid" ]; then
   echo "No available simulator is named '$name'. xcrun simctl list devices available lists those there are." >&2
   exit 1
+fi
+
+if $find_only; then
+  echo "$udid"
+  exit 0
 fi
 
 # bootstatus -b boots the device unless it runs already, and returns once its

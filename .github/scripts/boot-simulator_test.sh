@@ -27,6 +27,7 @@ cat >"$tmp/bin/xcodebuild" <<'FAKE'
 #!/usr/bin/env bash
 if [ "$*" = -version ]; then printf 'Xcode %s\nBuild version 1A1\n' "$FAKE_XCODE"; exit 0; fi
 echo "xcodebuild $*" >>"$FAKE_LOG"
+case " $* " in *" build-for-testing "*) exit "${FAKE_BUILD_STATUS:-0}" ;; esac
 FAKE
 chmod +x "$tmp/bin/xcrun" "$tmp/bin/xcodebuild"
 export FAKE_SIMULATORS=$tmp/simulators.json FAKE_LOG=$tmp/log
@@ -144,6 +145,22 @@ boot_fails() { FAKE_BOOT_STATUS=1 booted "$1"; }
 check "when the boot fails, so does the script" fails boot_fails 'iPhone 17'
 check "and it prints no device" eval '[ ! -s "$tmp/stdout" ]'
 
+none
+runtime 26.3.1
+device 26.3.1 'iPhone 17' OLDER
+runtime 27.2
+device 27.2 'iPhone 17' NEWER
+# found <name>: the script for that device name with --find, its stdout in
+# $tmp/stdout and a fresh $tmp/log.
+found() {
+  : >"$FAKE_LOG"
+  bash "$here/boot-simulator.sh" --find "$1" >"$tmp/stdout" 2>"$tmp/stderr"
+}
+check "with --find it prints the UDID of the same device" eval 'found "iPhone 17" && [ "$(cat "$tmp/stdout")" = NEWER ]'
+check "and boots nothing" eval '[ ! -s "$FAKE_LOG" ]'
+check "with --find and no such device it fails" fails found 'iPhone 17 Pro'
+check "and names the device it looked for" said "No available simulator is named 'iPhone 17 Pro'."
+
 # made <target>: that make target of this repo, on the device iPhone 17, with
 # its builds and screenshots in $tmp, and a fresh $tmp/log.
 made() {
@@ -160,11 +177,26 @@ device 26.3.1 'iPhone 17' OLDER
 runtime 27.2
 device 27.2 'iPhone 17' NEWER
 check "make e2e runs" made e2e
-check "it first boots the device and waits for its boot to finish" \
-  eval '[ "$(line 1)" = "xcrun simctl bootstatus NEWER -b" ]'
-check "then runs the UI tests on that device" \
-  eval 'line 2 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER .* test$"'
-check "and does nothing else on a device" eval '[ "$(wc -l <"$FAKE_LOG")" -eq 2 ]'
+check "it first builds the app and its UI tests for the device, before it boots it" \
+  eval 'line 1 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER build-for-testing$"'
+check "then boots the device and waits for its boot to finish" \
+  eval '[ "$(line 2)" = "xcrun simctl bootstatus NEWER -b" ]'
+check "then runs the UI tests of that build on that device" \
+  eval 'line 3 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER .* test-without-building$"'
+check "and does nothing else on a device" eval '[ "$(wc -l <"$FAKE_LOG")" -eq 3 ]'
+
+# made_failing <variable>: make e2e with that fake's failure switched on.
+made_failing() {
+  local status=0
+  export "$1=1"
+  made e2e || status=$?
+  unset "$1"
+  return "$status"
+}
+check "when the build fails, make e2e fails" fails made_failing FAKE_BUILD_STATUS
+check "and boots nothing and runs no test" eval '[ "$(wc -l <"$FAKE_LOG")" -eq 1 ]'
+check "when the boot fails, make e2e fails" fails made_failing FAKE_BOOT_STATUS
+check "and runs no test" eval '! grep -q test-without-building "$FAKE_LOG"'
 
 check "make run runs" made run
 check "it builds the app" eval 'line 1 | grep -qE "^xcodebuild .* build$"'
