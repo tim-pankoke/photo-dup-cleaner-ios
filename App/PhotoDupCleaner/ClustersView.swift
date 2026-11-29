@@ -32,8 +32,7 @@ struct ClustersView: View {
 
 /// A running Scan's progress and its cancel button; a paused or cancelled
 /// Scan's state and how many Photos are analyzed; once a Scan is complete,
-/// how many Photos it analyzed. The Scan button follows wherever the User may
-/// start the next Scan.
+/// how many Photos it analyzed. Below them, the Scan button.
 private struct ScanStatus: View {
   let model: LibraryModel
 
@@ -60,11 +59,10 @@ private struct ScanStatus: View {
       StoppedScan(title: "Scan Paused", model: model)
     case .cancelled:
       StoppedScan(title: "Scan Cancelled", model: model)
-      ScanButton(model: model)
     case .idle, .complete:
       PhotosAnalyzed(model: model)
-      ScanButton(model: model)
     }
+    ScanButton(model: model)
   }
 }
 
@@ -92,13 +90,16 @@ private struct PhotosAnalyzed: View {
   }
 }
 
+/// The Scan button, while the model can start a Scan.
 private struct ScanButton: View {
   let model: LibraryModel
 
   var body: some View {
-    Button("Scan") {
-      Task { await model.scan() }
+    if model.canStartScan {
+      Button("Scan") {
+        Task { await model.scan() }
+      }
+      .buttonStyle(.borderedProminent)
     }
-    .buttonStyle(.borderedProminent)
   }
 }

@@ -39,6 +39,13 @@ public final class LibraryModel {
     scanState == .running
   }
 
+  /// Whether `scan()` starts a Scan, and so whether the screen offers it:
+  /// while no Scan runs and none is paused, since the app's return resumes a
+  /// paused one.
+  public var canStartScan: Bool {
+    scanState != .running && scanState != .paused
+  }
+
   private let library: any PhotoLibrary
   private let analyzer: any PhotoAnalyzer
   private let store: any AnalysisStore
@@ -59,7 +66,7 @@ public final class LibraryModel {
   private var scanTask: Task<Void, Never>?
 
   /// Runs a Scan, and returns once it has stopped: complete, cancelled or
-  /// paused. While a Scan runs, starting another does nothing.
+  /// paused. Where `canStartScan` is false, it does nothing.
   ///
   /// A Scan first reads the library and the stored Analyses, and analyzes
   /// only the Photos without one, so that it continues where the last Scan
@@ -68,18 +75,8 @@ public final class LibraryModel {
   /// and saves the Analyses in batches of `batchSize`, and the rest when it
   /// stops.
   public func scan() async {
-    guard scanState != .running else { return }
-    scanState = .running
-    photosInLibrary = 0
-    photosAnalyzed = 0
-    let stopped = scanTask
-    let task = Task {
-      // A stopped Scan saves what it analyzed before this one reads the store.
-      await stopped?.value
-      await run()
-    }
-    scanTask = task
-    await task.value
+    guard canStartScan else { return }
+    await start()
   }
 
   /// Cancels the running Scan. Its state is cancelled at once, its counts
@@ -102,7 +99,22 @@ public final class LibraryModel {
   /// does nothing.
   public func resume() async {
     guard scanState == .paused else { return }
-    await scan()
+    await start()
+  }
+
+  /// Runs the Scan of `scan()` and `resume()`.
+  private func start() async {
+    scanState = .running
+    photosInLibrary = 0
+    photosAnalyzed = 0
+    let stopped = scanTask
+    let task = Task {
+      // A stopped Scan saves what it analyzed before this one reads the store.
+      await stopped?.value
+      await run()
+    }
+    scanTask = task
+    await task.value
   }
 
   private func stop(as state: ScanState) {

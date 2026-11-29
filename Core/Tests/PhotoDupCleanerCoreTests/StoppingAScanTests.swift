@@ -189,6 +189,53 @@
     #expect(analyzer.calls == callsBefore)
   }
 
+  @MainActor @Test func aScanCanStartBeforeTheFirstAndOnceOneIsComplete() async throws {
+    let model = try model(of: GeneratedPhoto.distinct(3, idPrefix: "photo"))
+    #expect(model.canStartScan)
+
+    await model.scan()
+
+    #expect(model.canStartScan)
+  }
+
+  @MainActor @Test(.waitLimit) func noScanCanStartWhileOneRuns() async throws {
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 2, of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
+
+    #expect(!model.canStartScan)
+    analyzer.letGo()
+    await scan.value
+  }
+
+  @MainActor @Test(.waitLimit) func aScanCanStartOnceOneIsCancelled() async throws {
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 2, of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
+
+    model.cancel()
+
+    #expect(model.canStartScan)
+    analyzer.letGo()
+    await scan.value
+  }
+
+  @MainActor @Test(.waitLimit) func noScanCanStartWhileOneIsPausedSinceTheAppsReturnResumesIt()
+    async throws
+  {
+    let (model, analyzer, paused) = try await scanCaught(
+      after: 2, of: GeneratedPhoto.distinct(6, idPrefix: "photo"))
+    model.pause()
+    await paused.value
+    analyzer.letGo()
+    let callsBefore = analyzer.calls
+
+    #expect(!model.canStartScan)
+    await model.scan()
+
+    #expect(model.scanState == .paused)
+    #expect(model.photosAnalyzed == 2)
+    #expect(analyzer.calls == callsBefore)
+  }
+
   @MainActor
   @Test(
     "A Scan after one stopped at 99, 100 or 101 Photos analyzes exactly the rest", .waitLimit,
