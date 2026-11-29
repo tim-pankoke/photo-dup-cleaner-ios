@@ -272,8 +272,8 @@ private let twoShotsWithTwentyScreenshotsBetween =
     of: photos, [PhotoPair("photo", "copy", distance: 0.01)],
     featurePrints: ["photo": [0.5, 0.5], "copy": [0.5, 0.75]])
 
-  let pairs = try #require(clusters.first).pairs
-  #expect(pairs.map { [$0.first.id, $0.second.id] } == [["photo", "copy"]])
+  let pairs = try #require(clusters.first).pairsWithTimeGaps
+  #expect(pairs.map { [$0.earlier.id, $0.later.id] } == [["photo", "copy"]])
   #expect(pairs.map(\.distance) == [0.0625])
   #expect(pairs.map(\.timeGap) == [365 * 86_400])
 }
@@ -291,9 +291,9 @@ private let twoShotsWithTwentyScreenshotsBetween =
     [PhotoPair("shot-1", "shot-2", distance: 0.25), PhotoPair("shot-2", "shot-3", distance: 0.25)],
     featurePrints: ["shot-1": [0, 0], "shot-2": [0.5, 0], "shot-3": [1, 0]])
 
-  let pairs = try #require(clusters.first).pairs
+  let pairs = try #require(clusters.first).pairsWithTimeGaps
   #expect(
-    pairs.map { [$0.first.id, $0.second.id] } == [
+    pairs.map { [$0.earlier.id, $0.later.id] } == [
       ["shot-1", "shot-2"], ["shot-1", "shot-3"], ["shot-2", "shot-3"],
     ])
   #expect(pairs.map(\.distance) == [0.25, 1, 0.25])
@@ -304,7 +304,7 @@ private let twoShotsWithTwentyScreenshotsBetween =
   let clusters = clusters(
     of: [photo("photo"), photo("copy")], [PhotoPair("photo", "copy", distance: 0.01)])
 
-  #expect(try #require(clusters.first).pairs.map(\.timeGap) == [0])
+  #expect(try #require(clusters.first).pairsWithTimeGaps.map(\.timeGap) == [0])
 }
 
 @Test func aPairJustUnderTheDefaultDuplicateThresholdOfTenHundredthsFormsACluster() {

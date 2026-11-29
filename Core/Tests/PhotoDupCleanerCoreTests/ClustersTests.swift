@@ -56,9 +56,9 @@
 
     await model.scan()
 
-    let pairs = try #require(model.clusters.first).pairs
+    let pairs = try #require(model.clusters.first).pairsWithTimeGaps
     #expect(
-      pairs.map { [$0.first.id, $0.second.id] } == [
+      pairs.map { [$0.earlier.id, $0.later.id] } == [
         [copiesFarApart[0], copiesFarApart[1]], [copiesFarApart[0], copiesFarApart[2]],
         [copiesFarApart[1], copiesFarApart[2]],
       ])

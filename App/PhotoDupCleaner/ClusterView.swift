@@ -10,7 +10,7 @@ struct ClusterView: View {
   let model: LibraryModel
 
   var body: some View {
-    let pairs = cluster.pairs
+    let pairs = cluster.pairsWithTimeGaps
     List {
       Section {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 4)], spacing: 4) {
@@ -42,13 +42,13 @@ struct ClusterView: View {
 /// A pair of a Cluster's Photos: both thumbnails, the earlier first, and the
 /// pair's Distance and time gap.
 private struct PairRow: View {
-  let pair: Cluster.Pair
+  let pair: Cluster.PairWithTimeGap
   let model: LibraryModel
 
   var body: some View {
     HStack(spacing: 12) {
       HStack(spacing: 4) {
-        ForEach([pair.first, pair.second]) { photo in
+        ForEach([pair.earlier, pair.later]) { photo in
           PhotoThumbnail(photo: photo, model: model)
             .frame(width: 64, height: 64)
         }
