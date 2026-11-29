@@ -8,7 +8,9 @@ struct PhotoDupCleanerApp: App {
 
   init() {
     do {
-      _launch = State(initialValue: try Launch(arguments: ProcessInfo.processInfo.arguments))
+      _launch = State(
+        initialValue: try Launch(
+          arguments: ProcessInfo.processInfo.arguments, library: PhotoKitLibrary()))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown Fixture learns it at once.
@@ -18,15 +20,28 @@ struct PhotoDupCleanerApp: App {
 
   var body: some Scene {
     WindowGroup {
-      ClustersView(model: launch.model)
-        // The Clusters of the last Scan, from the Analyses the store keeps.
-        .task { await launch.model.groupThePhotosFromTheStoredAnalyses() }
-        .modifier(ScanFollowsTheApp(model: launch.model))
-        .modifier(AccessFollowsSettings(model: launch.model))
-        #if DEBUG
-          .standInAccessDialogs(over: launch.standIns, model: launch.model)
-        #endif
+      #if DEBUG
+        if launch.showsTheReadout {
+          ReadoutView()
+        } else {
+          clustersScreen
+        }
+      #else
+        clustersScreen
+      #endif
     }
+  }
+
+  /// The Clusters screen, bound to the model and to the app's life.
+  private var clustersScreen: some View {
+    ClustersView(model: launch.model)
+      // The Clusters of the last Scan, from the Analyses the store keeps.
+      .task { await launch.model.groupThePhotosFromTheStoredAnalyses() }
+      .modifier(ScanFollowsTheApp(model: launch.model))
+      .modifier(AccessFollowsSettings(model: launch.model))
+      #if DEBUG
+        .standInAccessDialogs(over: launch.standIns, model: launch.model)
+      #endif
   }
 }
 

@@ -5,15 +5,49 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// As iOS hands them to the app: its own path first.
-  private func arguments(_ arguments: String...) -> [String] {
-    ["/Applications/PhotoDupCleaner.app/PhotoDupCleaner"] + arguments
+  /// The app's launch with the arguments given, after its own path, as iOS
+  /// hands them over, on the library given in place of the real one, and with
+  /// its store in the directory given, or else in one of its own.
+  @MainActor
+  private func launch(
+    _ arguments: String..., library: any PhotoLibrary = InMemoryPhotoLibrary([]),
+    storeDirectory: URL = temporaryDirectory()
+  ) throws -> Launch {
+    try launch(arguments, library: library, storeDirectory: storeDirectory)
+  }
+
+  /// The app's launch with the arguments of the list, as a test with
+  /// arguments has them, and otherwise as above.
+  @MainActor
+  private func launch(
+    _ arguments: [String], library: any PhotoLibrary, storeDirectory: URL
+  ) throws -> Launch {
+    try Launch(
+      arguments: ["/Applications/PhotoDupCleaner.app/PhotoDupCleaner"] + arguments,
+      library: library, storeDirectory: storeDirectory)
+  }
+
+  /// A library of three Photos that every analyzer can analyze, under the
+  /// Access given, which a test hands the launch in place of the real one.
+  private func libraryOfThreePhotos(access: LibraryAccess = .full) -> InMemoryPhotoLibrary {
+    InMemoryPhotoLibrary(GeneratedPhoto.distinct(3, idPrefix: "photo"), access: access)
+  }
+
+  /// What the analyzer finds in the thumbnail the library hands out of each
+  /// Photo it holds, in the order of their identifiers, as the store keeps
+  /// their Analyses.
+  private func findings(
+    of analyzer: any PhotoAnalyzer, in library: InMemoryPhotoLibrary
+  ) async throws -> [Analysis.Findings] {
+    var findings: [Analysis.Findings] = []
+    for photo in await library.photos().sorted(by: { $0.id < $1.id }) {
+      findings.append(try await analyzer.analyze(library.thumbnail(of: photo).image))
+    }
+    return findings
   }
 
   @MainActor @Test func theStandInsArgumentRunsTheAppOnTheFixtureNamed() async throws {
-    let model = try Launch(
-      arguments: arguments("--stand-ins", "small"), storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "small").model
 
     await model.scan()
 
@@ -21,11 +55,19 @@
     #expect(model.photosAnalyzed == 12)
   }
 
+  @MainActor @Test func theStandInsArgumentRunsTheAppOnTheFixtureInPlaceOfTheRealLibrary()
+    async throws
+  {
+    let model = try launch("--stand-ins", "small", library: libraryOfThreePhotos()).model
+
+    await model.scan()
+
+    #expect(model.photosInLibrary == 12)
+  }
+
   @MainActor @Test func theStandInsArgumentCountsAmongOtherArguments() async throws {
-    let model = try Launch(
-      arguments: arguments("-NSDoubleLocalizedStrings", "NO", "--stand-ins", "small", "--verbose"),
-      storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("-NSDoubleLocalizedStrings", "NO", "--stand-ins", "small", "--verbose")
+      .model
 
     await model.scan()
 
@@ -33,9 +75,7 @@
   }
 
   @MainActor @Test func theStandInsOfTheEmptyFixtureHoldNoPhoto() async throws {
-    let model = try Launch(
-      arguments: arguments("--stand-ins", "empty"), storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "empty").model
 
     await model.scan()
 
@@ -43,13 +83,27 @@
     #expect(model.photosInLibrary == 0)
   }
 
-  @MainActor @Test func withoutALaunchArgumentTheAppRunsOnAnEmptyLibraryWithFullAccess()
+  @MainActor @Test func withoutALaunchArgumentTheAppRunsOnTheRealLibraryWithItsAccess()
     async throws
   {
-    let model = try Launch(
-      arguments: arguments(), storeDirectory: temporaryDirectory()
-    ).model
+    let library = libraryOfThreePhotos(access: .notYetAsked)
+    let model = try launch(library: library).model
+    #expect(model.access == .notYetAsked)
+
+    await model.scan()
+
+    #expect(library.fullAccessRequests == 1)
     #expect(model.access == .full)
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 3)
+  }
+
+  @MainActor @Test func withoutALaunchArgumentTheLaunchHandsTheAppNoStandIns() throws {
+    #expect(try launch(library: libraryOfThreePhotos()).standIns == nil)
+  }
+
+  @MainActor @Test func withoutALaunchArgumentAScanOfAnEmptyRealLibraryCompletes() async throws {
+    let model = try launch(library: InMemoryPhotoLibrary([])).model
 
     await model.scan()
 
@@ -58,12 +112,117 @@
     #expect(model.photosAnalyzed == 0)
   }
 
+  // Vision gives real results on the Mac only (ADR 0003).
+  #if os(macOS)
+    /// One Photo is of a single gray level, which Vision analyzes and the
+    /// Stand-in analyzer cannot.
+    @MainActor @Test func withoutALaunchArgumentTheAppAnalyzesTheRealLibraryWithVision()
+      async throws
+    {
+      let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+      let library = InMemoryPhotoLibrary([photos[0], photos[1].unanalyzable(), photos[2]])
+      let directory = temporaryDirectory()
+      let model = try launch(library: library, storeDirectory: directory).model
+
+      await model.scan()
+
+      #expect(model.photosAnalyzed == 3)
+      #expect(model.photosNotAnalyzed == 0)
+      let stored = try await SwiftDataStore(directory: directory).analyses().map(\.findings)
+      #expect(try await stored == findings(of: VisionAnalyzer(), in: library))
+    }
+  #endif
+
+  @MainActor @Test func withoutALaunchArgumentTheAppKeepsItsAnalysesInItsStoreDirectory()
+    async throws
+  {
+    let directory = temporaryDirectory()
+    let model = try launch(library: libraryOfThreePhotos(), storeDirectory: directory).model
+
+    await model.scan()
+
+    #expect(
+      try await SwiftDataStore(directory: directory).analyses().map(\.photoID) == [
+        "photo-1", "photo-2", "photo-3",
+      ])
+  }
+
+  /// The Stand-in analyzer cannot analyze an image of a single gray level,
+  /// which Vision analyzes
+  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
+  @MainActor @Test func theStandInAnalyzerArgumentAnalyzesTheRealLibraryWithTheStandInAnalyzer()
+    async throws
+  {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary([photos[0], photos[1].unanalyzable(), photos[2]])
+    let launch = try launch("--stand-in-analyzer", library: library)
+    let model = launch.model
+
+    await model.scan()
+
+    #expect(launch.standIns == nil)
+    #expect(model.photosInLibrary == 3)
+    #expect(model.photosAnalyzed == 2)
+    #expect(model.photosNotAnalyzed == 1)
+  }
+
+  /// Its Analyses are the Stand-in analyzer's, not Vision's, and so never
+  /// meet those of the Vision analyzer in its store: a launch without the
+  /// argument would take them as up to date. The store stays as it is, also
+  /// beside `--empty-store`, since the app does not open it.
+  @MainActor @Test(arguments: [[], ["--empty-store"]])
+  func theStandInAnalyzerArgumentKeepsItsAnalysesOutOfTheStore(besides arguments: [String])
+    async throws
+  {
+    let directory = temporaryDirectory()
+    try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])
+    let model = try launch(
+      ["--stand-in-analyzer"] + arguments, library: libraryOfThreePhotos(),
+      storeDirectory: directory
+    ).model
+
+    await model.scan()
+
+    #expect(model.photosAnalyzed == 3)
+    #expect(
+      try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "kept-before")])
+  }
+
+  /// So each launch with it analyzes every Photo again, as the smoke test
+  /// needs to show that their thumbnails load.
+  @MainActor @Test func aLaunchWithTheStandInAnalyzerArgumentFindsNoAnalysisOfAnEarlierOne()
+    async throws
+  {
+    let directory = temporaryDirectory()
+    let library = libraryOfThreePhotos()
+    await (try launch("--stand-in-analyzer", library: library, storeDirectory: directory))
+      .model.scan()
+
+    let model = try launch("--stand-in-analyzer", library: library, storeDirectory: directory)
+      .model
+    await model.scan()
+
+    #expect(library.thumbnailRequests.count == 6)
+    #expect(model.photosAnalyzed == 3)
+  }
+
+  @MainActor @Test func theStandInAnalyzerArgumentBesideTheStandInsChangesNothing() async throws {
+    let directory = temporaryDirectory()
+    let launch = try launch(
+      "--stand-ins", "small", "--stand-in-analyzer", library: libraryOfThreePhotos(),
+      storeDirectory: directory)
+
+    await launch.model.scan()
+
+    #expect(launch.standIns != nil)
+    #expect(launch.model.photosAnalyzed == 12)
+    #expect(try await SwiftDataStore(directory: directory).analyses().count == 12)
+  }
+
   @MainActor @Test func theStandInsOfTheLimitedFixtureStartWithLimitedAccessToItsSelectedPhotos()
     async throws
   {
-    let model = try Launch(
-      arguments: arguments("--stand-ins", "limited"), storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "limited").model
     #expect(model.access == .limited)
 
     await model.scan()
@@ -82,10 +241,7 @@
   func theAccessArgumentStartsTheStandInsWithTheAccessItNames(name: String, access: LibraryAccess)
     throws
   {
-    let model = try Launch(
-      arguments: arguments("--stand-ins", "small", "--access", name),
-      storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "small", "--access", name).model
 
     #expect(model.access == access)
   }
@@ -100,9 +256,7 @@
   func onTheStandInsNotYetAskedTheFirstScanWaitsForTheAnswerInTheirAlert(
     fixture: String, answer: LibraryAccess, analyzed: Int
   ) async throws {
-    let launch = try Launch(
-      arguments: arguments("--stand-ins", fixture, "--access", "not-yet-asked"),
-      storeDirectory: temporaryDirectory())
+    let launch = try launch("--stand-ins", fixture, "--access", "not-yet-asked")
     let model = launch.model
     let standIns = try #require(launch.standIns)
 
@@ -115,41 +269,28 @@
     #expect(model.photosAnalyzed == analyzed)
   }
 
-  @MainActor @Test func withoutTheStandInsArgumentTheLaunchHandsTheAppNoStandIns() throws {
-    let launch = try Launch(arguments: arguments(), storeDirectory: temporaryDirectory())
-
-    #expect(launch.standIns == nil)
-  }
-
   @MainActor @Test func theAccessArgumentWithAnUnknownAccessStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.unknownAccess("all")) {
-      try Launch(
-        arguments: arguments("--stand-ins", "small", "--access", "all"),
-        storeDirectory: temporaryDirectory())
+      try launch("--stand-ins", "small", "--access", "all")
     }
   }
 
   @MainActor @Test func theAccessArgumentWithoutAnAccessStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.missingAccess) {
-      try Launch(
-        arguments: arguments("--stand-ins", "small", "--access"),
-        storeDirectory: temporaryDirectory())
+      try launch("--stand-ins", "small", "--access")
     }
   }
 
   @MainActor @Test func theAccessArgumentWithoutTheStandInsStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.accessWithoutStandIns) {
-      try Launch(
-        arguments: arguments("--access", "denied"), storeDirectory: temporaryDirectory())
+      try launch("--access", "denied")
     }
   }
 
   @MainActor @Test(.waitLimit) func aScanOfTheLargeFixtureIsPacedSoThatItCanBeCaughtMidWay()
     async throws
   {
-    let model = try Launch(
-      arguments: arguments("--stand-ins", "large"), storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "large").model
     let scan = Task { await model.scan() }
 
     #expect(await eventually { model.photosAnalyzed > 0 })
@@ -167,10 +308,7 @@
   func theHoldAfterArgumentHoldsTheScanOfTheStandInsOnceItIsDoneWithThatManyPhotos(
     holdingAfter held: Int
   ) async throws {
-    let model = try Launch(
-      arguments: arguments("--stand-ins", "large", "--hold-after", "\(held)"),
-      storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch("--stand-ins", "large", "--hold-after", "\(held)").model
     let scan = Task { await model.scan() }
 
     #expect(await eventually { model.progress != nil && model.photosDone == held })
@@ -183,21 +321,20 @@
   }
 
   @MainActor @Test func withoutTheStandInsArgumentTheHoldAfterArgumentHoldsNothing() async throws {
-    let model = try Launch(
-      arguments: arguments("--hold-after", "0"), storeDirectory: temporaryDirectory()
-    ).model
+    let model = try launch(
+      "--hold-after", "0", "--stand-in-analyzer", library: libraryOfThreePhotos()
+    )
+    .model
 
     await model.scan()
 
     #expect(model.scanState == .complete)
-    #expect(model.photosInLibrary == 0)
+    #expect(model.photosAnalyzed == 3)
   }
 
   @MainActor @Test func theHoldAfterArgumentWithoutACountStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.missingHoldCount) {
-      try Launch(
-        arguments: arguments("--stand-ins", "small", "--hold-after"),
-        storeDirectory: temporaryDirectory())
+      try launch("--stand-ins", "small", "--hold-after")
     }
   }
 
@@ -206,31 +343,39 @@
   @MainActor @Test(arguments: ["-1", "four", "2.5", ""])
   func theHoldAfterArgumentWithACountThatIsNoWholeNumberFromZeroOnStopsTheLaunch(count: String) {
     #expect(throws: LaunchArgumentError.invalidHoldCount(count)) {
-      try Launch(
-        arguments: arguments("--stand-ins", "small", "--hold-after", count),
-        storeDirectory: temporaryDirectory())
+      try launch("--stand-ins", "small", "--hold-after", count)
     }
   }
 
   @MainActor @Test func theStandInsArgumentWithAnUnknownFixtureStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.unknownFixture("unknown")) {
-      try Launch(
-        arguments: arguments("--stand-ins", "unknown"), storeDirectory: temporaryDirectory())
+      try launch("--stand-ins", "unknown")
     }
   }
 
   @MainActor @Test func theStandInsArgumentWithoutAFixtureStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.missingFixture) {
-      try Launch(
-        arguments: arguments("--stand-ins"), storeDirectory: temporaryDirectory())
+      try launch("--stand-ins")
     }
+  }
+
+  @MainActor @Test func theReadoutArgumentShowsTheReadout() throws {
+    #expect(try launch("--readout").showsTheReadout)
+  }
+
+  @MainActor @Test(arguments: [[], ["--stand-in-analyzer"], ["--stand-ins", "small"]])
+  func withoutTheReadoutArgumentTheAppShowsNoReadout(arguments: [String]) throws {
+    let launch = try launch(
+      arguments, library: libraryOfThreePhotos(), storeDirectory: temporaryDirectory())
+
+    #expect(!launch.showsTheReadout)
   }
 
   @MainActor @Test func theEmptyStoreArgumentStartsTheAppWithAnEmptyStore() async throws {
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])
 
-    _ = try Launch(arguments: arguments("--empty-store"), storeDirectory: directory)
+    _ = try launch("--empty-store", storeDirectory: directory)
 
     #expect(try await SwiftDataStore(directory: directory).analyses() == [])
   }
@@ -239,18 +384,15 @@
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])
 
-    _ = try Launch(
-      arguments: arguments("--stand-ins", "small"), storeDirectory: directory)
+    _ = try launch("--stand-ins", "small", storeDirectory: directory)
 
     #expect(
       try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "kept-before")])
   }
 
-  @MainActor @Test func aScanOfTheAppSavesItsAnalysesInTheStoreDirectory() async throws {
+  @MainActor @Test func aScanOfTheStandInsSavesItsAnalysesInTheStoreDirectory() async throws {
     let directory = temporaryDirectory()
-    let model = try Launch(
-      arguments: arguments("--stand-ins", "small", "--empty-store"), storeDirectory: directory
-    ).model
+    let model = try launch("--stand-ins", "small", "--empty-store", storeDirectory: directory).model
 
     await model.scan()
 

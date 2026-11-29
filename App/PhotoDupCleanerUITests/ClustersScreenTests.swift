@@ -100,19 +100,6 @@ final class ClustersScreenTests: XCTestCase {
   }
 
   @MainActor
-  func testWithoutALaunchArgumentAScanFindsAnEmptyLibrary() {
-    let app = XCUIApplication()
-    app.launch()
-
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-
-    XCTAssertTrue(app.staticTexts["0 of 0 Photos analyzed"].waitForExistence(timeout: 10))
-    screenshot("04-without-a-launch-argument")
-  }
-
-  @MainActor
   func testACancelledScanShowsItsPartialCountAndTheNextScanCompletesIt() throws {
     let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
@@ -386,43 +373,6 @@ final class ClustersScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  /// The Clusters the screen lists, in their order.
-  @MainActor
-  fileprivate var clusters: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Cluster")
-  }
-
-  /// The running Scan's progress, "n of m", where n counts the Photos it is
-  /// done with, analyzed or not, and `done` is a regular expression that
-  /// matches n.
-  @MainActor
-  fileprivate func progress(done: String, of photos: Int) -> XCUIElement {
-    staticText(matching: "\(done) of \(photos)")
-  }
-
-  /// The count of a Scan that is not running, "n of m Photos analyzed",
-  /// where `analyzed` is a regular expression that matches n.
-  @MainActor
-  fileprivate func photosAnalyzed(_ analyzed: String, of photos: Int) -> XCUIElement {
-    staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
-  }
-
-  /// How many Photos a Scan that is not running could not analyze, such as
-  /// "2 Photos could not be analyzed", where `photos` is a regular expression
-  /// that matches "2 Photos".
-  @MainActor
-  fileprivate func notAnalyzed(matching photos: String) -> XCUIElement {
-    staticText(matching: "\(photos) could not be analyzed")
-  }
-
-  /// How many Photos a Scan that is not running fetched from iCloud, such as
-  /// "2 Photos fetched from iCloud", where `photos` is a regular expression
-  /// that matches "2 Photos".
-  @MainActor
-  fileprivate func fetchedFromICloud(matching photos: String) -> XCUIElement {
-    staticText(matching: "\(photos) fetched from iCloud")
-  }
-
   /// What the screen shows at one instant: the labels of its texts and
   /// buttons, and the value of its bar, if it has one. Two queries of the
   /// screen can each find a later state of a running Scan; this one
@@ -437,11 +387,5 @@ extension XCUIApplication {
       elements.filter { [.staticText, .button].contains($0.elementType) }.map(\.label),
       elements.first { $0.elementType == .progressIndicator }?.value as? String
     )
-  }
-
-  /// The first text whose whole label the regular expression matches.
-  @MainActor
-  fileprivate func staticText(matching pattern: String) -> XCUIElement {
-    staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
   }
 }

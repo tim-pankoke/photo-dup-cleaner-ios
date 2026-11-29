@@ -1,7 +1,13 @@
 import Foundation
 
-/// What the app runs on, chosen by its launch arguments. Debug builds know
-/// four, which UI tests pass; release builds ignore them all:
+/// What the app runs on, chosen by its launch arguments. Without one, it runs
+/// on the real library, which the app hands over (the PhotoKit adapter),
+/// analyzes it with the Vision analyzer, and keeps the Analyses in its store
+/// in `storeDirectory`, which is its own and kept out of backups
+/// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
+///
+/// Debug builds know six launch arguments, which UI tests pass; release
+/// builds ignore them all:
 ///
 /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
 ///   in-memory library of the Fixture named, at the Fixture's pace and with
@@ -18,16 +24,26 @@ import Foundation
 ///   device, until the User cancels it or the app leaves the foreground, and
 ///   the Scans after that stop run at the pace. Without `--stand-ins`, it
 ///   holds nothing.
+/// - `--stand-in-analyzer` analyzes the real library with the Stand-in
+///   analyzer, since Vision gives no usable results in the simulator, as the
+///   smoke test runs on the simulator's own library. It keeps the Analyses
+///   in a store in memory, which starts empty at every launch, so that they
+///   never meet the Vision analyzer's in its store: a launch without the
+///   argument would take them as up to date. So the store on disk stays as
+///   it is, `--empty-store` beside it too. Beside `--stand-ins`, whose
+///   analyzer it is already, it changes nothing.
 /// - `--empty-store` erases the store before the app opens it.
-///
-/// Without them, the app runs on an empty library with full Access. The store
-/// lies in `storeDirectory`, which is its own and kept out of backups
-/// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
+/// - `--readout` shows the Readout in place of the Clusters screen: it adds
+///   the Seed to the real library and lists what the PhotoKit adapter hands
+///   out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as
+///   without it, and no screen shows it.
 @MainActor
 public struct Launch {
   /// The model the app's screens bind to.
   public let model: LibraryModel
   #if DEBUG
+    /// Whether `--readout` asks for the Readout.
+    public let showsTheReadout: Bool
     /// The Stand-ins' library, where `--stand-ins` chose it, and otherwise
     /// nil. The app presents the Stand-ins' alert, picker and page of the app
     /// in Settings over it, in place of iOS's, which show the real library
@@ -35,26 +51,37 @@ public struct Launch {
     public let standIns: InMemoryPhotoLibrary?
   #endif
 
+  /// The launch with the arguments iOS hands the app, on `library`, the real
+  /// one, unless the arguments choose the Stand-ins in its place.
   public init(
-    arguments: [String],
+    arguments: [String], library: any PhotoLibrary,
     storeDirectory: URL = .applicationSupportDirectory.appending(
       path: "PhotoDupCleaner", directoryHint: .isDirectory)
   ) throws {
     let options = try LaunchOptions(arguments)
-    let store = try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore)
+    /// The app's store, which `--empty-store` erases first.
+    func storeOnDisk() throws -> SwiftDataStore {
+      try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore)
+    }
     #if DEBUG
+      showsTheReadout = options.showsTheReadout
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
           fixture.photos, pace: fixture.pace, access: options.access ?? fixture.access,
           whenAsked: nil, holdingAfter: options.holdsAfter)
         self.standIns = standIns
-        model = LibraryModel(library: standIns, analyzer: StandInAnalyzer(), store: store)
+        model = LibraryModel(
+          library: standIns, analyzer: StandInAnalyzer(), store: try storeOnDisk())
         return
       }
       standIns = nil
+      if options.analyzesWithTheStandIn {
+        model = LibraryModel(
+          library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+        return
+      }
     #endif
-    model = LibraryModel(
-      library: EmptyPhotoLibrary(), analyzer: EmptyLibraryAnalyzer(), store: store)
+    model = LibraryModel(library: library, analyzer: VisionAnalyzer(), store: try storeOnDisk())
   }
 }
 
@@ -86,6 +113,9 @@ private struct LaunchOptions {
     /// How many Photos the Scan of the Stand-ins is done with before they
     /// hold it; nil where they hold none.
     var holdsAfter: Int?
+    /// Whether the real library is analyzed with the Stand-in analyzer.
+    var analyzesWithTheStandIn = false
+    var showsTheReadout = false
 
     /// The Access that `--access` names, by its name.
     private static let accesses: [String: LibraryAccess] = [
@@ -97,6 +127,8 @@ private struct LaunchOptions {
   init(_ arguments: [String]) throws {
     #if DEBUG
       emptiesStore = arguments.contains("--empty-store")
+      analyzesWithTheStandIn = arguments.contains("--stand-in-analyzer")
+      showsTheReadout = arguments.contains("--readout")
       if let count = try Self.value(of: "--hold-after", in: arguments, missing: .missingHoldCount) {
         guard let held = Int(count), held >= 0 else {
           throw LaunchArgumentError.invalidHoldCount(count)
