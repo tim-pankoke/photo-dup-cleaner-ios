@@ -283,29 +283,34 @@ final class ClustersScreenTests: XCTestCase {
   }
 
   /// The Clusters of the favorites-and-edited Fixture, newest first: its
-  /// series of three shots, whose Keeper is the last of them, edited; and its
+  /// series of three shots, whose Keeper is the last of them, edited; its
   /// second Photo with two copies of it, whose Keeper is the last of them, a
-  /// favorite.
+  /// favorite; and its first Photo with two copies of it, both favorites,
+  /// which are its two Keepers (spec 0001, user stories 30 and 43).
   @MainActor
-  func testEachClusterInTheListShowsItsKeeperFirstAmongItsThumbnails() {
+  func testEachClusterInTheListShowsItsKeepersFirstAmongItsThumbnails() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
 
-    app.scanUntilItIsComplete(photos: 11)
+    app.scanUntilItIsComplete(photos: 13)
 
-    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
-    XCTAssertEqual(app.clusters.count, 2)
-    for (index, tier) in ["Similar", "Duplicate"].enumerated() {
+    XCTAssertTrue(app.clusters.element(boundBy: 2).waitForExistence(timeout: 10))
+    XCTAssertEqual(app.clusters.count, 3)
+    for (index, (tier, keepers)) in [("Similar", 1), ("Duplicate", 1), ("Duplicate", 2)]
+      .enumerated()
+    {
       let cluster = app.clusters.element(boundBy: index)
       assertCluster(cluster, tier: tier, photos: 3)
-      XCTAssertEqual(cluster.keeperBadges.count, 1, "Keepers of the \(tier) Cluster")
-      let badge = cluster.keeperBadges.firstMatch.frame
-      XCTAssertTrue(
-        cluster.thumbnails.element(boundBy: 0).frame.contains(
-          CGPoint(x: badge.midX, y: badge.midY)),
-        "the Keeper of the \(tier) Cluster is not its first thumbnail")
+      XCTAssertEqual(cluster.keeperBadges.count, keepers, "Keepers of Cluster \(index + 1)")
+      for keeper in 0..<keepers {
+        let badge = cluster.keeperBadges.element(boundBy: keeper).frame
+        XCTAssertTrue(
+          cluster.thumbnails.element(boundBy: keeper).frame.contains(
+            CGPoint(x: badge.midX, y: badge.midY)),
+          "Keeper \(keeper + 1) of Cluster \(index + 1) is not on its thumbnail \(keeper + 1)")
+      }
     }
-    screenshot("38-the-clusters-list-shows-each-clusters-keeper-first")
+    screenshot("38-the-clusters-list-shows-each-clusters-keepers-first")
   }
 
   /// The Stand-ins hold the Scan of the series Fixture once it is done with

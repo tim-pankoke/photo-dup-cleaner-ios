@@ -7,12 +7,21 @@
   // The Suggestions of the Clusters the Library Model groups (spec 0001,
   // Ranking: the Suggestion), on the favorites-and-edited Fixture: its
   // series of three shots, the third edited, and newest first after it its
-  // second Photo, with a copy edited and a copy marked a favorite.
+  // second Photo, with a copy edited and a copy marked a favorite, and its
+  // first Photo, with two copies marked favorites.
 
   /// The second Photo of the favorites-and-edited Fixture and its copies, in
   /// rank order: the favorite, the edited copy, and the second Photo itself.
   private let copiesInRankOrder = [
     "favorites-and-edited-favorite", "favorites-and-edited-edited", "favorites-and-edited-2",
+  ]
+
+  /// The first Photo of the favorites-and-edited Fixture and its copies, in
+  /// rank order: the favorite copy at the first Photo's size, the smaller
+  /// favorite copy, and the first Photo itself.
+  private let copiesOfTheFirstInRankOrder = [
+    "favorites-and-edited-favorite-copy", "favorites-and-edited-smaller-favorite-copy",
+    "favorites-and-edited-1",
   ]
 
   @MainActor @Test func aScanSuggestsTheFavoriteAsTheKeeperOfItsClusterAheadOfTheEditedCopy()
@@ -22,7 +31,7 @@
 
     await model.scan()
 
-    let copies = try #require(model.clusters.last)
+    let copies = try #require(model.clusters.sharingTheMostPhotos(with: copiesInRankOrder))
     #expect(Set(copies.id) == Set(copiesInRankOrder))
     #expect(copies.suggestion.rankedPhotos.map(\.id) == copiesInRankOrder)
     #expect(copies.suggestion.keepers == ["favorites-and-edited-favorite"])
@@ -69,13 +78,36 @@
 
     // Copies of one image show the same, and only the favorite, saved again
     // at 1600 × 1200, has fewer pixels than the 4032 × 3024 of the others.
-    let ranked = try #require(model.clusters.last).suggestion.rankedPhotos
+    let copies = try #require(model.clusters.sharingTheMostPhotos(with: copiesInRankOrder))
+    let ranked = copies.suggestion.rankedPhotos
+    #expect(Set(copies.id) == Set(copiesInRankOrder))
     #expect(
       ranked.map(\.components) == [
         [.pixelCount: Score(1_920_000 / 12_192_768)], [.pixelCount: 1], [.pixelCount: 1],
       ])
     #expect(ranked[0].score < ranked[1].score)
     #expect(ranked[1].score == ranked[2].score)
+  }
+
+  @MainActor @Test
+  func aScanKeepsEveryFavoriteOfAClusterThoughOneScoresLowerThanAPhotoItDoesNotKeep()
+    async throws
+  {
+    let model = try model(of: Fixture.favoritesAndEdited.photos)
+
+    await model.scan()
+
+    // The oldest Cluster. Copies of one image show the same, so only their
+    // pixel counts differ: the smaller favorite's 2016 × 1512 is a quarter
+    // of the 4032 × 3024 of the others.
+    #expect(model.clusters.count == 3)
+    let copies = try #require(model.clusters.last)
+    #expect(Set(copies.id) == Set(copiesOfTheFirstInRankOrder))
+    let ranked = copies.suggestion.rankedPhotos
+    #expect(ranked.map(\.id) == copiesOfTheFirstInRankOrder)
+    #expect(ranked.map(\.isKeeper) == [true, true, false])
+    #expect(copies.suggestion.keepers == Set(copiesOfTheFirstInRankOrder.prefix(2)))
+    #expect(ranked.map(\.score) == [1, 0.25, 1])
   }
 
   @MainActor @Test

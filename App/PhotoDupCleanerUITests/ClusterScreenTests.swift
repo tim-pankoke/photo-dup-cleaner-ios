@@ -102,15 +102,15 @@ final class ClusterScreenTests: XCTestCase {
     screenshot("43-the-cluster-screen-shows-the-photo-the-scan-added-to-its-cluster")
   }
 
-  /// The older of the two Clusters of the favorites-and-edited Fixture: its
-  /// second Photo, a copy saved again a week later and edited, and a copy
+  /// The second of the three Clusters of the favorites-and-edited Fixture:
+  /// its second Photo, a copy saved again a week later and edited, and a copy
   /// saved again a month later, smaller, and marked a favorite. They rank in
   /// the reverse of that order, though the favorite scores lowest.
   @MainActor
   func testTheFavoriteIsTheKeeperRankedAheadOfTheEditedCopy() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
-    app.scanUntilItIsComplete(photos: 11)
+    app.scanUntilItIsComplete(photos: 13)
     XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
 
     app.clusters.element(boundBy: 1).tap()
@@ -140,14 +140,14 @@ final class ClusterScreenTests: XCTestCase {
     screenshot("44-the-favorite-is-the-keeper-ranked-ahead-of-the-edited-copy")
   }
 
-  /// The newer of the two Clusters of the favorites-and-edited Fixture: its
-  /// series of three shots, of which the third is edited, and ranks first,
-  /// though it scores lowest.
+  /// The newest of the three Clusters of the favorites-and-edited Fixture:
+  /// its series of three shots, of which the third is edited, and ranks
+  /// first, though it scores lowest.
   @MainActor
   func testTheEditedShotIsTheKeeperOfASeriesAndEachShotShowsItsScoreAndComponents() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
-    app.scanUntilItIsComplete(photos: 11)
+    app.scanUntilItIsComplete(photos: 13)
     XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
 
     app.clusters.firstMatch.tap()
@@ -169,6 +169,40 @@ final class ClusterScreenTests: XCTestCase {
     XCTAssertTrue(app.number(labelled: "Confidence").exists)
     screenshot(
       "45-the-edited-shot-is-the-keeper-of-its-series-with-each-shots-score-and-components")
+  }
+
+  /// The oldest of the three Clusters of the favorites-and-edited Fixture:
+  /// its first Photo and two copies of it, both marked favorites, the second
+  /// saved again at 2016 × 1512. Both favorites are Keepers, and rank by
+  /// their scores ahead of the first Photo, though it scores higher than the
+  /// smaller one (spec 0001, user story 43).
+  @MainActor
+  func testEveryFavoriteOfAClusterIsAKeeperThoughOneScoresLowerThanAPhotoNotKept() {
+    let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 13)
+    XCTAssertTrue(app.clusters.element(boundBy: 2).waitForExistence(timeout: 10))
+
+    app.clusters.element(boundBy: 2).tap()
+
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10))
+    XCTAssertEqual(app.rankedPhotos.count, 3)
+    let (favorite, smallerFavorite, first) = (
+      app.rankedPhotos.element(boundBy: 0), app.rankedPhotos.element(boundBy: 1),
+      app.rankedPhotos.element(boundBy: 2)
+    )
+    assertRankedPhoto(favorite, rank: 1, isKeeper: true, status: ["Favorite"])
+    assertRankedPhoto(smallerFavorite, rank: 2, isKeeper: true, status: ["Favorite"])
+    assertRankedPhoto(first, rank: 3, isKeeper: false, status: [])
+    // The copies show the same picture, so only their pixel counts differ:
+    // the smaller favorite's is a quarter of the others'.
+    for photo in [favorite, first] {
+      XCTAssertTrue(photo.number(labelled: "Score", matching: "1[.,]000").exists)
+    }
+    XCTAssertTrue(smallerFavorite.number(labelled: "Score", matching: "0[.,]250").exists)
+    XCTAssertTrue(app.number(labelled: "Confidence", matching: "0[.,]750").exists)
+    screenshot("46-every-favorite-of-a-cluster-is-a-keeper")
   }
 
   /// Asserts that the ranked Photo shows its thumbnail, its rank, such as

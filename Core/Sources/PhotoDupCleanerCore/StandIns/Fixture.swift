@@ -165,21 +165,28 @@
         pace: .seconds(1))
     }()
 
-    /// Six different Photos, an hour apart; two copies of the second, saved
-    /// again: a week later at the same size, and edited a day after that,
-    /// and a month later at 1600 × 1200, and marked a favorite; and ten
-    /// minutes after the fourth Photo, a series of three shots of one scene,
-    /// taken half a minute apart, of which the third is edited.
+    /// Six different Photos, an hour apart; two copies of the first, saved
+    /// again and marked favorites: a day later at the same size, and two
+    /// days later at 2016 × 1512; two copies of the second, saved again: a
+    /// week later at the same size, and edited a day after that, and a month
+    /// later at 1600 × 1200, and marked a favorite; and ten minutes after the
+    /// fourth Photo, a series of three shots of one scene, taken half a
+    /// minute apart, of which the third is edited.
     ///
-    /// A Scan groups the second Photo and its copies into one Duplicate
-    /// Cluster, whose Keeper is the favorite: it ranks first, then the
-    /// edited copy, then the second Photo, the reverse of their creation
-    /// order, though the favorite, the smallest, scores lowest. It groups the
-    /// shots into one Similar Cluster, whose Keeper is the edited shot,
-    /// though it scores lowest of them, and the rest into none. In the app, a Scan of them takes about three
-    /// seconds.
+    /// A Scan groups the shots into one Similar Cluster, the newest, whose
+    /// Keeper is the edited shot, though it scores lowest of them. It groups
+    /// the second Photo and its copies into one Duplicate Cluster, whose
+    /// Keeper is the favorite: it ranks first, then the edited copy, then the
+    /// second Photo, the reverse of their creation order, though the
+    /// favorite, the smallest, scores lowest. It groups the first Photo and
+    /// its copies into one Duplicate Cluster, the oldest, whose Keepers are
+    /// both favorites, ranked by their scores, ahead of the first Photo,
+    /// which scores higher than the smaller of them. It groups the rest into
+    /// none. In the app, a Scan of them takes about four seconds.
     public static let favoritesAndEdited: Fixture = {
       let photos = GeneratedPhoto.distinct(6, idPrefix: "favorites-and-edited")
+      let first = photos[0]
+      let firstTaken = first.photo.creationDate
       let copied = photos[1]
       let taken = copied.photo.creationDate
       let scene = GeneratedImage(seed: 40)
@@ -193,6 +200,14 @@
       return Fixture(
         name: "favorites-and-edited",
         photos: photos + [
+          first.copy(
+            id: "favorites-and-edited-favorite-copy", savedAt: firstTaken + 86_400,
+            pixelSize: first.photo.pixelSize
+          ).changed(isFavorite: true),
+          first.copy(
+            id: "favorites-and-edited-smaller-favorite-copy", savedAt: firstTaken + 2 * 86_400,
+            pixelSize: PixelSize(width: 2016, height: 1512)
+          ).changed(isFavorite: true),
           copied.copy(
             id: "favorites-and-edited-edited", savedAt: taken + 7 * 86_400,
             pixelSize: copied.photo.pixelSize
