@@ -75,8 +75,16 @@ A Photo of a Cluster that stays in the library.
 _Avoid_: Best photo, winner, original
 
 **Suggestion**:
-The app's proposal for one Cluster: which Photos are its Keepers, and which are to be deleted.
+The app's proposal for one Cluster: its Photos ranked, favorites first, then edited Photos unless the User turns that off, then by score; and which of them are its Keepers, and which are to be deleted.
 _Avoid_: Recommendation, pick
+
+**Score**:
+How well a Photo does against the other Photos of its Cluster, from 0 to 1, on its faces, sharpness, aesthetics and pixel count, each weighted by a setting.
+_Avoid_: Rating, grade
+
+**Confidence**:
+How close the choice of a Suggestion was: the score of its first-ranked Photo less that of the second, below 0 where a favorite or an edited Photo ranks ahead of one that scores higher.
+_Avoid_: Certainty, margin
 
 **Decision**:
 The User's own choice of Keepers for one Cluster, made while seeing exactly its Photos, which takes precedence over its Suggestion.
