@@ -22,7 +22,7 @@
     }
 
     /// The shots of a series can number from 1 to 5.
-    public static let shots = 1...5
+    private static let shots = 1...5
 
     /// The same shapes, as shot `number` of a series of them, from 1 to 5: a
     /// ball, white with a black middle, lies in front of them, rolled a fifth
