@@ -28,13 +28,13 @@ import Foundation
 ///   holds nothing.
 /// - `--stand-in-analyzer` analyzes the real library with the Stand-in
 ///   analyzer, since Vision gives no usable results in the simulator, as the
-///   smoke test runs on the simulator's own library. It keeps the Analyses,
-///   and the Decisions, in a store in memory, which starts empty at every
-///   launch, so that they
+///   smoke test runs on the simulator's own library. It keeps the Analyses
+///   in a store in memory, which starts empty at every launch, so that they
 ///   never meet the Vision analyzer's in its store: a launch without the
-///   argument would take them as up to date. So the store on disk stays as
-///   it is, `--empty-store` beside it too. Beside `--stand-ins`, whose
-///   analyzer it is already, it changes nothing.
+///   argument would take them as up to date. The User's Decisions made on
+///   that launch stay in that store too, and so are gone at the next launch.
+///   So the store on disk stays as it is, `--empty-store` beside it too.
+///   Beside `--stand-ins`, whose analyzer it is already, it changes nothing.
 /// - `--empty-store` erases the store before the app opens it, its Analyses
 ///   and its Decisions.
 /// - `--readout` shows the Readout in place of the Clusters screen: it adds
