@@ -30,7 +30,7 @@ The Analyses hold feature prints of 768 numbers, unit vectors as Vision's are. A
 
 ## Computing the Distances and grouping: Duplicates and Similar
 
-Measured on 2026-11-29, while building the Similar Clusters (ticket #12), by the same test on the same machine and build. It now also times what the Similar tier adds: the time-window Distances, of each Photo with its next 20 Photos in creation order taken within 10 minutes of it, at most 1.2 apart, computed Photo by Photo with `vDSP.distanceSquared`, once among the Photos with an Analysis and once more without the screenshots; merging them with the pairs of every Photo, each pair once; grouping with the Similar threshold of 0.50 and the time window of 120 seconds; and each Cluster's largest Distance, from its Photos' feature prints.
+Measured on 2026-11-29, while building the Similar Clusters (ticket #12), by the same test on the same machine and build. It now also times what the Similar tier adds: the time-window Distances, of each Photo with its next 20 Photos in creation order taken within 10 minutes of it, at most 1.2 apart, computed Photo by Photo with `vDSP.distanceSquared`, once among all the Photos, each of which has an Analysis here, and once more without the screenshots; merging them with the pairs of every Photo, each pair once; grouping with the Similar threshold of 0.50 and the time window of 120 seconds; and each Cluster's largest Distance, from its Photos' feature prints.
 
 The library holds 8,000 Photos a minute apart, so that each Photo's next 10 lie within 10 minutes of it, and the time-window pass computes about 160,000 Distances.
 

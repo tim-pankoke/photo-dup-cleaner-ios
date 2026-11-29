@@ -303,15 +303,13 @@ public final class LibraryModel {
     let upToDate = analyses(describing: photos, in: stored)
     let described = Set(upToDate.map(\.photoID))
     let toAnalyze = photos.filter { !described.contains($0.id) }
-    // Until this Scan is complete, the Clusters grouped last show, less every
-    // Photo that is gone, so that none shows a Photo that is gone (spec 0001,
-    // user story 15), and less every Photo edited since, whose kept Distances
-    // are not those of its feature print as it is (spec 0001, Distances):
-    // grouped again from the kept Distances, which join no Photo not given,
-    // off the main actor.
-    let regrouped = await Grouping.clustersGroupedAgain(
-      of: photos.filter(lastGrouping.isOf), distances: lastGrouping.distances,
-      settings: settings)
+    // Until this Scan is complete or has stopped, the Clusters grouped last
+    // show, less every Photo that is gone, so that none shows a Photo that is
+    // gone (spec 0001, user story 15), and less every Photo edited since,
+    // whose kept Distances are not those of its feature print as it is (spec
+    // 0001, Distances): grouped again from the kept Distances, among the
+    // Photos this Scan read.
+    let regrouped = await lastGrouping.clusters(of: photos, settings: settings)
     // Published even by a Scan that stopped while it read or grouped: they
     // are what the library and the store hold. Published together, so that
     // no Cluster shows a Photo that the counts no longer hold.
@@ -466,6 +464,23 @@ public final class LibraryModel {
     /// of how it looked before.
     func isOf(_ photo: Photo) -> Bool {
       photoModificationDates[photo.id] == photo.modificationDate
+    }
+
+    /// The Clusters of the Photos given, in creation order, grouped again
+    /// from its Distances, off the caller's actor, since the more pairs it
+    /// keeps, the longer it takes. A Photo whose Distances these are not
+    /// takes no part, as one without an Analysis takes none, and still
+    /// counts among the Photos after another, as every Photo given does; a
+    /// pair of a Photo not given joins nothing.
+    @concurrent
+    func clusters(of photos: [Photo], settings: GroupingSettings) async -> [Cluster] {
+      let asTheyAre = Set(photos.filter(isOf).map(\.id))
+      return Grouping.clusters(
+        of: photos,
+        distances: KeptDistances(
+          pairs: distances.pairs,
+          featurePrints: distances.featurePrints.filter { asTheyAre.contains($0.key) }),
+        settings: settings)
     }
   }
 

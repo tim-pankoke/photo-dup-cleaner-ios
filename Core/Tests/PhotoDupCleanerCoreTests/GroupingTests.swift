@@ -108,18 +108,32 @@ private func clustersOfTwo(takenSecondsApart seconds: TimeInterval, distance: Di
   #expect(clusters.map(\.tier) == [.duplicate])
 }
 
-@Test func aPhotoWithoutAFeaturePrintTakesNoPartNorCountsAmongTheNeighboursOfAnother() {
-  // Of the 22 Photos, only the first and the last have an Analysis, so that
-  // the last is the first Photo after the first that takes part.
+@Test func aPhotoWithoutAFeaturePrintTakesNoPartInAnyCluster() {
   let clusters = clusters(
-    of: photosASecondApart(22),
-    [
-      PhotoPair("photo-0", "photo-1", distance: 0.01),
-      PhotoPair("photo-0", "photo-21", distance: 0.3),
-    ],
-    featurePrints: ["photo-0": [0.6, 0.8], "photo-21": [0.6, 0.8]])
+    of: photosASecondApart(2), [PhotoPair("photo-0", "photo-1", distance: 0.01)],
+    featurePrints: ["photo-0": [0.6, 0.8]])
 
-  #expect(clusters.map(\.id) == [["photo-0", "photo-21"]])
+  #expect(clusters.isEmpty)
+}
+
+/// The Clusters of 22 Photos a second apart, of which only "photo-0" and the
+/// one given have a feature print, as where the others could not be analyzed
+/// or a Scan stopped before them, and lie the Distance given apart.
+private func clustersOfTheFirstPhotoAnd(_ other: Photo.ID, distance: Distance) -> [Cluster] {
+  clusters(
+    of: photosASecondApart(22), [PhotoPair("photo-0", other, distance: distance)],
+    featurePrints: ["photo-0": [0.6, 0.8], other: [0.6, 0.8]])
+}
+
+@Test func aPhotoAndThe20thPhotoAfterItAreSimilarThoughThePhotosBetweenHaveNoFeaturePrint() {
+  let clusters = clustersOfTheFirstPhotoAnd("photo-20", distance: 0.3)
+
+  #expect(clusters.map(\.id) == [["photo-0", "photo-20"]])
+  #expect(clusters.map(\.tier) == [.similar])
+}
+
+@Test func aPhotoAndThe21stPhotoAfterItAreNotSimilarThoughThePhotosBetweenHaveNoFeaturePrint() {
+  #expect(clustersOfTheFirstPhotoAnd("photo-21", distance: 0.3).isEmpty)
 }
 
 /// A Photo and a screenshot of it taken half a minute later, at a Distance

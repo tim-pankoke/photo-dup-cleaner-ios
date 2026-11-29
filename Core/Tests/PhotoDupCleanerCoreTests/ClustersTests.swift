@@ -437,6 +437,40 @@
     #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
+  @MainActor @Test(.waitLimit)
+  func whileAScanRunsThePhotosItHasYetToAnalyzeCountAmongTheNext20PhotosOfAnother()
+    async throws
+  {
+    // Two shots of the series Fixture's scene, a minute apart, which form a
+    // Similar Cluster.
+    let scene = GeneratedImage(seed: 40)
+    let taken = GeneratedPhoto.firstDate
+    let shots = [
+      GeneratedPhoto.taken(id: "shot-1", at: taken, image: scene.shot(1)),
+      GeneratedPhoto.taken(id: "shot-2", at: taken + 60, image: scene.shot(2)),
+    ]
+    let analyzer = WatchedAnalyzer(letThrough: 0)
+    let (model, library) = try modelAndLibrary(
+      of: shots, analyzer: analyzer, store: try await storeScanned(shots))
+    await model.groupThePhotosFromTheStoredAnalyses()
+    try #require(model.clusters.map(\.id) == [["shot-1", "shot-2"]])
+
+    // Twenty Photos taken between the shots, new to the library, so that the
+    // second shot is the 21st Photo after the first.
+    let between = (1...20).map { second in
+      GeneratedPhoto.taken(
+        id: "between-\(second)", at: taken + Double(second),
+        image: GeneratedImage(seed: 100 + UInt64(second)))
+    }
+    library.change(to: [shots[0]] + between + [shots[1]])
+    let scan = Task { await model.scan() }
+    try #require(await eventually { analyzer.calls > 0 })
+
+    #expect(model.clusters.isEmpty)
+    model.cancel()
+    await scan.value
+  }
+
   /// A Photo taken a year after the last copy of the copies-far-apart
   /// Fixture, so that the library hands it out after every Photo of it, and
   /// of an image none of them shows.

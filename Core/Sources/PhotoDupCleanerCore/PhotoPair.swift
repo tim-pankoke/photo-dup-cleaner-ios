@@ -31,10 +31,11 @@ public struct PhotoPair: Sendable, Hashable {
 }
 
 extension PhotoPair {
-  /// The pairs of each Photo of the line-up with each of its neighbours
-  /// taken within `window` seconds of it (`Grouping.LineUp.areNeighbours`),
-  /// whose Distance is at most `distanceLimit`, each pair once, its first
-  /// Photo the earlier. Every feature print holds as many numbers.
+  /// The pairs of each Photo of the line-up that takes part with each of its
+  /// neighbours taken within `window` seconds of it that takes part
+  /// (`Grouping.LineUp.areNeighbours`), whose Distance is at most
+  /// `distanceLimit`, each pair once, its first Photo the earlier. Every
+  /// feature print holds as many numbers.
   ///
   /// It computes the Distances from the feature prints' numbers, never with
   /// Vision, with Accelerate (`FeaturePrint.distance(to:)`).
@@ -45,9 +46,11 @@ extension PhotoPair {
     let (photos, prints) = (lineUp.photos, lineUp.featurePrints)
     var pairs: [PhotoPair] = []
     for earlier in photos.indices {
+      guard let earlierPrint = prints[earlier] else { continue }
       for later in (earlier + 1)..<photos.count {
         guard lineUp.areNeighbours(earlier, later, within: window) else { break }
-        let distance = prints[earlier].distance(to: prints[later])
+        guard let laterPrint = prints[later] else { continue }
+        let distance = earlierPrint.distance(to: laterPrint)
         if distance <= distanceLimit {
           pairs.append(PhotoPair(photos[earlier].id, photos[later].id, distance: distance))
         }

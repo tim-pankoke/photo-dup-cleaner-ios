@@ -143,17 +143,29 @@ private func twoPhotos(takenSecondsApart seconds: TimeInterval, distance: Float)
   #expect(await keptPairs(of: photos, from: analyses) == [["photo-0", "photo-1"]])
 }
 
-@Test func photosWithoutAnAnalysisDoNotCountAmongTheNextPhotosOfAPhoto() async {
-  // Only the first and the last of the 22 have an Analysis.
+/// The Distances the app keeps of 22 Photos a second apart, of which only
+/// "photo-0" and the one at `position` have an Analysis, as where the others
+/// could not be analyzed or a Scan stopped before them, 0.828125 apart.
+private func keptPairsOfTheFirstPhotoAndThePhoto(at position: Int) async -> [Set<Photo.ID>] {
   let photos = photosASecondApart(22)
-  let featurePrints = featurePrints(22, near: [21]).filter {
-    ["photo-0", "photo-21"].contains($0.key)
+  let featurePrints = featurePrints(22, near: [position]).filter {
+    ["photo-0", "photo-\(position)"].contains($0.key)
   }
+  return await keptPairs(of: photos, from: analyses(of: photos, featurePrints))
+}
 
-  #expect(
-    await keptPairs(of: photos, from: analyses(of: photos, featurePrints)) == [
-      ["photo-0", "photo-21"]
-    ])
+@Test
+func theAppKeepsTheDistanceOfAPhotoAndThe20thPhotoAfterItThoughThePhotosBetweenHaveNoAnalysis()
+  async
+{
+  #expect(await keptPairsOfTheFirstPhotoAndThePhoto(at: 20) == [["photo-0", "photo-20"]])
+}
+
+@Test
+func theAppKeepsNoDistanceOfAPhotoAndThe21stPhotoAfterItThoughThePhotosBetweenHaveNoAnalysis()
+  async
+{
+  #expect(await keptPairsOfTheFirstPhotoAndThePhoto(at: 21).isEmpty)
 }
 
 @Test func theAppKeepsTheDistanceOfAPhotoAndTheNextAfter20ScreenshotsForScreenshotsLeftOut()
