@@ -48,15 +48,10 @@ final class DecisionsTests: XCTestCase {
 
     app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
 
-    let alert = app.alerts["A Cluster Keeps at Least One Photo"]
-    XCTAssertTrue(alert.waitForExistence(timeout: 10))
-    XCTAssertTrue(
-      alert.staticTexts[
-        "This Photo is the Cluster's last Keeper. Mark another Photo as a Keeper first."
-      ].exists)
-    screenshot("56-the-last-keeper-of-a-cluster-stays-and-the-screen-says-why")
-    alert.buttons["OK"].tap()
-    XCTAssertTrue(alert.waitForNonExistence(timeout: 10))
+    assertTheAlert(
+      "A Cluster Keeps at Least One Photo",
+      says: "This Photo is the Cluster's last Keeper. Mark another Photo as a Keeper first.",
+      screenshot: "56-the-last-keeper-of-a-cluster-stays-and-the-screen-says-why", in: app)
     assertKeepers([0], of: 3, in: app)
   }
 
@@ -75,15 +70,11 @@ final class DecisionsTests: XCTestCase {
 
     app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
 
-    let alert = app.alerts["Favorites Stay Keepers"]
-    XCTAssertTrue(alert.waitForExistence(timeout: 10))
-    XCTAssertTrue(
-      alert.staticTexts[
-        "This Photo is a favorite, and a Cluster keeps every favorite. To stop keeping it, unfavorite it in Photos first."
-      ].exists)
-    screenshot("57-a-favorite-stays-a-keeper-and-the-screen-says-why")
-    alert.buttons["OK"].tap()
-    XCTAssertTrue(alert.waitForNonExistence(timeout: 10))
+    assertTheAlert(
+      "Favorites Stay Keepers",
+      says:
+        "This Photo is a favorite, and a Cluster keeps every favorite. To stop keeping it, unfavorite it in Photos first.",
+      screenshot: "57-a-favorite-stays-a-keeper-and-the-screen-says-why", in: app)
     assertKeepers([0, 1], of: 3, in: app)
   }
 
@@ -146,6 +137,24 @@ final class DecisionsTests: XCTestCase {
     XCTAssertTrue(
       app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10), file: file, line: line)
     assertThumbnails(photos, in: app.grid, file: file, line: line)
+  }
+
+  /// Asserts that the app's alert titled as given shows, and says the
+  /// message given, keeps a screenshot of it under the name given, and
+  /// asserts that it is gone once the User taps OK.
+  @MainActor
+  private func assertTheAlert(
+    _ title: String, says message: String, screenshot name: String, in app: XCUIApplication,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let alert = app.alerts[title]
+    XCTAssertTrue(
+      alert.waitForExistence(timeout: 10), "no alert “\(title)”", file: file, line: line)
+    XCTAssertTrue(
+      alert.staticTexts[message].exists, "the alert says otherwise", file: file, line: line)
+    screenshot(name)
+    alert.buttons["OK"].tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Asserts that the Cluster screen's grid shows `count` Photos, and the
