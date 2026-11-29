@@ -18,9 +18,10 @@ set -euo pipefail
 
 # The classes whose tests launch the app on the Stand-ins alone, through
 # XCUIApplication.onStandIns. keep-e2e-failures_test.sh checks that none of
-# them launches it any other way. A class not listed, such as RealLibraryTests
-# or a new one, keeps its run's bundle out.
-stand_in_classes=(AccessScreenTests ClusterScreenTests ClustersScreenTests)
+# them launches it any other way, and that each class that launches it through
+# onStandIns alone is on the list. A class not listed, such as
+# RealLibraryTests, keeps its run's bundle out.
+stand_in_classes=(AccessScreenTests ClusterScreenTests ClustersScreenTests DecisionsTests FullScreenViewTests)
 
 bundle=$1
 dir=$2
