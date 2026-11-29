@@ -1,23 +1,11 @@
 import CoreGraphics
 
-/// Drawing into a bitmap of 8 bits a component, for the sharpness of a
-/// thumbnail, for the Stand-ins and for their tests: in a gray color space one
-/// byte a pixel, in an RGB one four, the last of them unused. Images are drawn
-/// into it smoothly scaled.
+/// A bitmap of 8 bits a component, which images are drawn into smoothly
+/// scaled, for the sharpness of a thumbnail and for the Stand-in analyzer: in a
+/// gray color space one byte a pixel, in an RGB one four, the last of them
+/// unused. Debug builds also draw images with it, for the Stand-ins and their
+/// tests (`Bitmap.image(width:height:colorSpace:draw:)`).
 public enum Bitmap {
-  /// An image of the size given, of what `draw` draws.
-  public static func image(
-    width: Int, height: Int, colorSpace: CGColorSpace = CGColorSpaceCreateDeviceRGB(),
-    draw: (CGContext) -> Void
-  ) -> CGImage {
-    let context = context(width: width, height: height, colorSpace: colorSpace, data: nil)
-    draw(context)
-    guard let image = context.makeImage() else {
-      preconditionFailure("No image from a bitmap context")
-    }
-    return image
-  }
-
   /// The image drawn at the size given, as its bytes row by row.
   public static func bytes(
     of image: CGImage, width: Int, height: Int, colorSpace: CGColorSpace
@@ -37,7 +25,7 @@ public enum Bitmap {
 
   /// A context that draws into `data`, or into memory of its own where it
   /// is nil.
-  private static func context(
+  static func context(
     width: Int, height: Int, colorSpace: CGColorSpace, data: UnsafeMutableRawPointer?
   ) -> CGContext {
     let alpha: CGImageAlphaInfo = bytesPerPixel(colorSpace) == 1 ? .none : .noneSkipLast
