@@ -59,12 +59,13 @@ final class RealLibraryTests: XCTestCase {
 
   /// Without a launch argument, the app runs as on the iPhone: on the
   /// PhotoKit adapter, with the Vision analyzer. Vision gives no usable
-  /// results in the simulator (ADR 0003), and the same for every Photo
-  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`): under iOS 26 it
-  /// fails, so the Scan counts every Photo of the library as not analyzed,
-  /// where the Stand-in analyzer analyzes them all, as the smoke test shows;
-  /// under iOS 27 it returns one feature print for all, so the Scan analyzes
-  /// them all.
+  /// results in the simulator (ADR 0003,
+  /// `docs/research/vision-photokit-swiftdata-in-tests.md`), and what it
+  /// gives depends on the iOS. Under iOS 26 it fails, so the Scan counts
+  /// every Photo of the library as not analyzed, where the Stand-in analyzer
+  /// analyzes them all, as the smoke test shows. Under iOS 27, as on CI, it
+  /// returns one feature print for every Photo, so the Scan analyzes them
+  /// all, and the counts no longer tell Vision from the Stand-in analyzer.
   @MainActor
   func testWithoutALaunchArgumentTheAppScansTheRealLibraryWithVision() throws {
     let app = XCUIApplication.onTheSimulatorsLibrary()
@@ -74,13 +75,12 @@ final class RealLibraryTests: XCTestCase {
     let photos = try photoCount(in: alert)
     alert.answer("Allow Full Access")
 
-    let counts = app.photosAnalyzed("[0-9]+", of: photos)
-    XCTAssertTrue(counts.waitForExistence(timeout: 60))
-    let analyzed = try XCTUnwrap(Int(counts.label.prefix { $0.isNumber }))
-    if analyzed == 0 {
+    let visionFails = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
+    let analyzed = visionFails ? 0 : photos
+    XCTAssertTrue(app.photosAnalyzed("\(analyzed)", of: photos).waitForExistence(timeout: 60))
+    if visionFails {
       XCTAssertTrue(app.notAnalyzed(matching: "\(photos) Photos?").exists)
     } else {
-      XCTAssertEqual(analyzed, photos, "Vision treats every Photo alike in the simulator")
       XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
     }
     screenshotOfTheCounts("04-without-a-launch-argument", in: app, analyzed: analyzed, of: photos)
