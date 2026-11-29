@@ -140,7 +140,7 @@
           photo.isScreenshot ? "Screenshot" : nil,
         ]
         lines = [
-          ([Self.text(of: photo.pixelSize)] + statuses.compactMap { $0 }).joined(separator: " · "),
+          ([photo.pixelSize.text] + statuses.compactMap { $0 }).joined(separator: " · "),
           "Created \(Self.text(of: photo.creationDate))"
             + " · Modified \(Self.text(of: photo.modificationDate))",
           photo.id,
@@ -164,7 +164,7 @@
     private static func thumbnailLine(of entry: Readout.Entry) -> String {
       switch entry.thumbnail {
       case .success(let thumbnail):
-        "\(text(of: entry.photo.pixelSize)) → \(text(of: thumbnail.size)), "
+        "\(entry.photo.pixelSize.text) → \(thumbnail.size.text), "
           + (thumbnail.fetchedFromICloud ? "from iCloud" : "on the iPhone")
       case .failure(let failure): "No thumbnail: \(failure.description)"
       }
@@ -180,7 +180,7 @@
     ) -> String {
       let original =
         switch entry.original {
-        case .success(let size): "\(text(of: entry.photo.pixelSize)) → \(text(of: size))"
+        case .success(let size): "\(entry.photo.pixelSize.text) → \(size.text)"
         case .failure(let failure): "No Original: \(failure.description)"
         }
       let networkAccess =
@@ -190,10 +190,6 @@
         case nil: "not asked for"
         }
       return "\(original), \(networkAccess)"
-    }
-
-    private static func text(of size: PixelSize) -> String {
-      "\(size.width) × \(size.height)"
     }
 
     private static func text(of date: Date) -> String {

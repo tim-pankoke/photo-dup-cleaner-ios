@@ -25,7 +25,8 @@ struct ClusterView: View {
 
 /// A Cluster on its screen: its tier in the title, a grid of its Photos in
 /// creation order, its largest Distance, and below them every pair of its
-/// Photos, with both thumbnails, the pair's Distance and its time gap.
+/// Photos, with both thumbnails, the pair's Distance and its time gap. A long
+/// press on a Photo in the grid shows it full-screen (`FullScreenPhotoView`).
 private struct ClusterDetails: View {
   let cluster: Cluster
   let model: LibraryModel
@@ -38,6 +39,7 @@ private struct ClusterDetails: View {
           ForEach(cluster.photos) { photo in
             PhotoThumbnail(photo: photo, model: model)
               .aspectRatio(1, contentMode: .fit)
+              .showsFullScreenOnLongPress(photo, model: model)
           }
         }
         .accessibilityElement(children: .contain)

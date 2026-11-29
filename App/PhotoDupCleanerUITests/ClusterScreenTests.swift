@@ -121,12 +121,6 @@ final class ClusterScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  /// The grid of the Cluster screen's Photos.
-  @MainActor
-  fileprivate var grid: XCUIElement {
-    descendants(matching: .any).matching(identifier: "Grid").firstMatch
-  }
-
   /// The pairs of the Cluster screen's Photos, in their order.
   @MainActor
   fileprivate var pairs: XCUIElementQuery {
