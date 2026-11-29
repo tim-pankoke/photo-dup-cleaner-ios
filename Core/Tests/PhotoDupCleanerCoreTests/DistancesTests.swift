@@ -88,7 +88,7 @@ private func analyses(of photos: [Photo], _ featurePrints: [Photo.ID: [Float]]) 
   #expect(kept == [["photo-0", "photo-20"]])
 }
 
-@Test func theAppKeepsNoDistanceOfAPhotoAndThe21stPhotoAfterItUnderTheHighestDuplicateThreshold()
+@Test func theAppKeepsNoDistanceOfAPhotoAndThe21stPhotoAfterItOverTheHighestDuplicateThreshold()
   async
 {
   let photos = photosASecondApart(22)
