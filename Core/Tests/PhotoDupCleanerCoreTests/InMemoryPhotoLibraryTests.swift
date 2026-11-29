@@ -521,7 +521,7 @@
     #expect(pixels(of: original) == pixels(of: generated[1].image.render(originalSize)))
   }
 
-  /// The original comes with network access allowed, so iOS fetches it from
+  /// The Original comes with network access allowed, so iOS fetches it from
   /// iCloud Photos where the iPhone lacks it.
   @Test func theOriginalOfAPhotoOnlyInICloudComes() async throws {
     let generated = GeneratedPhoto.distinct(1, idPrefix: "photo", pixelSize: originalSize)[0]

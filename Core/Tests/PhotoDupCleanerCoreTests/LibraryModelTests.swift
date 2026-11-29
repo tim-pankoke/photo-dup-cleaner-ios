@@ -27,7 +27,7 @@
     #expect(model.progress == nil)
   }
 
-  /// A Scan analyzes thumbnails only: the original is the full-screen
+  /// A Scan analyzes thumbnails only: the Original is the full-screen
   /// view's, which may fetch it from iCloud (spec 0001, The photo library
   /// protocol). The Photos are on the iPhone, only in iCloud, and nowhere.
   @MainActor @Test func aScanNeverAsksForAnOriginal() async throws {

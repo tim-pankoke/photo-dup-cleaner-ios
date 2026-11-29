@@ -33,7 +33,7 @@ public protocol PhotoLibrary: Sendable {
   /// it can, and asks no more with network access.
   func thumbnail(of photo: Photo) async throws -> Thumbnail
 
-  /// The Photo's original, at its full size and upright, for the full-screen
+  /// The Photo's Original, at its full size and upright, for the full-screen
   /// view. The library asks for it with network access allowed, so that iOS
   /// fetches it from iCloud Photos where the iPhone lacks it. A Scan never
   /// asks for one. It throws where none comes.

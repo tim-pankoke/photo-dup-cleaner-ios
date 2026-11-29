@@ -222,7 +222,7 @@
       return generated.image.render(generated.photo.pixelSize)
     }
 
-    /// The Photos whose originals were asked for, in the order asked, so that
+    /// The Photos whose Originals were asked for, in the order asked, so that
     /// a test can tell that a Scan asks for none.
     public var originalRequests: [Photo.ID] {
       originalsAskedFor.withLock { $0 }
