@@ -3,12 +3,15 @@ import SwiftUI
 
 /// The app's screen: the Scan's status at the top, with the Scan button, and
 /// below it the Clusters, newest first, each with its tier, its number of
-/// Photos and their thumbnails. Before the first Scan, and until the Clusters
-/// of the last one show at launch, an empty state offers the Scan instead,
-/// whose first tap asks for Access. Under limited Access, a line above says
-/// so; without Access, the screen explains why nothing can be scanned.
+/// Photos, their thumbnails and its largest Distance, under a filter by tier.
+/// Clusters of a Scan that stopped before it was done with every Photo are
+/// marked as partial, with how many Photos it analyzed out of how many.
+/// Before the first Scan, and until the Clusters of the last one show at
+/// launch, an empty state offers the Scan instead, whose first tap asks for
+/// Access. Under limited Access, a line above says so; without Access, the
+/// screen explains why nothing can be scanned.
 struct ClustersView: View {
-  let model: LibraryModel
+  @Bindable var model: LibraryModel
 
   var body: some View {
     NavigationStack {
@@ -29,8 +32,28 @@ struct ClustersView: View {
             }
             if !model.clusters.isEmpty {
               Section {
-                ForEach(model.clusters) { cluster in
+                Picker("Tier", selection: $model.tierFilter) {
+                  ForEach(TierFilter.allCases, id: \.self) { filter in
+                    Text(filter.name)
+                      .tag(filter)
+                  }
+                }
+                .pickerStyle(.segmented)
+                ForEach(model.clustersListed) { cluster in
                   ClusterRow(cluster: cluster, model: model)
+                }
+                if model.clustersListed.isEmpty {
+                  Text("No \(Text(model.tierFilter.name)) Clusters")
+                    .foregroundStyle(.secondary)
+                }
+              } header: {
+                if model.isPartial {
+                  Label {
+                    Text("Partial: \(Text(photosAnalyzedOf: model))")
+                  } icon: {
+                    Image(systemName: "circle.lefthalf.filled")
+                  }
+                  .textCase(nil)
                 }
               }
             }
@@ -115,7 +138,7 @@ private struct ScanCounts: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text("\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
+      Text(photosAnalyzedOf: model)
       Group {
         if model.photosNotAnalyzed > 0 {
           Label(
@@ -131,6 +154,17 @@ private struct ScanCounts: View {
       .font(.subheadline)
       .foregroundStyle(.secondary)
     }
+  }
+}
+
+extension Text {
+  /// "n of m Photos analyzed": how many of the library's Photos have an
+  /// Analysis, out of how many, as the Scan's counts and the mark of partial
+  /// Clusters show it.
+  @MainActor
+  fileprivate init(photosAnalyzedOf model: LibraryModel) {
+    self.init(
+      "\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
   }
 }
 

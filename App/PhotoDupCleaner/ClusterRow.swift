@@ -2,7 +2,8 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// A Cluster in the list of the Clusters screen: its tier, how many Photos it
-/// holds, and their thumbnails in a row, in creation order.
+/// holds, their thumbnails in a row, in creation order, and its largest
+/// Distance.
 struct ClusterRow: View {
   let cluster: Cluster
   let model: LibraryModel
@@ -26,6 +27,11 @@ struct ClusterRow: View {
         }
       }
       .scrollIndicators(.hidden)
+      Text(
+        "Largest Distance \(cluster.largestDistance.value, format: .number.precision(.fractionLength(2)))"
+      )
+      .font(.footnote.monospacedDigit())
+      .foregroundStyle(.secondary)
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .contain)
@@ -38,6 +44,17 @@ extension Cluster.Tier {
   var name: LocalizedStringKey {
     switch self {
     case .duplicate: "Duplicate"
+    case .similar: "Similar"
+    }
+  }
+}
+
+extension TierFilter {
+  /// The filter's name on the screens: that of its tier, or "All".
+  var name: LocalizedStringKey {
+    switch self {
+    case .all: "All"
+    case .only(let tier): tier.name
     }
   }
 }
