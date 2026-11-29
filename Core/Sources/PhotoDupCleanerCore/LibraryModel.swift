@@ -441,27 +441,25 @@ public final class LibraryModel {
   }
 
   /// What the model keeps of the Photos it last grouped: the Distances it
-  /// kept of them, with the findings of the Analyses they were computed
-  /// from, and which Analysis of each Photo those came from, so that it can
-  /// tell whose Distances they still are.
+  /// kept of them, and the Analyses they were computed from, of each Photo
+  /// one, whose findings grouping takes beside the Distances, and which tell
+  /// whose Distances they still are.
   private struct LastGrouping {
     let distances: KeptDistances
-    /// Of each Photo, the modification date at which its Analysis was made.
-    /// It tells the Analysis, since every Analysis the model groups carries
-    /// the version it analyzes with.
-    private let photoModificationDates: [Photo.ID: Date]
+    /// The Analyses, by their Photos' identifiers. Every Analysis the model
+    /// groups carries the version it analyzes with.
+    private let analyses: [Photo.ID: Analysis]
 
     /// None, as before the model has grouped.
     init() {
       distances = KeptDistances()
-      photoModificationDates = [:]
+      analyses = [:]
     }
 
     /// The Distances given, computed from the Analyses given.
     init(_ distances: KeptDistances, from analyses: [Analysis]) {
       self.distances = distances
-      photoModificationDates = Dictionary(
-        analyses.map { ($0.photoID, $0.photoModificationDate) }, uniquingKeysWith: { $1 })
+      self.analyses = Dictionary(analyses.map { ($0.photoID, $0) }, uniquingKeysWith: { $1 })
     }
 
     /// Whether its Distances are those of the Photo as it is: computed from
@@ -469,26 +467,23 @@ public final class LibraryModel {
     /// edited since, even once a later Analysis describes it: they are those
     /// of how it looked before.
     func isOf(_ photo: Photo) -> Bool {
-      photoModificationDates[photo.id] == photo.modificationDate
+      analyses[photo.id]?.photoModificationDate == photo.modificationDate
     }
 
     /// The Clusters of the Photos given, in creation order, grouped again
-    /// from its Distances and ranked from its findings, off the caller's
-    /// actor, since the more pairs it keeps, the longer it takes. A Photo whose Distances these are not
-    /// takes no part, as one without an Analysis takes none, and still
-    /// counts among the Photos after another, as every Photo given does; a
-    /// pair of a Photo not given joins nothing.
+    /// from its Distances and ranked from its Analyses' findings, off the
+    /// caller's actor, since the more pairs it keeps, the longer it takes. A
+    /// Photo whose Distances these are not takes no part, as one without an
+    /// Analysis takes none, and still counts among the Photos after another,
+    /// as every Photo given does; a pair of a Photo not given joins nothing.
     @concurrent
     func clusters(of photos: [Photo], settings: GroupingSettings, ranking: RankingSettings) async
       -> [Cluster]
     {
       let asTheyAre = Set(photos.filter(isOf).map(\.id))
+      let findings = analyses.filter { asTheyAre.contains($0.key) }.mapValues(\.findings)
       return Grouping.clusters(
-        of: photos,
-        distances: KeptDistances(
-          pairs: distances.pairs,
-          findings: distances.findings.filter { asTheyAre.contains($0.key) }),
-        settings: settings, ranking: ranking)
+        of: photos, findings: findings, distances: distances, settings: settings, ranking: ranking)
     }
   }
 

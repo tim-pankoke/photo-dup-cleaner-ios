@@ -18,13 +18,11 @@ private func clusters(
     featurePrints ?? Dictionary(uniqueKeysWithValues: photos.map { ($0.id, [0.6, 0.8]) })
   return Grouping.clusters(
     of: photos,
-    distances: KeptDistances(
-      pairs: distances,
-      findings: Dictionary(
-        uniqueKeysWithValues: featurePrints.map { id, featurePrint in
-          (id, analysis(of: id, featurePrint: featurePrint).findings)
-        })),
-    settings: settings, ranking: RankingSettings())
+    findings: Dictionary(
+      uniqueKeysWithValues: featurePrints.map { id, featurePrint in
+        (id, analysis(of: id, featurePrint: featurePrint).findings)
+      }),
+    distances: KeptDistances(pairs: distances), settings: settings, ranking: RankingSettings())
 }
 
 @Test func copiesOfAPhotoTakenAYearApartFormADuplicateCluster() {
