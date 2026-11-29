@@ -113,7 +113,7 @@
     let (model, library) = try modelAndLibrary(
       of: photos, analyzer: analyzer, store: try await storeScanned(photos))
 
-    await model.groupTheStoredAnalyses()
+    await model.groupThePhotosFromTheStoredAnalyses()
 
     #expect(model.clusters.map(\.id) == [copiesFarApart])
     #expect(model.scanState == .idle)
@@ -129,7 +129,7 @@
     let edited = photos.map { $0.photo.id == "copies-far-apart-copy-1" ? $0.edited() : $0 }
     let model = try model(of: edited, store: store)
 
-    await model.groupTheStoredAnalyses()
+    await model.groupThePhotosFromTheStoredAnalyses()
 
     #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
@@ -137,7 +137,7 @@
   @MainActor @Test func atLaunchAnEmptyStoreGroupsNoCluster() async throws {
     let model = try model(of: Fixture.copiesFarApart.photos)
 
-    await model.groupTheStoredAnalyses()
+    await model.groupThePhotosFromTheStoredAnalyses()
 
     #expect(model.clusters.isEmpty)
   }
@@ -151,7 +151,7 @@
     let (model, library) = try modelAndLibrary(
       of: photos, access: access, store: try await storeScanned(photos))
 
-    await model.groupTheStoredAnalyses()
+    await model.groupThePhotosFromTheStoredAnalyses()
 
     #expect(model.clusters.isEmpty)
     #expect(model.access == access)
@@ -163,7 +163,7 @@
     let photos = Fixture.copiesFarApart.photos
     let store = StoreHeldAfterItsFirstReading(try await storeScanned(photos))
     let (model, library) = try modelAndLibrary(of: photos, store: store)
-    let launch = Task { await model.groupTheStoredAnalyses() }
+    let launch = Task { await model.groupThePhotosFromTheStoredAnalyses() }
     try #require(await eventually { store.isHolding })
 
     // The launch read the store before the copy was deleted.

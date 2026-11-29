@@ -20,7 +20,7 @@ struct PhotoDupCleanerApp: App {
     WindowGroup {
       ClustersView(model: launch.model)
         // The Clusters of the last Scan, from the Analyses the store keeps.
-        .task { await launch.model.groupTheStoredAnalyses() }
+        .task { await launch.model.groupThePhotosFromTheStoredAnalyses() }
         .modifier(ScanFollowsTheApp(model: launch.model))
         .modifier(AccessFollowsSettings(model: launch.model))
         #if DEBUG

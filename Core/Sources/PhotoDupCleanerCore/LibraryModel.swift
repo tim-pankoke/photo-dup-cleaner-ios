@@ -72,9 +72,9 @@ public final class LibraryModel {
 
   /// The Clusters of the library's Photos, newest first, grouped from their
   /// Analyses: once the last Scan was complete, or, until a Scan starts, at
-  /// launch from the stored ones (`groupTheStoredAnalyses()`). None before
-  /// either, and a Scan that stops before it is complete leaves them as they
-  /// were.
+  /// launch from the stored ones (`groupThePhotosFromTheStoredAnalyses()`).
+  /// None before either, and a Scan that stops before it is complete leaves
+  /// them as they were.
   public private(set) var clusters: [Cluster] = []
 
   /// What grouping takes besides the distances: the defaults of spec 0001.
@@ -212,11 +212,11 @@ public final class LibraryModel {
   /// Where a Scan starts before it ends, it publishes nothing: the Scan reads
   /// the library and the store anew, and groups what it finds once it is
   /// complete.
-  public func groupTheStoredAnalyses() async {
+  public func groupThePhotosFromTheStoredAnalyses() async {
     guard access.letsAScanRead else { return }
     let photos = await library.photos()
-    await group(
-      photos, from: analyses(describing: photos, in: await storedAnalyses()),
+    await publishClusters(
+      of: photos, from: analyses(describing: photos, in: await storedAnalyses()),
       unless: { scanState != .idle })
   }
 
@@ -346,7 +346,7 @@ public final class LibraryModel {
       return made
     }
     guard !Task.isCancelled else { return }
-    await group(photos, from: upToDate + made)
+    await publishClusters(of: photos, from: upToDate + made)
     guard !Task.isCancelled else { return }
     progress = nil
     scanState = .complete
@@ -377,8 +377,8 @@ public final class LibraryModel {
   /// them, and publishes the Clusters grouped from them. Once its task is
   /// cancelled, or where `isOutdated` comes true while it computes, it
   /// publishes nothing.
-  private func group(
-    _ photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
+  private func publishClusters(
+    of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
     let grouped = await Grouping.distancesAndClusters(
       of: photos, from: analyses, settings: settings)
