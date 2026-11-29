@@ -30,12 +30,29 @@ public struct VisionAnalyzer: PhotoAnalyzer {
   // The requests' revisions are pinned, so that a new SDK cannot change them
   // unseen: another revision makes every stored Analysis and every threshold
   // invalid (ADR 0003), and moving to it raises `Analysis.currentVersion`.
+  // They are public so that tests compare with Vision's own results at the
+  // same revisions, since results of two revisions do not mix.
+
+  /// The request for the feature print, at the revision the analyzer pins.
+  public static var featurePrintRequest: GenerateImageFeaturePrintRequest {
+    GenerateImageFeaturePrintRequest(.revision2)
+  }
+
+  /// The request for the aesthetics scores, at the revision the analyzer pins.
+  public static var aestheticsRequest: CalculateImageAestheticsScoresRequest {
+    CalculateImageAestheticsScoresRequest(.revision1)
+  }
+
+  /// The request for the face capture quality, at the revision the analyzer
+  /// pins.
+  public static var faceCaptureQualityRequest: DetectFaceCaptureQualityRequest {
+    DetectFaceCaptureQualityRequest(.revision3)
+  }
 
   public func analyze(_ thumbnail: CGImage) async throws -> Analysis.Findings {
-    async let featurePrint = GenerateImageFeaturePrintRequest(.revision2).perform(on: thumbnail)
-    async let aesthetics = CalculateImageAestheticsScoresRequest(.revision1)
-      .perform(on: thumbnail)
-    async let faces = DetectFaceCaptureQualityRequest(.revision3).perform(on: thumbnail)
+    async let featurePrint = Self.featurePrintRequest.perform(on: thumbnail)
+    async let aesthetics = Self.aestheticsRequest.perform(on: thumbnail)
+    async let faces = Self.faceCaptureQualityRequest.perform(on: thumbnail)
     let scores = try await aesthetics
     return Analysis.Findings(
       featurePrint: try Self.featurePrint(await featurePrint),

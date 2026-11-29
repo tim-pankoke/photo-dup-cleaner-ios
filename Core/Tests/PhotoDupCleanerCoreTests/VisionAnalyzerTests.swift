@@ -31,9 +31,10 @@
   }
 
   /// The distance of the two images' thumbnails, as Vision computes it from
-  /// its own observations, with `FeaturePrintObservation.distance(to:)`.
+  /// its own observations, with `FeaturePrintObservation.distance(to:)`, at
+  /// the revision the analyzer pins.
   private func visionsDistance(_ image: CGImage, _ other: CGImage) async throws -> Double {
-    let request = GenerateImageFeaturePrintRequest()
+    let request = VisionAnalyzer.featurePrintRequest
     return try await request.perform(on: thumbnail(of: image))
       .distance(to: request.perform(on: thumbnail(of: other)))
   }
@@ -63,7 +64,7 @@
       let thumbnail = thumbnail(of: image(seed: 1))
 
       let print = try await analyzer.analyze(thumbnail).featurePrint
-      let observation = try await GenerateImageFeaturePrintRequest().perform(on: thumbnail)
+      let observation = try await VisionAnalyzer.featurePrintRequest.perform(on: thumbnail)
 
       #expect(print.numbers.count == 768)
       #expect(observation.elementType == .float)
@@ -126,8 +127,7 @@
 
       #expect(
         score
-          == (try await CalculateImageAestheticsScoresRequest().perform(on: thumbnail))
-          .overallScore)
+          == (try await VisionAnalyzer.aestheticsRequest.perform(on: thumbnail)).overallScore)
     }
 
     @Test func aPageOfTextIsAUtilityImage() async throws {
