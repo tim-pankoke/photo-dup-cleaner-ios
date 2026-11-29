@@ -4,22 +4,39 @@
   import SwiftUI
 
   extension View {
-    /// Presents the Stand-ins' alert while the model asks for Access to
-    /// their library, in place of iOS's, which answers for the real library
-    /// alone (ADR 0003). Over the real library, iOS presents its own.
-    func standInAccessAlert(model: LibraryModel) -> some View {
-      modifier(StandInAccessAlert(model: model))
+    /// On the Stand-ins, presents their own alert and picker for Access over
+    /// their library, in place of iOS's, which show the real library alone
+    /// (ADR 0003). Over the real library, where `library` is nil, it leaves
+    /// both to iOS. The app applies it once, at its root.
+    @ViewBuilder
+    func standInAccessDialogs(over library: InMemoryPhotoLibrary?, model: LibraryModel)
+      -> some View
+    {
+      if let library {
+        modifier(StandInAccessDialogs(library: library, model: model))
+      } else {
+        self
+      }
     }
   }
 
   /// The Stand-ins' alert that asks the User for full Access, with iOS's
-  /// choices and the purpose string of the app's Info.plist, as iOS's shows.
-  private struct StandInAccessAlert: ViewModifier {
+  /// choices and the purpose string of the app's Info.plist, as iOS's shows;
+  /// and their picker, which takes the place of iOS's for every view inside.
+  ///
+  /// Like iOS's, they answer to the library, not to the model: iOS's alert
+  /// and picker talk to PhotoKit, and the model learns what the User chose
+  /// from the library alone, as the Access its request returns and the
+  /// Photos the next Scan reads. So the Stand-ins' answer to theirs.
+  private struct StandInAccessDialogs: ViewModifier {
+    let library: InMemoryPhotoLibrary
     let model: LibraryModel
+    @State private var picksPhotos = false
 
     func body(content: Content) -> some View {
-      if case .standIn(let library) = model.accessDialogs {
-        content.alert(
+      content
+        .environment(\.changeSelectedPhotos, ChangeSelectedPhotosAction { picksPhotos = true })
+        .alert(
           "Stand-in: “Photo Dup Cleaner” Would Like to Access Your Photos",
           // The answer ends the request, and with it the alert.
           isPresented: Binding(get: { model.isAskingForAccess }, set: { _ in })
@@ -32,9 +49,9 @@
             Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryUsageDescription") as? String
               ?? "")
         }
-      } else {
-        content
-      }
+        .sheet(isPresented: $picksPhotos) {
+          StandInPicker(library: library)
+        }
     }
   }
 

@@ -1,40 +1,50 @@
 import Foundation
 
-extension LibraryModel {
-  /// The model the app runs on, chosen by its launch arguments. Debug builds
-  /// know three, which UI tests pass; release builds ignore them all:
-  ///
-  /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
-  ///   in-memory library of the Fixture named, at the Fixture's pace and with
-  ///   the Fixture's Access, and the Stand-in analyzer. Where the app asks
-  ///   for Access, the User answers in the Stand-ins' alert.
-  /// - `--access <access>`, beside `--stand-ins`, starts the in-memory
-  ///   library with another Access: `not-yet-asked`, `full`, `limited`,
-  ///   `denied` or `restricted`.
-  /// - `--empty-store` erases the store before the app opens it.
-  ///
-  /// Without them, the app runs on an empty library with full Access. The
-  /// store lies in `storeDirectory`, which is its own and kept out of backups
-  /// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application
-  /// Support.
-  public static func launching(
+/// What the app runs on, chosen by its launch arguments. Debug builds know
+/// three, which UI tests pass; release builds ignore them all:
+///
+/// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
+///   in-memory library of the Fixture named, at the Fixture's pace and with
+///   the Fixture's Access, and the Stand-in analyzer. Where the app asks for
+///   Access, the User answers in the Stand-ins' alert.
+/// - `--access <access>`, beside `--stand-ins`, starts the in-memory library
+///   with another Access: `not-yet-asked`, `full`, `limited`, `denied` or
+///   `restricted`.
+/// - `--empty-store` erases the store before the app opens it.
+///
+/// Without them, the app runs on an empty library with full Access. The store
+/// lies in `storeDirectory`, which is its own and kept out of backups
+/// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
+@MainActor
+public struct Launch {
+  /// The model the app's screens bind to.
+  public let model: LibraryModel
+  #if DEBUG
+    /// The Stand-ins' library, where `--stand-ins` chose it, and otherwise
+    /// nil. The app presents the Stand-ins' alert and picker over it, in
+    /// place of iOS's, which show the real library alone.
+    public let standIns: InMemoryPhotoLibrary?
+  #endif
+
+  public init(
     arguments: [String],
     storeDirectory: URL = .applicationSupportDirectory.appending(
       path: "PhotoDupCleaner", directoryHint: .isDirectory)
-  ) throws -> LibraryModel {
+  ) throws {
     let options = try LaunchOptions(arguments)
     let store = try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore)
     #if DEBUG
       if let fixture = options.fixture {
-        return LibraryModel(
-          library: InMemoryPhotoLibrary(
-            fixture.photos, pace: fixture.pace, access: options.access ?? fixture.access,
-            whenAsked: nil),
-          analyzer: StandInAnalyzer(),
-          store: store)
+        let standIns = InMemoryPhotoLibrary(
+          fixture.photos, pace: fixture.pace, access: options.access ?? fixture.access,
+          whenAsked: nil)
+        self.standIns = standIns
+        model = LibraryModel(library: standIns, analyzer: StandInAnalyzer(), store: store)
+        return
       }
+      standIns = nil
     #endif
-    return LibraryModel(
+    model = LibraryModel(
       library: EmptyPhotoLibrary(), analyzer: EmptyLibraryAnalyzer(), store: store)
   }
 }

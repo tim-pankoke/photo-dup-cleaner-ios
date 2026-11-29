@@ -3,7 +3,7 @@ import XCTest
 extension XCUIApplication {
   /// The app on the Stand-ins of ADR 0003, with the Fixture named and an
   /// empty store, and with the Access named, such as `denied`, or else the
-  /// Fixture's. Core reads these arguments in `LibraryModel.launching`.
+  /// Fixture's. Core reads these arguments in `Launch`.
   @MainActor
   static func onStandIns(fixture: String, access: String? = nil) -> XCUIApplication {
     let app = XCUIApplication()

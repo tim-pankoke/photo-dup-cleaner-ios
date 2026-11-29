@@ -115,30 +115,6 @@
     #expect(library.thumbnailRequests.last == "photo-4")
   }
 
-  @MainActor @Test func onTheStandInsTheModelOffersTheStandInsDialogsOverTheirLibrary() throws {
-    let library = InMemoryPhotoLibrary(
-      GeneratedPhoto.distinct(3, idPrefix: "photo"), access: .limited)
-    let model = LibraryModel(
-      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
-
-    guard case .standIn(let answered) = model.accessDialogs else {
-      Issue.record("The model leaves the Stand-ins' Access to iOS's dialogs.")
-      return
-    }
-    #expect(answered === library)
-  }
-
-  @MainActor @Test func aLibraryOtherThanTheStandInsLeavesItsAccessToIOSsDialogs() throws {
-    let model = LibraryModel(
-      library: HeldLibrary(InMemoryPhotoLibrary([]), letThrough: 1), analyzer: StandInAnalyzer(),
-      store: try SwiftDataStore())
-
-    guard case .system = model.accessDialogs else {
-      Issue.record("The model offers the Stand-ins' dialogs over another library.")
-      return
-    }
-  }
-
   @MainActor @Test func underLimitedAccessWithNoPhotoSelectedAScanCompletesWithNothingAnalyzed()
     async throws
   {

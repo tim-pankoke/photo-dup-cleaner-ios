@@ -100,10 +100,6 @@
       thumbnailsAskedFor.withLock { $0 }
     }
 
-    public var accessDialogs: AccessDialogs {
-      .standIn(self)
-    }
-
     /// The Photos the User selected for limited Access.
     public var selectedPhotoIDs: Set<Photo.ID> {
       state.withLock { $0.selected }

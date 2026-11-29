@@ -13,10 +13,6 @@ public protocol PhotoLibrary: Sendable {
   /// they have been asked, it asks nothing and returns the Access as it is.
   func requestFullAccess() async -> LibraryAccess
 
-  /// Where the User answers about the app's Access to the library: iOS's
-  /// alert and picker, unless the library is a Stand-in.
-  var accessDialogs: AccessDialogs { get }
-
   /// Every Photo of the library, hidden ones excluded, in creation order.
   func photos() async -> [Photo]
 
@@ -28,8 +24,4 @@ public protocol PhotoLibrary: Sendable {
   /// once they have ended, so the library ends a cancelled request as soon as
   /// it can.
   func thumbnail(of photo: Photo) async throws -> CGImage
-}
-
-extension PhotoLibrary {
-  public var accessDialogs: AccessDialogs { .system }
 }

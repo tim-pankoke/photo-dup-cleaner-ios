@@ -4,12 +4,11 @@ import UIKit
 
 @main
 struct PhotoDupCleanerApp: App {
-  @State private var model: LibraryModel
+  @State private var launch: Launch
 
   init() {
     do {
-      _model = State(
-        initialValue: try LibraryModel.launching(arguments: ProcessInfo.processInfo.arguments))
+      _launch = State(initialValue: try Launch(arguments: ProcessInfo.processInfo.arguments))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown Fixture learns it at once.
@@ -19,9 +18,12 @@ struct PhotoDupCleanerApp: App {
 
   var body: some Scene {
     WindowGroup {
-      ClustersView(model: model)
-        .modifier(ScanFollowsTheApp(model: model))
-        .modifier(AccessFollowsSettings(model: model))
+      ClustersView(model: launch.model)
+        .modifier(ScanFollowsTheApp(model: launch.model))
+        .modifier(AccessFollowsSettings(model: launch.model))
+        #if DEBUG
+          .standInAccessDialogs(over: launch.standIns, model: launch.model)
+        #endif
     }
   }
 }

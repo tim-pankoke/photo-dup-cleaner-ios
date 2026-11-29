@@ -16,7 +16,7 @@ struct ClustersView: View {
         } else if model.scanState == .idle {
           VStack(spacing: 0) {
             if model.access == .limited {
-              LimitedAccessNote(model: model)
+              LimitedAccessNote()
                 .padding()
                 .background(.background.secondary, in: .rect(cornerRadius: 16))
                 .padding()
@@ -33,7 +33,7 @@ struct ClustersView: View {
           List {
             if model.access == .limited {
               Section {
-                LimitedAccessNote(model: model)
+                LimitedAccessNote()
               }
             }
             Section {
@@ -44,9 +44,6 @@ struct ClustersView: View {
       }
       .navigationTitle("Clusters")
     }
-    #if DEBUG
-      .standInAccessAlert(model: model)
-    #endif
   }
 }
 

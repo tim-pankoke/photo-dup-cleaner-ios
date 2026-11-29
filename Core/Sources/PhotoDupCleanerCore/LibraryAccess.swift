@@ -24,18 +24,3 @@ public enum LibraryAccess: Sendable, Hashable {
     }
   }
 }
-
-/// Where the User answers about the app's Access to a library: the alert that
-/// asks them for it, and the picker in which they change which Photos they
-/// selected for limited Access.
-public enum AccessDialogs: Sendable {
-  /// iOS's own, for the real library: iOS presents its alert itself while
-  /// the app asks, and the app presents the picker with PhotoKit.
-  case system
-  #if DEBUG
-    /// The Stand-ins' own, which the app presents over the in-memory library,
-    /// since iOS's answer for the real library alone: its alert while the
-    /// model is asking for Access, and its picker.
-    case standIn(InMemoryPhotoLibrary)
-  #endif
-}

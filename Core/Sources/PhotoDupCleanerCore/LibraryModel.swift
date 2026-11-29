@@ -27,11 +27,6 @@ public final class LibraryModel {
   /// full Access, while iOS's alert, or the Stand-ins', asks them.
   public private(set) var isAskingForAccess = false
 
-  /// Where the User answers about the app's Access to the library.
-  public var accessDialogs: AccessDialogs {
-    library.accessDialogs
-  }
-
   public private(set) var scanState = ScanState.idle
   /// The Photos the library handed out when a Scan last read it: the running
   /// one, or, until that has read the library, the last one. 0 until a Scan
