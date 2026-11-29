@@ -30,9 +30,9 @@ struct ClustersView: View {
   }
 }
 
-/// A running Scan's progress and its cancel button; a paused or cancelled
-/// Scan's state and its counts so far; once a Scan is complete, its counts.
-/// Below them, the Scan button.
+/// A running Scan's progress and its counts so far, and its cancel button; a
+/// paused or cancelled Scan's state and its counts so far; once a Scan is
+/// complete, its counts. Below them, the Scan button.
 private struct ScanStatus: View {
   let model: LibraryModel
 
@@ -43,10 +43,13 @@ private struct ScanStatus: View {
         Text("Scanning…")
           .font(.headline)
         if let progress = model.progress {
+          // The bar counts the Photos not analyzed as done, and the lines
+          // below say how many there are.
           ProgressView(value: progress)
           Text("\(model.photosAnalyzed) of \(model.photosInLibrary)")
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(.secondary)
+          NotAnalyzedAndFetchedCounts(model: model)
         } else {
           ProgressView()
         }
@@ -80,29 +83,38 @@ private struct StoppedScan: View {
   }
 }
 
-/// "n of m Photos analyzed", and below it, where there are any, how many
-/// Photos the Scan could not analyze and how many it fetched from iCloud.
+/// "n of m Photos analyzed", and below it the Scan's other counts.
 private struct ScanCounts: View {
   let model: LibraryModel
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       Text("\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
-      Group {
-        if model.photosNotAnalyzed > 0 {
-          Label(
-            "^[\(model.photosNotAnalyzed) Photo](inflect: true) could not be analyzed",
-            systemImage: "exclamationmark.triangle")
-        }
-        if model.photosFetchedFromICloud > 0 {
-          Label(
-            "^[\(model.photosFetchedFromICloud) Photo](inflect: true) fetched from iCloud",
-            systemImage: "icloud.and.arrow.down")
-        }
-      }
-      .font(.subheadline)
-      .foregroundStyle(.secondary)
+      NotAnalyzedAndFetchedCounts(model: model)
     }
+  }
+}
+
+/// Where there are any, how many Photos the Scan could not analyze and how
+/// many it fetched from iCloud, so far or in all.
+private struct NotAnalyzedAndFetchedCounts: View {
+  let model: LibraryModel
+
+  var body: some View {
+    Group {
+      if model.photosNotAnalyzed > 0 {
+        Label(
+          "^[\(model.photosNotAnalyzed) Photo](inflect: true) could not be analyzed",
+          systemImage: "exclamationmark.triangle")
+      }
+      if model.photosFetchedFromICloud > 0 {
+        Label(
+          "^[\(model.photosFetchedFromICloud) Photo](inflect: true) fetched from iCloud",
+          systemImage: "icloud.and.arrow.down")
+      }
+    }
+    .font(.subheadline)
+    .foregroundStyle(.secondary)
   }
 }
 

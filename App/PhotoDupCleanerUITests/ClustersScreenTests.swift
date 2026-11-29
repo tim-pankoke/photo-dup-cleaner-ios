@@ -61,6 +61,24 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("13-the-next-scan-tries-the-photos-not-analyzed-again")
   }
 
+  /// The Fixture's first two Photos fail, so that the Scan shows them for
+  /// about three of its four seconds; meanwhile its bar counts them as done.
+  @MainActor
+  func testARunningScanShowsThePhotosItCouldNotAnalyzeSoFarBelowItsProgress() {
+    let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud")
+    app.launch()
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+
+    scan.tap()
+
+    XCTAssertTrue(app.notAnalyzed(matching: "[12] Photos?").waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Scanning…"].exists)
+    XCTAssertTrue(app.progress(analyzed: "[0-9]+", of: 12).exists)
+    screenshot("14-a-running-scan-with-photos-it-could-not-analyze")
+    XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
+  }
+
   @MainActor
   func testWithoutALaunchArgumentAScanFindsAnEmptyLibrary() {
     let app = XCUIApplication()
@@ -200,7 +218,7 @@ extension XCUIApplication {
     staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
   }
 
-  /// How many Photos a Scan that is not running could not analyze, such as
+  /// How many Photos a Scan could not analyze, so far or in all, such as
   /// "2 Photos could not be analyzed", where `photos` is a regular expression
   /// that matches "2 Photos".
   @MainActor
@@ -208,7 +226,7 @@ extension XCUIApplication {
     staticText(matching: "\(photos) could not be analyzed")
   }
 
-  /// How many Photos a Scan that is not running fetched from iCloud, such as
+  /// How many Photos a Scan fetched from iCloud, so far or in all, such as
   /// "2 Photos fetched from iCloud", where `photos` is a regular expression
   /// that matches "2 Photos".
   @MainActor

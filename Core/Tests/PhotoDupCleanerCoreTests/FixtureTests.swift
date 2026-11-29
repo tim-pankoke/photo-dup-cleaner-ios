@@ -47,6 +47,23 @@
     #expect(model.photosFetchedFromICloud == 2)
   }
 
+  @MainActor @Test(.waitLimit)
+  func aScanOfTheFailingAndICloudFixtureAtItsPaceCountsAPhotoNotAnalyzedWellBeforeItCompletes()
+    async throws
+  {
+    let fixture = Fixture.failingAndICloud
+    let (model, _) = try modelAndLibrary(of: fixture.photos, pace: fixture.pace)
+    let scan = Task { await model.scan() }
+
+    #expect(await eventually { model.photosNotAnalyzed > 0 })
+    // So that a UI test sees it while the Scan runs: at most half of the
+    // Photos are done.
+    #expect(model.scanState == .running)
+    #expect(model.photosAnalyzed + model.photosNotAnalyzed <= 6)
+    model.cancel()
+    await scan.value
+  }
+
   /// The feature prints of the Fixture's Photos that can be analyzed: whose
   /// thumbnail comes with network access, and that the Stand-in analyzer can
   /// analyze.

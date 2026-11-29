@@ -34,22 +34,24 @@
 
     /// Twelve different Photos, an hour apart, of which a Scan can analyze
     /// ten: two of those are only in iCloud Photos, so that their thumbnails
-    /// come only with network access. Of the other two, one is only in iCloud
-    /// while the iPhone is offline, so that its thumbnail does not come even
-    /// so, and one shows a single gray level, which the Stand-in analyzer
-    /// cannot analyze. In the app, a Scan of them takes about two seconds.
+    /// come only with network access. Of the other two, the first two of
+    /// all, one shows a single gray level, which the Stand-in analyzer cannot
+    /// analyze, and one is only in iCloud while the iPhone is offline, so
+    /// that its thumbnail does not come even so. In the app, a Scan of them
+    /// takes about four seconds, of which it shows a Photo not analyzed for
+    /// the last three.
     public static let failingAndICloud = Fixture(
       name: "failing-and-icloud",
       photos: GeneratedPhoto.distinct(12, idPrefix: "failing-and-icloud").enumerated().map {
         index, photo in
         switch index + 1 {
+        case 1: photo.unanalyzable()
+        case 2: photo.unavailable()
         case 3, 7: photo.onlyInICloud()
-        case 10: photo.unavailable()
-        case 12: photo.unanalyzable()
         default: photo
         }
       },
-      pace: .milliseconds(500))
+      pace: .seconds(1))
 
     public static let all = [small, large, empty, failingAndICloud]
 
