@@ -61,6 +61,12 @@ keep
 check "so does a failure that names no test" fails kept_the_bundle
 check "which the reason says" listed 'a failure that names no test may'
 
+# As CI saw it, when the test runner crashed before the first test.
+failed 'PhotoDupCleanerUITests-Runner (17770) encountered an error (The test runner crashed while preparing to run tests: PhotoDupCleanerUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:])'
+keep
+check "so does the test runner's crash" fails kept_the_bundle
+check "which counts as a failure that names no test" listed 'keeping no result bundle: a failure that names no test may'
+
 FAKE_SUMMARY='{"result": "Failed", "failedTests": 2, "testFailures": []}'
 keep
 check "so do failed tests the bundle names none of" fails kept_the_bundle

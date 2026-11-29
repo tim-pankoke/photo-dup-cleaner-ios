@@ -39,8 +39,9 @@ jq -r '.testFailures // [] | .[] | "\(.testIdentifierString): \(.failureText)"' 
 cat "$dir/failures.txt"
 
 # The classes of the failed tests that are not on the list. A failure that
-# names no test counts as one.
-unlisted=$(jq -r '.testFailures // [] | .[] | (.testIdentifierString // "") | (split("/")[0] // "") | if . == "" then "a failure that names no test" else . end' "$summary" |
+# names no test, such as the test runner's crash before the first test, whose
+# identifier is a sentence without a <class>/<test>, counts as one.
+unlisted=$(jq -r '.testFailures // [] | .[] | (.testIdentifierString // "") | if test("^[A-Za-z0-9_]+/") then split("/")[0] else "a failure that names no test" end' "$summary" |
   sort -u | grep -vxF -f <(printf '%s\n' "${stand_in_classes[@]}") | paste -sd ',' - | sed 's/,/, /g' || true)
 failed=$(jq '.failedTests // 0' "$summary")
 named=$(jq '.testFailures // [] | length' "$summary")
