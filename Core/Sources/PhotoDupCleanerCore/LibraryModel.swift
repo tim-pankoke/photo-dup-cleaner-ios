@@ -10,7 +10,9 @@ public final class LibraryModel {
     case idle
     case running
     /// The app left the foreground during the Scan, which stopped after
-    /// saving what it analyzed. The app's return resumes it.
+    /// saving what it analyzed. The app's return resumes it. The state lives
+    /// in memory only: a launch after iOS terminated the app starts idle,
+    /// and the next Scan continues where this one stopped.
     case paused
     /// The User cancelled the Scan, which stopped after saving what it
     /// analyzed. The next Scan continues where it stopped.
@@ -102,6 +104,15 @@ public final class LibraryModel {
   public func resume() async {
     guard scanState == .paused else { return }
     await start()
+  }
+
+  /// Returns once the running Scan, or the last one, has stopped, as
+  /// `scan()` does: a paused or cancelled one once its analyses under way
+  /// have ended, after saving what it analyzed. Without a Scan, it returns
+  /// at once. The app waits with it in the background, where iOS would
+  /// otherwise suspend it before a paused Scan has saved.
+  public func waitUntilTheScanStops() async {
+    await scanTask?.value
   }
 
   /// Runs the Scan of `scan()` and `resume()`.

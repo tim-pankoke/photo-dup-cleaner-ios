@@ -28,6 +28,10 @@ struct PhotoDupCleanerApp: App {
 /// Binds the Scan to the app's life (spec 0001, The Scan): leaving the
 /// foreground pauses it and returning resumes it, and the screen stays awake
 /// while the model asks for it.
+///
+/// A paused Scan lives in the model, in memory: where iOS terminates the app
+/// in the background, the next launch starts idle, and the next Scan the
+/// User starts continues from the Analyses the paused one saved.
 private struct ScanFollowsTheApp: ViewModifier {
   let model: LibraryModel
   @Environment(\.scenePhase) private var scenePhase
@@ -36,7 +40,10 @@ private struct ScanFollowsTheApp: ViewModifier {
     content
       .onChange(of: scenePhase) { _, phase in
         switch phase {
-        case .background: model.pause()
+        case .background:
+          model.pause()
+          // iOS may suspend the app soon after it leaves the foreground.
+          keepRunning(while: "Pausing the Scan") { await model.waitUntilTheScanStops() }
         case .active: Task { await model.resume() }
         default: break
         }
@@ -44,5 +51,36 @@ private struct ScanFollowsTheApp: ViewModifier {
       .onChange(of: model.keepsScreenAwake, initial: true) { _, awake in
         UIApplication.shared.isIdleTimerDisabled = awake
       }
+  }
+}
+
+/// Runs the work, and keeps the app running in the background until it is
+/// done, or until iOS ends the time it grants for that.
+@MainActor
+private func keepRunning(while name: String, _ work: @escaping @MainActor () async -> Void) {
+  let backgroundTask = BackgroundTask(name)
+  Task {
+    await work()
+    backgroundTask.end()
+  }
+}
+
+/// A UIKit background task, which keeps the app running in the background
+/// until it ends.
+@MainActor
+private final class BackgroundTask {
+  private var id = UIBackgroundTaskIdentifier.invalid
+
+  init(_ name: String) {
+    id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+      self?.end()
+    }
+  }
+
+  /// Ends the task, once: when its work is done, or when iOS ends its time.
+  func end() {
+    guard id != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(id)
+    id = .invalid
   }
 }

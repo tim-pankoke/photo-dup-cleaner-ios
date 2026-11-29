@@ -151,6 +151,38 @@
   }
 
   @MainActor @Test(.waitLimit)
+  func waitingForAPausedScanReturnsOnceItHasStoppedAfterSavingWhatItAnalyzed() async throws {
+    let store = try SwiftDataStore()
+    let (model, analyzer, _) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
+      holdingThroughAStop: true)
+    model.pause()
+    var stopped = false
+
+    let waiting = Task {
+      await model.waitUntilTheScanStops()
+      stopped = true
+    }
+    // Gives the wait the main actor, which it would use to return.
+    try await Task.sleep(for: .milliseconds(50))
+
+    #expect(!stopped)
+    analyzer.letGo()
+    await waiting.value
+    #expect(stopped)
+    #expect(model.scanState == .paused)
+    #expect(try await store.analyses().count == 5)
+  }
+
+  @MainActor @Test(.waitLimit) func waitingForAScanWithoutOneReturnsAtOnce() async throws {
+    let model = try model(of: GeneratedPhoto.distinct(3, idPrefix: "photo"))
+
+    await model.waitUntilTheScanStops()
+
+    #expect(model.scanState == .idle)
+  }
+
+  @MainActor @Test(.waitLimit)
   func resumingAPausedScanContinuesWhereItStoppedAndCompletes() async throws {
     let store = try SwiftDataStore()
     let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo"))

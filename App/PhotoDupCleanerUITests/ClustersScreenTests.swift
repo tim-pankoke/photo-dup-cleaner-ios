@@ -96,6 +96,36 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("09-the-continued-scan-completes-the-library")
   }
 
+  /// A Scan that kept running in the background would have saved nothing
+  /// before its first batch of 100, which the large Fixture reaches only at
+  /// its end; what the Scan analyzed before the app left the foreground
+  /// survives only where the pause saved it.
+  @MainActor
+  func testAScanPausedInTheBackgroundKeepsWhatItAnalyzedWhereIOSTerminatesTheApp() throws {
+    let app = XCUIApplication.onStandIns(fixture: "large")
+    app.launch()
+    let analyzedBefore = try startAScanWellUnderWay(in: app)
+
+    sendToTheBackground(app)
+    // A short stay, as before iOS suspends an app: the simulator never
+    // reports a suspended app, and a Scan that kept running would come
+    // nowhere near its first batch.
+    RunLoop.current.run(until: .now + 2)
+    app.terminate()
+    app.launchAgainOnItsStore()
+
+    // The paused Scan lived in memory, so the app starts idle.
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
+    screenshot("10-the-app-launched-again-after-ios-terminated-it-in-the-background")
+    scan.tap()
+    let continued = app.progress(analyzed: "[0-9]+", of: 100)
+    XCTAssertTrue(continued.waitForExistence(timeout: 10))
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), analyzedBefore)
+    screenshot("11-the-next-scan-continues-from-what-the-paused-one-saved")
+  }
+
   /// Taps Scan on the large Fixture, and returns the count of Photos
   /// analyzed once the Scan is well under way.
   @MainActor
