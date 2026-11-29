@@ -260,6 +260,16 @@ public final class LibraryModel {
     try? await library.thumbnail(of: photo).image
   }
 
+  /// The Photo's Original for the full-screen view, the only screen that
+  /// shows one: the Photo at its full size, upright, as the library loads it,
+  /// with network access allowed, so that iOS fetches it from iCloud Photos
+  /// where the iPhone lacks it. No other call of the model asks for one, and
+  /// a Scan never does. Nil where none comes, and where its task is
+  /// cancelled, as once the view closes, which ends the request at once.
+  public func original(of photo: Photo) async -> CGImage? {
+    try? await library.original(of: photo)
+  }
+
   /// Returns once the running Scan, or the last one, has stopped, as
   /// `scan()` does: a paused or cancelled one once its analyses under way
   /// have ended, after saving what it analyzed and grouping the Photos it

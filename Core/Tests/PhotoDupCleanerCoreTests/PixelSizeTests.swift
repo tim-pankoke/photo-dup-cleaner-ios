@@ -15,3 +15,12 @@ import Testing
 func aThumbnailFitsInto512By512(photoSize: PixelSize, thumbnailSize: PixelSize) {
   #expect(photoSize.thumbnailSize == thumbnailSize)
 }
+
+// The image is drawn by a helper of the tests of debug builds.
+#if DEBUG
+  @Test func theSizeOfAnImageIsItsWidthAndHeightInPixels() {
+    let image = grayImage(width: 3, height: 2, levels: [UInt8](repeating: 0, count: 6))
+
+    #expect(PixelSize(of: image) == PixelSize(width: 3, height: 2))
+  }
+#endif
