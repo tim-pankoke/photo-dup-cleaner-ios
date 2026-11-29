@@ -95,16 +95,19 @@ final class RealLibraryTests: XCTestCase {
   /// alert counts those alone, and hides the Seed's hidden Photo, which iOS
   /// asks about too. It loads every thumbnail and Original through the
   /// adapter, on an image manager that hands PhotoKit's results to the
-  /// adapter off the main thread. Then it removes the Seed, which iOS asks
-  /// about once more, and the library holds the stock photos alone again.
+  /// adapter off the main thread, and notes each request the adapter makes.
+  /// Then it removes the Seed, which iOS asks about once more, and the
+  /// library holds the stock photos alone again.
   ///
   /// Each section checks one criterion of ticket #10 and keeps its
   /// screenshot: the Photos the adapter hands out, their thumbnails, their
-  /// Originals, and that no PhotoKit callback of the adapter runs code
-  /// isolated to the main actor, which the Readout's count of results handed
-  /// over off the main thread shows above each tab. Whether the adapter allows
-  /// network access for an Original the simulator cannot show: its library
-  /// is on the simulator alone.
+  /// Originals and that the adapter asks for each with network access
+  /// allowed, and that no PhotoKit callback of the adapter runs code isolated
+  /// to the main actor, which the Readout's count of results handed over off
+  /// the main thread shows above each tab. The simulator's library is on the
+  /// simulator alone, so no Original comes from iCloud Photos: the Readout
+  /// shows the network access the request allowed, as the image manager saw
+  /// it.
   @MainActor
   func testTheReadoutOfTheSeedShowsWhatThePhotoKitAdapterHandsOut() throws {
     let seeded = Date()
@@ -180,13 +183,20 @@ final class RealLibraryTests: XCTestCase {
       screenshot("31-the-adapter-loads-thumbnails-fitted-into-512-by-512")
     }
 
-    XCTContext.runActivity(named: "The Originals: at their full size") { _ in
+    XCTContext.runActivity(
+      named: "The Originals: at their full size, with network access allowed"
+    ) { _ in
       app.buttons["Originals"].tap()
       let originals = app.readoutRows("Original")
       XCTAssertEqual(originals.count, Self.stockPhotos + 7)
+      // As the image manager saw each request for an Original: it allowed
+      // network access, which an Original only in iCloud Photos needs.
+      let allowed = ", network access allowed"
       for original in originals {
-        let sizes = original.lines[1].components(separatedBy: " → ")
-        XCTAssertEqual(sizes.count, 2, original.lines[1])
+        let line = original.lines[1]
+        XCTAssertTrue(line.hasSuffix(allowed), "\(original.name): \(line)")
+        let sizes = line.dropLast(allowed.count).components(separatedBy: " → ")
+        XCTAssertEqual(sizes.count, 2, line)
         XCTAssertEqual(sizes.first, sizes.last, "\(original.name): the Original's own size")
       }
       XCTAssertEqual(
@@ -195,8 +205,8 @@ final class RealLibraryTests: XCTestCase {
           "4032 × 3024 → 4032 × 3024", "4032 × 3024 → 4032 × 3024", "1179 × 2556 → 1179 × 2556",
           "4032 × 3024 → 4032 × 3024", "513 × 385 → 513 × 385", "512 × 384 → 512 × 384",
           "511 × 383 → 511 × 383",
-        ])
-      screenshot("32-the-adapter-loads-originals-at-their-full-size")
+        ].map { $0 + allowed })
+      screenshot("32-the-adapter-loads-originals-at-their-full-size-with-network-access-allowed")
     }
 
     XCTContext.runActivity(named: "No PhotoKit callback on the main actor") { _ in

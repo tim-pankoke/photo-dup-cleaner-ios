@@ -13,7 +13,8 @@
   ///
   /// The adapter loads every image through an image manager that hands it
   /// PhotoKit's results off the main thread (`OffMainThreadImageManager`),
-  /// and the Readout says how many it handed over.
+  /// and the Readout says how many it handed over, and with each Original
+  /// whether the adapter's request for it allowed network access.
   ///
   /// Each row carries the accessibility identifier of its tab's kind and its
   /// position, such as "Photo 1", "Thumbnail 1" or "Original 1", by which
@@ -44,6 +45,7 @@
     @State private var seed: Seed?
     @State private var entries: [Readout.Entry] = []
     @State private var resultsHandedOver = 0
+    @State private var requests: [OffMainThreadImageManager.Request] = []
     @State private var tab = Tab.photos
 
     private var library: PhotoKitLibrary {
@@ -148,7 +150,8 @@
         lines = [Self.thumbnailLine(of: entry)]
       case .originals:
         kind = "Original"
-        lines = [Self.originalLine(of: entry)]
+        let request = requests.last { $0.assetID == photo.id && $0.asksForTheFullSize }
+        lines = [Self.originalLine(of: entry, request: request)]
       }
       return Text(heading + AttributedString(lines.map { "\n" + $0 }.joined()))
         .font(.caption.monospacedDigit())
@@ -167,13 +170,26 @@
       }
     }
 
-    /// "4032 × 3024 → 4032 × 3024": the Photo's size and its Original's; or
-    /// why none came.
-    private static func originalLine(of entry: Readout.Entry) -> String {
-      switch entry.original {
-      case .success(let size): "\(text(of: entry.photo.pixelSize)) → \(text(of: size))"
-      case .failure(let failure): "No Original: \(failure.description)"
-      }
+    /// "4032 × 3024 → 4032 × 3024, network access allowed": the Photo's size
+    /// and its Original's, or why none came; and whether the adapter's last
+    /// request for the Original, the one at full size
+    /// (`OffMainThreadImageManager.Request.asksForTheFullSize`), allowed
+    /// network access, or that it made none.
+    private static func originalLine(
+      of entry: Readout.Entry, request: OffMainThreadImageManager.Request?
+    ) -> String {
+      let original =
+        switch entry.original {
+        case .success(let size): "\(text(of: entry.photo.pixelSize)) → \(text(of: size))"
+        case .failure(let failure): "No Original: \(failure.description)"
+        }
+      let networkAccess =
+        switch request?.networkAccessAllowed {
+        case true?: "network access allowed"
+        case false?: "no network access"
+        case nil: "not asked for"
+        }
+      return "\(original), \(networkAccess)"
     }
 
     private static func text(of size: PixelSize) -> String {
@@ -209,6 +225,7 @@
       stage = .reading
       entries = await Readout.read(library)
       resultsHandedOver = imageManager.resultsHandedOver
+      requests = imageManager.requests
       stage = .read
     }
 

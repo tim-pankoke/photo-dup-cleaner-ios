@@ -15,16 +15,40 @@
   /// fails where a PhotoKit callback of the adapter runs code isolated to the
   /// main actor.
   ///
+  /// It notes each request it passes on to PhotoKit (`Request`), so that the
+  /// Readout shows what the adapter asked for, such as an Original with
+  /// network access allowed, which the simulator's library never needs.
+  ///
   /// Swift asks a subclass of PHImageManager, which is Sendable, to restate
-  /// that unchecked. This one is safe to share: it holds a serial queue and a
-  /// count behind a lock.
+  /// that unchecked. This one is safe to share: it holds a serial queue, and a
+  /// count and the requests behind a lock each.
   final class OffMainThreadImageManager: PHImageManager, @unchecked Sendable {
+    /// A request for an image, as the manager passed it on to PhotoKit.
+    struct Request: Sendable {
+      /// The local identifier of the asset, which is its Photo's identifier.
+      let assetID: String
+      let targetSize: CGSize
+      let networkAccessAllowed: Bool
+
+      /// Whether it asked for the image at its full size, as for an Original.
+      var asksForTheFullSize: Bool {
+        targetSize == PHImageManagerMaximumSize
+      }
+    }
+
     private let queue = DispatchQueue(label: "de.tim-pankoke.PhotoDupCleaner.off-main-thread")
     private let handedOver = Mutex(0)
+    private let passedOn = Mutex<[Request]>([])
 
     /// How many results it has handed to their handlers off the main thread.
     var resultsHandedOver: Int {
       handedOver.withLock { $0 }
+    }
+
+    /// Each request it has passed on to PhotoKit, in the order it came; none
+    /// before the first.
+    var requests: [Request] {
+      passedOn.withLock { $0 }
     }
 
     override func requestImage(
@@ -32,6 +56,11 @@
       options: PHImageRequestOptions?,
       resultHandler: @escaping (UIImage?, [AnyHashable: Any]?) -> Void
     ) -> PHImageRequestID {
+      let request = Request(
+        assetID: asset.localIdentifier, targetSize: targetSize,
+        // PhotoKit's default, without options.
+        networkAccessAllowed: options?.isNetworkAccessAllowed ?? false)
+      passedOn.withLock { $0.append(request) }
       let handler = Handler(handle: resultHandler)
       return PHImageManager.default().requestImage(
         for: asset, targetSize: targetSize, contentMode: contentMode, options: options
