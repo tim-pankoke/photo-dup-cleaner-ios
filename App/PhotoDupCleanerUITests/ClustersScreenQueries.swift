@@ -110,14 +110,21 @@ extension XCUIElement {
 
 extension XCTestCase {
   /// Goes to the Home Screen, as the User does to leave the app, and waits
-  /// until the app has left the foreground.
+  /// until XCTest knows that the app has left the foreground, so that
+  /// `activate()` brings it back.
+  ///
+  /// XCTest learns the app's state from the simulator, which on a busy
+  /// runner tells it long after the Home Screen shows: on one run of CI it
+  /// had not told it 20 seconds after, and told it that the app had ended
+  /// 28 seconds after it had. So the wait allows a minute, as long as XCTest
+  /// itself waits for an app to end; it returns as soon as XCTest knows.
   @MainActor
   func sendToTheBackground(_ app: XCUIApplication) {
     XCUIDevice.shared.press(.home)
     let left = expectation(
       for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
       evaluatedWith: app)
-    wait(for: [left], timeout: 10)
+    wait(for: [left], timeout: 60)
   }
 }
 
