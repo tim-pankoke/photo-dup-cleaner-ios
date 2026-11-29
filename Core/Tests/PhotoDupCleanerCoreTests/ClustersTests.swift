@@ -214,4 +214,51 @@
 
     #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
+
+  /// The Clusters a Scan leaves that is cancelled before it analyzes a
+  /// Photo: at launch the model shows the Cluster of a Scan of the
+  /// copies-far-apart Fixture, then the library changes to the Photos given,
+  /// with the small Fixture's for the Scan to analyze.
+  @MainActor
+  private func clustersOfAScanCancelledAfterTheLibraryChanged(to changed: [GeneratedPhoto])
+    async throws -> [Cluster]
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let analyzer = WatchedAnalyzer(letThrough: 0)
+    let (model, library) = try modelAndLibrary(
+      of: photos, analyzer: analyzer, store: try await storeScanned(photos))
+    await model.groupThePhotosFromTheStoredAnalyses()
+    try #require(model.clusters.map(\.id) == [copiesFarApart])
+
+    library.change(to: changed + Fixture.small.photos)
+    let scan = Task { await model.scan() }
+    try #require(await eventually { analyzer.calls > 0 })
+    model.cancel()
+    await scan.value
+
+    try #require(model.scanState == .cancelled)
+    return model.clusters
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aScanCancelledBeforeItIsCompleteLeavesAPhotoItFoundGoneOutOfTheClusters() async throws {
+    let gone = "copies-far-apart-copy-1"
+
+    let clusters = try await clustersOfAScanCancelledAfterTheLibraryChanged(
+      to: Fixture.copiesFarApart.photos.filter { $0.photo.id != gone })
+
+    #expect(clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aScanCancelledBeforeItIsCompleteLeavesAPhotoEditedSinceItsAnalysisOutOfTheClusters()
+    async throws
+  {
+    let edited = "copies-far-apart-copy-1"
+
+    let clusters = try await clustersOfAScanCancelledAfterTheLibraryChanged(
+      to: Fixture.copiesFarApart.photos.map { $0.photo.id == edited ? $0.edited() : $0 })
+
+    #expect(clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
 #endif

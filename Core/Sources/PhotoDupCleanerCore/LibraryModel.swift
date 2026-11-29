@@ -73,8 +73,10 @@ public final class LibraryModel {
   /// The Clusters of the library's Photos, newest first, grouped from their
   /// Analyses: once the last Scan was complete, or, until a Scan starts, at
   /// launch from the stored ones (`groupThePhotosFromTheStoredAnalyses()`).
-  /// None before either, and a Scan that stops before it is complete leaves
-  /// them as they were.
+  /// None before either. From when a Scan has read the library until it is
+  /// complete, they are those grouped last, less every Photo that is gone or
+  /// has no Analysis of the Photo as it is, such as one edited since; a Scan
+  /// that stops before it is complete leaves them so.
   public private(set) var clusters: [Cluster] = []
 
   /// What grouping takes besides the distances: the defaults of spec 0001.
@@ -265,10 +267,11 @@ public final class LibraryModel {
   }
 
   /// The Scan of `scan()`, in its task, which a stop cancels. Once
-  /// cancelled, it changes no state of the model but its Photos and counts:
-  /// those it read from the library and the store, where it stopped while it
-  /// read them, and those of the analyses under way that end all the same.
-  /// `resuming`, it keeps the Photos the paused Scan fetched from iCloud.
+  /// cancelled, it changes no state of the model but its Photos, its counts
+  /// and its Clusters as what it read from the library and the store gives
+  /// them, where it stopped while it read them, and the counts of the
+  /// analyses under way that end all the same. `resuming`, it keeps the
+  /// Photos the paused Scan fetched from iCloud.
   private func run(resuming: Bool) async {
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
@@ -283,6 +286,12 @@ public final class LibraryModel {
     // Those not analyzed are tried again, and so counted afresh.
     photosNotAnalyzed = 0
     if !resuming { photoIDsFetchedFromICloud = [] }
+    // Until this Scan is complete, the Clusters grouped last show, less every
+    // Photo that is gone or has no Analysis of the Photo as it is, so that
+    // none shows a Photo that is gone (spec 0001, user story 15): grouped
+    // again from the kept Distances, which join no Photo not given.
+    clusters = Grouping.clusters(
+      of: photos.filter { described.contains($0.id) }, distances: distances, settings: settings)
     guard !Task.isCancelled else { return }
     progress = share(photosDone, of: photosInLibrary)
     // Every Analysis but those that still describe their Photo: those of the
