@@ -110,9 +110,9 @@ public enum Ranking {
   /// is the weighted sum of the components in use, divided by the sum of
   /// their weights, so that the weight of a component that is not in use is
   /// spread over the others in proportion to theirs.
-  public static func suggestion(
-    for photos: [(photo: Photo, findings: Analysis.Findings)], settings: RankingSettings
-  ) -> Suggestion {
+  public static func suggestion(for photos: [AnalyzedPhoto], settings: RankingSettings)
+    -> Suggestion
+  {
     let components = componentsInUse(of: photos)
     let weightInUse = components.keys.map { settings.weights[$0] }.reduce(0, +)
     let scored = photos.indices.map { index in
@@ -147,7 +147,7 @@ public enum Ranking {
 
   /// The value of each Photo, in the order given, of each component in use
   /// for their Cluster.
-  private static func componentsInUse(of photos: [(photo: Photo, findings: Analysis.Findings)])
+  private static func componentsInUse(of photos: [AnalyzedPhoto])
     -> [Suggestion.Component: [Double]]
   {
     var components: [Suggestion.Component: [Double]] = [

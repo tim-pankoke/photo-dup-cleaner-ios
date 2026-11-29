@@ -13,24 +13,22 @@ private func toRank(
   _ id: Photo.ID, isFavorite: Bool = false, isEdited: Bool = false,
   pixelSize: PixelSize = PixelSize(width: 4032, height: 3024), aestheticsScore: Float = 0.5,
   faceCaptureQuality: Float? = nil, sharpness: Float = 0.25
-) -> (photo: Photo, findings: Analysis.Findings) {
+) -> AnalyzedPhoto {
   let taken = Date(timeIntervalSince1970: 1_780_308_000)
-  return (
+  return AnalyzedPhoto(
     Photo(
       id: id, creationDate: taken, modificationDate: taken, pixelSize: pixelSize,
       isFavorite: isFavorite, isEdited: isEdited),
-    analysis(
+    findings: analysis(
       of: id, aestheticsScore: aestheticsScore, faceCaptureQuality: faceCaptureQuality,
       sharpness: sharpness
-    ).findings
-  )
+    ).findings)
 }
 
 /// The Suggestion for a Cluster of the Photos given, in its order, with the
 /// settings given.
 private func suggestion(
-  _ photos: (photo: Photo, findings: Analysis.Findings)...,
-  settings: RankingSettings = RankingSettings()
+  _ photos: AnalyzedPhoto..., settings: RankingSettings = RankingSettings()
 ) -> Suggestion {
   Ranking.suggestion(for: photos, settings: settings)
 }
@@ -232,9 +230,7 @@ private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Com
 /// aesthetics 0.5 and pixel count 0.25, or without its face 0.5, 0.5 and
 /// 0.25; and "better", whose components are each 1, or without a face of
 /// its own, which "worse" then has, 1, 1 and 1.
-private func worseAndBetter(withFaces faces: Bool = true) -> [(
-  photo: Photo, findings: Analysis.Findings
-)] {
+private func worseAndBetter(withFaces faces: Bool = true) -> [AnalyzedPhoto] {
   [
     toRank(
       "worse", pixelSize: PixelSize(width: 2016, height: 1512), aestheticsScore: 0,

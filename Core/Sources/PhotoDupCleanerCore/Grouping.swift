@@ -167,8 +167,8 @@ public enum Grouping {
       }
     return clusters.map { root, positions in
       Cluster(
-        photos: positions.map { photos[$0] },
-        findings: positions.compactMap { lineUp.findings[$0] },
+        // Every Photo joined takes part, and so has its findings.
+        photos: positions.compactMap { lineUp.analyzedPhoto(at: $0) },
         tier: similarRoots.contains(root) ? .similar : .duplicate, ranking: ranking)
     }
   }
@@ -194,6 +194,12 @@ extension Grouping {
     init(_ photos: [Photo], findings: [Photo.ID: Analysis.Findings], groupsScreenshots: Bool) {
       self.photos = groupsScreenshots ? photos : photos.filter { !$0.isScreenshot }
       self.findings = self.photos.map { findings[$0.id] }
+    }
+
+    /// The Photo at the position, with its findings; nil where it has none
+    /// and so takes no part.
+    func analyzedPhoto(at position: Int) -> AnalyzedPhoto? {
+      findings[position].map { AnalyzedPhoto(photos[position], findings: $0) }
     }
 
     /// Whether the Photos at the two positions are neighbours: the later one

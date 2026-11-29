@@ -30,18 +30,16 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   /// `pairsWithTimeGaps`.
   private let pairDistances: [Distance]
 
-  /// The Photos given, in creation order, with the findings of each one's
-  /// Analysis, in the same order: from their feature prints come the
-  /// Distances of their pairs, and from the Photos and their findings its
-  /// Suggestion, ranked with the ranking settings given.
-  init(photos: [Photo], findings: [Analysis.Findings], tier: Tier, ranking: RankingSettings) {
-    precondition(photos.count == findings.count, "A Photo of a Cluster without its findings")
-    self.photos = photos
+  /// The Photos given, in creation order, each with the findings of its
+  /// Analysis: from their feature prints come the Distances of their pairs,
+  /// and from the Photos and their findings its Suggestion, ranked with the
+  /// ranking settings given.
+  init(photos: [AnalyzedPhoto], tier: Tier, ranking: RankingSettings) {
+    self.photos = photos.map(\.photo)
     self.tier = tier
-    pairDistances = eachPair(of: findings.map(\.featurePrint)).map { $0.distance(to: $1) }
+    pairDistances = eachPair(of: photos.map(\.findings.featurePrint)).map { $0.distance(to: $1) }
     largestDistance = pairDistances.max() ?? 0
-    suggestion = Ranking.suggestion(
-      for: zip(photos, findings).map { (photo: $0, findings: $1) }, settings: ranking)
+    suggestion = Ranking.suggestion(for: photos, settings: ranking)
   }
 
   /// The identifiers of its Photos, in creation order: no other Cluster holds
