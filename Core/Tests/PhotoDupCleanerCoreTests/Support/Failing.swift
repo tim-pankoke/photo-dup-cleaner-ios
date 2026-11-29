@@ -11,8 +11,9 @@
     }
   }
 
-  /// A store that can read, save and delete nothing.
-  struct FailingStore: AnalysisStore {
+  /// A store that can read, save and delete nothing: no Analysis, and no
+  /// Decision.
+  struct FailingStore: AnalysisStore, DecisionStore {
     func analyses() async throws -> [Analysis] {
       throw Failure()
     }
@@ -22,6 +23,14 @@
     }
 
     func deleteAnalyses(of photoIDs: Set<Photo.ID>) async throws {
+      throw Failure()
+    }
+
+    func decisions() async throws -> [Decision] {
+      throw Failure()
+    }
+
+    func save(_ decision: Decision) async throws {
       throw Failure()
     }
   }

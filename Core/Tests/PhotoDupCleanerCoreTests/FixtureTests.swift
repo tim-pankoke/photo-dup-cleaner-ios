@@ -4,8 +4,8 @@
   import Testing
 
   @Test(arguments: [
-    "small", "large", "empty", "limited", "copies-far-apart", "series", "screenshots",
-    "favorites-and-edited",
+    "small", "large", "empty", "limited", "copies-far-apart", "copies-far-apart-with-another-copy",
+    "series", "screenshots", "favorites-and-edited",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -34,8 +34,8 @@
   }
 
   @Test(arguments: [
-    "small", "large", "empty", "failing-and-icloud", "copies-far-apart", "series", "screenshots",
-    "favorites-and-edited",
+    "small", "large", "empty", "failing-and-icloud", "copies-far-apart",
+    "copies-far-apart-with-another-copy", "series", "screenshots", "favorites-and-edited",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -149,6 +149,39 @@
 
     #expect(prints.count == 8)
     #expect(try #require(closest) > DefaultThreshold.similar)
+  }
+
+  @Test
+  func theCopiesFarApartWithAnotherCopyFixtureHoldsTheCopiesFarApartFixturesPhotosAndAThirdCopy()
+    throws
+  {
+    let photos = Fixture.copiesFarApartWithAnotherCopy.photos.map(\.photo)
+    let copied = Fixture.copiesFarApart.photos[1].photo
+
+    #expect(Array(photos.prefix(8)) == Fixture.copiesFarApart.photos.map(\.photo))
+    #expect(Fixture.copiesFarApartWithAnotherCopy.photos.allSatisfy { !$0.isHidden })
+    let added = try #require(photos.last)
+    #expect(photos.count == 9)
+    #expect(added.id == "copies-far-apart-copy-3")
+    // Saved again two years after the Photo copied was taken, smaller.
+    #expect(added.creationDate.timeIntervalSince(copied.creationDate) == 2 * 365 * 86_400)
+    #expect(added.pixelSize == PixelSize(width: 800, height: 600))
+  }
+
+  @Test
+  func theThirdCopyOfTheCopiesFarApartWithAnotherCopyFixtureLiesCloserThanTheDuplicateThreshold()
+    async throws
+  {
+    let prints = await featurePrints(of: Fixture.copiesFarApartWithAnotherCopy)
+    let (copied, copies, added) = (prints[1], prints[6..<8], try #require(prints.last))
+
+    #expect(prints.count == 9)
+    #expect(copied.distance(to: added) < DefaultThreshold.duplicate)
+    #expect(copies.allSatisfy { $0.distance(to: added) < DefaultThreshold.duplicate })
+    #expect(
+      prints[..<6].indices.allSatisfy {
+        $0 == 1 || prints[$0].distance(to: added) > DefaultThreshold.similar
+      })
   }
 
   /// The feature prints of the Fixture's Photos that can be analyzed, by
@@ -369,8 +402,8 @@
   }
 
   @Test(arguments: [
-    "small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart", "series",
-    "screenshots", "favorites-and-edited",
+    "small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart",
+    "copies-far-apart-with-another-copy", "series", "screenshots", "favorites-and-edited",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

@@ -91,7 +91,7 @@ How close the choice of a Suggestion was: the score of its first-ranked Photo le
 _Avoid_: Certainty, margin
 
 **Decision**:
-The User's own choice of Keepers for one Cluster, made while seeing exactly its Photos, which takes precedence over its Suggestion.
+The User's own choice of Keepers for one Cluster, made while seeing exactly its Photos, which takes precedence over its Suggestion while the Cluster holds exactly those Photos, and keeps every favorite besides. A Cluster that holds others since, such as a copy saved later, has changed since its Decision, and its Suggestion applies; the Decision is kept, and applies again once the Cluster holds those Photos again.
 _Avoid_: Override, selection
 
 **Reclaimable Space**:

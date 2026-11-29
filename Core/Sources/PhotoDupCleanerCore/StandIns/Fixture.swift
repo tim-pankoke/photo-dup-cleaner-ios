@@ -105,6 +105,27 @@
         pace: .seconds(1))
     }()
 
+    /// The Photos of the copies-far-apart Fixture, and a third copy of its
+    /// second Photo, saved again two years after it at 800 × 600: the library
+    /// once the User saved that copy too, or, after it, once they deleted the
+    /// copy again. A Scan groups the second Photo and its three copies into
+    /// one Duplicate Cluster, and the rest into none. Launched on the store
+    /// of a Scan of either Fixture, the app finds each Photo the two share
+    /// with its Analysis. In the app, a Scan of them takes about three
+    /// seconds, and on the store of the copies-far-apart Fixture, one.
+    public static let copiesFarApartWithAnotherCopy: Fixture = {
+      let photos = copiesFarApart.photos
+      let copied = photos[1]
+      return Fixture(
+        name: "copies-far-apart-with-another-copy",
+        photos: photos + [
+          copied.copy(
+            id: "copies-far-apart-copy-3", savedAt: copied.photo.creationDate + 2 * 365 * 86_400,
+            pixelSize: PixelSize(width: 800, height: 600))
+        ],
+        pace: .seconds(1))
+    }()
+
     /// Six different Photos, an hour apart; between the third and the
     /// fourth, ten minutes after the third, a series of four shots of one
     /// scene, taken half a minute apart, with a ball rolling across it; a
@@ -228,8 +249,8 @@
     }()
 
     public static let all = [
-      small, large, empty, failingAndICloud, limited, copiesFarApart, series, screenshots,
-      favoritesAndEdited,
+      small, large, empty, failingAndICloud, limited, copiesFarApart, copiesFarApartWithAnotherCopy,
+      series, screenshots, favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {

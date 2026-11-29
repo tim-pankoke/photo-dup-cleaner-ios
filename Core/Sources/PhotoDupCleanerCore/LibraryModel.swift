@@ -72,7 +72,9 @@ public final class LibraryModel {
 
   /// The Clusters of the library's Photos, newest first, grouped from their
   /// Analyses, each with its Suggestion, ranked from its Photos as the
-  /// library handed them out and their Analyses: once the last Scan was
+  /// library handed them out and their Analyses, and with the User's
+  /// Decision that applies to it, or whether it changed since one, of the
+  /// Decisions the store keeps and those made since: once the last Scan was
   /// complete, or stopped, or, until a Scan starts, at launch from the stored
   /// ones (`groupThePhotosFromTheStoredAnalyses()`). None before either.
   /// From when a Scan has read the library until it is complete or has
@@ -143,16 +145,26 @@ public final class LibraryModel {
 
   private let library: any PhotoLibrary
   private let analyzer: any PhotoAnalyzer
-  private let store: any AnalysisStore
+  private let store: any AnalysisStore & DecisionStore
   private let analysisVersion: Int
 
+  /// The User's Decisions: those the store kept, once the model has read
+  /// them, and those made since.
+  private var decisions = Decisions()
+  /// Whether the model has read the Decisions the store keeps.
+  private var hasReadTheStoredDecisions = false
+  /// The saving of the Decisions made, each after the one made before, so
+  /// that the store keeps the last one made on the same Photos.
+  private var savingDecisions: Task<Void, Never>?
+
   /// A model of the library, which analyzes with the analyzer and keeps the
-  /// Analyses in the store. Its Analyses carry `analysisVersion`, and a Scan
-  /// analyzes again each Photo whose Analysis carries another, as the app
-  /// does once `Analysis.currentVersion` is raised.
+  /// Analyses and the User's Decisions in the store. Its Analyses carry
+  /// `analysisVersion`, and a Scan analyzes again each Photo whose Analysis
+  /// carries another, as the app does once `Analysis.currentVersion` is
+  /// raised.
   public init(
-    library: any PhotoLibrary, analyzer: any PhotoAnalyzer, store: any AnalysisStore,
-    analysisVersion: Int = Analysis.currentVersion
+    library: any PhotoLibrary, analyzer: any PhotoAnalyzer,
+    store: any AnalysisStore & DecisionStore, analysisVersion: Int = Analysis.currentVersion
   ) {
     self.library = library
     self.analyzer = analyzer
@@ -251,9 +263,42 @@ public final class LibraryModel {
   public func groupThePhotosFromTheStoredAnalyses() async {
     guard access.letsAScanRead else { return }
     let photos = await library.photos()
+    await readTheStoredDecisions()
     await publishClusters(
       of: photos, from: analyses(describing: photos, in: await storedAnalyses()),
       unless: { Task.isCancelled || scanState != .idle })
+  }
+
+  /// Toggles the Keeper mark of the Photo in the Cluster, as the User does
+  /// with a tap on it on the Cluster screen, and saves the User's Decision
+  /// on the Cluster's Photos: it returns once the store has saved it, or
+  /// could not, and the Decision applies at once. The first toggle in a
+  /// Cluster without a Decision starts from its Suggestion's Keepers.
+  ///
+  /// A favorite's mark stays, and so does that of the Cluster's last Keeper:
+  /// it returns why, changes nothing, and saves nothing. Where the model has
+  /// no Cluster of exactly those Photos, or the Photo is none of them, it
+  /// does nothing.
+  @discardableResult
+  public func toggleKeeper(_ photoID: Photo.ID, in clusterID: Cluster.ID) async
+    -> KeeperMarkRefusal?
+  {
+    guard let cluster = clusters.first(where: { $0.id == clusterID }),
+      let photo = cluster.photos.first(where: { $0.id == photoID })
+    else { return nil }
+    var keepers = cluster.keepers
+    if keepers.contains(photoID) {
+      guard !photo.isFavorite else { return .favorite }
+      guard keepers.count > 1 else { return .lastKeeper }
+      keepers.remove(photoID)
+    } else {
+      keepers.insert(photoID)
+    }
+    let decision = Decision(photoIDs: Set(clusterID), keepers: keepers)
+    decisions.insert(decision)
+    clusters = decisions.applied(to: clusters)
+    await save(decision)
+    return nil
   }
 
   /// A thumbnail of the Photo for the screens, as the library hands it to a
@@ -324,6 +369,7 @@ public final class LibraryModel {
     // 0001, Distances): grouped again from the kept Distances, among the
     // Photos this Scan read.
     let regrouped = await lastGrouping.clusters(of: photos, settings: settings)
+    await readTheStoredDecisions()
     // Published even by a Scan that stopped while it read or grouped: they
     // are what the library and the store hold. Published together, so that
     // no Cluster shows a Photo that the counts no longer hold.
@@ -332,7 +378,7 @@ public final class LibraryModel {
     // Those not analyzed are tried again, and so counted afresh.
     photosNotAnalyzed = 0
     if !resuming { photoIDsFetchedFromICloud = [] }
-    clusters = regrouped
+    clusters = decisions.applied(to: regrouped)
     guard !Task.isCancelled else {
       await publishClusters(of: photos, from: upToDate)
       return
@@ -445,7 +491,32 @@ public final class LibraryModel {
       of: photos, from: analyses, settings: settings)
     guard !isOutdated() else { return }
     lastGrouping = LastGrouping(grouped.distances, from: analyses)
-    clusters = grouped.clusters
+    clusters = decisions.applied(to: grouped.clusters)
+  }
+
+  /// Reads the Decisions the store keeps, once, before the model first
+  /// publishes Clusters: those made since take precedence. Where the store
+  /// cannot hand them out, a later call reads them again.
+  private func readTheStoredDecisions() async {
+    guard !hasReadTheStoredDecisions, let stored = try? await store.decisions(),
+      !hasReadTheStoredDecisions
+    else { return }
+    hasReadTheStoredDecisions = true
+    decisions = Decisions(stored).merging(decisions)
+  }
+
+  /// Saves the Decision, after every Decision made before it, and returns
+  /// once the store has saved it, or could not.
+  private func save(_ decision: Decision) async {
+    let earlier = savingDecisions
+    let store = store
+    let saving = Task {
+      await earlier?.value
+      // A Decision that cannot be saved still applies, until the app ends.
+      try? await store.save(decision)
+    }
+    savingDecisions = saving
+    await saving.value
   }
 
   /// What the model keeps of the Photos it last grouped: the Distances it
