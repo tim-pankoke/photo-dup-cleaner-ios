@@ -354,17 +354,6 @@ final class ClustersScreenTests: XCTestCase {
     XCTAssertTrue(app.progress(done: "\(Self.heldAfter)", of: 100).waitForExistence(timeout: 30))
   }
 
-  /// Goes to the Home Screen, as the User does to leave the app, and waits
-  /// until the app has left the foreground.
-  @MainActor
-  private func sendToTheBackground(_ app: XCUIApplication) {
-    XCUIDevice.shared.press(.home)
-    let left = expectation(
-      for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
-      evaluatedWith: app)
-    wait(for: [left], timeout: 10)
-  }
-
   /// The number a label starts with, such as 42 of "42 of 100".
   private func leadingNumber(of label: String) -> Int? {
     Int(label.prefix { $0.isNumber })
@@ -372,14 +361,6 @@ final class ClustersScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  /// The running Scan's progress, "n of m", where n counts the Photos it is
-  /// done with, analyzed or not, and `done` is a regular expression that
-  /// matches n.
-  @MainActor
-  fileprivate func progress(done: String, of photos: Int) -> XCUIElement {
-    staticText(matching: "\(done) of \(photos)")
-  }
-
   /// How many Photos a Scan that is not running could not analyze, such as
   /// "2 Photos could not be analyzed", where `photos` is a regular expression
   /// that matches "2 Photos".

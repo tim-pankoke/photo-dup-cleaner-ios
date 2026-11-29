@@ -1,11 +1,32 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The Cluster screen, which a tap on a Cluster in the list opens: its tier
-/// in the title, a grid of its Photos in creation order, its largest
-/// Distance, and below them every pair of its Photos, with both thumbnails,
-/// the pair's Distance and its time gap.
+/// The Cluster screen, which a tap on a Cluster in the list opens. It shows
+/// the Cluster as the model groups it now: of the model's Clusters, the one
+/// that shares the most Photos with the Cluster it opened on
+/// (`sharingTheMostPhotos(with:)`), so that it follows that Cluster through
+/// a Scan, and shows no Photo that is gone. Where none shares any, it says
+/// that the Cluster is gone.
 struct ClusterView: View {
+  /// The identifiers of the Photos of the Cluster it opened on.
+  let opened: Cluster.ID
+  let model: LibraryModel
+
+  var body: some View {
+    if let cluster = model.clusters.sharingTheMostPhotos(with: opened) {
+      ClusterDetails(cluster: cluster, model: model)
+    } else {
+      ContentUnavailableView(
+        "No Longer a Cluster", systemImage: "square.stack.3d.up.slash",
+        description: Text("Since the last Scan, none of its Photos is in a Cluster."))
+    }
+  }
+}
+
+/// A Cluster on its screen: its tier in the title, a grid of its Photos in
+/// creation order, its largest Distance, and below them every pair of its
+/// Photos, with both thumbnails, the pair's Distance and its time gap.
+private struct ClusterDetails: View {
   let cluster: Cluster
   let model: LibraryModel
 

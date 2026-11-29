@@ -259,6 +259,23 @@
     #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
+  @MainActor @Test
+  func aClusterOpenedBeforeAScanThatFindsACopyDeletedIsFollowedByItsPhotosStillThere()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let (model, library, _, _) = try await scanned(photos)
+    let opened = try #require(model.clusters.first).id
+
+    library.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
+    await model.scan()
+
+    #expect(
+      model.clusters.sharingTheMostPhotos(with: opened)?.id == [
+        "copies-far-apart-2", "copies-far-apart-copy-2",
+      ])
+  }
+
   @MainActor @Test func aScanFindsNoClusterWhereOnlyOneOfThePhotosCouldBeAnalyzed() async throws {
     let photos = Fixture.copiesFarApart.photos.map { photo in
       photo.photo.id.hasPrefix("copies-far-apart-copy") ? photo.unavailable() : photo

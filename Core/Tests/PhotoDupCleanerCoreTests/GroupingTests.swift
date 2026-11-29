@@ -402,3 +402,70 @@ private let twoShotsWithTwentyScreenshotsBetween =
 
   #expect(clusters.map(\.id) == [["b", "b-copy"], ["a", "a-copy"]])
 }
+
+// The Cluster that the Cluster screen shows for the Cluster it opened on, of
+// the Clusters grouped since.
+
+/// The Clusters of copies taken a day apart, each Cluster's Photos joined
+/// one to the next, newest first.
+private func clustersOfCopies(_ clusterPhotos: [[Photo.ID]]) -> [Cluster] {
+  let ids = clusterPhotos.flatMap { $0 }
+  return clusters(
+    of: ids.enumerated().map { photo($1, takenDaysLater: Double($0)) },
+    clusterPhotos.flatMap { photos in
+      zip(photos, photos.dropFirst()).map { PhotoPair($0, $1, distance: 0.01) }
+    })
+}
+
+@Test func theClusterSharingTheMostPhotosWithAClusterGroupedAgainAsItWasIsThatCluster() {
+  let clusters = clustersOfCopies([["a", "a-copy"], ["b", "b-copy"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["a", "a-copy"])?.id == ["a", "a-copy"])
+}
+
+@Test func theClusterSharingTheMostPhotosWithAClusterOneOfWhosePhotosIsGoneIsTheRestOfIt() {
+  let clusters = clustersOfCopies([["a", "a-copy-1"]])
+
+  #expect(
+    clusters.sharingTheMostPhotos(with: ["a", "a-copy-1", "a-copy-2"])?.id == ["a", "a-copy-1"])
+}
+
+@Test func theClusterSharingTheMostPhotosWithAClusterThatGainedAPhotoIsTheClusterWithIt() {
+  let clusters = clustersOfCopies([["a", "a-copy-1", "a-copy-2"]])
+
+  #expect(
+    clusters.sharingTheMostPhotos(with: ["a", "a-copy-1"])?.id == ["a", "a-copy-1", "a-copy-2"])
+}
+
+@Test func aClusterSharingOnePhotoWithAnotherIsTheOneSharingTheMostWhereNoneSharesMore() {
+  let clusters = clustersOfCopies([["a", "a-copy"], ["b", "b-copy"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["b", "c"])?.id == ["b", "b-copy"])
+}
+
+@Test func ofAChainSplitInTwoTheClusterSharingTheMostPhotosWithItIsTheLargerPiece() throws {
+  // The chain was a to e, joined through x, which is gone: the pieces come
+  // newest first, the smaller one first.
+  let clusters = clustersOfCopies([["a", "b", "c"], ["d", "e"]])
+  try #require(clusters.map(\.id) == [["d", "e"], ["a", "b", "c"]])
+
+  #expect(
+    clusters.sharingTheMostPhotos(with: ["a", "b", "c", "x", "d", "e"])?.id == ["a", "b", "c"])
+}
+
+@Test func ofTwoClustersSharingAsManyPhotosWithAnotherTheFirstSharesTheMost() throws {
+  let clusters = clustersOfCopies([["a", "b"], ["c", "d"]])
+  try #require(clusters.map(\.id) == [["c", "d"], ["a", "b"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["a", "b", "c", "d"])?.id == ["c", "d"])
+}
+
+@Test func noClusterSharesTheMostPhotosWithAClusterNoneOfWhosePhotosIsInACluster() {
+  let clusters = clustersOfCopies([["a", "a-copy"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["b", "b-copy"]) == nil)
+}
+
+@Test func noClusterSharesTheMostPhotosWithAClusterWhereThereIsNone() {
+  #expect([Cluster]().sharingTheMostPhotos(with: ["a", "a-copy"]) == nil)
+}

@@ -62,6 +62,48 @@ final class ClusterScreenTests: XCTestCase {
     screenshot("41-a-similar-cluster-shows-the-time-gaps-between-its-shots")
   }
 
+  /// The Stand-ins hold each Scan of the copies-far-apart Fixture once it is
+  /// done with its first seven Photos, which hold its second Photo and the
+  /// copy saved three months later, and not the copy saved a year later.
+  /// The first launch cancels its Scan there, so that the next one shows the
+  /// Cluster of the two at launch, and its Scan, held where it has only the
+  /// last copy left to analyze, keeps that Cluster in the list while it
+  /// runs. The trip to the background pauses the Scan and ends the hold, and
+  /// the return resumes it, which adds the last copy to the Cluster.
+  @MainActor
+  func testAClusterOpenedWhileAScanRunsShowsThePhotoTheScanAddsToIt() {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", holdingTheScanAfter: 7)
+    app.launch()
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+    scan.tap()
+    XCTAssertTrue(app.progress(done: "7", of: 8).waitForExistence(timeout: 30))
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
+    app.terminate()
+    app.launchAgainOnItsStore()
+    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
+    scan.tap()
+    XCTAssertTrue(app.progress(done: "7", of: 8).waitForExistence(timeout: 30))
+
+    app.clusters.firstMatch.tap()
+
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    assertThumbnails(2, in: app.grid)
+    XCTAssertEqual(app.pairs.count, 1)
+    screenshot("42-a-cluster-opened-while-a-scan-runs")
+
+    sendToTheBackground(app)
+    app.activate()
+
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+    assertThumbnails(3, in: app.grid)
+    XCTAssertTrue(app.pairs.element(boundBy: 2).waitForExistence(timeout: 10))
+    XCTAssertEqual(app.pairs.count, 3)
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].exists)
+    screenshot("43-the-cluster-screen-shows-the-photo-the-scan-added-to-its-cluster")
+  }
+
   /// Asserts that the pair shows the thumbnails of its two Photos, their
   /// Distance, such as "Distance 0.02", and their time gap, such as
   /// "Time gap 90 days".

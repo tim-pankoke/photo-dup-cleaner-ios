@@ -74,7 +74,7 @@ struct ClustersView: View {
             }
           }
           .navigationDestination(for: Cluster.self) { cluster in
-            ClusterView(cluster: cluster, model: model)
+            ClusterView(opened: cluster.id, model: model)
           }
         }
       }

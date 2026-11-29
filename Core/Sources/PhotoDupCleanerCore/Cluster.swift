@@ -82,6 +82,29 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   }
 }
 
+extension Sequence<Cluster> {
+  /// Of these Clusters, the one that shares the most Photos with the Photos
+  /// given, and of two that share as many, the first; nil where none shares
+  /// any. No Photo is in two Clusters, so a Cluster of exactly those Photos
+  /// shares the most.
+  ///
+  /// It is the Cluster that the Cluster screen shows, of the Clusters as the
+  /// model groups them now, for the Cluster it opened on, so that the screen
+  /// follows that Cluster through each grouping since: one that finds one of
+  /// its Photos gone, so that the screen shows none that is gone (spec 0001,
+  /// user story 15), one that adds a Photo to it, and one that changes its
+  /// tier.
+  public func sharingTheMostPhotos(with photoIDs: [Photo.ID]) -> Cluster? {
+    let photoIDs = Set(photoIDs)
+    var most: (cluster: Cluster, shared: Int)?
+    for cluster in self {
+      let shared = cluster.photos.count { photoIDs.contains($0.id) }
+      if shared > (most?.shared ?? 0) { most = (cluster, shared) }
+    }
+    return most?.cluster
+  }
+}
+
 /// Every pair of two of the elements, each pair once and in the elements'
 /// order: of [a, b, c], (a, b), (a, c) and (b, c). It makes each pair as it
 /// is reached, and keeps none.

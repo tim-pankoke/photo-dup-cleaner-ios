@@ -1,13 +1,21 @@
 import XCTest
 
 // What the tests of the Clusters screen and of the Cluster screen find on
-// them, and the Scan they start.
+// them, the Scan they start, and how they leave the app.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
   @MainActor
   var clusters: XCUIElementQuery {
     descendants(matching: .any).matching(identifier: "Cluster")
+  }
+
+  /// The running Scan's progress, "n of m", where n counts the Photos it is
+  /// done with, analyzed or not, and `done` is a regular expression that
+  /// matches n.
+  @MainActor
+  func progress(done: String, of photos: Int) -> XCUIElement {
+    staticText(matching: "\(done) of \(photos)")
   }
 
   /// The count of a Scan that is not running, "n of m Photos analyzed",
@@ -40,6 +48,19 @@ extension XCUIElement {
   @MainActor
   var thumbnails: XCUIElementQuery {
     images.matching(identifier: "Thumbnail")
+  }
+}
+
+extension XCTestCase {
+  /// Goes to the Home Screen, as the User does to leave the app, and waits
+  /// until the app has left the foreground.
+  @MainActor
+  func sendToTheBackground(_ app: XCUIApplication) {
+    XCUIDevice.shared.press(.home)
+    let left = expectation(
+      for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
+      evaluatedWith: app)
+    wait(for: [left], timeout: 10)
   }
 }
 
