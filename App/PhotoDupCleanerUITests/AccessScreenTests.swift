@@ -92,7 +92,7 @@ final class AccessScreenTests: XCTestCase {
       "denied",
       screenshots: (
         "19-denied-access-explains-why-nothing-is-scanned",
-        "20-denied-access-opens-settings"
+        "20-denied-access-opens-settings-from-the-app"
       ))
   }
 
@@ -102,7 +102,7 @@ final class AccessScreenTests: XCTestCase {
       "restricted",
       screenshots: (
         "21-restricted-access-explains-why-nothing-is-scanned",
-        "22-restricted-access-opens-settings"
+        "22-restricted-access-opens-settings-from-the-app"
       ))
   }
 
@@ -111,11 +111,15 @@ final class AccessScreenTests: XCTestCase {
   /// and opens Settings, keeping a screenshot of each.
   ///
   /// The app opens Settings with `UIApplication.openSettingsURLString`, which
-  /// on an iPhone shows the app's page. The simulator of iOS 26.3 shows
-  /// Settings at its root instead, though the app has a page there, so the
-  /// test asserts that Settings came to the foreground from the app, by the
-  /// link back to the app in the status bar, and not which page it shows
-  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
+  /// Apple documents to show the app's own settings. The simulator of iOS
+  /// 26.3 shows Settings at its root instead, though the app has a page
+  /// there, so the test asserts that Settings came to the foreground from the
+  /// app, by the link back to the app in the status bar, and not which page
+  /// it shows (`docs/research/vision-photokit-swiftdata-in-tests.md`); the
+  /// page itself is for the User's checklist on the iPhone (`docs/setup.md`).
+  /// It keeps a screenshot of that link alone, since the root of Settings
+  /// shows the Apple Account the simulator is signed in to, which no test
+  /// seeded.
   @MainActor
   private func checkTheScreenWithoutAccess(
     _ access: String, screenshots: (explained: String, settings: String)
@@ -136,7 +140,7 @@ final class AccessScreenTests: XCTestCase {
       .buttons["Return to Photo Dup Cleaner"]
     XCTAssertTrue(backToTheApp.waitForExistence(timeout: 10))
     XCTAssertTrue(settings.navigationBars.firstMatch.waitForExistence(timeout: 10))
-    screenshot(screenshots.settings)
+    screenshot(screenshots.settings, of: backToTheApp)
     settings.terminate()
   }
 }
