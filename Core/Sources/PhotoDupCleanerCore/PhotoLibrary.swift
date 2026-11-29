@@ -18,9 +18,10 @@ public protocol PhotoLibrary: Sendable {
   /// `photo.pixelSize.thumbnailSize`: fitted into 512 × 512. The library asks
   /// for it first without network access and, only where no image comes,
   /// again with it, so that iOS fetches from iCloud Photos only what the
-  /// iPhone lacks; the thumbnail says which request brought it, and the Scan
-  /// counts those fetched from iCloud. It throws where no thumbnail comes,
-  /// even with network access.
+  /// iPhone lacks, as `Thumbnail.onTheIPhoneOrFromICloud(_:)` asks; the
+  /// thumbnail says which request brought it, and the Scan counts those
+  /// fetched from iCloud. It throws where no thumbnail comes, even with
+  /// network access.
   ///
   /// A Scan that stops cancels the thumbnails it is waiting for. It saves
   /// what it analyzed at once, but it ends, and the next Scan starts, only

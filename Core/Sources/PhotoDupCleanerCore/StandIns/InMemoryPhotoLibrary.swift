@@ -180,29 +180,32 @@
       return photosToPickFrom.filter { selected.contains($0.id) }
     }
 
-    /// Asks for the thumbnail as spec 0001 has the PhotoKit adapter ask:
-    /// without network access first, and again with it where none came.
+    /// Asks for the thumbnail as the PhotoKit adapter asks
+    /// (`Thumbnail.onTheIPhoneOrFromICloud(_:)`): without network access
+    /// first, and again with it where none came. Each request takes the pace.
     public func thumbnail(of photo: Photo) async throws -> Thumbnail {
-      record(photo.id, networkAccessAllowed: false)
       let generated = generatedPhotos.withLock { photos in
         photos.first { $0.photo.id == photo.id }
       }
-      guard let generated else { throw Error.noSuchPhoto(photo.id) }
-      if holds(photo) {
-        await untilCancelled()
-        holdsAfter.withLock { $0 = nil }
-        throw CancellationError()
+      let thumbnail = try await Thumbnail.onTheIPhoneOrFromICloud { networkAccessAllowed in
+        record(photo.id, networkAccessAllowed: networkAccessAllowed)
+        guard let generated else { throw Error.noSuchPhoto(photo.id) }
+        if !networkAccessAllowed, holds(photo) {
+          await untilCancelled()
+          holdsAfter.withLock { $0 = nil }
+          throw CancellationError()
+        }
+        try await Task.sleep(for: pace)
+        let comes =
+          switch generated.availability {
+          case .onTheIPhone: true
+          case .onlyInICloud: networkAccessAllowed
+          case .unavailable: false
+          }
+        return comes ? thumbnailImage(of: generated) : nil
       }
-      try await Task.sleep(for: pace)
-      if generated.availability == .onTheIPhone {
-        return Thumbnail(image: thumbnailImage(of: generated), fetchedFromICloud: false)
-      }
-      // A cancelled request asks no more.
-      try Task.checkCancellation()
-      record(photo.id, networkAccessAllowed: true)
-      try await Task.sleep(for: pace)
-      guard generated.availability == .onlyInICloud else { throw Error.unavailable(photo.id) }
-      return Thumbnail(image: thumbnailImage(of: generated), fetchedFromICloud: true)
+      guard let thumbnail else { throw Error.unavailable(photo.id) }
+      return thumbnail
     }
 
     /// Whether the library holds back the Photo's thumbnail: one of a Photo it
