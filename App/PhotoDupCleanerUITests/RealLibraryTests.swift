@@ -78,11 +78,13 @@ final class RealLibraryTests: XCTestCase {
   /// The adapter reports iOS's answer as the model expects it: the screen of
   /// denied Access, which offers no Scan.
   @MainActor
-  func testDeniedInIOSsAlertTheAppExplainsThatNothingCanBeScanned() {
+  func testDeniedInIOSsAlertTheAppExplainsThatNothingCanBeScanned() throws {
     let app = XCUIApplication.onTheSimulatorsLibrary()
     app.launch()
 
-    firstScanAsksForAccess(in: app).answer("Don’t Allow")
+    let alert = firstScanAsksForAccess(in: app)
+    _ = try photoCount(in: alert)
+    alert.answer("Don’t Allow")
 
     XCTAssertTrue(app.staticTexts["No Access to Photos"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["Scan"].exists)
