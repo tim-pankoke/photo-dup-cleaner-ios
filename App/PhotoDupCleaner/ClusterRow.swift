@@ -2,7 +2,8 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// A Cluster in the list of the Clusters screen: its tier, how many Photos it
-/// holds, their thumbnails in a row, in creation order, and its largest
+/// holds, their thumbnails in a row, in the rank order of its Suggestion, so
+/// that its Keepers come first, each with the Keeper badge, and its largest
 /// Distance. The row is the link to the Cluster screen, so its thumbnails do
 /// not scroll, which would take a tap on them: those that do not fit are cut
 /// off at its edge, and the Cluster screen shows them all.
@@ -21,8 +22,8 @@ struct ClusterRow: View {
           .foregroundStyle(.secondary)
       }
       HStack(spacing: 4) {
-        ForEach(cluster.photos) { photo in
-          PhotoThumbnail(photo: photo, model: model)
+        ForEach(cluster.suggestion.rankedPhotos) { ranked in
+          RankedPhotoThumbnail(ranked: ranked, model: model, namesTheKeeper: false)
             .frame(width: 72, height: 72)
         }
       }
@@ -51,8 +52,9 @@ extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
   /// images from 0 to about 0.08 apart
   /// (docs/research/vision-photokit-swiftdata-in-tests.md), so two decimals
   /// would show most of them as 0.00 or 0.01 alike, where the User needs to
-  /// tell them apart, for Calibration among others. A fourth decimal would show noise: Vision's Distance of one
-  /// pair moves by 0.0004 with the device that computes it.
+  /// tell them apart, for Calibration among others. A fourth decimal would
+  /// show noise: Vision's Distance of one pair moves by 0.0004 with the
+  /// device that computes it.
   static var distance: Self {
     .number.precision(.fractionLength(3))
   }
@@ -75,6 +77,53 @@ extension TierFilter {
     case .all: "All"
     case .only(let tier): tier.name
     }
+  }
+}
+
+/// A Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper badge
+/// at its top left where its Cluster's Suggestion keeps it
+/// (`Suggestion.RankedPhoto.isKeeper`): the Clusters list's and the Cluster
+/// screen's alike. The badge shows the word "Keeper" beside its seal where
+/// `namesTheKeeper`, as the Cluster screen's grid has room for; the list's
+/// thumbnails have the seal alone.
+struct RankedPhotoThumbnail: View {
+  let ranked: Suggestion.RankedPhoto
+  let model: LibraryModel
+  let namesTheKeeper: Bool
+
+  var body: some View {
+    PhotoThumbnail(photo: ranked.photo, model: model)
+      .overlay(alignment: .topLeading) {
+        if ranked.isKeeper {
+          KeeperBadge(showsItsName: namesTheKeeper)
+            .padding(namesTheKeeper ? 6 : 4)
+        }
+      }
+  }
+}
+
+/// The mark of a Keeper on its thumbnail: a seal, with the word "Keeper"
+/// beside it where `showsItsName`. It reads "Keeper" either way.
+struct KeeperBadge: View {
+  let showsItsName: Bool
+
+  var body: some View {
+    Group {
+      let label = Label("Keeper", systemImage: "checkmark.seal.fill")
+      if showsItsName {
+        label.labelStyle(.titleAndIcon)
+      } else {
+        label.labelStyle(.iconOnly)
+      }
+    }
+    .font(.caption.bold())
+    .foregroundStyle(.white)
+    .padding(.horizontal, showsItsName ? 6 : 3)
+    .padding(.vertical, 3)
+    .background(.tint, in: .capsule)
+    // One element, whether it shows the word or not.
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("Keeper")
   }
 }
 

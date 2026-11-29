@@ -23,31 +23,42 @@ struct ClusterView: View {
   }
 }
 
-/// A Cluster on its screen: its tier in the title, a grid of its Photos in
-/// creation order, its largest Distance, and below them every pair of its
-/// Photos, with both thumbnails, the pair's Distance and its time gap. A long
-/// press on a Photo in the grid shows it full-screen (`FullScreenPhotoView`).
+/// A Cluster on its screen: its tier in the title; its confidence and its
+/// largest Distance; a grid of its Photos in the rank order of its
+/// Suggestion, each with its Keeper badge, its rank, its score and its
+/// components; and below them every pair of its Photos, with both
+/// thumbnails, the pair's Distance and its time gap. A long press on the
+/// thumbnail of a Photo in the grid shows it full-screen
+/// (`FullScreenPhotoView`).
 private struct ClusterDetails: View {
   let cluster: Cluster
   let model: LibraryModel
 
   var body: some View {
     let pairs = cluster.pairsWithTimeGaps
+    let suggestion = cluster.suggestion
     List {
       Section {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 4)], spacing: 4) {
-          ForEach(cluster.photos) { photo in
-            PhotoThumbnail(photo: photo, model: model)
-              .aspectRatio(1, contentMode: .fit)
-              .showsFullScreenOnLongPress(photo, model: model)
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Confidence \(suggestion.confidence.value, format: .score)")
+          Text(largestDistanceOf: cluster)
+        }
+        .font(.subheadline.monospacedDigit())
+        LazyVGrid(
+          columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 16
+        ) {
+          ForEach(suggestion.rankedPhotos) { ranked in
+            RankedPhotoCell(ranked: ranked, model: model)
           }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("Grid")
-        Text(largestDistanceOf: cluster)
-          .font(.subheadline.monospacedDigit())
       } header: {
         Text("^[\(cluster.photos.count) Photo](inflect: true)")
+      } footer: {
+        Text(
+          "The confidence is the first score less the second. – marks a component that does not count in this Cluster: face quality unless every Photo has a face, and any component on which its Photos are all equal."
+        )
       }
       Section {
         ForEach(pairs) { pair in
@@ -59,6 +70,78 @@ private struct ClusterDetails: View {
     }
     .navigationTitle(Text("\(Text(cluster.tier.name)) Cluster"))
     .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+/// A Photo of the Cluster screen's grid: its thumbnail, with the Keeper badge
+/// where it is a Keeper; its rank and its score; whether it is a favorite or
+/// edited, which the ranking puts first; and its value of each component of
+/// the score, or – where the component does not count in its Cluster. A long
+/// press on its thumbnail shows the Photo full-screen.
+private struct RankedPhotoCell: View {
+  let ranked: Suggestion.RankedPhoto
+  let model: LibraryModel
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      RankedPhotoThumbnail(ranked: ranked, model: model, namesTheKeeper: true)
+        .aspectRatio(1, contentMode: .fit)
+        .showsFullScreenOnLongPress(ranked.photo, model: model)
+      HStack(alignment: .firstTextBaseline) {
+        Text("Rank \(ranked.rank)")
+          .font(.headline)
+        Spacer()
+        Text("Score \(ranked.score.value, format: .score)")
+          .font(.subheadline.monospacedDigit())
+      }
+      if ranked.photo.isFavorite || ranked.photo.isEdited {
+        HStack(spacing: 8) {
+          if ranked.photo.isFavorite {
+            Label("Favorite", systemImage: "heart.fill")
+          }
+          if ranked.photo.isEdited {
+            Label("Edited", systemImage: "slider.horizontal.3")
+          }
+        }
+        .font(.caption)
+      }
+      VStack(alignment: .leading, spacing: 2) {
+        ForEach(Suggestion.Component.allCases, id: \.self) { component in
+          if let score = ranked.components[component] {
+            Text("\(Text(component.name)) \(score.value, format: .score)")
+          } else {
+            Text("\(Text(component.name)) –")
+              .accessibilityLabel(Text("\(Text(component.name)) not counted"))
+          }
+        }
+      }
+      .font(.caption.monospacedDigit())
+      .foregroundStyle(.secondary)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("Ranked Photo")
+  }
+}
+
+extension Suggestion.Component {
+  /// The component's name on the screens.
+  var name: LocalizedStringKey {
+    switch self {
+    case .faceQuality: "Face quality"
+    case .sharpness: "Sharpness"
+    case .aesthetics: "Aesthetics"
+    case .pixelCount: "Pixel count"
+    }
+  }
+}
+
+extension FormatStyle where Self == FloatingPointFormatStyle<Double> {
+  /// How the screens show a Score, of a Photo or of one of its components,
+  /// and a Confidence: their values with three decimals, as 0.734, as they
+  /// show a Distance. Two Photos close enough to form a Cluster can score a
+  /// few thousandths apart, and the confidence is that gap.
+  static var score: Self {
+    .number.precision(.fractionLength(3))
   }
 }
 

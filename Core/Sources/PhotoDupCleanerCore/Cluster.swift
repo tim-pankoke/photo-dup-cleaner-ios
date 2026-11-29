@@ -18,6 +18,9 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   /// Its Photos, in creation order.
   public let photos: [Photo]
   public let tier: Tier
+  /// The app's proposal for it: its Photos ranked, with each one's score and
+  /// components, its Keepers, and the confidence of the choice.
+  public let suggestion: Suggestion
   /// The largest Distance between any two of its Photos, from their feature
   /// prints: of two Photos joined only through others, as the ends of a
   /// chain of shots are, which may show different things, it can lie far
@@ -27,15 +30,16 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   /// `pairsWithTimeGaps`.
   private let pairDistances: [Distance]
 
-  /// The Photos given, in creation order, with the feature print of each, in
-  /// the same order, from which come the Distances of their pairs.
-  init(photos: [Photo], featurePrints: [FeaturePrint], tier: Tier) {
-    precondition(
-      photos.count == featurePrints.count, "A Photo of a Cluster without its feature print")
-    self.photos = photos
+  /// The Photos given, in creation order, each with the findings of its
+  /// Analysis: from their feature prints come the Distances of their pairs,
+  /// and from the Photos and their findings its Suggestion, ranked with the
+  /// ranking settings given.
+  init(photos: [AnalyzedPhoto], tier: Tier, rankingSettings: RankingSettings) {
+    self.photos = photos.map(\.photo)
     self.tier = tier
-    pairDistances = eachPair(of: featurePrints).map { $0.distance(to: $1) }
+    pairDistances = eachPair(of: photos.map(\.findings.featurePrint)).map { $0.distance(to: $1) }
     largestDistance = pairDistances.max() ?? 0
+    suggestion = Ranking.suggestion(for: photos, settings: rankingSettings)
   }
 
   /// The identifiers of its Photos, in creation order: no other Cluster holds

@@ -71,16 +71,17 @@ public final class LibraryModel {
   public private(set) var progress: Double?
 
   /// The Clusters of the library's Photos, newest first, grouped from their
-  /// Analyses: once the last Scan was complete, or stopped, or, until a Scan
-  /// starts, at launch from the stored ones
-  /// (`groupThePhotosFromTheStoredAnalyses()`). None before either. From when
-  /// a Scan has read the library until it is complete or has stopped, they
-  /// are grouped again from the Distances kept when they were grouped last,
-  /// among the Photos that Scan read: less every Photo that is gone or was
-  /// edited since, and with each Photo new to the library counted among the
-  /// next Photos of another. A Scan that stops before it is complete groups
-  /// the Photos it has Analyses of, those it found up to date and those it
-  /// analyzed, so that they show what it analyzed (`isPartial`).
+  /// Analyses, each with its Suggestion, ranked from its Photos as the
+  /// library handed them out and their Analyses: once the last Scan was
+  /// complete, or stopped, or, until a Scan starts, at launch from the stored
+  /// ones (`groupThePhotosFromTheStoredAnalyses()`). None before either.
+  /// From when a Scan has read the library until it is complete or has
+  /// stopped, they are grouped again from the Distances kept when they were
+  /// grouped last, among the Photos that Scan read: less every Photo that is
+  /// gone or was edited since, and with each Photo new to the library counted
+  /// among the next Photos of another. A Scan that stops before it is
+  /// complete groups the Photos it has Analyses of, those it found up to date
+  /// and those it analyzed, so that they show what it analyzed (`isPartial`).
   public private(set) var clusters: [Cluster] = []
 
   /// Which Clusters the screen lists: those of every tier, as at launch, or
@@ -101,8 +102,9 @@ public final class LibraryModel {
     (scanState == .cancelled || scanState == .paused) && photosDone < photosInLibrary
   }
 
-  /// What grouping takes besides the Distances: the defaults of spec 0001.
-  private let settings = GroupingSettings()
+  /// What grouping and ranking take besides the Distances and the Analyses:
+  /// the defaults of spec 0001.
+  private let settings = Settings()
   /// The Distances of every pair of the Photos last grouped that the widest
   /// settings can need, kept so that grouping them again after a changed
   /// setting only filters them (spec 0001, Distances), with the Analyses
@@ -447,27 +449,25 @@ public final class LibraryModel {
   }
 
   /// What the model keeps of the Photos it last grouped: the Distances it
-  /// kept of them, with the feature prints they were computed from, and
-  /// which Analysis of each Photo those came from, so that it can tell whose
-  /// Distances they still are.
+  /// kept of them, and the Analyses they were computed from, of each Photo
+  /// one, whose findings grouping takes beside the Distances, and which tell
+  /// whose Distances they still are.
   private struct LastGrouping {
     let distances: KeptDistances
-    /// Of each Photo, the modification date at which its Analysis was made.
-    /// It tells the Analysis, since every Analysis the model groups carries
-    /// the version it analyzes with.
-    private let photoModificationDates: [Photo.ID: Date]
+    /// The Analyses, by their Photos' identifiers. Every Analysis the model
+    /// groups carries the version it analyzes with.
+    private let analyses: [Photo.ID: Analysis]
 
     /// None, as before the model has grouped.
     init() {
       distances = KeptDistances()
-      photoModificationDates = [:]
+      analyses = [:]
     }
 
     /// The Distances given, computed from the Analyses given.
     init(_ distances: KeptDistances, from analyses: [Analysis]) {
       self.distances = distances
-      photoModificationDates = Dictionary(
-        analyses.map { ($0.photoID, $0.photoModificationDate) }, uniquingKeysWith: { $1 })
+      self.analyses = Dictionary(analyses.map { ($0.photoID, $0) }, uniquingKeysWith: { $1 })
     }
 
     /// Whether its Distances are those of the Photo as it is: computed from
@@ -475,24 +475,21 @@ public final class LibraryModel {
     /// edited since, even once a later Analysis describes it: they are those
     /// of how it looked before.
     func isOf(_ photo: Photo) -> Bool {
-      photoModificationDates[photo.id] == photo.modificationDate
+      analyses[photo.id]?.photoModificationDate == photo.modificationDate
     }
 
     /// The Clusters of the Photos given, in creation order, grouped again
-    /// from its Distances, off the caller's actor, since the more pairs it
-    /// keeps, the longer it takes. A Photo whose Distances these are not
-    /// takes no part, as one without an Analysis takes none, and still
-    /// counts among the Photos after another, as every Photo given does; a
-    /// pair of a Photo not given joins nothing.
+    /// from its Distances and ranked from its Analyses' findings, off the
+    /// caller's actor, since the more pairs it keeps, the longer it takes. A
+    /// Photo whose Distances these are not takes no part, as one without an
+    /// Analysis takes none, and still counts among the Photos after another,
+    /// as every Photo given does; a pair of a Photo not given joins nothing.
     @concurrent
-    func clusters(of photos: [Photo], settings: GroupingSettings) async -> [Cluster] {
+    func clusters(of photos: [Photo], settings: Settings) async -> [Cluster] {
       let asTheyAre = Set(photos.filter(isOf).map(\.id))
+      let findings = analyses.filter { asTheyAre.contains($0.key) }.mapValues(\.findings)
       return Grouping.clusters(
-        of: photos,
-        distances: KeptDistances(
-          pairs: distances.pairs,
-          featurePrints: distances.featurePrints.filter { asTheyAre.contains($0.key) }),
-        settings: settings)
+        of: photos, findings: findings, distances: distances, settings: settings)
     }
   }
 

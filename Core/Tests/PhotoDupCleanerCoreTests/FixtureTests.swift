@@ -5,6 +5,7 @@
 
   @Test(arguments: [
     "small", "large", "empty", "limited", "copies-far-apart", "series", "screenshots",
+    "favorites-and-edited",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -34,6 +35,7 @@
 
   @Test(arguments: [
     "small", "large", "empty", "failing-and-icloud", "copies-far-apart", "series", "screenshots",
+    "favorites-and-edited",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -253,13 +255,122 @@
     #expect(distances.allSatisfy { $0 < DefaultThreshold.duplicate })
   }
 
+  /// The Photos of the favorites-and-edited Fixture by their identifiers.
+  private func favoritesAndEdited() -> [Photo.ID: Photo] {
+    Dictionary(
+      uniqueKeysWithValues: Fixture.favoritesAndEdited.photos.map { ($0.photo.id, $0.photo) })
+  }
+
+  /// The first Photo of the favorites-and-edited Fixture and its two copies,
+  /// in creation order; the second Photo and its two copies, in creation
+  /// order; and its series of three shots.
+  private let copiesOfTheFirst = [
+    "favorites-and-edited-1", "favorites-and-edited-favorite-copy",
+    "favorites-and-edited-smaller-favorite-copy",
+  ]
+  private let copiesOfTheSecond = [
+    "favorites-and-edited-2", "favorites-and-edited-edited", "favorites-and-edited-favorite",
+  ]
+  private let shotsOfTheEditedSeries = [
+    "favorites-and-edited-shot-1", "favorites-and-edited-shot-2", "favorites-and-edited-shot-3",
+  ]
+
+  @Test
+  func theFavoritesAndEditedFixtureHoldsSixDifferentPhotosTwoFavoriteCopiesAndASeries() throws {
+    let photos = favoritesAndEdited()
+
+    #expect(photos.count == 13)
+    #expect(Fixture.favoritesAndEdited.photos.allSatisfy { !$0.isHidden && !$0.photo.isScreenshot })
+    let (first, favoriteCopy, smallerFavoriteCopy) = try (
+      #require(photos[copiesOfTheFirst[0]]), #require(photos[copiesOfTheFirst[1]]),
+      #require(photos[copiesOfTheFirst[2]])
+    )
+    // Saved again a day and two days after the first Photo was taken.
+    #expect(favoriteCopy.creationDate.timeIntervalSince(first.creationDate) == 86_400)
+    #expect(smallerFavoriteCopy.creationDate.timeIntervalSince(first.creationDate) == 2 * 86_400)
+    #expect(!first.isFavorite)
+    #expect([favoriteCopy, smallerFavoriteCopy].allSatisfy { $0.isFavorite && !$0.isEdited })
+    #expect(favoriteCopy.pixelSize == first.pixelSize)
+    #expect(smallerFavoriteCopy.pixelSize == PixelSize(width: 2016, height: 1512))
+    let (copied, edited, favorite) = try (
+      #require(photos[copiesOfTheSecond[0]]), #require(photos[copiesOfTheSecond[1]]),
+      #require(photos[copiesOfTheSecond[2]])
+    )
+    // Saved again a week and a month after the second Photo was taken.
+    #expect(edited.creationDate.timeIntervalSince(copied.creationDate) == 7 * 86_400)
+    #expect(favorite.creationDate.timeIntervalSince(copied.creationDate) == 30 * 86_400)
+    #expect(edited.isEdited && !edited.isFavorite)
+    #expect(edited.modificationDate > edited.creationDate)
+    #expect(favorite.isFavorite && !favorite.isEdited)
+    #expect(edited.pixelSize == copied.pixelSize)
+    #expect(favorite.pixelSize.width < copied.pixelSize.width)
+    let shots = try shotsOfTheEditedSeries.map { try #require(photos[$0]) }
+    #expect(
+      zip(shots, shots.dropFirst()).map { $1.creationDate.timeIntervalSince($0.creationDate) } == [
+        30, 30,
+      ])
+    #expect(shots.map(\.isEdited) == [false, false, true])
+    #expect(shots.allSatisfy { !$0.isFavorite })
+    // Only the Photos named are a favorite or edited.
+    #expect(
+      Set(photos.values.filter(\.isFavorite).map(\.id)) == [
+        copiesOfTheFirst[1], copiesOfTheFirst[2], copiesOfTheSecond[2],
+      ])
+    #expect(
+      Set(photos.values.filter(\.isEdited).map(\.id)) == [
+        copiesOfTheSecond[1], shotsOfTheEditedSeries[2],
+      ])
+  }
+
+  @Test(arguments: [copiesOfTheFirst, copiesOfTheSecond])
+  func theCopiesOfTheFavoritesAndEditedFixtureLieCloserThanTheDuplicateThreshold(
+    _ photoAndCopies: [Photo.ID]
+  ) async {
+    let prints = await featurePrintsByPhoto(of: Fixture.favoritesAndEdited)
+    let copies = photoAndCopies.compactMap { prints[$0] }
+
+    let distances = pairs(of: copies).map { $0.distance(to: $1) }
+
+    #expect(distances.count == 3)
+    #expect(distances.allSatisfy { $0 < DefaultThreshold.duplicate })
+  }
+
+  @Test func theShotsOfTheFavoritesAndEditedFixtureLieBetweenTheDuplicateAndTheSimilarThreshold()
+    async
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.favoritesAndEdited)
+    let shots = shotsOfTheEditedSeries.compactMap { prints[$0] }
+
+    let distances = pairs(of: shots).map { $0.distance(to: $1) }
+
+    #expect(distances.count == 3)
+    #expect(
+      distances.allSatisfy { DefaultThreshold.duplicate < $0 && $0 < DefaultThreshold.similar })
+  }
+
+  @Test func everyOtherPairOfTheFavoritesAndEditedFixtureLiesFartherApartThanTheSimilarThreshold()
+    async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.favoritesAndEdited)
+    let close = [Set(copiesOfTheFirst), Set(copiesOfTheSecond), Set(shotsOfTheEditedSeries)]
+
+    let closest = pairs(of: Array(prints))
+      .filter { first, second in
+        !close.contains { $0.contains(first.key) && $0.contains(second.key) }
+      }
+      .map { first, second in first.value.distance(to: second.value) }.min()
+
+    #expect(prints.count == 13)
+    #expect(try #require(closest) > DefaultThreshold.similar)
+  }
+
   @Test func theEmptyFixtureHoldsNoPhoto() {
     #expect(Fixture.empty.photos.isEmpty)
   }
 
   @Test(arguments: [
     "small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart", "series",
-    "screenshots",
+    "screenshots", "favorites-and-edited",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
