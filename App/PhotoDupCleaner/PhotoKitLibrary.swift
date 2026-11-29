@@ -1,6 +1,5 @@
 import PhotoDupCleanerCore
 import Photos
-import Synchronization
 import UIKit
 
 /// The PhotoKit adapter of spec 0001: the real photo library behind Core's
@@ -90,9 +89,10 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   }
 
   /// The image of the asset's current version, with its edits, as PhotoKit's
-  /// image manager delivers it in high quality at the size given, and drawn
-  /// upright; nil where none came. Where its task is cancelled, it cancels
-  /// the request and throws `CancellationError`.
+  /// image manager delivers it in high quality at the size given, once, on
+  /// the main thread, and drawn upright; nil where none came. Where its task
+  /// is cancelled, it cancels the request and throws `CancellationError` at
+  /// once, since PhotoKit may then deliver nothing (`withCancellableRequest`).
   private static func image(
     of asset: PHAsset, fitting size: CGSize, contentMode: PHImageContentMode,
     networkAccessAllowed: Bool
@@ -102,8 +102,16 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     options.deliveryMode = .highQualityFormat
     options.resizeMode = .exact
     options.isNetworkAccessAllowed = networkAccessAllowed
-    let image = try await ImageRequest().image(
-      of: asset, fitting: size, contentMode: contentMode, options: options)
+    let image: UIImage? = try await withCancellableRequest { end in
+      PHImageManager.default().requestImage(
+        for: asset, targetSize: size, contentMode: contentMode, options: options
+      ) { image, info in
+        let cancelled = info?[PHImageCancelledKey] as? Bool ?? false
+        end(cancelled ? .failure(CancellationError()) : .success(image))
+      }
+    } cancel: { id in
+      PHImageManager.default().cancelImageRequest(id)
+    }
     return image.flatMap(upright)
   }
 
@@ -116,64 +124,6 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     format.preferredRange = .standard
     return UIGraphicsImageRenderer(size: image.size, format: format)
       .image { _ in image.draw(at: .zero) }.cgImage
-  }
-}
-
-/// One request of PhotoKit's image manager, which ends once: with what
-/// PhotoKit delivers, or with `CancellationError` once its task is cancelled.
-/// A cancelled request ends at once, since PhotoKit may then deliver nothing
-/// at all, and PhotoKit stops working on it.
-private nonisolated final class ImageRequest: Sendable {
-  private struct State {
-    var continuation: CheckedContinuation<UIImage?, any Error>?
-    var id: PHImageRequestID?
-    var isCancelled = false
-  }
-
-  private let state = Mutex(State())
-
-  /// Asks PhotoKit for the image, and returns what it delivers: in high
-  /// quality, once, on the main thread.
-  func image(
-    of asset: PHAsset, fitting size: CGSize, contentMode: PHImageContentMode,
-    options: PHImageRequestOptions
-  ) async throws -> UIImage? {
-    try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation { continuation in
-        let cancelled = state.withLock { state in
-          state.continuation = continuation
-          return state.isCancelled
-        }
-        guard !cancelled else { return end(.failure(CancellationError())) }
-        let id = PHImageManager.default().requestImage(
-          for: asset, targetSize: size, contentMode: contentMode, options: options
-        ) { image, info in
-          let cancelled = info?[PHImageCancelledKey] as? Bool ?? false
-          self.end(cancelled ? .failure(CancellationError()) : .success(image))
-        }
-        let cancelledMeanwhile = state.withLock { state in
-          state.id = id
-          return state.isCancelled
-        }
-        if cancelledMeanwhile { PHImageManager.default().cancelImageRequest(id) }
-      }
-    } onCancel: {
-      let id = state.withLock { state in
-        state.isCancelled = true
-        return state.id
-      }
-      if let id { PHImageManager.default().cancelImageRequest(id) }
-      end(.failure(CancellationError()))
-    }
-  }
-
-  /// Ends the request with the result, unless it has ended already.
-  private func end(_ result: Result<UIImage?, any Error>) {
-    let continuation = state.withLock { state in
-      defer { state.continuation = nil }
-      return state.continuation
-    }
-    continuation?.resume(with: result)
   }
 }
 
