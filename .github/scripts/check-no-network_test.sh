@@ -183,7 +183,7 @@ check "make check runs it" \
   grep -qxF 'bash .github/scripts/check-no-network.sh' <(make --no-print-directory -n -C "$here/../.." check)
 
 # The failure points to CLAUDE.md's Conventions for the rule.
-conventions=$(awk '/^## / { inside = ($0 == "## Conventions") } inside' "$here/../../CLAUDE.md")
+conventions=$(section "$here/../../CLAUDE.md" '## Conventions')
 check "CLAUDE.md's Conventions state the rule" grep -qF 'The app opens no network connection of its own' <<<"$conventions"
 check "and name the check" grep -qF '.github/scripts/check-no-network.sh' <<<"$conventions"
 check "and say that it knows only the ways its table lists" \

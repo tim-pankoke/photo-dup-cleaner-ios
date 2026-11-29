@@ -18,19 +18,19 @@ The repo is public. Write code, docs, issues, PRs and commit messages for the pu
 
 The toolchain is Xcode alone, in the version `.xcode-version` pins, with jq and gh for the scripts. `make check` and `make e2e` fail on another Xcode and say which to select.
 
-- `make check`: every static check and unit test: `swift format lint --strict` on `App/` and `Core/`, the no-network check (Conventions), `swift test` in `Core/` in debug and again in release, the build of the app and its UI tests for the simulator with warnings as errors, and the `*_test.sh` of the scripts in `.github/scripts/`. It needs no simulator device.
-- `make e2e`: the UI tests in `App/PhotoDupCleanerUITests/`, on the simulator `DEVICE` (default `iPhone 17`) at the newest iOS it is installed with. Each screenshot a test keeps with `screenshot("<name>")` lands in `artifacts/e2e/<name>.png`, and CI shows them in the PR. `SCREENSHOTS=<dir>` puts them elsewhere, `ONLY=PhotoDupCleanerUITests/<class>[/<method>]` runs only those tests, and `BUILD_DIR=<dir>` keeps a second run at the same time apart.
+- `make check`: every static check and unit test: `swift format lint --strict` on `App/` and `Core/`, the no-network check (Conventions), `swift test` in `Core/` in debug and again in release, the build of the app and its UI tests for the simulator with warnings as errors, and the `*_test.sh` in `.github/scripts/`. It needs no simulator device.
+- `make e2e`: the UI tests in `App/PhotoDupCleanerUITests/`, on the simulator `DEVICE` (default `iPhone 17`) at the newest iOS it is installed with, which `.github/scripts/boot-simulator.sh` boots, and waits for, before the build: the first test would otherwise launch the app on a device still starting up, and time out. Each screenshot a test keeps with `screenshot("<name>")` lands in `artifacts/e2e/<name>.png`, and CI shows them in the PR. `SCREENSHOTS=<dir>` puts them elsewhere, `ONLY=PhotoDupCleanerUITests/<class>[/<method>]` runs only those tests, and `BUILD_DIR=<dir>` keeps a second run at the same time apart.
 - `make fmt`: formats every Swift file with `swift format`.
 - `make build`: builds the app for the simulator.
-- `make run`: builds the app, and installs and launches it on the simulator `DEVICE`.
+- `make run`: builds the app, and installs and launches it on the device `make e2e` tests on, booted the same way.
 - `make deps`: switches on the git hooks in `.githooks/`. Every target above runs it.
 
 ## Code layout
 
 - `Core/`: the Swift package `PhotoDupCleanerCore`, which holds the app's logic, with Swift Testing tests in `Tests/`. It builds for iOS and macOS, so `swift test` runs it on the Mac without a simulator (ADR 0002).
 - The Stand-ins and the Fixtures (ADR 0003) live in `Core/Sources/PhotoDupCleanerCore/StandIns/`, inside `#if DEBUG`, and so does every test that uses them, since `make check` also runs the tests in release, where they do not exist. A UI test chooses them with the launch arguments `--stand-ins <fixture>` and `--empty-store`, which `LibraryModel.launching` reads and release builds ignore.
-- `App/`: the Xcode project. `PhotoDupCleaner/` is the app target: SwiftUI views and what binds them to the package. `PhotoDupCleanerUITests/` holds the XCUITests and `Screenshot.swift`. Both folders are synchronized with their targets, so a new file needs no change to `project.pbxproj`, which was written by hand and holds no file list. The shared scheme `PhotoDupCleaner` builds the app and tests the UI tests.
-- `.github/workflows/`: CI and Dependabot's auto-merge. `.github/scripts/`: the scripts CI, the pipeline, the Makefile and the git hooks in `.githooks/` run, each with a `*_test.sh`.
+- `App/`: the Xcode project. `PhotoDupCleaner/` is the app target: SwiftUI views and what binds them to the package. `PhotoDupCleanerUITests/` holds the XCUITests and `Screenshot.swift`. Both folders are synchronized with their targets, so a new file needs no change to `project.pbxproj`, which was written by hand and lists no source file. The shared scheme `PhotoDupCleaner` builds the app and tests the UI tests.
+- `.github/workflows/`: CI and Dependabot's auto-merge. `.github/scripts/`: the scripts CI, the pipeline, the Makefile and the git hooks in `.githooks/` run, each with a `*_test.sh`, and the `*_test.sh` with no script beside them, which check the repo itself: the workflows' pinned Actions, and the project's build settings and docs for building to the iPhone.
 - `.claude/`: the pipeline's skills, agents and the `ship-tickets` workflow.
 - `artifacts/` and `.build/`: screenshots, and the builds and result bundles. Both are ignored by git.
 
@@ -44,7 +44,7 @@ The toolchain is Xcode alone, in the version `.xcode-version` pins, with jq and 
 - One branch `ticket/<issue>-<slug>` and one PR per ticket into `main`, squash-merged; the PR body says `Closes #<issue>`.
 - `main` is the only long-lived branch, and a release is a tag on it, which only the User pushes (ADR 0001). GitHub protects it: a PR with `make check` and `make e2e` green, no force push. Never push to `main` directly.
 - Code, comments, docs, issues, PRs and commits are in English, and so is the app's text until a spec decides its languages.
-- The bundle ID is `de.tim-pankoke.PhotoDupCleaner`. The project sets no development team: the simulator needs none, and signing comes with the release (`docs/setup.md`).
+- The bundle ID is `de.tim-pankoke.PhotoDupCleaner`. The project sets no development team, since the simulator needs none. To build to the iPhone, the User sets theirs in `App/Local.xcconfig`, which git ignores and `App/Project.xcconfig` includes where it exists; signing for a release is not set up yet (`docs/setup.md`).
 
 ## Data and secrets
 

@@ -23,6 +23,7 @@
 /* Begin PBXFileReference section */
 		A10000000000000000000011 /* PhotoDupCleaner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoDupCleaner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000012 /* PhotoDupCleanerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhotoDupCleanerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000017 /* Project.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Project.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -60,6 +61,7 @@
 		A10000000000000000000015 = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000017 /* Project.xcconfig */,
 				A10000000000000000000013 /* PhotoDupCleaner */,
 				A10000000000000000000014 /* PhotoDupCleanerUITests */,
 				A10000000000000000000016 /* Products */,
@@ -209,6 +211,7 @@
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000050 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000017 /* Project.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -232,6 +235,7 @@
 		};
 		A10000000000000000000051 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000017 /* Project.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;

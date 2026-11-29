@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by the *_test.sh of the CI scripts. It makes the temporary directory
+# Sourced by the *_test.sh in .github/scripts/. It makes the temporary directory
 # $tmp, removed on exit, and puts $tmp/bin first on PATH for fake commands. A
 # test reports with `check` and ends with `finish`.
 
@@ -35,6 +35,18 @@ block() {
     !inside || /^[[:space:]]*$/ { next }
     match($0, /[^ ]/) <= indent { exit }
     { print }
+  ' "$1"
+}
+
+# section <file> <heading> prints the Markdown file's section under the line
+# that is exactly <heading>, such as '## Conventions' in CLAUDE.md: the heading
+# and the lines below it, up to the next heading of its level or higher.
+section() {
+  awk -v head="$2" '
+    function level(line) { return match(line, /[^#]/) - 1 }
+    $0 == head { print; inside = 1; next }
+    inside && /^#+ / && level($0) <= level(head) { exit }
+    inside
   ' "$1"
 }
 

@@ -2,8 +2,8 @@
 
 PROJECT := App/PhotoDupCleaner.xcodeproj
 SCHEME := PhotoDupCleaner
-# The one simulator the UI tests run on, at the newest iOS it is installed
-# with. It exists on this machine and on CI's runner image.
+# The one simulator the UI tests and make run run on, at the newest iOS it is
+# installed with. It exists on this machine and on CI's runner image.
 DEVICE ?= iPhone 17
 # xcodebuild's builds and result bundles. Two runs must not share them, so a
 # second run at the same time, as in another worktree's slot, sets its own.
@@ -19,7 +19,7 @@ XCODEBUILD := xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -derivedDa
 
 .PHONY: build check check-app check-core check-format check-no-network check-scripts check-xcode deps e2e fmt run
 
-## check: the format lint, the no-network check, the package's unit tests, the app's build with warnings as errors, and the tests of the scripts
+## check: the format lint, the no-network check, the package's unit tests, the app's build with warnings as errors, and the *_test.sh in .github/scripts/
 check: check-format check-no-network check-core check-app check-scripts
 
 # deps switches on the git hooks in .githooks/. Every target that an agent
@@ -58,17 +58,21 @@ build: deps check-xcode
 	$(XCODEBUILD) -destination 'generic/platform=iOS Simulator' build
 
 ## run: build the app, and install and launch it on the simulator $(DEVICE)
+# It runs the app on the device make e2e tests on (boot-simulator.sh).
 run: build
-	xcrun simctl bootstatus '$(DEVICE)' -b
-	xcrun simctl install '$(DEVICE)' $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/PhotoDupCleaner.app
-	xcrun simctl launch '$(DEVICE)' de.tim-pankoke.PhotoDupCleaner
+	device=$$(bash .github/scripts/boot-simulator.sh '$(DEVICE)') && \
+	xcrun simctl install "$$device" $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/PhotoDupCleaner.app && \
+	xcrun simctl launch "$$device" de.tim-pankoke.PhotoDupCleaner
 
 ## e2e: the UI tests on the simulator $(DEVICE); their screenshots in artifacts/e2e/
+# The device has finished booting before the build, so that the first test
+# does not launch the app on a device still starting up (boot-simulator.sh).
 # The screenshots are exported after a failed run too, as far as it took them.
 e2e: deps check-xcode
 	rm -rf '$(SCREENSHOTS)' $(RESULT)
-	@status=0; \
-	$(XCODEBUILD) -destination 'platform=iOS Simulator,name=$(DEVICE),OS=latest' -resultBundlePath $(RESULT) \
+	@device=$$(bash .github/scripts/boot-simulator.sh '$(DEVICE)') || exit 1; \
+	status=0; \
+	$(XCODEBUILD) -destination "platform=iOS Simulator,id=$$device" -resultBundlePath $(RESULT) \
 	  $(if $(ONLY),-only-testing:$(ONLY)) test || status=$$?; \
 	bash .github/scripts/export-screenshots.sh $(RESULT) '$(SCREENSHOTS)' || exit 1; \
 	exit $$status

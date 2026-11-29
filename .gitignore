@@ -6,9 +6,11 @@
 DerivedData/
 *.xcresult
 
-# Xcode: each person's own state
+# Xcode: each person's own state, and the User's development team
+# (docs/setup.md, Building to the iPhone)
 xcuserdata/
 *.xcuserstate
+/App/Local.xcconfig
 
 # make e2e and the verifier: screenshots
 /artifacts/

@@ -1,0 +1,5 @@
+// The base configuration of the project's Debug and Release, beneath the
+// settings in project.pbxproj, which hold no development team. It includes
+// App/Local.xcconfig where that exists: git ignores it, and in it the User sets
+// their team to build to the iPhone (docs/setup.md, Building to the iPhone).
+#include? "Local.xcconfig"
