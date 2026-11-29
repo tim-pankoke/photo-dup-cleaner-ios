@@ -20,7 +20,8 @@
 
   @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentEvenWithAnUnknownFixture() throws {
     _ = try LibraryModel.launching(
-      arguments: ["PhotoDupCleaner", "--stand-ins", "large"], storeDirectory: temporaryDirectory())
+      arguments: ["PhotoDupCleaner", "--stand-ins", "unknown"],
+      storeDirectory: temporaryDirectory())
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheEmptyStoreArgument() async throws {

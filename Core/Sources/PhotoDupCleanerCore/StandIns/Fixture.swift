@@ -21,10 +21,18 @@
         + GeneratedPhoto.distinct(2, idPrefix: "small-hidden", firstSeed: 13).map { $0.hidden() },
       pace: .seconds(1))
 
+    /// A library too large to scan quickly: a hundred different Photos, an
+    /// hour apart. In the app, a Scan of them takes about twelve seconds, so
+    /// that a UI test can cancel it, or send the app to the background,
+    /// mid-way.
+    public static let large = Fixture(
+      name: "large", photos: GeneratedPhoto.distinct(100, idPrefix: "large"),
+      pace: .milliseconds(500))
+
     /// A library without a Photo.
     public static let empty = Fixture(name: "empty", photos: [], pace: .zero)
 
-    public static let all = [small, empty]
+    public static let all = [small, large, empty]
 
     public static func named(_ name: String) -> Fixture? {
       all.first { $0.name == name }

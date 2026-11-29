@@ -78,6 +78,18 @@
     #expect(took >= .milliseconds(200))
   }
 
+  /// A stopped Scan cancels the thumbnails it asked for, and saves once one
+  /// of them has ended.
+  @Test func aPacedThumbnailWhoseTaskIsCancelledEndsWithoutTakingItsPace() async {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated, pace: .seconds(60))
+    let request = Task { try await library.thumbnail(of: generated[0].photo) }
+
+    request.cancel()
+
+    await #expect(throws: CancellationError.self) { try await request.value }
+  }
+
   @Test func aPhotoTheInMemoryLibraryDoesNotHoldHasNoThumbnail() async {
     let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(1, idPrefix: "held"))
     let stranger = GeneratedPhoto.distinct(1, idPrefix: "stranger")[0].photo

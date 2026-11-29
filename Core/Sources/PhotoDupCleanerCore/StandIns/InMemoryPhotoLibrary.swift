@@ -15,7 +15,8 @@
     private let requests = Mutex<[Photo.ID]>([])
 
     /// A library of the Photos given, which takes `pace` for each thumbnail,
-    /// so that a Scan can be watched as it runs.
+    /// so that a Scan can be watched, and caught, as it runs. A thumbnail
+    /// whose task is cancelled ends at once, without one.
     public init(_ photos: [GeneratedPhoto], pace: Duration = .zero) {
       generatedPhotos = photos
       self.pace = pace

@@ -51,10 +51,26 @@
     #expect(model.photosAnalyzed == 0)
   }
 
+  @MainActor @Test(.waitLimit) func aScanOfTheLargeFixtureIsPacedSoThatItCanBeCaughtMidWay()
+    async throws
+  {
+    let model = try LibraryModel.launching(
+      arguments: arguments("--stand-ins", "large"), storeDirectory: temporaryDirectory())
+    let scan = Task { await model.scan() }
+
+    #expect(await eventually { model.photosAnalyzed > 0 })
+    #expect(model.scanState == .running)
+    #expect(model.photosAnalyzed < 100)
+    model.cancel()
+    await scan.value
+    #expect(model.scanState == .cancelled)
+    #expect(model.photosInLibrary == 100)
+  }
+
   @MainActor @Test func theStandInsArgumentWithAnUnknownFixtureStopsTheLaunch() {
-    #expect(throws: LaunchArgumentError.unknownFixture("large")) {
+    #expect(throws: LaunchArgumentError.unknownFixture("unknown")) {
       try LibraryModel.launching(
-        arguments: arguments("--stand-ins", "large"), storeDirectory: temporaryDirectory())
+        arguments: arguments("--stand-ins", "unknown"), storeDirectory: temporaryDirectory())
     }
   }
 

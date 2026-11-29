@@ -8,8 +8,14 @@
     #expect(Fixture.small.photos.filter(\.isHidden).count == 2)
   }
 
-  @Test func theSmallFixturesPhotosLieFartherApartThanTheSimilarThreshold() async throws {
-    let library = InMemoryPhotoLibrary(Fixture.small.photos)
+  @Test func theLargeFixtureHoldsAHundredPhotosToHandOutAndNoHiddenOne() {
+    #expect(Fixture.large.photos.filter { !$0.isHidden }.count == 100)
+    #expect(Fixture.large.photos.filter(\.isHidden).isEmpty)
+  }
+
+  @Test(arguments: ["small", "large"])
+  func aFixturesPhotosLieFartherApartThanTheSimilarThreshold(name: String) async throws {
+    let library = InMemoryPhotoLibrary(try #require(Fixture.named(name)).photos)
     var prints: [FeaturePrint] = []
     for photo in await library.photos() {
       prints.append(
@@ -25,12 +31,12 @@
     #expect(Fixture.empty.photos.isEmpty)
   }
 
-  @Test(arguments: ["small", "empty"])
+  @Test(arguments: ["small", "large", "empty"])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
   }
 
   @Test func noFixtureHasAnUnknownName() {
-    #expect(Fixture.named("large") == nil)
+    #expect(Fixture.named("unknown") == nil)
   }
 #endif
