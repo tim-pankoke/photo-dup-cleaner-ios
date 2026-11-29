@@ -242,8 +242,7 @@ final class RealLibraryTests: XCTestCase {
   private func readoutOfTheSeed() throws -> XCUIApplication {
     let app = XCUIApplication.onTheSimulatorsLibrary("--readout")
     app.launch()
-    let alert = XCUIApplication.iOSAlert
-    XCTAssertTrue(alert.waitForExistence(timeout: 10))
+    let alert = alertAskingForAccess()
     _ = try photoCount(in: alert)
     addTeardownBlock { @MainActor in app.removeTheSeed() }
     alert.answer("Allow Full Access")
@@ -273,11 +272,19 @@ final class RealLibraryTests: XCTestCase {
     let scan = app.buttons["Scan"]
     XCTAssertTrue(scan.waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
-    let alert = XCUIApplication.iOSAlert
-    XCTAssertFalse(alert.exists)
+    XCTAssertFalse(XCUIApplication.iOSAlert.exists)
 
     scan.tap()
-    XCTAssertTrue(alert.waitForExistence(timeout: 10))
+    return alertAskingForAccess()
+  }
+
+  /// iOS's alert that asks for Access, once it has come. The first on a
+  /// simulator just booted can take longer than 10 seconds, as it took 11 on
+  /// CI's runner.
+  @MainActor
+  private func alertAskingForAccess() -> XCUIElement {
+    let alert = XCUIApplication.iOSAlert
+    XCTAssertTrue(alert.waitForExistence(timeout: 60), "iOS did not ask for Access")
     return alert
   }
 
@@ -317,10 +324,12 @@ extension XCUIElement {
   /// there for XCUITest before it has appeared on the screen, and a tap until
   /// then goes nowhere. It waits for the button, not the alert, to go, since
   /// iOS may ask its next question at once, in an alert that this query
-  /// finds in place of the one answered.
+  /// finds in place of the one answered. On iOS 27, XCUITest finds each
+  /// button of the alert twice, the one inside the other, so it taps the
+  /// first.
   @MainActor
   fileprivate func answer(_ button: String) {
-    let choice = buttons[button]
+    let choice = buttons[button].firstMatch
     for _ in 0..<5 {
       choice.tap()
       if choice.waitForNonExistence(timeout: 2) { return }
