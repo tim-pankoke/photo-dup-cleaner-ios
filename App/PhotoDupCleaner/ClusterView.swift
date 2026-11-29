@@ -46,8 +46,7 @@ private struct ClusterDetails: View {
           columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 16
         ) {
           ForEach(suggestion.rankedPhotos) { ranked in
-            RankedPhotoCell(
-              ranked: ranked, isKeeper: suggestion.keepers.contains(ranked.id), model: model)
+            RankedPhotoCell(ranked: ranked, model: model)
           }
         }
         .accessibilityElement(children: .contain)
@@ -78,19 +77,12 @@ private struct ClusterDetails: View {
 /// the score, or – where the component does not count in its Cluster.
 private struct RankedPhotoCell: View {
   let ranked: Suggestion.RankedPhoto
-  let isKeeper: Bool
   let model: LibraryModel
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      PhotoThumbnail(photo: ranked.photo, model: model)
+      RankedPhotoThumbnail(ranked: ranked, model: model, namesTheKeeper: true)
         .aspectRatio(1, contentMode: .fit)
-        .overlay(alignment: .topLeading) {
-          if isKeeper {
-            KeeperBadge(showsItsName: true)
-              .padding(6)
-          }
-        }
       HStack(alignment: .firstTextBaseline) {
         Text("Rank \(ranked.rank)")
           .font(.headline)

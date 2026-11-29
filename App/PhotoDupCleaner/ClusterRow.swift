@@ -23,14 +23,8 @@ struct ClusterRow: View {
       }
       HStack(spacing: 4) {
         ForEach(cluster.suggestion.rankedPhotos) { ranked in
-          PhotoThumbnail(photo: ranked.photo, model: model)
+          RankedPhotoThumbnail(ranked: ranked, model: model, namesTheKeeper: false)
             .frame(width: 72, height: 72)
-            .overlay(alignment: .topLeading) {
-              if cluster.suggestion.keepers.contains(ranked.id) {
-                KeeperBadge(showsItsName: false)
-                  .padding(4)
-              }
-            }
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,10 +79,30 @@ extension TierFilter {
   }
 }
 
+/// A Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper badge
+/// at its top left where its Cluster's Suggestion keeps it
+/// (`Suggestion.RankedPhoto.isKeeper`): the Clusters list's and the Cluster
+/// screen's alike. The badge shows the word "Keeper" beside its seal where
+/// `namesTheKeeper`, as the Cluster screen's grid has room for; the list's
+/// thumbnails have the seal alone.
+struct RankedPhotoThumbnail: View {
+  let ranked: Suggestion.RankedPhoto
+  let model: LibraryModel
+  let namesTheKeeper: Bool
+
+  var body: some View {
+    PhotoThumbnail(photo: ranked.photo, model: model)
+      .overlay(alignment: .topLeading) {
+        if ranked.isKeeper {
+          KeeperBadge(showsItsName: namesTheKeeper)
+            .padding(namesTheKeeper ? 6 : 4)
+        }
+      }
+  }
+}
+
 /// The mark of a Keeper on its thumbnail: a seal, with the word "Keeper"
-/// beside it where `showsItsName`, as the Cluster screen's grid has room for;
-/// the Clusters list's thumbnails have the seal alone. It reads "Keeper"
-/// either way.
+/// beside it where `showsItsName`. It reads "Keeper" either way.
 struct KeeperBadge: View {
   let showsItsName: Bool
 

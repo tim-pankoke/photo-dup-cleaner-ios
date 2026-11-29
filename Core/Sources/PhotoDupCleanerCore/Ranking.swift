@@ -50,9 +50,12 @@ public struct Suggestion: Sendable, Hashable {
   /// The Cluster's Photos in rank order, the first-ranked first, and so its
   /// Keepers ahead of every other Photo.
   public let rankedPhotos: [RankedPhoto]
+
   /// The Photos it keeps: every favorite, or, where there is none, the
-  /// first-ranked Photo.
-  public let keepers: Set<Photo.ID>
+  /// first-ranked Photo (`RankedPhoto.isKeeper`).
+  public var keepers: Set<Photo.ID> {
+    Set(rankedPhotos.filter(\.isKeeper).map(\.id))
+  }
 
   /// How close the choice was: the score of the first-ranked Photo minus
   /// that of the second. Below 0 where the favorites, or the edited Photos,
@@ -81,6 +84,10 @@ public struct Suggestion: Sendable, Hashable {
     public let photo: Photo
     /// Its place in rank order, from 1 for the first-ranked.
     public let rank: Int
+    /// Whether the Suggestion keeps it: as a favorite, or, in a Cluster
+    /// without one, as its first-ranked Photo. The screens mark it with the
+    /// Keeper badge.
+    public let isKeeper: Bool
     /// The weighted sum of its components, divided by the sum of their
     /// weights. 0 where no component is in use, or every weight of those in
     /// use is 0.
@@ -103,7 +110,8 @@ public enum Ranking {
   /// The favorites rank first; then, while the settings prefer them, the
   /// edited Photos; then the rest. Among Photos of the same precedence, the
   /// score ranks them, and of two that score the same, the one given first
-  /// ranks first.
+  /// ranks first. Every favorite is a Keeper, or, where there is none, the
+  /// first-ranked Photo.
   ///
   /// A component is in use for the Cluster unless every Photo is equal on
   /// it, and face quality only where every Photo has a face. A Photo's score
@@ -134,15 +142,16 @@ public enum Ranking {
       }
       return first < second
     }
-    .enumerated().map { place, index in
-      Suggestion.RankedPhoto(
-        photo: scored[index].photo, rank: place + 1, score: Score(scored[index].score),
-        components: scored[index].components.mapValues { Score($0) })
-    }
-    let favorites = Set(ranked.filter(\.photo.isFavorite).map(\.id))
+    let hasAFavorite = photos.contains(where: \.photo.isFavorite)
     return Suggestion(
-      rankedPhotos: ranked, keepers: favorites.isEmpty ? Set(ranked.prefix(1).map(\.id)) : favorites
-    )
+      rankedPhotos: ranked.enumerated().map { place, index in
+        let photo = scored[index].photo
+        return Suggestion.RankedPhoto(
+          photo: photo, rank: place + 1,
+          isKeeper: hasAFavorite ? photo.isFavorite : place == 0,
+          score: Score(scored[index].score),
+          components: scored[index].components.mapValues { Score($0) })
+      })
   }
 
   /// The value of each Photo, in the order given, of each component in use
