@@ -1,6 +1,12 @@
 import XCTest
 
 final class ClustersScreenTests: XCTestCase {
+  /// A count of Photos analyzed that a Scan of the large Fixture reaches only
+  /// well under way, 50 to 99: after six seconds, while the UI test reads a
+  /// Scan's progress within one or two of its start. So a next Scan that
+  /// started over shows fewer when the test first reads it.
+  private static let wellUnderWay = "[5-9][0-9]"
+
   override func setUp() {
     continueAfterFailure = false
   }
@@ -48,17 +54,13 @@ final class ClustersScreenTests: XCTestCase {
     scan.tap()
     let cancel = app.buttons["Cancel"]
     XCTAssertTrue(cancel.waitForExistence(timeout: 5))
-    // At least 8 Photos analyzed, so that a next Scan that started over
-    // would show fewer at first.
     XCTAssertTrue(
-      app.progress(analyzed: "([89]|[1-9][0-9])", of: 100).waitForExistence(timeout: 10))
+      app.progress(analyzed: Self.wellUnderWay, of: 100).waitForExistence(timeout: 10))
     screenshot("05-a-running-scan-with-its-cancel-button")
     cancel.tap()
 
     XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 5))
-    let partial = app.staticTexts.matching(
-      NSPredicate(format: "label MATCHES %@", "([89]|[1-9][0-9]) of 100 Photos analyzed")
-    ).firstMatch
+    let partial = app.photosAnalyzed(Self.wellUnderWay, of: 100)
     XCTAssertTrue(partial.waitForExistence(timeout: 5))
     XCTAssertFalse(cancel.exists)
     XCTAssertTrue(scan.exists)
@@ -69,7 +71,7 @@ final class ClustersScreenTests: XCTestCase {
     let progress = app.progress(analyzed: "[0-9]+", of: 100)
     XCTAssertTrue(progress.waitForExistence(timeout: 10))
     XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: progress.label)), analyzedBefore)
-    XCTAssertTrue(app.staticTexts["100 of 100 Photos analyzed"].waitForExistence(timeout: 30))
+    XCTAssertTrue(app.photosAnalyzed("100", of: 100).waitForExistence(timeout: 30))
     XCTAssertFalse(app.staticTexts["Scan Cancelled"].exists)
     screenshot("07-the-next-scan-completes-the-library")
   }
@@ -78,18 +80,9 @@ final class ClustersScreenTests: XCTestCase {
   func testAScanPausesWhenTheAppLeavesTheForegroundAndContinuesWhenItReturns() throws {
     let app = XCUIApplication.onStandIns(fixture: "large")
     app.launch()
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-    let running = app.progress(analyzed: "([89]|[1-9][0-9])", of: 100)
-    XCTAssertTrue(running.waitForExistence(timeout: 10))
-    let analyzedBefore = try XCTUnwrap(leadingNumber(of: running.label))
+    let analyzedBefore = try startAScanWellUnderWay(in: app)
 
-    XCUIDevice.shared.press(.home)
-    let left = expectation(
-      for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
-      evaluatedWith: app)
-    wait(for: [left], timeout: 10)
+    sendToTheBackground(app)
     app.activate()
 
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
@@ -99,8 +92,31 @@ final class ClustersScreenTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Scanning…"].exists)
     XCTAssertTrue(app.buttons["Cancel"].exists)
     screenshot("08-a-scan-continued-after-the-app-returned")
-    XCTAssertTrue(app.staticTexts["100 of 100 Photos analyzed"].waitForExistence(timeout: 30))
+    XCTAssertTrue(app.photosAnalyzed("100", of: 100).waitForExistence(timeout: 30))
     screenshot("09-the-continued-scan-completes-the-library")
+  }
+
+  /// Taps Scan on the large Fixture, and returns the count of Photos
+  /// analyzed once the Scan is well under way.
+  @MainActor
+  private func startAScanWellUnderWay(in app: XCUIApplication) throws -> Int {
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+    scan.tap()
+    let running = app.progress(analyzed: Self.wellUnderWay, of: 100)
+    XCTAssertTrue(running.waitForExistence(timeout: 10))
+    return try XCTUnwrap(leadingNumber(of: running.label))
+  }
+
+  /// Goes to the Home Screen, as the User does to leave the app, and waits
+  /// until the app has left the foreground.
+  @MainActor
+  private func sendToTheBackground(_ app: XCUIApplication) {
+    XCUIDevice.shared.press(.home)
+    let left = expectation(
+      for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
+      evaluatedWith: app)
+    wait(for: [left], timeout: 10)
   }
 
   /// The number a label starts with, such as 42 of "42 of 100".
@@ -114,7 +130,19 @@ extension XCUIApplication {
   /// expression that matches n.
   @MainActor
   fileprivate func progress(analyzed: String, of photos: Int) -> XCUIElement {
-    staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\(analyzed) of \(photos)"))
-      .firstMatch
+    staticText(matching: "\(analyzed) of \(photos)")
+  }
+
+  /// The count of a Scan that is not running, "n of m Photos analyzed",
+  /// where `analyzed` is a regular expression that matches n.
+  @MainActor
+  fileprivate func photosAnalyzed(_ analyzed: String, of photos: Int) -> XCUIElement {
+    staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
+  }
+
+  /// The first text whose whole label the regular expression matches.
+  @MainActor
+  fileprivate func staticText(matching pattern: String) -> XCUIElement {
+    staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
   }
 }
