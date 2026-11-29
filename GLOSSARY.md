@@ -69,7 +69,7 @@ _Avoid_: Test mode, simulation
 ### Testing
 
 **Stand-in**:
-A replacement for the photo library, with the alert and the picker in which the User answers about Access, or for Vision, so that tests and the simulator scan generated Photos instead of a real library.
+A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, or for Vision, so that tests and the simulator scan generated Photos instead of a real library.
 _Avoid_: Mock, fake, dummy
 
 **Fixture**:

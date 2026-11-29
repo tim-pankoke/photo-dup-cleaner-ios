@@ -21,8 +21,9 @@ public struct Launch {
   public let model: LibraryModel
   #if DEBUG
     /// The Stand-ins' library, where `--stand-ins` chose it, and otherwise
-    /// nil. The app presents the Stand-ins' alert and picker over it, in
-    /// place of iOS's, which show the real library alone.
+    /// nil. The app presents the Stand-ins' alert, picker and page of the app
+    /// in Settings over it, in place of iOS's, which show the real library
+    /// alone.
     public let standIns: InMemoryPhotoLibrary?
   #endif
 

@@ -63,6 +63,17 @@
       state.withLock { $0.access = access }
     }
 
+    /// The Accesses the User chooses between on the app's page in Settings,
+    /// in iOS's order: none, limited and full. There is none to choose before
+    /// the app asked, and none under restricted Access, which something other
+    /// than the User sets, such as Screen Time.
+    public var accessesToChooseInSettings: [LibraryAccess] {
+      switch access {
+      case .notYetAsked, .restricted: []
+      case .denied, .limited, .full: [.denied, .limited, .full]
+      }
+    }
+
     public func requestFullAccess() async -> LibraryAccess {
       await withCheckedContinuation { continuation in
         let access: LibraryAccess? = state.withLock { state in

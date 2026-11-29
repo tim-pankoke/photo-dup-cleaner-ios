@@ -41,7 +41,7 @@ Due once the tickets of spec 0001 are merged, on a build of `main` (section 3). 
 5. **Favorites kept**: every favorite in a Cluster is a Keeper, and the app does not let you un-keep it.
 6. **The thresholds and weights that fit**: on the Calibration panel, find the Duplicate and Similar thresholds, the time window and the weights that fit the library. Note their values, and the Near Misses and largest distances that led there. With those weights, note in how many of the Clusters you looked through the Suggestion's Keeper is the Photo you would keep, and in how many you chose another Keeper, and why.
 7. **Chains**: Clusters whose largest distance shows that their first and last Photos show different things. Note how often they occur among the Clusters.
-8. **Access**: the two things about Access that the UI tests do not show. In the simulator, "Open Settings" opens Settings at its root, and on the Stand-ins the picker is their own. With the app's Photos set to None in Settings → Apps → Photo Dup Cleaner, "Open Settings" opens that page. With Limited Access, "Change Selected Photos" presents iOS's picker, and the next Scan counts the Photos selected there. Note what differs.
+8. **Access**: the two things about Access that the UI tests do not show, since on the Stand-ins the picker and the app's page in Settings are their own, and the simulator's Settings opens at its root whatever link it is given. With the app's Photos set to None in Settings → Apps → Photo Dup Cleaner, "Open Settings" opens that page, and once you choose Full Access there, the app offers the Scan. With Limited Access, "Change Selected Photos" presents iOS's picker, and the next Scan counts the Photos selected there. Note what differs.
 
 ## 5. Releasing: not set up yet
 

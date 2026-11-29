@@ -157,6 +157,22 @@
     #expect(await library.photos().map(\.id) == ["photo-1", "photo-2"])
   }
 
+  @Test(arguments: [LibraryAccess.denied, .limited, .full])
+  func onTheAppsPageInSettingsTheUserChoosesBetweenNoLimitedAndFullAccess(access: LibraryAccess) {
+    let library = InMemoryPhotoLibrary([], access: access)
+
+    #expect(library.accessesToChooseInSettings == [.denied, .limited, .full])
+  }
+
+  @Test(arguments: [LibraryAccess.notYetAsked, .restricted])
+  func onTheAppsPageInSettingsTheUserChoosesNoAccessBeforeTheAppAskedOrUnderRestrictions(
+    access: LibraryAccess
+  ) {
+    let library = InMemoryPhotoLibrary([], access: access)
+
+    #expect(library.accessesToChooseInSettings.isEmpty)
+  }
+
   @Test(arguments: [LibraryAccess.notYetAsked, .denied, .restricted])
   func withoutAccessTheInMemoryLibraryHandsOutNoPhoto(access: LibraryAccess) async {
     let library = InMemoryPhotoLibrary(
