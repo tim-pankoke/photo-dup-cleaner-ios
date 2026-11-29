@@ -4,7 +4,8 @@ final class ClustersScreenTests: XCTestCase {
   /// A count of Photos analyzed that a Scan of the large Fixture reaches only
   /// well under way, 50 to 99: after six seconds, while the UI test reads a
   /// Scan's progress within one or two of its start. So a next Scan that
-  /// started over shows fewer when the test first reads it.
+  /// started over shows fewer when the test first reads it. Every Photo of
+  /// the Fixture can be analyzed, so its progress counts them too.
   private static let wellUnderWay = "[5-9][0-9]"
 
   override func setUp() {
@@ -21,7 +22,7 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("01-before-the-first-scan")
 
     app.buttons["Scan"].tap()
-    let progress = app.progress(analyzed: "([0-9]|1[01])", of: 12)
+    let progress = app.progress(done: "([0-9]|1[01])", of: 12)
     XCTAssertTrue(progress.waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["Scan"].exists)
     screenshot("02-a-scan-in-progress")
@@ -61,10 +62,12 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("13-the-next-scan-tries-the-photos-not-analyzed-again")
   }
 
-  /// The Fixture's first two Photos fail, so that the Scan shows them for
-  /// about three of its four seconds; meanwhile its bar counts them as done.
+  /// The Fixture's first two Photos fail, so that the Scan is done with six,
+  /// both among them, for about a second from its second on: "6 of 12", as
+  /// far as its bar, which counts them as done. The counts of Photos not
+  /// analyzed and fetched from iCloud come once the Scan has stopped.
   @MainActor
-  func testARunningScanShowsThePhotosItCouldNotAnalyzeSoFarBelowItsProgress() {
+  func testARunningScanShowsItsProgressOnlyAndItsTextCountsWhatItsBarCounts() throws {
     let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud")
     app.launch()
     let scan = app.buttons["Scan"]
@@ -72,11 +75,17 @@ final class ClustersScreenTests: XCTestCase {
 
     scan.tap()
 
-    XCTAssertTrue(app.notAnalyzed(matching: "[12] Photos?").waitForExistence(timeout: 10))
+    XCTAssertTrue(app.progress(done: "6", of: 12).waitForExistence(timeout: 10))
+    // The bar's value is a percentage, "50%" or "50 %" by the locale.
+    let bar = try XCTUnwrap(app.progressIndicators.firstMatch.value as? String)
+    XCTAssertEqual(leadingNumber(of: bar), 50)
     XCTAssertTrue(app.staticTexts["Scanning…"].exists)
-    XCTAssertTrue(app.progress(analyzed: "[0-9]+", of: 12).exists)
-    screenshot("14-a-running-scan-with-photos-it-could-not-analyze")
+    XCTAssertTrue(app.buttons["Cancel"].exists)
+    XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
+    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
+    screenshot("14-a-running-scan-counts-the-photos-it-could-not-analyze-as-done")
     XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
   }
 
   @MainActor
@@ -103,7 +112,7 @@ final class ClustersScreenTests: XCTestCase {
     let cancel = app.buttons["Cancel"]
     XCTAssertTrue(cancel.waitForExistence(timeout: 5))
     XCTAssertTrue(
-      app.progress(analyzed: Self.wellUnderWay, of: 100).waitForExistence(timeout: 10))
+      app.progress(done: Self.wellUnderWay, of: 100).waitForExistence(timeout: 10))
     screenshot("05-a-running-scan-with-its-cancel-button")
     cancel.tap()
 
@@ -116,7 +125,7 @@ final class ClustersScreenTests: XCTestCase {
     let analyzedBefore = try XCTUnwrap(leadingNumber(of: partial.label))
 
     scan.tap()
-    let progress = app.progress(analyzed: "[0-9]+", of: 100)
+    let progress = app.progress(done: "[0-9]+", of: 100)
     XCTAssertTrue(progress.waitForExistence(timeout: 10))
     XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: progress.label)), analyzedBefore)
     XCTAssertTrue(app.photosAnalyzed("100", of: 100).waitForExistence(timeout: 30))
@@ -134,7 +143,7 @@ final class ClustersScreenTests: XCTestCase {
     app.activate()
 
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-    let continued = app.progress(analyzed: "[0-9]+", of: 100)
+    let continued = app.progress(done: "[0-9]+", of: 100)
     XCTAssertTrue(continued.waitForExistence(timeout: 10))
     XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), analyzedBefore)
     XCTAssertTrue(app.staticTexts["Scanning…"].exists)
@@ -168,7 +177,7 @@ final class ClustersScreenTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
     screenshot("10-the-app-launched-again-after-ios-terminated-it-in-the-background")
     scan.tap()
-    let continued = app.progress(analyzed: "[0-9]+", of: 100)
+    let continued = app.progress(done: "[0-9]+", of: 100)
     XCTAssertTrue(continued.waitForExistence(timeout: 10))
     XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), analyzedBefore)
     screenshot("11-the-next-scan-continues-from-what-the-paused-one-saved")
@@ -181,7 +190,7 @@ final class ClustersScreenTests: XCTestCase {
     let scan = app.buttons["Scan"]
     XCTAssertTrue(scan.waitForExistence(timeout: 10))
     scan.tap()
-    let running = app.progress(analyzed: Self.wellUnderWay, of: 100)
+    let running = app.progress(done: Self.wellUnderWay, of: 100)
     XCTAssertTrue(running.waitForExistence(timeout: 10))
     return try XCTUnwrap(leadingNumber(of: running.label))
   }
@@ -204,11 +213,12 @@ final class ClustersScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  /// The running Scan's progress, "n of m", where `analyzed` is a regular
-  /// expression that matches n.
+  /// The running Scan's progress, "n of m", where n counts the Photos it is
+  /// done with, analyzed or not, and `done` is a regular expression that
+  /// matches n.
   @MainActor
-  fileprivate func progress(analyzed: String, of photos: Int) -> XCUIElement {
-    staticText(matching: "\(analyzed) of \(photos)")
+  fileprivate func progress(done: String, of photos: Int) -> XCUIElement {
+    staticText(matching: "\(done) of \(photos)")
   }
 
   /// The count of a Scan that is not running, "n of m Photos analyzed",
@@ -218,7 +228,7 @@ extension XCUIApplication {
     staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
   }
 
-  /// How many Photos a Scan could not analyze, so far or in all, such as
+  /// How many Photos a Scan that is not running could not analyze, such as
   /// "2 Photos could not be analyzed", where `photos` is a regular expression
   /// that matches "2 Photos".
   @MainActor
@@ -226,7 +236,7 @@ extension XCUIApplication {
     staticText(matching: "\(photos) could not be analyzed")
   }
 
-  /// How many Photos a Scan fetched from iCloud, so far or in all, such as
+  /// How many Photos a Scan that is not running fetched from iCloud, such as
   /// "2 Photos fetched from iCloud", where `photos` is a regular expression
   /// that matches "2 Photos".
   @MainActor

@@ -38,8 +38,8 @@
     /// all, one shows a single gray level, which the Stand-in analyzer cannot
     /// analyze, and one is only in iCloud while the iPhone is offline, so
     /// that its thumbnail does not come even so. In the app, a Scan of them
-    /// takes about four seconds, of which it shows a Photo not analyzed for
-    /// the last three.
+    /// takes about four seconds, and is done with the first six Photos, of
+    /// which both fail, after two.
     public static let failingAndICloud = Fixture(
       name: "failing-and-icloud",
       photos: GeneratedPhoto.distinct(12, idPrefix: "failing-and-icloud").enumerated().map {

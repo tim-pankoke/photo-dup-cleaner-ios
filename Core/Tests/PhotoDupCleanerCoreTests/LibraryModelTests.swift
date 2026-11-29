@@ -11,6 +11,7 @@
     #expect(model.scanState == .idle)
     #expect(model.photosInLibrary == 0)
     #expect(model.photosAnalyzed == 0)
+    #expect(model.photosDone == 0)
     #expect(model.progress == nil)
     #expect(!model.keepsScreenAwake)
   }
@@ -35,6 +36,7 @@
     #expect(model.scanState == .complete)
     #expect(model.photosInLibrary == 0)
     #expect(model.photosAnalyzed == 0)
+    #expect(model.photosDone == 0)
     #expect(model.progress == nil)
     #expect(try await store.analyses() == [])
   }

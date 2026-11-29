@@ -50,11 +50,16 @@ public final class LibraryModel {
     photoIDsFetchedFromICloud.count
   }
   private var photoIDsFetchedFromICloud: Set<Photo.ID> = []
+  /// How many of `photos` that Scan is done with: those analyzed, and those
+  /// it could not analyze. A running Scan's progress is their share.
+  public var photosDone: Int {
+    photosAnalyzed + photosNotAnalyzed
+  }
   /// How far the running Scan has come, from 0 to 1: the share of the
-  /// library's Photos that it is done with, analyzed or not analyzed, so that
-  /// a Scan that continues where the last one stopped starts where that one
-  /// was. Nil while no Scan runs, and while the running one has not yet read
-  /// the library and so cannot know how many Photos there are.
+  /// library's Photos that it is done with, `photosDone`, so that a Scan that
+  /// continues where the last one stopped starts where that one was. Nil
+  /// while no Scan runs, and while the running one has not yet read the
+  /// library and so cannot know how many Photos there are.
   public private(set) var progress: Double?
 
   /// Whether the app keeps the screen from locking: while a Scan runs, and
@@ -190,7 +195,7 @@ public final class LibraryModel {
     photosNotAnalyzed = 0
     if !resuming { photoIDsFetchedFromICloud = [] }
     guard !Task.isCancelled else { return }
-    progress = share(photosAnalyzed, of: photosInLibrary)
+    progress = share(photosDone, of: photosInLibrary)
     // Every Analysis but those that still describe their Photo: those of the
     // Photos that are gone, and of those to analyze, so that one that fails
     // keeps none of how it looked before. Deleted before the Scan saves any
@@ -248,7 +253,7 @@ public final class LibraryModel {
           break
         }
         if !Task.isCancelled {
-          progress = share(photosAnalyzed + photosNotAnalyzed, of: photosInLibrary)
+          progress = share(photosDone, of: photosInLibrary)
         }
         if unsaved.count == Self.batchSize {
           await save(unsaved)

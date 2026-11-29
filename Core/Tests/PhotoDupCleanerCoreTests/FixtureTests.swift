@@ -48,18 +48,18 @@
   }
 
   @MainActor @Test(.waitLimit)
-  func aScanOfTheFailingAndICloudFixtureAtItsPaceCountsAPhotoNotAnalyzedWellBeforeItCompletes()
+  func aScanOfTheFailingAndICloudFixtureAtItsPaceIsDoneWithBothItsFailingPhotosByItsSixthPhoto()
     async throws
   {
     let fixture = Fixture.failingAndICloud
     let (model, _) = try modelAndLibrary(of: fixture.photos, pace: fixture.pace)
     let scan = Task { await model.scan() }
 
-    #expect(await eventually { model.photosNotAnalyzed > 0 })
-    // So that a UI test sees it while the Scan runs: at most half of the
-    // Photos are done.
+    #expect(await eventually { model.photosNotAnalyzed == 2 })
+    // So that a UI test sees the running Scan count both as done once it is
+    // done with six Photos: the first six, as it is.
     #expect(model.scanState == .running)
-    #expect(model.photosAnalyzed + model.photosNotAnalyzed <= 6)
+    #expect(model.photosDone <= 6)
     model.cancel()
     await scan.value
   }

@@ -102,6 +102,7 @@
     let (model, analyzer, scan) = try await scanCaught(after: 1, in: library)
 
     #expect(await eventually { model.photosNotAnalyzed == 1 })
+    #expect(model.photosDone == 2)
     #expect(model.progress == 0.5)
     analyzer.letGo()
     await scan.value
@@ -118,6 +119,7 @@
 
     #expect(model.photosAnalyzed == 2)
     #expect(model.photosNotAnalyzed == 0)
+    #expect(model.photosDone == 2)
     analyzer.letGo()
   }
 
