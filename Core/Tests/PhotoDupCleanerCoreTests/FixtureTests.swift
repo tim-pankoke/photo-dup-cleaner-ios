@@ -16,9 +16,7 @@
         try await StandInAnalyzer().analyze(try await library.thumbnail(of: photo)).featurePrint)
     }
 
-    let closest = prints.indices.flatMap { one in
-      prints.indices.filter { $0 > one }.map { prints[one].distance(to: prints[$0]) }
-    }.min()
+    let closest = pairs(of: prints).map { $0.distance(to: $1) }.min()
 
     #expect(try #require(closest) > DefaultThreshold.similar)
   }

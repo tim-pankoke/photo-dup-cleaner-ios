@@ -14,7 +14,12 @@
   private let thumbnailSize = photoSize.thumbnailSize
 
   /// An image at a Photo's size. The copies of a Photo are made of it at that
-  /// size, and the analyzer sees each one's thumbnail, as a Scan does.
+  /// size, and the analyzer sees each one's thumbnail, as a Scan does. A copy
+  /// at half size, 2016 × 1512, so has a thumbnail of 512 × 384, as its image
+  /// has. Where Vision sees a copy at its own size instead, the copy lies
+  /// farther away, mostly beyond the default Duplicate threshold: a half-size
+  /// or a JPEG 0.9 copy of an image of 512 × 384
+  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   private func image(seed: UInt64) -> CGImage {
     GeneratedImage(seed: seed).render(photoSize)
   }
@@ -52,11 +57,6 @@
       case .differentImage: Drawing.landscape.render(photoSize)
       }
     }
-  }
-
-  /// Every pair of two different drawings.
-  private let differentDrawings = Drawing.allCases.enumerated().flatMap { index, drawing in
-    Drawing.allCases.dropFirst(index + 1).map { (drawing, $0) }
   }
 
   struct VisionAnalyzerTests {
@@ -103,7 +103,7 @@
       #expect(try await distance(image, halfSize(image)) < DefaultThreshold.duplicate)
     }
 
-    @Test(arguments: differentDrawings)
+    @Test(arguments: pairs(of: Drawing.allCases))
     func twoDifferentImagesAreFartherApartThanTheSimilarThreshold(
       drawing: Drawing, other: Drawing
     ) async throws {
@@ -160,24 +160,28 @@
     /// levels from 0 to 1, the Laplacian of an inner pixel is +2 where it is
     /// black, between two white neighbours and two black ones, and -2 where
     /// it is white.
-    private func stripes(width: Int, height: Int) -> CGImage {
+    private func alternatingColumns(width: Int, height: Int) -> CGImage {
       grayImage(
         width: width, height: height,
         levels: (0..<(width * height)).map { ($0 % width).isMultiple(of: 2) ? 0 : 255 })
     }
 
-    @Test func theSharpnessOfStripesOnePixelWideIsFour() async throws {
+    @Test func theSharpnessOfAlternatingColumnsIsFour() async throws {
       // 62 inner columns, half of them black and half white: the mean
       // Laplacian is 0, and its variance 2².
-      let sharpness = try await analyzer.analyze(stripes(width: 64, height: 64)).sharpness
+      let sharpness = try await analyzer.analyze(alternatingColumns(width: 64, height: 64))
+        .sharpness
 
       #expect(abs(sharpness - 4) < 1e-5)
     }
 
-    @Test func theSharpnessOfStripesOfAnOddWidthCountsTheInnerColumnsOnly() async throws {
+    @Test func theSharpnessOfAlternatingColumnsOfAnOddWidthCountsTheInnerColumnsOnly()
+      async throws
+    {
       // 61 inner columns, 30 black and 31 white: the mean Laplacian is
       // -2/61, and its variance 4 - 4/3721.
-      let sharpness = try await analyzer.analyze(stripes(width: 63, height: 64)).sharpness
+      let sharpness = try await analyzer.analyze(alternatingColumns(width: 63, height: 64))
+        .sharpness
 
       #expect(abs(sharpness - 14_880 / 3_721) < 1e-5)
     }
@@ -208,11 +212,7 @@
 
     /// The distance of every pair of the Analyses' feature prints, in order.
     private func distances(_ analyses: [Analysis]) -> [Float] {
-      analyses.enumerated().flatMap { index, analysis in
-        analyses.dropFirst(index + 1).map {
-          analysis.findings.featurePrint.distance(to: $0.findings.featurePrint)
-        }
-      }
+      pairs(of: analyses).map { $0.findings.featurePrint.distance(to: $1.findings.featurePrint) }
     }
 
     @Test func anAnalysisLoadedFromTheStoreGivesTheSameDistances() async throws {
