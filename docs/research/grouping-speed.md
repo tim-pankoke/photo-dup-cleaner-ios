@@ -2,21 +2,30 @@
 
 How long the app takes from the Analyses of a library the size of the User's, 8,000 Photos, to its Clusters, as spec 0001 requires (Testing Decisions, Speed). Each measurement is run, not estimated, and names its machine and build. The tests hold the limits; this file keeps the times they measured.
 
-## Computing the distances and grouping: Duplicates
+## Computing the Distances and grouping: Duplicates
 
-Measured on 2026-11-29, while building the Duplicate Clusters (ticket #11), by `computingTheDistancesOfEightThousandAnalysesAndGroupingThemTakesUnderTenSeconds` in `Core/Tests/PhotoDupCleanerCoreTests/GroupingSpeedTests.swift`. The limit is 10 seconds; above 3 seconds at the first measurement, the ticket would have gone back to the User, with the draft's buckets by second and pixel size as the fallback. It did not need to.
+Measured on 2026-11-29, while building the Duplicate Clusters (ticket #11), by `computingTheDistancesOfEightThousandAnalysesAndGroupingThemTakesUnderTenSeconds` in `Core/Tests/PhotoDupCleanerCoreTests/GroupingSpeedTests.swift`. The limit is 10 seconds; above 3 seconds at the first measurement, the ticket would have gone back to the User, with the draft's buckets by second and pixel size as the fallback. It did not need to, and the library with series, measured after the review, stays as far below.
 
 - **Machine**: MacBook Pro (MacBookPro18,2), Apple M1 Max, 32 GB, macOS 27.2.1, Xcode 27.2 with Swift 6.4.2.
 - **Build**: debug, as `swift test` builds it. The test exists in debug builds only, since its synthetic feature prints come from the Stand-ins' seeded numbers. Accelerate's matrix product runs at full speed in either build; only the Swift around it is unoptimized here.
-- **What it times**: from 8,000 Analyses in memory to Clusters: the distances of every pair at most 0.5 apart, the highest Duplicate threshold, computed in blocks of 512 Photos as matrix products, then grouping them with the default Duplicate threshold of 0.10. Reading the store and making the synthetic Analyses are not timed.
-- **The Analyses**: feature prints of 768 numbers, unit vectors as Vision's are. 1,000 of them copy another at a distance of 0.0025 to 0.06; any other two lie about 2 apart. So the computation keeps 1,000 pairs, and the grouping makes 1,000 Clusters of two.
+- **What it times**: `Grouping.distancesAndClusters(of:from:settings:)`, which the app runs after a Scan and at launch, from 8,000 Analyses in memory to Clusters: the Distances of every pair at most 0.5 apart, the highest Duplicate threshold, computed in blocks of 512 Photos as matrix products, then grouping them with the default Duplicate threshold of 0.10. Reading the store and making the synthetic Analyses are not timed.
+- **Why the pairs kept matter**: for each Photo and each block of 512 others, the computation first finds the closest of them with vDSP, and goes through the block Photo by Photo only where that one lies within 0.5. So a library whose Photos lie close to others takes longer than one whose Photos lie far apart.
 
-| Run                                          | Time    |
-| -------------------------------------------- | ------- |
-| First measurement, the test alone            | 0.137 s |
-| Four more runs, the test alone               | 0.134–0.135 s |
-| Within the whole `swift test`, run in parallel with the other tests | 0.144 s |
+The Analyses hold feature prints of 768 numbers, unit vectors as Vision's are. Any two that the library below does not place close together lie about 2 apart, as two unit vectors of random directions do.
+
+| Library | Pairs kept | Clusters |
+| ------- | ---------- | -------- |
+| **Copies alone**, the first measurement: the last 1,000 Photos copy the first 1,000, each at a Distance of 0.0025 to 0.06 from the Photo it copies. No pair lies between 0.06 and about 2, so the pass Photo by Photo ran for the copies' rows alone: a best case. | 1,000 | 1,000 Duplicates of two |
+| **Copies and series**, the test since the review: the same copies, and 3,000 Photos in 500 series of six shots of one scene, next to each other in creation order, at Distances of 0.20 to 0.40 within each series, under the default Similar threshold of 0.50, as the spec expects of a series. | 8,500 | 1,000 Duplicates of two |
+
+| Library           | Run                                                                  | Time          |
+| ----------------- | -------------------------------------------------------------------- | ------------- |
+| Copies alone      | First measurement, the test alone                                    | 0.137 s       |
+| Copies alone      | Four more runs, the test alone                                       | 0.134–0.135 s |
+| Copies alone      | Within the whole `swift test`, run in parallel with the other tests  | 0.144 s       |
+| Copies and series | Three runs, the test alone                                           | 0.212–0.216 s |
+| Copies and series | Within the whole `swift test`, run in parallel with the other tests  | 0.324 s       |
 
 **The matrix product**: Accelerate's `cblas_sgemm` is deprecated since macOS 13.3 in favour of a new interface that needs a C macro defined for the importer, and under warnings as errors its use fails the build. `vDSP_mmul` is not deprecated, and multiplied 8,000 feature prints of 768 numbers with all 8,000 again, the whole matrix rather than the half above its diagonal that the app computes, in 0.06 s in an optimized build on the same Mac.
 
-**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); the time-window distances of the Similar tier; and grouping again after a changed setting, whose limit is 1 second.
+**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); the time-window Distances of the Similar tier; grouping again after a changed setting, whose limit is 1 second; and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbors of their series, where the pass Photo by Photo would run for most blocks.
