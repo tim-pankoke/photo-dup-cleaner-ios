@@ -45,12 +45,12 @@
 
     /// The same Photo, only in iCloud Photos.
     public func onlyInICloud() -> GeneratedPhoto {
-      available(.onlyInICloud)
+      with(.onlyInICloud)
     }
 
     /// The same Photo, with a thumbnail that never comes.
     public func unavailable() -> GeneratedPhoto {
-      available(.unavailable)
+      with(.unavailable)
     }
 
     /// The same Photo, showing a single gray level all over, which the
@@ -61,10 +61,11 @@
       return unanalyzable
     }
 
-    private func available(_ availability: Availability) -> GeneratedPhoto {
-      var available = self
-      available.availability = availability
-      return available
+    /// The same Photo, found where the availability given says.
+    private func with(_ availability: Availability) -> GeneratedPhoto {
+      var moved = self
+      moved.availability = availability
+      return moved
     }
 
     /// `count` Photos with different images, each taken an hour after the

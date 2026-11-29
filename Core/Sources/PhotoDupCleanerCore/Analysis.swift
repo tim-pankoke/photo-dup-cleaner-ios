@@ -28,6 +28,13 @@ public struct Analysis: Sendable, Hashable {
     self.madeAt = madeAt
   }
 
+  /// Whether this Analysis of the Photo describes it as it is now: it was
+  /// made since the Photo's last edit, and carries the version given, which
+  /// a Scan analyzes with.
+  func describes(_ photo: Photo, version: Int) -> Bool {
+    photoModificationDate == photo.modificationDate && self.version == version
+  }
+
   /// What an analyzer finds in a Photo's thumbnail.
   public struct Findings: Sendable, Hashable {
     public let featurePrint: FeaturePrint

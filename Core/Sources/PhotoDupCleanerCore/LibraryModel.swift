@@ -174,7 +174,7 @@ public final class LibraryModel {
     let stored = Dictionary(
       ((try? await store.analyses()) ?? []).map { ($0.photoID, $0) }, uniquingKeysWith: { $1 })
     let toAnalyze = photos.filter { photo in
-      stored[photo.id].map { !describes($0, photo) } ?? true
+      stored[photo.id].map { !$0.describes(photo, version: analysisVersion) } ?? true
     }
     // Counted even by a Scan that stopped while it read: they are what the
     // library and the store hold.
@@ -184,11 +184,12 @@ public final class LibraryModel {
     photosFetchedFromICloud = 0
     guard !Task.isCancelled else { return }
     progress = share(photosAnalyzed, of: photosInLibrary)
-    // The Analyses of the Photos that are gone, and of those to analyze, so
-    // that one that fails keeps none of how it looked before. Deleted before
-    // the Scan saves any Analysis, so that none it saves is deleted.
-    let current = Set(photos.map(\.id)).subtracting(toAnalyze.map(\.id))
-    await delete(Set(stored.keys).subtracting(current))
+    // Every Analysis but those that still describe their Photo: those of the
+    // Photos that are gone, and of those to analyze, so that one that fails
+    // keeps none of how it looked before. Deleted before the Scan saves any
+    // Analysis, so that none it saves is deleted.
+    let stillDescribed = Set(photos.map(\.id)).subtracting(toAnalyze.map(\.id))
+    await delete(analysesOf: Set(stored.keys).subtracting(stillDescribed))
     let library = library
     let analyzer = analyzer
     let analysisVersion = analysisVersion
@@ -230,10 +231,14 @@ public final class LibraryModel {
         analyzeNext()
         if underWay == 0 { group.cancelAll() }
         if outcome.fetchedFromICloud { photosFetchedFromICloud += 1 }
-        if outcome.failed { photosNotAnalyzed += 1 }
-        if let analysis = outcome.analysis {
+        switch outcome.ending {
+        case .analyzed(let analysis):
           unsaved.append(analysis)
           photosAnalyzed += 1
+        case .failed:
+          photosNotAnalyzed += 1
+        case .cutShort:
+          break
         }
         if !Task.isCancelled {
           progress = share(photosAnalyzed + photosNotAnalyzed, of: photosInLibrary)
@@ -280,30 +285,30 @@ public final class LibraryModel {
     try? await store.save(analyses)
   }
 
-  private func delete(_ analysesOfPhotos: Set<Photo.ID>) async {
-    guard !analysesOfPhotos.isEmpty else { return }
+  private func delete(analysesOf photoIDs: Set<Photo.ID>) async {
+    guard !photoIDs.isEmpty else { return }
     // Analyses that cannot be deleted stay, not the Scan: a later Scan deletes
     // them, and until then a Scan replaces each it analyzes again.
-    try? await store.deleteAnalyses(of: analysesOfPhotos)
-  }
-
-  /// Whether the Analysis describes the Photo as it is: made of it unchanged
-  /// since, by this model's version of the analysis.
-  private func describes(_ analysis: Analysis, _ photo: Photo) -> Bool {
-    analysis.photoModificationDate == photo.modificationDate
-      && analysis.version == analysisVersion
+    try? await store.deleteAnalyses(of: photoIDs)
   }
 
   /// What analyzing one Photo came to.
   private struct Outcome: Sendable {
-    /// The Photo's Analysis, or nil where it got none.
-    var analysis: Analysis?
-    /// Whether the Photo failed: it got no Analysis, since its thumbnail did
-    /// not come even with network access, or the analyzer could not analyze
-    /// it. A Photo whose analysis a stop cut short did not fail.
-    var failed = false
-    /// Whether its thumbnail came only with network access.
-    var fetchedFromICloud = false
+    enum Ending: Sendable {
+      /// The Photo got its Analysis.
+      case analyzed(Analysis)
+      /// The Photo got no Analysis, since its thumbnail did not come even
+      /// with network access, or the analyzer could not analyze it.
+      case failed
+      /// A stop cancelled the Photo's thumbnail or its analysis under way,
+      /// which ended without one. The Photo did not fail.
+      case cutShort
+    }
+
+    let ending: Ending
+    /// Whether its thumbnail came only with network access, whatever came
+    /// of it after.
+    let fetchedFromICloud: Bool
   }
 
   /// Analyzes the Photo's thumbnail: the one on the iPhone, or, where the
@@ -312,21 +317,21 @@ public final class LibraryModel {
   private nonisolated static func analyze(
     _ photo: Photo, library: any PhotoLibrary, analyzer: any PhotoAnalyzer, version: Int
   ) async -> Outcome {
-    var outcome = Outcome()
     var thumbnail = try? await library.thumbnail(of: photo, networkAccessAllowed: false)
+    var fetchedFromICloud = false
     if thumbnail == nil, !Task.isCancelled {
       thumbnail = try? await library.thumbnail(of: photo, networkAccessAllowed: true)
-      outcome.fetchedFromICloud = thumbnail != nil
+      fetchedFromICloud = thumbnail != nil
     }
     guard let thumbnail, let findings = try? await analyzer.analyze(thumbnail) else {
       // A stop cancels the thumbnails and analyses under way, which then end
       // without one.
-      outcome.failed = !Task.isCancelled
-      return outcome
+      return Outcome(
+        ending: Task.isCancelled ? .cutShort : .failed, fetchedFromICloud: fetchedFromICloud)
     }
-    outcome.analysis = Analysis(
+    let analysis = Analysis(
       photoID: photo.id, photoModificationDate: photo.modificationDate, version: version,
       findings: findings, madeAt: .now)
-    return outcome
+    return Outcome(ending: .analyzed(analysis), fetchedFromICloud: fetchedFromICloud)
   }
 }
