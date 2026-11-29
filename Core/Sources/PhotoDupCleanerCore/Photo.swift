@@ -17,13 +17,18 @@ public struct Photo: Sendable, Hashable, Identifiable {
   public let isEdited: Bool
   public let isScreenshot: Bool
 
+  /// The Photo with the dates the library gives it, where it gives any. A
+  /// Photo without a creation date counts as taken before every other, as
+  /// PhotoKit sorts it, and one without a modification date as modified when
+  /// it was taken.
   public init(
-    id: ID, creationDate: Date, modificationDate: Date, pixelSize: PixelSize,
+    id: ID, creationDate: Date?, modificationDate: Date?, pixelSize: PixelSize,
     isFavorite: Bool = false, isEdited: Bool = false, isScreenshot: Bool = false
   ) {
+    let creationDate = creationDate ?? .distantPast
     self.id = id
     self.creationDate = creationDate
-    self.modificationDate = modificationDate
+    self.modificationDate = modificationDate ?? creationDate
     self.pixelSize = pixelSize
     self.isFavorite = isFavorite
     self.isEdited = isEdited

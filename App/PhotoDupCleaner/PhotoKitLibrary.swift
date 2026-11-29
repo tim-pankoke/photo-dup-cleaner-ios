@@ -147,7 +147,9 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
 
 extension LibraryAccess {
   /// The Access that PhotoKit's authorization status for reading and
-  /// writing reports.
+  /// writing reports, case for case. It stays in the adapter, since Core
+  /// imports no PhotoKit; Core decides what a status the app does not know
+  /// becomes.
   fileprivate nonisolated init(_ status: PHAuthorizationStatus) {
     switch status {
     case .notDetermined: self = .notYetAsked
@@ -155,20 +157,18 @@ extension LibraryAccess {
     case .limited: self = .limited
     case .denied: self = .denied
     case .restricted: self = .restricted
-    // A status iOS may add one day: the app reads nothing under it.
-    @unknown default: self = .denied
+    @unknown default: self = .ofAnUnknownStatus
     }
   }
 }
 
 extension Photo {
-  /// The Photo as the asset shows it now. A Photo without a creation date
-  /// counts as taken before every other, as PhotoKit sorts it.
+  /// The Photo as the asset shows it now, where Core decides what a missing
+  /// date becomes.
   fileprivate nonisolated init(_ asset: PHAsset) {
-    let created = asset.creationDate ?? .distantPast
     self.init(
-      id: asset.localIdentifier, creationDate: created,
-      modificationDate: asset.modificationDate ?? created,
+      id: asset.localIdentifier, creationDate: asset.creationDate,
+      modificationDate: asset.modificationDate,
       pixelSize: PixelSize(width: asset.pixelWidth, height: asset.pixelHeight),
       isFavorite: asset.isFavorite, isEdited: asset.hasAdjustments,
       isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot))

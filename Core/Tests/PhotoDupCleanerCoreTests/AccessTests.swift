@@ -118,7 +118,7 @@
     #expect(model.photosAnalyzed == 0)
   }
 
-  @MainActor @Test(arguments: [LibraryAccess.denied, .restricted])
+  @MainActor @Test(arguments: [LibraryAccess.denied, .restricted, .ofAnUnknownStatus])
   func withoutAccessTheModelOffersNoScanAndAScanReadsNothing(access: LibraryAccess)
     async throws
   {
@@ -134,7 +134,7 @@
     #expect(model.photosInLibrary == 0)
   }
 
-  @MainActor @Test(arguments: [LibraryAccess.denied, .restricted])
+  @MainActor @Test(arguments: [LibraryAccess.denied, .restricted, .ofAnUnknownStatus])
   func whenTheUserIsAskedAndGrantsNoAccessTheScanDoesNotRunAndNoneIsOffered(
     answer: LibraryAccess
   ) async throws {
