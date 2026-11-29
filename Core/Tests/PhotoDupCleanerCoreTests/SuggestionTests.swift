@@ -72,7 +72,7 @@
     let ranked = try #require(model.clusters.last).suggestion.rankedPhotos
     #expect(
       ranked.map(\.components) == [
-        [.pixelCount: 1_920_000 / 12_192_768], [.pixelCount: 1], [.pixelCount: 1],
+        [.pixelCount: Score(1_920_000 / 12_192_768)], [.pixelCount: 1], [.pixelCount: 1],
       ])
     #expect(ranked[0].score < ranked[1].score)
     #expect(ranked[1].score == ranked[2].score)

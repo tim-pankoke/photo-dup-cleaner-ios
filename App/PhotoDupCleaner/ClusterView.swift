@@ -38,7 +38,7 @@ private struct ClusterDetails: View {
     List {
       Section {
         VStack(alignment: .leading, spacing: 4) {
-          Text("Confidence \(suggestion.confidence, format: .score)")
+          Text("Confidence \(suggestion.confidence.value, format: .score)")
           Text(largestDistanceOf: cluster)
         }
         .font(.subheadline.monospacedDigit())
@@ -95,7 +95,7 @@ private struct RankedPhotoCell: View {
         Text("Rank \(ranked.rank)")
           .font(.headline)
         Spacer()
-        Text("Score \(ranked.score, format: .score)")
+        Text("Score \(ranked.score.value, format: .score)")
           .font(.subheadline.monospacedDigit())
       }
       if ranked.photo.isFavorite || ranked.photo.isEdited {
@@ -111,8 +111,8 @@ private struct RankedPhotoCell: View {
       }
       VStack(alignment: .leading, spacing: 2) {
         ForEach(Suggestion.Component.allCases, id: \.self) { component in
-          if let value = ranked.components[component] {
-            Text("\(Text(component.name)) \(value, format: .score)")
+          if let score = ranked.components[component] {
+            Text("\(Text(component.name)) \(score.value, format: .score)")
           } else {
             Text("\(Text(component.name)) –")
               .accessibilityLabel(Text("\(Text(component.name)) not counted"))
@@ -140,10 +140,10 @@ extension Suggestion.Component {
 }
 
 extension FormatStyle where Self == FloatingPointFormatStyle<Double> {
-  /// How the screens show a score, a component of one and a confidence:
-  /// with three decimals, as 0.734, as they show a Distance. Two Photos
-  /// close enough to form a Cluster can score a few thousandths apart, and
-  /// the confidence is that gap.
+  /// How the screens show a Score, of a Photo or of one of its components,
+  /// and a Confidence: their values with three decimals, as 0.734, as they
+  /// show a Distance. Two Photos close enough to form a Cluster can score a
+  /// few thousandths apart, and the confidence is that gap.
   static var score: Self {
     .number.precision(.fractionLength(3))
   }

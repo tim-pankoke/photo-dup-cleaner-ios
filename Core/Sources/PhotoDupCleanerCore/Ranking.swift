@@ -55,12 +55,12 @@ public struct Suggestion: Sendable, Hashable {
   public let keepers: Set<Photo.ID>
 
   /// How close the choice was: the score of the first-ranked Photo minus
-  /// that of the second, from -1 to 1. Below 0 where the favorites, or the
-  /// edited Photos, rank a Photo first that scores lower than the second; 0
-  /// for fewer than two Photos.
-  public var confidence: Double {
+  /// that of the second. Below 0 where the favorites, or the edited Photos,
+  /// rank a Photo first that scores lower than the second; 0 for fewer than
+  /// two Photos.
+  public var confidence: Confidence {
     guard rankedPhotos.count > 1 else { return 0 }
-    return rankedPhotos[0].score - rankedPhotos[1].score
+    return Confidence(of: rankedPhotos[0].score, over: rankedPhotos[1].score)
   }
 
   /// What a Photo's score is made of, each from 0 to 1: the higher, the
@@ -82,11 +82,11 @@ public struct Suggestion: Sendable, Hashable {
     /// Its place in rank order, from 1 for the first-ranked.
     public let rank: Int
     /// The weighted sum of its components, divided by the sum of their
-    /// weights: from 0 to 1, the higher, the better. 0 where no component is
-    /// in use, or every weight of those in use is 0.
-    public let score: Double
-    /// Its value of each component in use for its Cluster.
-    public let components: [Component: Double]
+    /// weights. 0 where no component is in use, or every weight of those in
+    /// use is 0.
+    public let score: Score
+    /// Its score of each component in use for its Cluster.
+    public let components: [Component: Score]
 
     public var id: Photo.ID {
       photo.id
@@ -136,8 +136,8 @@ public enum Ranking {
     }
     .enumerated().map { place, index in
       Suggestion.RankedPhoto(
-        photo: scored[index].photo, rank: place + 1, score: scored[index].score,
-        components: scored[index].components)
+        photo: scored[index].photo, rank: place + 1, score: Score(scored[index].score),
+        components: scored[index].components.mapValues { Score($0) })
     }
     let favorites = Set(ranked.filter(\.photo.isFavorite).map(\.id))
     return Suggestion(

@@ -139,7 +139,7 @@ func theKeepersRankAheadOfEveryOtherPhoto(favorites: Int) {
 }
 
 /// The components of the Photos of the Suggestion, by their identifiers.
-private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Component: Double]] {
+private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Component: Score]] {
   Dictionary(uniqueKeysWithValues: suggestion.rankedPhotos.map { ($0.id, $0.components) })
 }
 
@@ -240,13 +240,15 @@ private func worseAndBetter(withFaces faces: Bool = true) -> [AnalyzedPhoto] {
 }
 
 /// The score of the Photo identified, of those of the Suggestion.
-private func score(of id: Photo.ID, in suggestion: Suggestion) throws -> Double {
+private func score(of id: Photo.ID, in suggestion: Suggestion) throws -> Score {
   try #require(suggestion.rankedPhotos.first { $0.id == id }).score
 }
 
-/// Whether the two scores are equal but for rounding.
-private func equal(_ score: Double, _ expected: Double) -> Bool {
-  abs(score - expected) < 1e-12
+/// Whether the score lies within rounding of the value expected: within
+/// 1e-12 of it, since a sum of weighted components rounds in its last
+/// digits.
+private func isClose(_ score: Score, to expected: Double) -> Bool {
+  abs(score.value - expected) < 1e-12
 }
 
 @Test func theScoreIsTheWeightedSumOfTheComponentsDividedByTheSumOfTheirWeights() throws {
@@ -254,8 +256,8 @@ private func equal(_ score: Double, _ expected: Double) -> Bool {
 
   // 0.35 · 0.5 + 0.25 · 0.5 + 0.25 · 0.5 + 0.15 · 0.25, of a sum of weights
   // of 1.
-  #expect(equal(try score(of: "worse", in: suggestion), 0.4625))
-  #expect(equal(try score(of: "better", in: suggestion), 1))
+  #expect(isClose(try score(of: "worse", in: suggestion), to: 0.4625))
+  #expect(isClose(try score(of: "better", in: suggestion), to: 1))
 }
 
 @Test func whereOnePhotoHasNoFaceTheWeightOfFaceQualityIsSpreadOverTheOthersInProportion()
@@ -267,8 +269,8 @@ private func equal(_ score: Double, _ expected: Double) -> Bool {
   // (0.25 · 0.5 + 0.25 · 0.5 + 0.15 · 0.25) / 0.65: of the weight of 0.35,
   // sharpness and aesthetics take 0.25 / 0.65 each, and pixel count
   // 0.15 / 0.65.
-  #expect(equal(try score(of: "worse", in: suggestion), 0.442_307_692_307_692_3))
-  #expect(equal(try score(of: "better", in: suggestion), 1))
+  #expect(isClose(try score(of: "worse", in: suggestion), to: 0.442_307_692_307_692_3))
+  #expect(isClose(try score(of: "better", in: suggestion), to: 1))
 }
 
 @Test func weightsThatDoNotSumTo1GiveTheScoresOfTheirShares() throws {
@@ -282,9 +284,9 @@ private func equal(_ score: Double, _ expected: Double) -> Bool {
   let underEven = Ranking.suggestion(for: worseAndBetter(), settings: even)
 
   // The default weights doubled, and the mean of the components.
-  #expect(equal(try score(of: "worse", in: underDoubled), 0.4625))
-  #expect(equal(try score(of: "worse", in: underEven), 0.4375))
-  #expect(equal(try score(of: "better", in: underEven), 1))
+  #expect(isClose(try score(of: "worse", in: underDoubled), to: 0.4625))
+  #expect(isClose(try score(of: "worse", in: underEven), to: 0.4375))
+  #expect(isClose(try score(of: "better", in: underEven), to: 1))
 }
 
 @Test func aComponentOfWeight0CountsForNothing() throws {
