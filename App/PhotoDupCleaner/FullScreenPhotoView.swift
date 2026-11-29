@@ -35,7 +35,7 @@ struct FullScreenPhotoView: View {
             .accessibilityIdentifier("Original")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .bottom) {
-              Text(PixelSize(width: image.width, height: image.height).text)
+              Text(PixelSize(of: image).text)
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
             }

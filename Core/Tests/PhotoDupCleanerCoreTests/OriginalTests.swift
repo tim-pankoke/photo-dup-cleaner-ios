@@ -12,7 +12,7 @@
 
     let original = try #require(await model.original(of: generated[1].photo))
 
-    #expect(PixelSize(width: original.width, height: original.height) == originalSize)
+    #expect(PixelSize(of: original) == originalSize)
     #expect(pixels(of: original) == pixels(of: generated[1].image.render(originalSize)))
   }
 

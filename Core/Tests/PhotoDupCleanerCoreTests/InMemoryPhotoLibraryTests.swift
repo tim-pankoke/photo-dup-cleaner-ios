@@ -195,9 +195,7 @@
 
     let thumbnail = try await library.thumbnail(of: generated[0].photo).image
 
-    #expect(
-      PixelSize(width: thumbnail.width, height: thumbnail.height)
-        == PixelSize(width: 384, height: 512))
+    #expect(PixelSize(of: thumbnail) == PixelSize(width: 384, height: 512))
   }
 
   @Test func aThumbnailShowsItsPhotosOwnImage() async throws {
@@ -514,7 +512,7 @@
 
     let original = try await library.original(of: generated[1].photo)
 
-    #expect(PixelSize(width: original.width, height: original.height) == originalSize)
+    #expect(PixelSize(of: original) == originalSize)
     #expect(pixels(of: original) == pixels(of: generated[1].image.render(originalSize)))
   }
 

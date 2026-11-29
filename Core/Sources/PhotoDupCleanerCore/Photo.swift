@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// One image of the photo library, as the library hands it out. Its favorite,
@@ -44,6 +45,12 @@ public struct PixelSize: Sendable, Hashable {
   public init(width: Int, height: Int) {
     self.width = width
     self.height = height
+  }
+
+  /// The size of the image, as a library hands out a thumbnail or an
+  /// Original.
+  public init(of image: CGImage) {
+    self.init(width: image.width, height: image.height)
   }
 
   /// The size of the thumbnail of a Photo of this size, which a Scan
