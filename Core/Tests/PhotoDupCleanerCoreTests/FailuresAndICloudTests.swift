@@ -62,11 +62,10 @@
   @MainActor @Test func theNextScanAnalyzesAPhotoWhoseThumbnailCameNeitherTimeOnceItComes()
     async throws
   {
-    let store = try SwiftDataStore()
     let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
-    let library = InMemoryPhotoLibrary([photos[0], photos[1].unavailable(), photos[2]])
-    let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
-    await model.scan()
+    let (model, library, _, store) = try await scanned([
+      photos[0], photos[1].unavailable(), photos[2],
+    ])
     #expect(model.photosNotAnalyzed == 1)
 
     // As once the iPhone is online again.
@@ -127,9 +126,8 @@
     let photos = GeneratedPhoto.distinct(6, idPrefix: "photo")
     // Each thumbnail takes long enough that the cancel comes while the Scan
     // waits for the first ones from the iPhone.
-    let library = InMemoryPhotoLibrary(photos.map { $0.onlyInICloud() }, pace: .seconds(60))
-    let model = LibraryModel(
-      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    let (model, library) = try modelAndLibrary(
+      of: photos.map { $0.onlyInICloud() }, pace: .seconds(60))
     let scan = Task { await model.scan() }
     #expect(await eventually { library.thumbnailRequests.count == 4 })
 
@@ -161,11 +159,9 @@
     async throws
   {
     let photos = GeneratedPhoto.distinct(4, idPrefix: "photo")
-    let library = InMemoryPhotoLibrary([
+    let (model, library) = try modelAndLibrary(of: [
       photos[0], photos[1].onlyInICloud(), photos[2], photos[3].unavailable(),
     ])
-    let model = LibraryModel(
-      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
 
     await model.scan()
 
@@ -174,11 +170,9 @@
   }
 
   @MainActor @Test func aScanOfAPhotoOnlyInICloudAsksTheIPhoneFirst() async throws {
-    let library = InMemoryPhotoLibrary([
+    let (model, library) = try modelAndLibrary(of: [
       GeneratedPhoto.distinct(1, idPrefix: "photo")[0].onlyInICloud()
     ])
-    let model = LibraryModel(
-      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
 
     await model.scan()
 
@@ -187,9 +181,7 @@
   }
 
   @MainActor @Test func aScanOfALibraryOnTheIPhoneFetchesNothingFromICloud() async throws {
-    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(4, idPrefix: "photo"))
-    let model = LibraryModel(
-      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    let (model, library) = try modelAndLibrary(of: GeneratedPhoto.distinct(4, idPrefix: "photo"))
 
     await model.scan()
 

@@ -5,21 +5,6 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// A Library Model of a library that changes between Scans, its analyzer,
-  /// watched, and its store, after a first Scan of the Photos given.
-  @MainActor
-  private func scanned(_ photos: [GeneratedPhoto]) async throws -> (
-    model: LibraryModel, library: InMemoryPhotoLibrary, analyzer: WatchedAnalyzer,
-    store: SwiftDataStore
-  ) {
-    let library = InMemoryPhotoLibrary(photos)
-    let analyzer = WatchedAnalyzer()
-    let store = try SwiftDataStore()
-    let model = LibraryModel(library: library, analyzer: analyzer, store: store)
-    await model.scan()
-    return (model, library, analyzer, store)
-  }
-
   @MainActor @Test func aScanAnalyzesThePhotosAddedSinceTheLastScanAndOnlyThose() async throws {
     let photos = GeneratedPhoto.distinct(6, idPrefix: "photo")
     let (model, library, analyzer, store) = try await scanned(Array(photos.prefix(4)))
@@ -60,9 +45,7 @@
   func aPhotoEditedSinceItsAnalysisCountsAsAnalyzedOnlyOnceItIsAnalyzedAgain() async throws {
     let photos = GeneratedPhoto.distinct(4, idPrefix: "photo")
     let store = try SwiftDataStore()
-    await LibraryModel(
-      library: InMemoryPhotoLibrary(photos), analyzer: StandInAnalyzer(), store: store
-    ).scan()
+    try await model(of: photos, store: store).scan()
 
     let (model, analyzer, scan) = try await scanCaught(
       after: 0, of: [photos[0], photos[1].edited(), photos[2], photos[3]], store: store)
