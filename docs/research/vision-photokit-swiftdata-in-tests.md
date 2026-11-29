@@ -60,6 +60,7 @@ Run, in a package test and inside an app.
 
 - By default, feature print and aesthetics fail with "Failed to create espresso context.", and face capture quality with "Could not create inference context".
 - Forced onto the CPU they return without an error, and the results do not depend on the image: every feature print is the same vector, every `overallScore` is -0.92, every face quality 1.0. **A test that only checks for an error passes on wrong data.**
+- **Under iOS 27.2 they no longer fail by default**, seen through the app alone, not in a package test: on CI's runner (image `xcode-27`, the simulator iPhone 17 under iOS 27.2, Xcode 27.2, on 2026-11-29), the app without a launch argument analyzed all six stock photos, "6 of 6 Photos analyzed", and grouped them into one Duplicate Cluster of Largest Distance 0.00, so every feature print was the same, as forced onto the CPU above.
 - Other requests work there (`RecognizeTextRequest`, `DetectRectanglesRequest`), so the image reaches Vision.
 
 Real values for these requests come only from the Mac or a device.
@@ -97,6 +98,12 @@ Run on 2026-11-29, on the simulator iPhone 17 under iOS 26.3.1, with Xcode 27.2,
 - **Thumbnails**: `requestImage` with `.highQualityFormat`, `.exact` and `.aspectFit` into 512 × 512 delivered each stock photo at its size fitted into 512 × 512, as `PixelSize.thumbnailSize` computes it: 512 × 340 of 4288 × 2848, 342 × 512 of 1668 × 2500, 512 × 342 of 3000 × 2002, 512 × 384 of 4032 × 3024. Each came upright (`imageOrientation` `.up`), without network access.
 - **The result handler ran on the main thread** each time, as `PHImageManager.h` says of an asynchronous request. The header also says that a cancelled request "may not be called at all", read, not run: so the adapter ends a cancelled request itself.
 - **The app without a launch argument**, on PhotoKit and Vision, counted the six photos and analyzed none: "0 of 6 Photos analyzed", "6 Photos could not be analyzed", since Vision fails in the simulator (above).
+
+The same tests, run on CI's runner on 2026-11-29 (image `xcode-27`, the simulator iPhone 17 under iOS 27.2, Xcode 27.2), on a simulator booted for the run, with the same six stock photos:
+
+- **XCUITest finds each button of iOS's alert twice**, one inside the other, both with its label and identifier, such as `kTCCServicePhotos-allow-button`. So `alert.buttons["Allow Full Access"].tap()` fails with "Multiple matching elements found"; `.firstMatch` taps it. XCUITest also warns that it computed the alert's type as Alert from the legacy attributes and as Sheet from the modern one; `alerts.firstMatch` still found it.
+- **The first alert for Access came about 11 s after the tap** that asked for it, on the first test of the real library in the run; later ones came within 2 s.
+- **The app without a launch argument** analyzed all six: see Vision in the simulator, above.
 
 ## Seeding the simulator's library through PhotoKit
 
