@@ -18,7 +18,8 @@ import UIKit
 ///   network access and nothing else, so that iOS fetches from iCloud only
 ///   what the Scan counts.
 /// - **Originals**: it loads them with network access allowed, for the
-///   full-screen view. A Scan never asks for one.
+///   full-screen view, in their own colors and dynamic range. A Scan never
+///   asks for one.
 ///
 /// No PhotoKit callback runs code isolated to the main actor. The adapter is
 /// nonisolated, and so is every closure it hands PhotoKit, which calls some
@@ -67,7 +68,7 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     let thumbnail = try await Thumbnail.onTheIPhoneOrFromICloud { networkAccessAllowed in
       try await Self.image(
         of: asset, fitting: CGSize(width: side, height: side), contentMode: .aspectFit,
-        networkAccessAllowed: networkAccessAllowed)
+        networkAccessAllowed: networkAccessAllowed, keepingItsRange: false)
     }
     guard let thumbnail else { throw Error.noThumbnail(photo.id) }
     return thumbnail
@@ -76,7 +77,7 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   func original(of photo: Photo) async throws -> CGImage {
     let original = try await Self.image(
       of: try Self.asset(of: photo), fitting: PHImageManagerMaximumSize, contentMode: .default,
-      networkAccessAllowed: true)
+      networkAccessAllowed: true, keepingItsRange: true)
     guard let original else { throw Error.noOriginal(photo.id) }
     return original
   }
@@ -90,12 +91,13 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
 
   /// The image of the asset's current version, with its edits, as PhotoKit's
   /// image manager delivers it in high quality at the size given, once, on
-  /// the main thread, and drawn upright; nil where none came. Where its task
-  /// is cancelled, it cancels the request and throws `CancellationError` at
+  /// the main thread, and drawn upright, `keepingItsRange` or not
+  /// (`upright(_:keepingItsRange:)`); nil where none came. Where its task is
+  /// cancelled, it cancels the request and throws `CancellationError` at
   /// once, since PhotoKit may then deliver nothing (`withCancellableRequest`).
   private static func image(
     of asset: PHAsset, fitting size: CGSize, contentMode: PHImageContentMode,
-    networkAccessAllowed: Bool
+    networkAccessAllowed: Bool, keepingItsRange: Bool
   ) async throws -> CGImage? {
     let options = PHImageRequestOptions()
     options.version = .current
@@ -112,16 +114,20 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     } cancel: { id in
       PHImageManager.default().cancelImageRequest(id)
     }
-    return image.flatMap(upright)
+    return image.flatMap { upright($0, keepingItsRange: keepingItsRange) }
   }
 
   /// The image as it shows: PhotoKit hands out some with an orientation that
-  /// their CGImage does not carry, such as a Photo taken upright.
-  private static func upright(_ image: UIImage) -> CGImage? {
+  /// their CGImage does not carry, such as a Photo taken upright, and those
+  /// it draws again. `keepingItsRange`, as for an Original, it draws the
+  /// image in its own pixel format and color space, so that it keeps its
+  /// wide colors and its high dynamic range; otherwise, as for a thumbnail,
+  /// which a Scan analyzes, in sRGB at 8 bits a channel.
+  private static func upright(_ image: UIImage, keepingItsRange: Bool) -> CGImage? {
     if image.imageOrientation == .up, let upright = image.cgImage { return upright }
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = image.scale
-    format.preferredRange = .standard
+    // The image's own scale, pixel format and color space (UIImage.h).
+    let format = image.imageRendererFormat
+    if !keepingItsRange { format.preferredRange = .standard }
     return UIGraphicsImageRenderer(size: image.size, format: format)
       .image { _ in image.draw(at: .zero) }.cgImage
   }
