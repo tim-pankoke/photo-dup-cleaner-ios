@@ -7,21 +7,24 @@ import Testing
 // beyond the time window of each other, so that they join only as Duplicates.
 
 /// The Clusters of the Photos, from the Distances given, with the settings
-/// given. Each Photo has the feature print given, or else one made up, the
-/// same for every Photo: only the Distances of a Cluster's pairs, and so its
-/// largest Distance, come from them.
+/// given. Each Photo has findings with the feature print given, or else one
+/// made up, the same for every Photo: only the Distances of a Cluster's
+/// pairs, and so its largest Distance, come from them.
 private func clusters(
   of photos: [Photo], _ distances: [PhotoPair], featurePrints: [Photo.ID: [Float]]? = nil,
   settings: GroupingSettings = GroupingSettings()
 ) -> [Cluster] {
-  Grouping.clusters(
+  let featurePrints =
+    featurePrints ?? Dictionary(uniqueKeysWithValues: photos.map { ($0.id, [0.6, 0.8]) })
+  return Grouping.clusters(
     of: photos,
     distances: KeptDistances(
       pairs: distances,
-      featurePrints: (featurePrints
-        ?? Dictionary(uniqueKeysWithValues: photos.map { ($0.id, [0.6, 0.8]) }))
-        .mapValues(FeaturePrint.init)),
-    settings: settings)
+      findings: Dictionary(
+        uniqueKeysWithValues: featurePrints.map { id, featurePrint in
+          (id, analysis(of: id, featurePrint: featurePrint).findings)
+        })),
+    settings: settings, ranking: RankingSettings())
 }
 
 @Test func copiesOfAPhotoTakenAYearApartFormADuplicateCluster() {

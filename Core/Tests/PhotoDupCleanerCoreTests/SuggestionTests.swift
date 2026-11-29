@@ -1,0 +1,80 @@
+// The Library Model under test runs on the Stand-ins, which exist in debug
+// builds only.
+#if DEBUG
+  import PhotoDupCleanerCore
+  import Testing
+
+  // The Suggestions of the Clusters the Library Model groups (spec 0001,
+  // Ranking: the Suggestion), on the favorites-and-edited Fixture: its
+  // series of three shots, the third edited, and newest first after it its
+  // second Photo, with a copy edited and a copy marked a favorite.
+
+  /// The second Photo of the favorites-and-edited Fixture and its copies, in
+  /// rank order: the favorite, the edited copy, and the second Photo itself.
+  private let copiesInRankOrder = [
+    "favorites-and-edited-favorite", "favorites-and-edited-edited", "favorites-and-edited-2",
+  ]
+
+  @MainActor @Test func aScanSuggestsTheFavoriteAsTheKeeperOfItsClusterAheadOfTheEditedCopy()
+    async throws
+  {
+    let model = try model(of: Fixture.favoritesAndEdited.photos)
+
+    await model.scan()
+
+    let copies = try #require(model.clusters.last)
+    #expect(Set(copies.id) == Set(copiesInRankOrder))
+    #expect(copies.suggestion.rankedPhotos.map(\.id) == copiesInRankOrder)
+    #expect(copies.suggestion.keepers == ["favorites-and-edited-favorite"])
+  }
+
+  @MainActor @Test
+  func aScanSuggestsTheEditedShotAsTheKeeperOfASeriesWithoutAFavoriteThoughItScoresLowest()
+    async throws
+  {
+    let model = try model(of: Fixture.favoritesAndEdited.photos)
+
+    await model.scan()
+
+    let series = try #require(model.clusters.first)
+    #expect(series.tier == .similar)
+    let ranked = series.suggestion.rankedPhotos
+    #expect(ranked.first?.id == "favorites-and-edited-shot-3")
+    #expect(series.suggestion.keepers == ["favorites-and-edited-shot-3"])
+    #expect(ranked.dropFirst().allSatisfy { $0.score > ranked[0].score })
+    #expect(series.suggestion.confidence < 0)
+  }
+
+  @MainActor @Test func theShotsOfASeriesScoreOnTheComponentsTheyDifferOn() async throws {
+    let model = try model(of: Fixture.favoritesAndEdited.photos)
+
+    await model.scan()
+
+    // The shots differ in what they show, and so in their sharpness and
+    // aesthetics, and not in their pixel count; and the Stand-in analyzer
+    // finds no face.
+    let series = try #require(model.clusters.first)
+    #expect(
+      series.suggestion.rankedPhotos.allSatisfy {
+        Set($0.components.keys) == [.sharpness, .aesthetics]
+      })
+  }
+
+  @MainActor @Test func theCopiesOfAPhotoScoreOnTheirPixelCountAloneAndTheFavoriteLowest()
+    async throws
+  {
+    let model = try model(of: Fixture.favoritesAndEdited.photos)
+
+    await model.scan()
+
+    // Copies of one image show the same, and only the favorite, saved again
+    // at 1600 × 1200, has fewer pixels than the 4032 × 3024 of the others.
+    let ranked = try #require(model.clusters.last).suggestion.rankedPhotos
+    #expect(
+      ranked.map(\.components) == [
+        [.pixelCount: 1_920_000 / 12_192_768], [.pixelCount: 1], [.pixelCount: 1],
+      ])
+    #expect(ranked[0].score < ranked[1].score)
+    #expect(ranked[1].score == ranked[2].score)
+  }
+#endif

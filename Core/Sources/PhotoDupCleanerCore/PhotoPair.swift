@@ -43,13 +43,13 @@ extension PhotoPair {
     ofNeighboursIn lineUp: Grouping.LineUp, within window: TimeInterval,
     atMost distanceLimit: Distance
   ) -> [PhotoPair] {
-    let (photos, prints) = (lineUp.photos, lineUp.featurePrints)
+    let (photos, findings) = (lineUp.photos, lineUp.findings)
     var pairs: [PhotoPair] = []
     for earlier in photos.indices {
-      guard let earlierPrint = prints[earlier] else { continue }
+      guard let earlierPrint = findings[earlier]?.featurePrint else { continue }
       for later in (earlier + 1)..<photos.count {
         guard lineUp.areNeighbours(earlier, later, within: window) else { break }
-        guard let laterPrint = prints[later] else { continue }
+        guard let laterPrint = findings[later]?.featurePrint else { continue }
         let distance = earlierPrint.distance(to: laterPrint)
         if distance <= distanceLimit {
           pairs.append(PhotoPair(photos[earlier].id, photos[later].id, distance: distance))

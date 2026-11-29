@@ -71,7 +71,8 @@ public final class LibraryModel {
   public private(set) var progress: Double?
 
   /// The Clusters of the library's Photos, newest first, grouped from their
-  /// Analyses: once the last Scan was complete, or stopped, or, until a Scan
+  /// Analyses, each with its Suggestion, ranked from its Photos as the
+  /// library handed them out and their Analyses: once the last Scan was complete, or stopped, or, until a Scan
   /// starts, at launch from the stored ones
   /// (`groupThePhotosFromTheStoredAnalyses()`). None before either. From when
   /// a Scan has read the library until it is complete or has stopped, they
@@ -103,6 +104,9 @@ public final class LibraryModel {
 
   /// What grouping takes besides the Distances: the defaults of spec 0001.
   private let settings = GroupingSettings()
+  /// What ranking takes besides a Cluster's Photos and their Analyses: the
+  /// defaults of spec 0001.
+  private let ranking = RankingSettings()
   /// The Distances of every pair of the Photos last grouped that the widest
   /// settings can need, kept so that grouping them again after a changed
   /// setting only filters them (spec 0001, Distances), with the Analyses
@@ -311,7 +315,7 @@ public final class LibraryModel {
     // whose kept Distances are not those of its feature print as it is (spec
     // 0001, Distances): grouped again from the kept Distances, among the
     // Photos this Scan read.
-    let regrouped = await lastGrouping.clusters(of: photos, settings: settings)
+    let regrouped = await lastGrouping.clusters(of: photos, settings: settings, ranking: ranking)
     // Published even by a Scan that stopped while it read or grouped: they
     // are what the library and the store hold. Published together, so that
     // no Cluster shows a Photo that the counts no longer hold.
@@ -430,16 +434,16 @@ public final class LibraryModel {
     of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
     let grouped = await Grouping.distancesAndClusters(
-      of: photos, from: analyses, settings: settings)
+      of: photos, from: analyses, settings: settings, ranking: ranking)
     guard !isOutdated() else { return }
     lastGrouping = LastGrouping(grouped.distances, from: analyses)
     clusters = grouped.clusters
   }
 
   /// What the model keeps of the Photos it last grouped: the Distances it
-  /// kept of them, with the feature prints they were computed from, and
-  /// which Analysis of each Photo those came from, so that it can tell whose
-  /// Distances they still are.
+  /// kept of them, with the findings of the Analyses they were computed
+  /// from, and which Analysis of each Photo those came from, so that it can
+  /// tell whose Distances they still are.
   private struct LastGrouping {
     let distances: KeptDistances
     /// Of each Photo, the modification date at which its Analysis was made.
@@ -469,20 +473,22 @@ public final class LibraryModel {
     }
 
     /// The Clusters of the Photos given, in creation order, grouped again
-    /// from its Distances, off the caller's actor, since the more pairs it
-    /// keeps, the longer it takes. A Photo whose Distances these are not
+    /// from its Distances and ranked from its findings, off the caller's
+    /// actor, since the more pairs it keeps, the longer it takes. A Photo whose Distances these are not
     /// takes no part, as one without an Analysis takes none, and still
     /// counts among the Photos after another, as every Photo given does; a
     /// pair of a Photo not given joins nothing.
     @concurrent
-    func clusters(of photos: [Photo], settings: GroupingSettings) async -> [Cluster] {
+    func clusters(of photos: [Photo], settings: GroupingSettings, ranking: RankingSettings) async
+      -> [Cluster]
+    {
       let asTheyAre = Set(photos.filter(isOf).map(\.id))
       return Grouping.clusters(
         of: photos,
         distances: KeptDistances(
           pairs: distances.pairs,
-          featurePrints: distances.featurePrints.filter { asTheyAre.contains($0.key) }),
-        settings: settings)
+          findings: distances.findings.filter { asTheyAre.contains($0.key) }),
+        settings: settings, ranking: ranking)
     }
   }
 

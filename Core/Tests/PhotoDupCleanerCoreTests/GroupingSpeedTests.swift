@@ -69,7 +69,7 @@
 
     let elapsed = await ContinuousClock().measure {
       grouped = await Grouping.distancesAndClusters(
-        of: photos, from: analyses, settings: GroupingSettings())
+        of: photos, from: analyses, settings: GroupingSettings(), ranking: RankingSettings())
     }
 
     #expect(elapsed < .seconds(10))

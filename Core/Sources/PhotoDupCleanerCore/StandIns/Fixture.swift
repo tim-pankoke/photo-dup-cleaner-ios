@@ -165,8 +165,49 @@
         pace: .seconds(1))
     }()
 
+    /// Six different Photos, an hour apart; two copies of the second, saved
+    /// again: a week later at the same size, and edited a day after that,
+    /// and a month later at 1600 × 1200, and marked a favorite; and ten
+    /// minutes after the fourth Photo, a series of three shots of one scene,
+    /// taken half a minute apart, of which the third is edited.
+    ///
+    /// A Scan groups the second Photo and its copies into one Duplicate
+    /// Cluster, whose Keeper is the favorite: it ranks first, then the
+    /// edited copy, then the second Photo, the reverse of their creation
+    /// order, though the favorite, the smallest, scores lowest. It groups the
+    /// shots into one Similar Cluster, whose Keeper is the edited shot,
+    /// though it scores lowest of them, and the rest into none. In the app, a Scan of them takes about three
+    /// seconds.
+    public static let favoritesAndEdited: Fixture = {
+      let photos = GeneratedPhoto.distinct(6, idPrefix: "favorites-and-edited")
+      let copied = photos[1]
+      let taken = copied.photo.creationDate
+      let scene = GeneratedImage(seed: 40)
+      let started = photos[3].photo.creationDate + 600
+      let shots = (1...3).map { number in
+        let shot = GeneratedPhoto.taken(
+          id: "favorites-and-edited-shot-\(number)", at: started + Double(number - 1) * 30,
+          image: scene.shot(number))
+        return number == 3 ? shot.edited() : shot
+      }
+      return Fixture(
+        name: "favorites-and-edited",
+        photos: photos + [
+          copied.copy(
+            id: "favorites-and-edited-edited", savedAt: taken + 7 * 86_400,
+            pixelSize: copied.photo.pixelSize
+          ).edited(after: 86_400),
+          copied.copy(
+            id: "favorites-and-edited-favorite", savedAt: taken + 30 * 86_400,
+            pixelSize: PixelSize(width: 1600, height: 1200)
+          ).changed(isFavorite: true),
+        ] + shots,
+        pace: .seconds(1))
+    }()
+
     public static let all = [
       small, large, empty, failingAndICloud, limited, copiesFarApart, series, screenshots,
+      favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {
