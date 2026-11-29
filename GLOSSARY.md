@@ -28,6 +28,10 @@ _Avoid_: Full-size image, master
 
 ### Grouping
 
+**Distance**:
+How far apart two Photos lie in what they show, as the app measures it from their Analyses: 0 for a Photo and its copy, and the more they differ, the more. The Duplicate and Similar thresholds are Distances.
+_Avoid_: Difference, similarity, score
+
 **Cluster**:
 Two or more Photos that the app judges to show the same thing.
 _Avoid_: Group, set, series
@@ -41,7 +45,7 @@ The looser of the two tiers of a Cluster: its Photos show the same thing, and at
 _Avoid_: Near-duplicate, alike
 
 **Calibration**:
-Finding the distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
+Finding the Distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
 _Avoid_: Tuning, debugging
 
 **Near Miss**:

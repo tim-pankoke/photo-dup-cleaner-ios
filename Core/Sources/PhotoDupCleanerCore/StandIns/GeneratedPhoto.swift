@@ -73,6 +73,16 @@
       return unanalyzable
     }
 
+    /// A copy of the Photo as another Photo of the library, identified as
+    /// given: its image saved again at the date and the pixel size given, as
+    /// a Photo saved again from a messenger is, and never edited since. It is
+    /// on the iPhone.
+    public func copy(id: Photo.ID, savedAt date: Date, pixelSize: PixelSize) -> GeneratedPhoto {
+      GeneratedPhoto(
+        Photo(id: id, creationDate: date, modificationDate: date, pixelSize: pixelSize),
+        image: image)
+    }
+
     /// The same Photo, found where the availability given says.
     private func with(_ availability: Availability) -> GeneratedPhoto {
       var moved = self

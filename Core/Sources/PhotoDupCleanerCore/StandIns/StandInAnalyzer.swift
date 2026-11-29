@@ -8,7 +8,7 @@
   /// copies do under Vision:
   ///
   /// - **The feature print** is that grayscale version less its mean gray,
-  ///   normalized to a unit vector (spec 0001, The Stand-ins). Its distances
+  ///   normalized to a unit vector (spec 0001, The Stand-ins). Its Distances
   ///   are squared Euclidean, as Vision's are, and lie from 0 to 4. Different
   ///   generated images lie farther apart than the default Similar threshold
   ///   of 0.5, a resized copy within the default Duplicate threshold of 0.10

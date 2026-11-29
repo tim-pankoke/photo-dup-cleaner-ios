@@ -35,6 +35,8 @@ struct PhotoDupCleanerApp: App {
   /// The Clusters screen, bound to the model and to the app's life.
   private var clustersScreen: some View {
     ClustersView(model: launch.model)
+      // The Clusters of the last Scan, from the Analyses the store keeps.
+      .task { await launch.model.groupThePhotosFromTheStoredAnalyses() }
       .modifier(ScanFollowsTheApp(model: launch.model))
       .modifier(AccessFollowsSettings(model: launch.model))
       #if DEBUG

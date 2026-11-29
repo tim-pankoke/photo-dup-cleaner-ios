@@ -7,7 +7,7 @@ import Vision
 /// three requests at once, and computes the sharpness itself:
 ///
 /// - **The feature print**, from `GenerateImageFeaturePrintRequest`: Vision's
-///   768 numbers, as `Float`s. Their squared Euclidean distance
+///   768 numbers, as `Float`s. The Distance of two of them
 ///   (`FeaturePrint.distance(to:)`) is Vision's own `distance(to:)`.
 /// - **The aesthetics score** and **whether the Photo is a utility image**,
 ///   from `CalculateImageAestheticsScoresRequest`, as Vision gives them.

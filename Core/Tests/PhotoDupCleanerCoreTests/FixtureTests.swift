@@ -3,7 +3,7 @@
   import PhotoDupCleanerCore
   import Testing
 
-  @Test(arguments: ["small", "large", "empty", "limited"])
+  @Test(arguments: ["small", "large", "empty", "limited", "copies-far-apart"])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
 
@@ -30,7 +30,7 @@
       ])
   }
 
-  @Test(arguments: ["small", "large", "empty", "failing-and-icloud"])
+  @Test(arguments: ["small", "large", "empty", "failing-and-icloud", "copies-far-apart"])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
   }
@@ -107,11 +107,49 @@
     #expect(try #require(closest) > DefaultThreshold.similar)
   }
 
+  @Test func theCopiesFarApartFixtureHoldsSixDifferentPhotosAndTwoCopiesOfTheSecond() {
+    let photos = Fixture.copiesFarApart.photos.map(\.photo)
+
+    #expect(photos.count == 8)
+    #expect(Fixture.copiesFarApart.photos.allSatisfy { !$0.isHidden })
+    let copied = photos[1]
+    let copies = photos.filter { $0.id.contains("copy") }
+    #expect(copies.map(\.id) == ["copies-far-apart-copy-1", "copies-far-apart-copy-2"])
+    // Saved again three months and a year after the Photo copied was taken, each
+    // smaller, as a messenger sends it.
+    #expect(
+      copies.map { $0.creationDate.timeIntervalSince(copied.creationDate) } == [
+        90 * 86_400, 365 * 86_400,
+      ])
+    #expect(copies.allSatisfy { $0.pixelSize.width < copied.pixelSize.width })
+  }
+
+  @Test func theCopiesOfTheCopiesFarApartFixtureLieCloserThanTheDuplicateThreshold() async throws {
+    let prints = await featurePrints(of: Fixture.copiesFarApart)
+    let (copied, copies) = (prints[1], prints[6...])
+
+    #expect(copies.allSatisfy { copied.distance(to: $0) < DefaultThreshold.duplicate })
+    #expect(
+      try #require(copies.first).distance(to: try #require(copies.last))
+        < DefaultThreshold.duplicate)
+  }
+
+  @Test func theDifferentPhotosOfTheCopiesFarApartFixtureLieFartherApartThanTheSimilarThreshold()
+    async throws
+  {
+    let prints = await featurePrints(of: Fixture.copiesFarApart)
+
+    let closest = pairs(of: Array(prints[..<6])).map { $0.distance(to: $1) }.min()
+
+    #expect(prints.count == 8)
+    #expect(try #require(closest) > DefaultThreshold.similar)
+  }
+
   @Test func theEmptyFixtureHoldsNoPhoto() {
     #expect(Fixture.empty.photos.isEmpty)
   }
 
-  @Test(arguments: ["small", "large", "empty", "failing-and-icloud", "limited"])
+  @Test(arguments: ["small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart"])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
   }

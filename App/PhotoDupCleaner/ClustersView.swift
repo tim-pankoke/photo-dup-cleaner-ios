@@ -1,14 +1,16 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The app's screen: the Scan's status at the top, with the Scan button.
-/// Before the first Scan, an empty state offers the Scan instead, whose first
-/// tap asks for Access. Under limited Access, a line above says so; without
-/// Access, the screen explains why nothing can be scanned.
+/// The app's screen: the Scan's status at the top, with the Scan button, and
+/// below it the Clusters, newest first, each with its tier, its number of
+/// Photos and their thumbnails. Before the first Scan, and until the Clusters
+/// of the last one show at launch, an empty state offers the Scan instead,
+/// whose first tap asks for Access. Under limited Access, a line above says
+/// so; without Access, the screen explains why nothing can be scanned.
 ///
-/// Each Cluster's row carries the accessibility identifier "Cluster", by
-/// which the UI tests count the Clusters, whatever else the screen shows of
-/// their tiers.
+/// Each Cluster's row, a `ClusterRow`, carries the accessibility identifier
+/// "Cluster", by which the UI tests count the Clusters, whatever else the
+/// screen shows of their tiers.
 struct ClustersView: View {
   let model: LibraryModel
 
@@ -24,14 +26,21 @@ struct ClustersView: View {
                 LimitedAccessNote()
               }
             }
-            if model.scanState != .idle {
+            if !model.showsEmptyState {
               Section {
                 ScanStatus(model: model)
               }
             }
+            if !model.clusters.isEmpty {
+              Section {
+                ForEach(model.clusters) { cluster in
+                  ClusterRow(cluster: cluster, model: model)
+                }
+              }
+            }
           }
           .overlay {
-            if model.scanState == .idle {
+            if model.showsEmptyState {
               ContentUnavailableView {
                 Label("No Clusters Yet", systemImage: "square.stack.3d.up")
               } description: {
@@ -49,8 +58,9 @@ struct ClustersView: View {
 }
 
 /// A running Scan's progress and its cancel button; a paused or cancelled
-/// Scan's state and its counts so far; once a Scan is complete, its counts.
-/// Below them, the Scan button.
+/// Scan's state and its counts so far; once a Scan is complete, its counts;
+/// before a Scan, nothing, as while the Clusters of the last one show at
+/// launch. Below them, the Scan button.
 private struct ScanStatus: View {
   let model: LibraryModel
 
@@ -79,8 +89,10 @@ private struct ScanStatus: View {
       StoppedScan(title: "Scan Paused", model: model)
     case .cancelled:
       StoppedScan(title: "Scan Cancelled", model: model)
-    case .idle, .complete:
+    case .complete:
       ScanCounts(model: model)
+    case .idle:
+      EmptyView()
     }
     ScanButton(model: model)
   }
