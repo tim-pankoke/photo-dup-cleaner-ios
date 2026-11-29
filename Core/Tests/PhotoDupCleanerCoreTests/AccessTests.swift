@@ -30,7 +30,7 @@
   }
 
   @MainActor @Test func aModelOfALibraryNotYetAskedAsksForNoAccessBeforeTheFirstScan() throws {
-    let (library, model) = try libraryAndModel(of: threePhotos, access: .notYetAsked)
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: .notYetAsked)
 
     #expect(library.fullAccessRequests == 0)
     #expect(model.access == .notYetAsked)
@@ -40,7 +40,7 @@
   @MainActor @Test func theFirstScanAsksForFullAccessAndOnceItIsGrantedScansTheLibrary()
     async throws
   {
-    let (library, model) = try libraryAndModel(
+    let (model, library) = try modelAndLibrary(
       of: threePhotos, access: .notYetAsked, whenAsked: .full)
 
     await model.scan()
@@ -52,7 +52,7 @@
   }
 
   @MainActor @Test func aScanAfterTheUserGrantedAccessAsksNoMore() async throws {
-    let (library, model) = try libraryAndModel(
+    let (model, library) = try modelAndLibrary(
       of: threePhotos, access: .notYetAsked, whenAsked: .full)
     await model.scan()
 
@@ -64,7 +64,7 @@
 
   @MainActor @Test(arguments: [LibraryAccess.full, .limited])
   func aScanWithAccessGrantedBeforeAsksForNone(access: LibraryAccess) async throws {
-    let (library, model) = try libraryAndModel(of: threePhotos, access: access)
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: access)
 
     await model.scan()
 
@@ -76,7 +76,7 @@
   @MainActor @Test func underLimitedAccessAScanAnalyzesOnlyTheSelectedPhotos() async throws {
     let photos = GeneratedPhoto.distinct(6, idPrefix: "photo")
     let store = try SwiftDataStore()
-    let (library, model) = try libraryAndModel(
+    let (model, library) = try modelAndLibrary(
       of: photos.enumerated().map { index, photo in
         index.isMultiple(of: 3) ? photo.selected() : photo
       },
@@ -93,7 +93,7 @@
 
   @MainActor @Test func afterTheUserSelectsMorePhotosTheNextScanAnalyzesThoseToo() async throws {
     let photos = GeneratedPhoto.distinct(4, idPrefix: "photo")
-    let (library, model) = try libraryAndModel(
+    let (model, library) = try modelAndLibrary(
       of: [photos[0].selected(), photos[1].selected(), photos[2], photos[3]], access: .limited)
     await model.scan()
 
@@ -122,7 +122,7 @@
   func withoutAccessTheModelOffersNoScanAndAScanReadsNothing(access: LibraryAccess)
     async throws
   {
-    let (library, model) = try libraryAndModel(of: threePhotos, access: access)
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: access)
     #expect(!model.canStartScan)
 
     await model.scan()
@@ -138,7 +138,7 @@
   func whenTheUserIsAskedAndGrantsNoAccessTheScanDoesNotRunAndNoneIsOffered(
     answer: LibraryAccess
   ) async throws {
-    let (library, model) = try libraryAndModel(
+    let (model, library) = try modelAndLibrary(
       of: threePhotos, access: .notYetAsked, whenAsked: answer)
 
     await model.scan()
@@ -152,7 +152,7 @@
 
   @MainActor @Test(arguments: [LibraryAccess.full, .limited])
   func readingTheAccessAgainTakesWhatTheUserChangedInSettings(access: LibraryAccess) throws {
-    let (library, model) = try libraryAndModel(of: threePhotos, access: .denied)
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: .denied)
     library.changeAccess(to: access)
     #expect(model.access == .denied)
 
@@ -203,7 +203,7 @@
   }
 
   @MainActor @Test func readingTheAccessOfALibraryNotYetAskedAsksNothing() throws {
-    let (library, model) = try libraryAndModel(of: threePhotos, access: .notYetAsked)
+    let (model, library) = try modelAndLibrary(of: threePhotos, access: .notYetAsked)
 
     model.refreshAccess()
 
@@ -216,7 +216,7 @@
     async throws
   {
     // The User answers only once the test does, as in an alert.
-    let (library, model) = try libraryAndModel(
+    let (model, library) = try modelAndLibrary(
       of: threePhotos, access: .notYetAsked, whenAsked: nil)
     #expect(!model.isAskingForAccess)
 

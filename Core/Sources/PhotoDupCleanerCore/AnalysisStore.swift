@@ -6,4 +6,8 @@ public protocol AnalysisStore: Sendable {
 
   /// Keeps the Analyses, each in place of any earlier one of its Photo.
   func save(_ analyses: [Analysis]) async throws
+
+  /// Deletes the Analyses of the Photos identified, where it keeps one, and
+  /// keeps every other.
+  func deleteAnalyses(of photoIDs: Set<Photo.ID>) async throws
 }

@@ -19,7 +19,7 @@ struct EmptyPhotoLibrary: PhotoLibrary {
     []
   }
 
-  func thumbnail(of photo: Photo) async throws -> CGImage {
+  func thumbnail(of photo: Photo) async throws -> Thumbnail {
     throw Error.noPhoto
   }
 }

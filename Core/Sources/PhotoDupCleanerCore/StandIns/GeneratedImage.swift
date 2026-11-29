@@ -1,18 +1,47 @@
 #if DEBUG
   import CoreGraphics
 
-  /// An image drawn in code from a seed, never taken from a real photo
-  /// (CLAUDE.md, Data and secrets): a gradient with shapes on it, whose colors
-  /// and places the seed decides. It is drawn in proportion to the size it is
-  /// rendered at, so that a thumbnail shows what a larger rendering shows.
+  /// An image drawn in code, never taken from a real photo (CLAUDE.md, Data
+  /// and secrets): a gradient with shapes on it, whose colors and places a
+  /// seed decides, or a single gray level all over. It is drawn in proportion
+  /// to the size it is rendered at, so that a thumbnail shows what a larger
+  /// rendering shows.
   public struct GeneratedImage: Sendable, Hashable {
-    public let seed: UInt64
+    private enum Kind: Sendable, Hashable {
+      case shapes(seed: UInt64)
+      case flat(gray: CGFloat)
+    }
 
+    private let kind: Kind
+
+    /// Shapes on a gradient, whose colors and places the seed decides.
     public init(seed: UInt64) {
-      self.seed = seed
+      kind = .shapes(seed: seed)
+    }
+
+    private init(_ kind: Kind) {
+      self.kind = kind
+    }
+
+    /// One gray level all over, from 0 for black to 1 for white, which the
+    /// Stand-in analyzer cannot analyze (`StandInAnalyzer.Error.noContrast`),
+    /// so that a Fixture holds a Photo that fails.
+    public static func flat(gray: CGFloat) -> GeneratedImage {
+      GeneratedImage(.flat(gray: gray))
     }
 
     public func render(_ size: PixelSize) -> CGImage {
+      switch kind {
+      case .shapes(let seed): shapes(seed: seed, size: size)
+      case .flat(let gray):
+        Bitmap.image(width: size.width, height: size.height) { context in
+          context.setFillColor(CGColor(gray: gray, alpha: 1))
+          context.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        }
+      }
+    }
+
+    private func shapes(seed: UInt64, size: PixelSize) -> CGImage {
       var random = SeededRandomNumbers(seed: seed)
       let width = CGFloat(size.width)
       let height = CGFloat(size.height)

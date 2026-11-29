@@ -1,9 +1,9 @@
 #if DEBUG
   /// A named library of generated Photos for the Stand-ins, which unit tests
   /// and UI tests share. Each is built so that the default thresholds hold
-  /// for it under the Stand-in analyzer: copies lie closer than the Duplicate
-  /// threshold of 0.10, different images farther than the Similar threshold
-  /// of 0.5.
+  /// for its Photos that the Stand-in analyzer can analyze: copies lie closer
+  /// than the Duplicate threshold of 0.10, different images farther than the
+  /// Similar threshold of 0.5.
   public struct Fixture: Sendable {
     public let name: String
     public let photos: [GeneratedPhoto]
@@ -33,14 +33,36 @@
 
     /// A library too large to scan quickly: a hundred different Photos, an
     /// hour apart. In the app, a Scan of them takes about twelve seconds, so
-    /// that a UI test can cancel it, or send the app to the background,
-    /// mid-way.
+    /// that it can be watched as it runs; a UI test holds it mid-way, with
+    /// `--hold-after`, to cancel it or send the app to the background.
     public static let large = Fixture(
       name: "large", photos: GeneratedPhoto.distinct(100, idPrefix: "large"),
       pace: .milliseconds(500))
 
     /// A library without a Photo.
     public static let empty = Fixture(name: "empty", photos: [], pace: .zero)
+
+    /// Twelve different Photos, an hour apart, of which a Scan can analyze
+    /// ten: two of those are only in iCloud Photos, so that their thumbnails
+    /// come only with network access. Of the other two, the first two of
+    /// all, one shows a single gray level, which the Stand-in analyzer cannot
+    /// analyze, and one is only in iCloud while the iPhone is offline, so
+    /// that its thumbnail does not come even so. In the app, a Scan of them
+    /// takes about four seconds; held once it is done with four, with
+    /// `--hold-after 4`, it could not analyze two of them and fetched one
+    /// from iCloud.
+    public static let failingAndICloud = Fixture(
+      name: "failing-and-icloud",
+      photos: GeneratedPhoto.distinct(12, idPrefix: "failing-and-icloud").enumerated().map {
+        index, photo in
+        switch index + 1 {
+        case 1: photo.unanalyzable()
+        case 2: photo.unavailable()
+        case 3, 7: photo.onlyInICloud()
+        default: photo
+        }
+      },
+      pace: .seconds(1))
 
     /// Twelve different Photos, an hour apart, under limited Access: the User
     /// selected the first five. In the app, a Scan of them takes about two
@@ -52,7 +74,7 @@
       },
       pace: .seconds(1), access: .limited)
 
-    public static let all = [small, large, empty, limited]
+    public static let all = [small, large, empty, failingAndICloud, limited]
 
     public static func named(_ name: String) -> Fixture? {
       all.first { $0.name == name }

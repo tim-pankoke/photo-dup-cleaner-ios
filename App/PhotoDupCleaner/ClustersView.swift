@@ -45,8 +45,8 @@ struct ClustersView: View {
 }
 
 /// A running Scan's progress and its cancel button; a paused or cancelled
-/// Scan's state and how many Photos are analyzed; once a Scan is complete,
-/// how many Photos it analyzed. Below them, the Scan button.
+/// Scan's state and its counts so far; once a Scan is complete, its counts.
+/// Below them, the Scan button.
 private struct ScanStatus: View {
   let model: LibraryModel
 
@@ -57,8 +57,10 @@ private struct ScanStatus: View {
         Text("Scanning…")
           .font(.headline)
         if let progress = model.progress {
+          // The bar and the text count the same Photos: those it is done
+          // with, analyzed or not.
           ProgressView(value: progress)
-          Text("\(model.photosAnalyzed) of \(model.photosInLibrary)")
+          Text("\(model.photosDone) of \(model.photosInLibrary)")
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(.secondary)
         } else {
@@ -74,14 +76,13 @@ private struct ScanStatus: View {
     case .cancelled:
       StoppedScan(title: "Scan Cancelled", model: model)
     case .idle, .complete:
-      PhotosAnalyzed(model: model)
+      ScanCounts(model: model)
     }
     ScanButton(model: model)
   }
 }
 
-/// A Scan that stopped before it was complete: why, and how many Photos are
-/// analyzed so far.
+/// A Scan that stopped before it was complete: why, and its counts so far.
 private struct StoppedScan: View {
   let title: LocalizedStringKey
   let model: LibraryModel
@@ -90,17 +91,34 @@ private struct StoppedScan: View {
     VStack(alignment: .leading, spacing: 4) {
       Text(title)
         .font(.headline)
-      PhotosAnalyzed(model: model)
+      ScanCounts(model: model)
     }
   }
 }
 
-/// "n of m Photos analyzed".
-private struct PhotosAnalyzed: View {
+/// "n of m Photos analyzed", and below it, where there are any, how many
+/// Photos the Scan could not analyze and how many it fetched from iCloud.
+private struct ScanCounts: View {
   let model: LibraryModel
 
   var body: some View {
-    Text("\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
+    VStack(alignment: .leading, spacing: 4) {
+      Text("\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
+      Group {
+        if model.photosNotAnalyzed > 0 {
+          Label(
+            "^[\(model.photosNotAnalyzed) Photo](inflect: true) could not be analyzed",
+            systemImage: "exclamationmark.triangle")
+        }
+        if model.photosFetchedFromICloud > 0 {
+          Label(
+            "^[\(model.photosFetchedFromICloud) Photo](inflect: true) fetched from iCloud",
+            systemImage: "icloud.and.arrow.down")
+        }
+      }
+      .font(.subheadline)
+      .foregroundStyle(.secondary)
+    }
   }
 }
 

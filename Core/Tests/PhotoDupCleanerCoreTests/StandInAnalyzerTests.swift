@@ -66,6 +66,14 @@
     }
   }
 
+  @Test func aGeneratedImageOfOneGrayLevelCannotBeAnalyzed() async {
+    let flat = GeneratedImage.flat(gray: 0.5).render(thumbnailSize)
+
+    await #expect(throws: StandInAnalyzer.Error.noContrast) {
+      try await analyzer.analyze(flat)
+    }
+  }
+
   @Test func anImageWithOnePixelOneLevelBrighterCanBeAnalyzed() async throws {
     var levels = [UInt8](repeating: 128, count: 1024)
     levels[500] = 129

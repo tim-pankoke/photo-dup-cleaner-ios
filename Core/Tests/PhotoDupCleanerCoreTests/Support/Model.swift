@@ -10,23 +10,40 @@
     of photos: [GeneratedPhoto], access: LibraryAccess = .full,
     analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
   ) throws -> LibraryModel {
-    try libraryAndModel(of: photos, access: access, analyzer: analyzer, store: store).model
+    try modelAndLibrary(of: photos, access: access, analyzer: analyzer, store: store).model
   }
 
-  /// The in-memory library of the Photos given, unpaced, with the Access
-  /// given and the Access the User grants when the app asks (`whenAsked` of
-  /// `InMemoryPhotoLibrary`), and a Library Model of it, as `model(of:)`
-  /// builds it: for a test that watches the library as well as the model.
+  /// A Library Model as `model(of:access:analyzer:store:)` builds it, taking
+  /// `pace` for each thumbnail, holding after `holdingAfter` Photos, and
+  /// granting `whenAsked` when the app asks for full Access, as the in-memory
+  /// library does, together with its in-memory library, for a test that
+  /// watches the library or changes it between Scans.
   @MainActor
-  func libraryAndModel(
-    of photos: [GeneratedPhoto], access: LibraryAccess = .full,
-    whenAsked: LibraryAccess? = .full, analyzer: any PhotoAnalyzer = StandInAnalyzer(),
-    store: (any AnalysisStore)? = nil
-  ) throws -> (library: InMemoryPhotoLibrary, model: LibraryModel) {
-    let library = InMemoryPhotoLibrary(photos, access: access, whenAsked: whenAsked)
+  func modelAndLibrary(
+    of photos: [GeneratedPhoto], pace: Duration = .zero, access: LibraryAccess = .full,
+    whenAsked: LibraryAccess? = .full, holdingAfter held: Int? = nil,
+    analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
+  ) throws -> (model: LibraryModel, library: InMemoryPhotoLibrary) {
+    let library = InMemoryPhotoLibrary(
+      photos, pace: pace, access: access, whenAsked: whenAsked, holdingAfter: held)
     let model = LibraryModel(
       library: library, analyzer: analyzer, store: try store ?? SwiftDataStore())
-    return (library, model)
+    return (model, library)
+  }
+
+  /// A Library Model of the in-memory library of the Photos given, unpaced,
+  /// after a first Scan of them: the model, its library, which a test changes
+  /// between Scans, its analyzer, watched, and its new store in memory.
+  @MainActor
+  func scanned(_ photos: [GeneratedPhoto]) async throws -> (
+    model: LibraryModel, library: InMemoryPhotoLibrary, analyzer: WatchedAnalyzer,
+    store: SwiftDataStore
+  ) {
+    let analyzer = WatchedAnalyzer()
+    let store = try SwiftDataStore()
+    let (model, library) = try modelAndLibrary(of: photos, analyzer: analyzer, store: store)
+    await model.scan()
+    return (model, library, analyzer, store)
   }
 
   /// A Scan that a test caught mid-way: the model, its analyzer, which holds

@@ -5,8 +5,9 @@ SCHEME := PhotoDupCleaner
 # The one simulator the UI tests and make run run on, at the newest iOS it is
 # installed with. It exists on this machine and on CI's runner image.
 DEVICE ?= iPhone 17
-# xcodebuild's builds and result bundles. Two runs must not share them, so a
-# second run at the same time, as in another worktree's slot, sets its own.
+# xcodebuild's builds and result bundles. Two runs must not share them: one in
+# another worktree has its own, and a second run at the same time in the same
+# worktree sets its own.
 BUILD_DIR ?= .build
 DERIVED_DATA := $(BUILD_DIR)/DerivedData
 RESULT := $(BUILD_DIR)/e2e.xcresult

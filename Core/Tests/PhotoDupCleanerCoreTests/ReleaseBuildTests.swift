@@ -40,6 +40,18 @@
       arguments: ["PhotoDupCleaner", "--access", "unknown"], storeDirectory: temporaryDirectory())
   }
 
+  @MainActor @Test func aReleaseBuildIgnoresTheHoldAfterArgumentEvenWithoutACount() async throws {
+    let model = try Launch(
+      arguments: ["PhotoDupCleaner", "--stand-ins", "small", "--hold-after"],
+      storeDirectory: temporaryDirectory()
+    ).model
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 0)
+  }
+
   @MainActor @Test func aReleaseBuildIgnoresTheEmptyStoreArgument() async throws {
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])

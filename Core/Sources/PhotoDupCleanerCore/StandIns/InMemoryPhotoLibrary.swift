@@ -8,11 +8,22 @@
   public final class InMemoryPhotoLibrary: PhotoLibrary {
     public enum Error: Swift.Error, Equatable {
       case noSuchPhoto(Photo.ID)
+      /// The Photo's thumbnail never comes.
+      case unavailable(Photo.ID)
     }
 
-    private let generatedPhotos: [GeneratedPhoto]
+    private struct Request {
+      let photoID: Photo.ID
+      let networkAccessAllowed: Bool
+    }
+
+    private let generatedPhotos: Mutex<[GeneratedPhoto]>
     private let pace: Duration
-    private let thumbnailsAskedFor = Mutex<[Photo.ID]>([])
+    private let thumbnailsAskedFor = Mutex<[Request]>([])
+    /// How many of the Photos it hands out, in creation order, the library
+    /// hands out the thumbnails of before it holds back the rest; nil where
+    /// it holds back none, as once a request it held back was cancelled.
+    private let holdsAfter: Mutex<Int?>
     /// The Access the User grants at once when the app asks, or nil where
     /// they answer only with `answer(_:)`.
     private let answerWhenAsked: LibraryAccess?
@@ -28,24 +39,42 @@
       var waiting: [CheckedContinuation<LibraryAccess, Never>] = []
     }
 
-    /// A library of the Photos given, which takes `pace` for each thumbnail,
-    /// so that a Scan can be watched, and caught, as it runs. A thumbnail
-    /// whose task is cancelled ends at once, without one.
+    /// A library of the Photos given, which takes `pace` for each request of
+    /// a thumbnail, so that a Scan can be watched, and caught, as it runs: a
+    /// thumbnail that comes only with network access takes it twice. A
+    /// thumbnail whose task is cancelled ends at once, without one.
     ///
     /// It starts with the Access given. Where that is not yet asked, the User
     /// grants `whenAsked` at once when the app asks for full Access, or,
     /// where that is nil, whatever they answer with `answer(_:)`, as in the
     /// Stand-ins' alert.
+    ///
+    /// `holdingAfter` n, it hands out the thumbnails of the first n Photos,
+    /// in creation order, and holds back the request of every later Photo
+    /// until its task is cancelled, which then ends without one. So a Scan
+    /// stops once it is done with n Photos and stays running, however slow
+    /// the machine, until it is cancelled or paused. Once a request it held
+    /// back was cancelled, the library holds back none, so that the Scans
+    /// after that stop run at the pace.
     public init(
       _ photos: [GeneratedPhoto], pace: Duration = .zero, access: LibraryAccess = .full,
-      whenAsked: LibraryAccess? = .full
+      whenAsked: LibraryAccess? = .full, holdingAfter held: Int? = nil
     ) {
-      generatedPhotos = photos
+      generatedPhotos = Mutex(photos)
       self.pace = pace
+      holdsAfter = Mutex(held)
       answerWhenAsked = whenAsked
       state = Mutex(
         AccessState(
           access: access, selected: Set(photos.filter(\.isSelected).map(\.photo.id))))
+    }
+
+    /// Holds the Photos given from now on, in place of those it held, as the
+    /// library does after the User adds, edits or deletes Photos between
+    /// Scans. It keeps the selection for limited Access as it is, and under
+    /// limited Access hands out those selected that it still holds.
+    public func change(to photos: [GeneratedPhoto]) {
+      generatedPhotos.withLock { $0 = photos }
     }
 
     public var access: LibraryAccess {
@@ -105,10 +134,17 @@
       }
     }
 
-    /// The Photos whose thumbnails were asked for, in the order asked, so that
-    /// a test can tell which Photos a Scan read.
+    /// The Photos whose thumbnails were asked for, in the order asked, so
+    /// that a test can tell which Photos a Scan read.
     public var thumbnailRequests: [Photo.ID] {
-      thumbnailsAskedFor.withLock { $0 }
+      thumbnailsAskedFor.withLock { $0.filter { !$0.networkAccessAllowed }.map(\.photoID) }
+    }
+
+    /// The Photos whose thumbnails the library asked for again with network
+    /// access, since none came without, in the order asked, so that a test
+    /// can tell which Photos it would have fetched from iCloud.
+    public var thumbnailRequestsWithNetworkAccess: [Photo.ID] {
+      thumbnailsAskedFor.withLock { $0.filter(\.networkAccessAllowed).map(\.photoID) }
     }
 
     /// The Photos the User selected for limited Access.
@@ -125,28 +161,67 @@
     /// The Photos the picker offers to select: every one but the hidden ones,
     /// in creation order, whatever the Access.
     public var photosToPickFrom: [Photo] {
-      generatedPhotos.filter { !$0.isHidden }.map(\.photo).sorted {
+      generatedPhotos.withLock { $0 }.filter { !$0.isHidden }.map(\.photo).sorted {
         $0.creationDate < $1.creationDate
       }
+    }
+
+    public func photos() async -> [Photo] {
+      handedOut()
     }
 
     /// The Photos the Access lets the app read, as PhotoKit hands them out:
     /// none where it lets a Scan read nothing, under limited Access the
     /// selected ones, and under full Access every one.
-    public func photos() async -> [Photo] {
+    private func handedOut() -> [Photo] {
       let (access, selected) = state.withLock { ($0.access, $0.selected) }
       guard access.letsAScanRead else { return [] }
       guard access == .limited else { return photosToPickFrom }
       return photosToPickFrom.filter { selected.contains($0.id) }
     }
 
-    public func thumbnail(of photo: Photo) async throws -> CGImage {
-      thumbnailsAskedFor.withLock { $0.append(photo.id) }
-      guard let generated = generatedPhotos.first(where: { $0.photo.id == photo.id }) else {
-        throw Error.noSuchPhoto(photo.id)
+    /// Asks for the thumbnail as spec 0001 has the PhotoKit adapter ask:
+    /// without network access first, and again with it where none came.
+    public func thumbnail(of photo: Photo) async throws -> Thumbnail {
+      record(photo.id, networkAccessAllowed: false)
+      let generated = generatedPhotos.withLock { photos in
+        photos.first { $0.photo.id == photo.id }
+      }
+      guard let generated else { throw Error.noSuchPhoto(photo.id) }
+      if holds(photo) {
+        await untilCancelled()
+        holdsAfter.withLock { $0 = nil }
+        throw CancellationError()
       }
       try await Task.sleep(for: pace)
-      return generated.image.render(generated.photo.pixelSize.thumbnailSize)
+      if generated.availability == .onTheIPhone {
+        return Thumbnail(image: thumbnailImage(of: generated), fetchedFromICloud: false)
+      }
+      // A cancelled request asks no more.
+      try Task.checkCancellation()
+      record(photo.id, networkAccessAllowed: true)
+      try await Task.sleep(for: pace)
+      guard generated.availability == .onlyInICloud else { throw Error.unavailable(photo.id) }
+      return Thumbnail(image: thumbnailImage(of: generated), fetchedFromICloud: true)
+    }
+
+    /// Whether the library holds back the Photo's thumbnail: one of a Photo it
+    /// hands out after the first `holdsAfter`, in creation order.
+    private func holds(_ photo: Photo) -> Bool {
+      guard let held = holdsAfter.withLock({ $0 }),
+        let position = handedOut().firstIndex(where: { $0.id == photo.id })
+      else { return false }
+      return position >= held
+    }
+
+    private func record(_ photoID: Photo.ID, networkAccessAllowed: Bool) {
+      thumbnailsAskedFor.withLock {
+        $0.append(Request(photoID: photoID, networkAccessAllowed: networkAccessAllowed))
+      }
+    }
+
+    private func thumbnailImage(of generated: GeneratedPhoto) -> CGImage {
+      generated.image.render(generated.photo.pixelSize.thumbnailSize)
     }
   }
 #endif

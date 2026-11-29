@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the app runs on, chosen by its launch arguments. Debug builds know
-/// three, which UI tests pass; release builds ignore them all:
+/// four, which UI tests pass; release builds ignore them all:
 ///
 /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
 ///   in-memory library of the Fixture named, at the Fixture's pace and with
@@ -10,6 +10,14 @@ import Foundation
 /// - `--access <access>`, beside `--stand-ins`, starts the in-memory library
 ///   with another Access: `not-yet-asked`, `full`, `limited`, `denied` or
 ///   `restricted`.
+/// - `--hold-after <n>` holds the Scan of the Stand-ins once it is done with
+///   n Photos, a whole number from 0 on: the in-memory library hands out the
+///   thumbnails of the first n Photos, in creation order, at the Fixture's
+///   pace, and holds back the request of every later Photo until its task is
+///   cancelled. So the Scan stays running at "n of m", however slow the
+///   device, until the User cancels it or the app leaves the foreground, and
+///   the Scans after that stop run at the pace. Without `--stand-ins`, it
+///   holds nothing.
 /// - `--empty-store` erases the store before the app opens it.
 ///
 /// Without them, the app runs on an empty library with full Access. The store
@@ -38,7 +46,7 @@ public struct Launch {
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
           fixture.photos, pace: fixture.pace, access: options.access ?? fixture.access,
-          whenAsked: nil)
+          whenAsked: nil, holdingAfter: options.holdsAfter)
         self.standIns = standIns
         model = LibraryModel(library: standIns, analyzer: StandInAnalyzer(), store: store)
         return
@@ -62,6 +70,10 @@ public struct Launch {
     case unknownAccess(String)
     /// `--access` comes without `--stand-ins`, whose library it would start.
     case accessWithoutStandIns
+    /// `--hold-after` is the last argument.
+    case missingHoldCount
+    /// `--hold-after` gives no whole number from 0 on.
+    case invalidHoldCount(String)
   }
 #endif
 
@@ -71,6 +83,9 @@ private struct LaunchOptions {
   #if DEBUG
     var fixture: Fixture?
     var access: LibraryAccess?
+    /// How many Photos the Scan of the Stand-ins is done with before they
+    /// hold it; nil where they hold none.
+    var holdsAfter: Int?
 
     /// The Access that `--access` names, by its name.
     private static let accesses: [String: LibraryAccess] = [
@@ -82,6 +97,12 @@ private struct LaunchOptions {
   init(_ arguments: [String]) throws {
     #if DEBUG
       emptiesStore = arguments.contains("--empty-store")
+      if let count = try Self.value(of: "--hold-after", in: arguments, missing: .missingHoldCount) {
+        guard let held = Int(count), held >= 0 else {
+          throw LaunchArgumentError.invalidHoldCount(count)
+        }
+        holdsAfter = held
+      }
       if let name = try Self.value(of: "--stand-ins", in: arguments, missing: .missingFixture) {
         guard let fixture = Fixture.named(name) else {
           throw LaunchArgumentError.unknownFixture(name)
