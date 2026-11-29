@@ -12,6 +12,6 @@ The analyzer uses Vision's Swift API of iOS 18 and later, not the older `VN…` 
 ## Consequences
 
 - A change to the real analyzer is proven only by `swift test` on the Mac. A UI test that passes says nothing about Vision.
-- iOS's alert for Access shows photos of the library, and one left unanswered outlives the app, into every later test and run on the simulator. So each test of the real library answers it once it is done, and no UI test keeps a screenshot while iOS shows an alert.
+- iOS's alert for Access shows photos of the library, and one left unanswered outlives the app, into every later test and run on the simulator. So each test of the real library answers it once it is done, and no UI test keeps a screenshot while iOS shows an alert. For the same reason, a test that scans the real library keeps a screenshot of the Scan's counts alone, never of the Clusters, whose thumbnails would be the library's photos.
 - A run that stops while the library holds the Seed, as by a crash, leaves it there, and fails every later test of the real library until the simulator is erased: PhotoKit hands out no hidden Photo, so nothing else removes the Seed's hidden Photo.
 - Switching the Vision API, or a new revision of its feature print, makes every stored Analysis and every calibrated threshold invalid: the Analyses must be made again, and the thresholds found again.

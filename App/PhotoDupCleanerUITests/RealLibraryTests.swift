@@ -17,10 +17,12 @@ import XCTest
 ///
 /// No test keeps a screenshot of iOS's alert, since it shows four of the
 /// library's photos, which are Apple's, and no photo enters the repo that is
-/// not generated or in the public domain (CLAUDE.md, Data and secrets). An
-/// alert left unanswered, as by a test that fails, would stay on the screen
-/// after the app, into every later test and run on the simulator; so each
-/// test answers it "Don’t Allow" once it is done.
+/// not generated or in the public domain (CLAUDE.md, Data and secrets). For
+/// the same reason, a test that scans the library keeps a screenshot of the
+/// Scan's counts alone, never of the Clusters below them. An alert left
+/// unanswered, as by a test that fails, would stay on the screen after the
+/// app, into every later test and run on the simulator; so each test answers
+/// it "Don’t Allow" once it is done.
 final class RealLibraryTests: XCTestCase {
   /// The photos a new simulator's library holds.
   private static let stockPhotoCount = 6
@@ -36,8 +38,7 @@ final class RealLibraryTests: XCTestCase {
   /// The smoke test of spec 0001. Vision gives no usable results in the
   /// simulator (ADR 0003), so it analyzes with the Stand-in analyzer, which
   /// analyzes a Photo only where its thumbnail came: that the Scan analyzes
-  /// every Photo shows that PhotoKit loaded each one's. The stock photos all
-  /// show different things, so they form no Cluster.
+  /// every Photo shows that PhotoKit loaded each one's.
   @MainActor
   func testTheSmokeTestScansTheSimulatorsOwnLibraryThroughPhotoKit() throws {
     let app = XCUIApplication.onTheSimulatorsLibrary("--stand-in-analyzer")
@@ -52,8 +53,8 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
     // The stock photos are on the simulator: none came from iCloud.
     XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
-    XCTAssertEqual(app.clusters.count, 0)
-    screenshot("27-the-smoke-test-scans-the-simulators-own-library")
+    screenshotOfTheCounts(
+      "27-the-smoke-test-scans-the-simulators-own-library", in: app, analyzed: photos, of: photos)
   }
 
   /// Without a launch argument, the app runs as on the iPhone: on the
@@ -72,7 +73,7 @@ final class RealLibraryTests: XCTestCase {
 
     XCTAssertTrue(app.photosAnalyzed("0", of: photos).waitForExistence(timeout: 60))
     XCTAssertTrue(app.notAnalyzed(matching: "\(photos) Photos?").exists)
-    screenshot("04-without-a-launch-argument")
+    screenshotOfTheCounts("04-without-a-launch-argument", in: app, analyzed: 0, of: photos)
   }
 
   /// The adapter reports iOS's answer as the model expects it: the screen of
@@ -278,6 +279,22 @@ final class RealLibraryTests: XCTestCase {
     scan.tap()
     XCTAssertTrue(alert.waitForExistence(timeout: 10))
     return alert
+  }
+
+  /// Keeps a screenshot of the row of the Scan's counts alone, "n of m Photos
+  /// analyzed" and the lines below it, under the name given. Below that row
+  /// the screen lists the Clusters, whose thumbnails would be photos of the
+  /// simulator's library, which are Apple's; the screenshot leaves them out
+  /// whether there are any or not, which the stock photos decide.
+  @MainActor
+  private func screenshotOfTheCounts(
+    _ name: String, in app: XCUIApplication, analyzed: Int, of photos: Int
+  ) {
+    let counts = app.cells.containing(
+      NSPredicate(format: "label == %@", "\(analyzed) of \(photos) Photos analyzed")
+    ).firstMatch
+    XCTAssertTrue(counts.exists, "No row shows the Scan's counts")
+    screenshot(name, of: counts)
   }
 
   /// How many Photos the library holds, as iOS's alert says, such as

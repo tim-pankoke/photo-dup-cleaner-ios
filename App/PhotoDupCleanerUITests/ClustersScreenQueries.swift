@@ -1,8 +1,7 @@
 import XCTest
 
-/// The queries for what the Clusters screen shows of a Scan and the Clusters
-/// it found, which the UI tests on the Stand-ins and on the simulator's own
-/// library share.
+/// The queries for what the Clusters screen shows of a Scan, which the UI
+/// tests on the Stand-ins and on the simulator's own library share.
 extension XCUIApplication {
   /// The running Scan's progress, "n of m", where n counts the Photos it is
   /// done with, analyzed or not, and `done` is a regular expression that
@@ -33,14 +32,6 @@ extension XCUIApplication {
   @MainActor
   func fetchedFromICloud(matching photos: String) -> XCUIElement {
     staticText(matching: "\(photos) fetched from iCloud")
-  }
-
-  /// The Clusters the screen lists, by the accessibility identifier that
-  /// each Cluster's row carries (`ClustersView`), so that no other text that
-  /// names a tier, such as a filter by tier, counts as a Cluster.
-  @MainActor
-  var clusters: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Cluster")
   }
 }
 
