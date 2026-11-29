@@ -348,7 +348,9 @@
     await model.scan()
 
     #expect(analyzer.calls == 2)
-    #expect(library.thumbnailRequests == ["photo-5", "photo-6"])
+    // In either order, since the Scan analyzes them at once.
+    #expect(library.thumbnailRequests.count == 2)
+    #expect(Set(library.thumbnailRequests) == ["photo-5", "photo-6"])
     #expect(model.photosAnalyzed == 6)
     #expect(try await store.analyses().count == 6)
   }
