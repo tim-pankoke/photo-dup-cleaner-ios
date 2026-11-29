@@ -1,10 +1,13 @@
 import Foundation
 
-/// What the app keeps about one Photo, so that a later Scan need not look at
-/// it again.
+/// What the app keeps about one Photo as it was when analyzed, so that a
+/// later Scan need not look at it again until the Photo is edited. It holds
+/// none of the Photo's status in the library, such as whether it is a
+/// favorite, which a Scan reads from the library every time.
 public struct Analysis: Sendable, Hashable {
   /// The version an Analysis made now carries. A change to what an Analysis
-  /// holds, or to how one of its values is computed, raises it.
+  /// holds, or to how one of its values is computed, raises it, and the next
+  /// Scan analyzes again each Photo whose Analysis carries another.
   public static let currentVersion = 1
 
   public let photoID: Photo.ID

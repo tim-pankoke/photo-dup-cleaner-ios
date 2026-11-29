@@ -56,6 +56,17 @@ public actor SwiftDataStore: AnalysisStore, ModelActor {
     }
     try modelContext.save()
   }
+
+  public func deleteAnalyses(of photoIDs: Set<Photo.ID>) throws {
+    guard !photoIDs.isEmpty else { return }
+    // Matched here rather than in a predicate, whose list of identifiers a
+    // raised version makes as long as the library.
+    for stored in try modelContext.fetch(FetchDescriptor<StoredAnalysis>())
+    where photoIDs.contains(stored.photoID) {
+      modelContext.delete(stored)
+    }
+    try modelContext.save()
+  }
 }
 
 /// An Analysis as SwiftData keeps it. The unique identifier makes a newer

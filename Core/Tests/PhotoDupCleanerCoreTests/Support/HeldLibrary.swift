@@ -26,8 +26,8 @@
       return await library.photos()
     }
 
-    func thumbnail(of photo: Photo) async throws -> CGImage {
-      try await library.thumbnail(of: photo)
+    func thumbnail(of photo: Photo, networkAccessAllowed: Bool) async throws -> CGImage {
+      try await library.thumbnail(of: photo, networkAccessAllowed: networkAccessAllowed)
     }
   }
 #endif

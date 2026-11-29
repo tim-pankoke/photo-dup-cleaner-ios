@@ -3,6 +3,13 @@
   import PhotoDupCleanerCore
   import Testing
 
+  @Test(arguments: ["small", "large", "empty"])
+  func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
+    let fixture = try #require(Fixture.named(name))
+
+    #expect(fixture.photos.allSatisfy { $0.availability == .onTheIPhone })
+  }
+
   @Test func theSmallFixtureHoldsTwelvePhotosToHandOutAndTwoHiddenOnes() {
     #expect(Fixture.small.photos.filter { !$0.isHidden }.count == 12)
     #expect(Fixture.small.photos.filter(\.isHidden).count == 2)
@@ -13,17 +20,58 @@
     #expect(Fixture.large.photos.filter(\.isHidden).isEmpty)
   }
 
-  @Test(arguments: ["small", "large"])
-  func aFixturesPhotosLieFartherApartThanTheSimilarThreshold(name: String) async throws {
-    let library = InMemoryPhotoLibrary(try #require(Fixture.named(name)).photos)
+  @Test func theFailingAndICloudFixtureHoldsTwelvePhotosToHandOutAndNoHiddenOne() {
+    #expect(Fixture.failingAndICloud.photos.filter { !$0.isHidden }.count == 12)
+    #expect(Fixture.failingAndICloud.photos.filter(\.isHidden).isEmpty)
+  }
+
+  @Test func theFailingAndICloudFixtureHoldsThreePhotosOnlyInICloudOfWhichOneIsUnavailable() {
+    let availability = Fixture.failingAndICloud.photos.map(\.availability)
+
+    #expect(availability.filter { $0 == .onlyInICloud }.count == 2)
+    #expect(availability.filter { $0 == .unavailable }.count == 1)
+  }
+
+  @MainActor @Test
+  func aScanOfTheFailingAndICloudFixtureAnalyzesTenAndCountsTwoNotAnalyzedAndTwoFromICloud()
+    async throws
+  {
+    let model = try model(of: Fixture.failingAndICloud.photos)
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 12)
+    #expect(model.photosAnalyzed == 10)
+    #expect(model.photosNotAnalyzed == 2)
+    #expect(model.photosFetchedFromICloud == 2)
+  }
+
+  /// The feature prints of the Fixture's Photos that can be analyzed: whose
+  /// thumbnail comes with network access, and that the Stand-in analyzer can
+  /// analyze.
+  private func featurePrints(of fixture: Fixture) async -> [FeaturePrint] {
+    let library = InMemoryPhotoLibrary(fixture.photos)
     var prints: [FeaturePrint] = []
     for photo in await library.photos() {
-      prints.append(
-        try await StandInAnalyzer().analyze(try await library.thumbnail(of: photo)).featurePrint)
+      if let thumbnail = try? await library.thumbnail(of: photo, networkAccessAllowed: true),
+        let findings = try? await StandInAnalyzer().analyze(thumbnail)
+      {
+        prints.append(findings.featurePrint)
+      }
     }
+    return prints
+  }
+
+  @Test(arguments: [("small", 12), ("large", 100), ("failing-and-icloud", 10)])
+  func aFixturesPhotosThatCanBeAnalyzedLieFartherApartThanTheSimilarThreshold(
+    name: String, analyzable: Int
+  ) async throws {
+    let prints = await featurePrints(of: try #require(Fixture.named(name)))
 
     let closest = pairs(of: prints).map { $0.distance(to: $1) }.min()
 
+    #expect(prints.count == analyzable)
     #expect(try #require(closest) > DefaultThreshold.similar)
   }
 
@@ -31,7 +79,7 @@
     #expect(Fixture.empty.photos.isEmpty)
   }
 
-  @Test(arguments: ["small", "large", "empty"])
+  @Test(arguments: ["small", "large", "empty", "failing-and-icloud"])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
   }

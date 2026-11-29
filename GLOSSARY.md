@@ -11,11 +11,11 @@ One image in the photo library that the app considers. Videos are not Photos.
 _Avoid_: Asset, image, picture
 
 **Scan**:
-One pass over the library that analyzes every Photo not yet analyzed and then groups the Photos into Clusters.
+One pass over the library that analyzes every Photo without an Analysis of it as it is now, forgets the Analyses of Photos that are gone, and then groups the Photos into Clusters.
 _Avoid_: Analysis run, sync
 
 **Analysis**:
-What the app keeps about one Photo, so that a later Scan need not look at it again.
+What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again until the Photo is edited.
 _Avoid_: Cache entry, fingerprint
 
 ### Grouping

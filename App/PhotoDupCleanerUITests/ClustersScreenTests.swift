@@ -28,7 +28,37 @@ final class ClustersScreenTests: XCTestCase {
 
     XCTAssertTrue(app.staticTexts["12 of 12 Photos analyzed"].waitForExistence(timeout: 30))
     XCTAssertTrue(app.buttons["Scan"].exists)
+    // Every Photo of the small Fixture is on the iPhone and can be analyzed.
+    XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
+    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
     screenshot("03-after-the-scan")
+  }
+
+  @MainActor
+  func testAScanShowsHowManyPhotosItCouldNotAnalyzeAndHowManyItFetchedFromICloud() {
+    let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud")
+    app.launch()
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+
+    scan.tap()
+
+    XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
+    XCTAssertTrue(app.fetchedFromICloud(matching: "2 Photos").exists)
+    screenshot("12-a-scan-with-photos-not-analyzed-and-fetched-from-icloud")
+
+    // The next Scan tries the two that failed again, and fetches nothing,
+    // since the two from iCloud have their Analyses. So the line of those
+    // fetched goes once it runs, and stays away.
+    scan.tap()
+
+    XCTAssertTrue(
+      app.fetchedFromICloud(matching: "[0-9]+ Photos?").waitForNonExistence(timeout: 10))
+    XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
+    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
+    screenshot("13-the-next-scan-tries-the-photos-not-analyzed-again")
   }
 
   @MainActor
@@ -168,6 +198,22 @@ extension XCUIApplication {
   @MainActor
   fileprivate func photosAnalyzed(_ analyzed: String, of photos: Int) -> XCUIElement {
     staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
+  }
+
+  /// How many Photos a Scan that is not running could not analyze, such as
+  /// "2 Photos could not be analyzed", where `photos` is a regular expression
+  /// that matches "2 Photos".
+  @MainActor
+  fileprivate func notAnalyzed(matching photos: String) -> XCUIElement {
+    staticText(matching: "\(photos) could not be analyzed")
+  }
+
+  /// How many Photos a Scan that is not running fetched from iCloud, such as
+  /// "2 Photos fetched from iCloud", where `photos` is a regular expression
+  /// that matches "2 Photos".
+  @MainActor
+  fileprivate func fetchedFromICloud(matching photos: String) -> XCUIElement {
+    staticText(matching: "\(photos) fetched from iCloud")
   }
 
   /// The first text whose whole label the regular expression matches.

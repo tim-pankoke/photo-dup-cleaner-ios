@@ -1,9 +1,9 @@
 #if DEBUG
   /// A named library of generated Photos for the Stand-ins, which unit tests
   /// and UI tests share. Each is built so that the default thresholds hold
-  /// for it under the Stand-in analyzer: copies lie closer than the Duplicate
-  /// threshold of 0.10, different images farther than the Similar threshold
-  /// of 0.5.
+  /// for its Photos that the Stand-in analyzer can analyze: copies lie closer
+  /// than the Duplicate threshold of 0.10, different images farther than the
+  /// Similar threshold of 0.5.
   public struct Fixture: Sendable {
     public let name: String
     public let photos: [GeneratedPhoto]
@@ -32,7 +32,26 @@
     /// A library without a Photo.
     public static let empty = Fixture(name: "empty", photos: [], pace: .zero)
 
-    public static let all = [small, large, empty]
+    /// Twelve different Photos, an hour apart, of which a Scan can analyze
+    /// ten: two of those are only in iCloud Photos, so that their thumbnails
+    /// come only with network access. Of the other two, one is only in iCloud
+    /// while the iPhone is offline, so that its thumbnail does not come even
+    /// so, and one shows a single gray level, which the Stand-in analyzer
+    /// cannot analyze. In the app, a Scan of them takes about two seconds.
+    public static let failingAndICloud = Fixture(
+      name: "failing-and-icloud",
+      photos: GeneratedPhoto.distinct(12, idPrefix: "failing-and-icloud").enumerated().map {
+        index, photo in
+        switch index + 1 {
+        case 3, 7: photo.onlyInICloud()
+        case 10: photo.unavailable()
+        case 12: photo.unanalyzable()
+        default: photo
+        }
+      },
+      pace: .milliseconds(500))
+
+    public static let all = [small, large, empty, failingAndICloud]
 
     public static func named(_ name: String) -> Fixture? {
       all.first { $0.name == name }

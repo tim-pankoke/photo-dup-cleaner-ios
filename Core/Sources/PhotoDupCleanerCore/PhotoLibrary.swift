@@ -8,11 +8,18 @@ public protocol PhotoLibrary: Sendable {
   func photos() async -> [Photo]
 
   /// A thumbnail of the Photo, which a Scan analyzes, of the size
-  /// `photo.pixelSize.thumbnailSize`: fitted into 512 × 512.
+  /// `photo.pixelSize.thumbnailSize`: fitted into 512 × 512. Without
+  /// `networkAccessAllowed`, it comes from the iPhone only; with it, iOS may
+  /// fetch it from iCloud Photos where the iPhone holds none. It throws where
+  /// no thumbnail comes.
+  ///
+  /// A Scan asks without network access first, and with it only where no
+  /// thumbnail came, so that it fetches from iCloud only what the iPhone
+  /// lacks.
   ///
   /// A Scan that stops cancels the thumbnails it is waiting for. It saves
   /// what it analyzed at once, but it ends, and the next Scan starts, only
   /// once they have ended, so the library ends a cancelled request as soon as
   /// it can.
-  func thumbnail(of photo: Photo) async throws -> CGImage
+  func thumbnail(of photo: Photo, networkAccessAllowed: Bool) async throws -> CGImage
 }
