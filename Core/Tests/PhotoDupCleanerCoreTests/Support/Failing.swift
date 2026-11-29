@@ -10,6 +10,14 @@
     let library: InMemoryPhotoLibrary
     let stranger: Photo
 
+    var access: LibraryAccess {
+      library.access
+    }
+
+    func requestFullAccess() async -> LibraryAccess {
+      await library.requestFullAccess()
+    }
+
     func photos() async -> [Photo] {
       await library.photos() + [stranger]
     }

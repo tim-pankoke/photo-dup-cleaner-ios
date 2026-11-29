@@ -10,6 +10,10 @@ An iOS app that finds duplicate and similar photos in a person's photo library a
 One image in the photo library that the app considers. Videos are not Photos.
 _Avoid_: Asset, image, picture
 
+**Access**:
+What the User lets the app read of the photo library: not yet asked, full, limited to the Photos the User selected in iOS's picker, denied, or restricted by something the User cannot change alone, such as Screen Time. A Scan reads the library only with full or limited Access.
+_Avoid_: Authorization, permission
+
 **Scan**:
 One pass over the library that analyzes every Photo not yet analyzed and then groups the Photos into Clusters.
 _Avoid_: Analysis run, sync
@@ -65,7 +69,7 @@ _Avoid_: Test mode, simulation
 ### Testing
 
 **Stand-in**:
-A replacement for the photo library or for Vision, so that tests and the simulator scan generated Photos instead of a real library.
+A replacement for the photo library, with the alert and the picker in which the User answers about Access, or for Vision, so that tests and the simulator scan generated Photos instead of a real library.
 _Avoid_: Mock, fake, dummy
 
 **Fixture**:

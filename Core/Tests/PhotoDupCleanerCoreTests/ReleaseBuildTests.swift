@@ -24,6 +24,20 @@
       storeDirectory: temporaryDirectory())
   }
 
+  @MainActor @Test func aReleaseBuildIgnoresTheAccessArgumentAndRunsWithFullAccess() throws {
+    let model = try LibraryModel.launching(
+      arguments: ["PhotoDupCleaner", "--stand-ins", "small", "--access", "denied"],
+      storeDirectory: temporaryDirectory())
+
+    #expect(model.access == .full)
+    #expect(model.canStartScan)
+  }
+
+  @MainActor @Test func aReleaseBuildIgnoresTheAccessArgumentEvenWithoutTheStandIns() throws {
+    _ = try LibraryModel.launching(
+      arguments: ["PhotoDupCleaner", "--access", "unknown"], storeDirectory: temporaryDirectory())
+  }
+
   @MainActor @Test func aReleaseBuildIgnoresTheEmptyStoreArgument() async throws {
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])

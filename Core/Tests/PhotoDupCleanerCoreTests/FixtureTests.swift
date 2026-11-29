@@ -13,7 +13,22 @@
     #expect(Fixture.large.photos.filter(\.isHidden).isEmpty)
   }
 
-  @Test(arguments: ["small", "large"])
+  @Test func theLimitedFixtureHoldsTwelvePhotosOfWhichTheUserSelectedFiveForLimitedAccess() {
+    #expect(Fixture.limited.access == .limited)
+    #expect(Fixture.limited.photos.count == 12)
+    #expect(Fixture.limited.photos.filter(\.isHidden).isEmpty)
+    #expect(
+      Fixture.limited.photos.filter(\.isSelected).map(\.photo.id) == [
+        "limited-1", "limited-2", "limited-3", "limited-4", "limited-5",
+      ])
+  }
+
+  @Test(arguments: ["small", "large", "empty"])
+  func everyOtherFixtureStartsWithFullAccess(name: String) throws {
+    #expect(try #require(Fixture.named(name)).access == .full)
+  }
+
+  @Test(arguments: ["small", "large", "limited"])
   func aFixturesPhotosLieFartherApartThanTheSimilarThreshold(name: String) async throws {
     let library = InMemoryPhotoLibrary(try #require(Fixture.named(name)).photos)
     var prints: [FeaturePrint] = []
@@ -31,7 +46,7 @@
     #expect(Fixture.empty.photos.isEmpty)
   }
 
-  @Test(arguments: ["small", "large", "empty"])
+  @Test(arguments: ["small", "large", "empty", "limited"])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
   }

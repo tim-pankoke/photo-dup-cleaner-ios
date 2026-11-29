@@ -2,23 +2,35 @@
   import Foundation
 
   /// A Photo of the in-memory library: its values as the library hands them
-  /// out, the image it shows, generated in code, and whether it is hidden.
+  /// out, the image it shows, generated in code, whether it is hidden, and
+  /// whether the User selected it for limited Access.
   public struct GeneratedPhoto: Sendable {
     public let photo: Photo
     public let image: GeneratedImage
     /// A hidden Photo stays in the in-memory library but is never handed out,
     /// as spec 0001 has the PhotoKit adapter hand out none.
     public let isHidden: Bool
+    /// Whether the User selected the Photo in iOS's picker when the in-memory
+    /// library starts: under limited Access, it hands out only those.
+    public let isSelected: Bool
 
-    public init(_ photo: Photo, image: GeneratedImage, isHidden: Bool = false) {
+    public init(
+      _ photo: Photo, image: GeneratedImage, isHidden: Bool = false, isSelected: Bool = false
+    ) {
       self.photo = photo
       self.image = image
       self.isHidden = isHidden
+      self.isSelected = isSelected
     }
 
     /// The same Photo, hidden.
     public func hidden() -> GeneratedPhoto {
-      GeneratedPhoto(photo, image: image, isHidden: true)
+      GeneratedPhoto(photo, image: image, isHidden: true, isSelected: isSelected)
+    }
+
+    /// The same Photo, selected for limited Access.
+    public func selected() -> GeneratedPhoto {
+      GeneratedPhoto(photo, image: image, isHidden: isHidden, isSelected: true)
     }
 
     /// `count` Photos with different images, each taken an hour after the

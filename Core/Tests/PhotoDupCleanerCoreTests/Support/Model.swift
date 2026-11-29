@@ -2,15 +2,16 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// A Library Model of the in-memory library of the Photos given, unpaced,
-  /// with the analyzer given and the store given or a new one in memory.
+  /// A Library Model of the in-memory library of the Photos given, unpaced
+  /// and with the Access given, with the analyzer given and the store given
+  /// or a new one in memory.
   @MainActor
   func model(
-    of photos: [GeneratedPhoto], analyzer: any PhotoAnalyzer = StandInAnalyzer(),
-    store: (any AnalysisStore)? = nil
+    of photos: [GeneratedPhoto], access: LibraryAccess = .full,
+    analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
   ) throws -> LibraryModel {
     LibraryModel(
-      library: InMemoryPhotoLibrary(photos), analyzer: analyzer,
+      library: InMemoryPhotoLibrary(photos, access: access), analyzer: analyzer,
       store: try store ?? SwiftDataStore())
   }
 

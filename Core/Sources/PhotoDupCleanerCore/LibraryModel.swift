@@ -20,6 +20,18 @@ public final class LibraryModel {
     case complete
   }
 
+  /// What the User lets the app read of the library.
+  public private(set) var access: LibraryAccess
+
+  /// Whether the first Scan waits for the User's answer to its request for
+  /// full Access, while iOS's alert, or the Stand-ins', asks them.
+  public private(set) var isAskingForAccess = false
+
+  /// Where the User answers about the app's Access to the library.
+  public var accessDialogs: AccessDialogs {
+    library.accessDialogs
+  }
+
   public private(set) var scanState = ScanState.idle
   /// The Photos the library handed out when a Scan last read it: the running
   /// one, or, until that has read the library, the last one. 0 until a Scan
@@ -43,9 +55,11 @@ public final class LibraryModel {
 
   /// Whether `scan()` starts a Scan, and so whether the screen offers it:
   /// while no Scan runs and none is paused, since the app's return resumes a
-  /// paused one.
+  /// paused one, and while the Access lets a Scan read the library or the
+  /// User has not yet been asked, but not while they are.
   public var canStartScan: Bool {
-    scanState != .running && scanState != .paused
+    scanState != .running && scanState != .paused && !isAskingForAccess
+      && access != .denied && access != .restricted
   }
 
   private let library: any PhotoLibrary
@@ -56,6 +70,7 @@ public final class LibraryModel {
     self.library = library
     self.analyzer = analyzer
     self.store = store
+    access = library.access
   }
 
   /// How many Photos a Scan analyzes at once.
@@ -70,6 +85,10 @@ public final class LibraryModel {
   /// Runs a Scan, and returns once it has stopped: complete, cancelled or
   /// paused. Where `canStartScan` is false, it does nothing.
   ///
+  /// Where the User has not yet been asked for Access, the first Scan asks
+  /// for full Access, and runs only once they grant full or limited Access;
+  /// it never asks again, and no other call of the model asks.
+  ///
   /// A Scan first reads the library and the stored Analyses, and analyzes
   /// only the Photos without one, so that it continues where the last Scan
   /// stopped. It analyzes them up to `analysesAtOnce` at a time and off the
@@ -78,6 +97,12 @@ public final class LibraryModel {
   /// stops.
   public func scan() async {
     guard canStartScan else { return }
+    if access == .notYetAsked {
+      isAskingForAccess = true
+      access = await library.requestFullAccess()
+      isAskingForAccess = false
+      guard canStartScan else { return }
+    }
     await start()
   }
 
@@ -104,6 +129,13 @@ public final class LibraryModel {
   public func resume() async {
     guard scanState == .paused else { return }
     await start()
+  }
+
+  /// Reads the Access again, as the app does when it returns to the
+  /// foreground, since the User may have changed it in Settings meanwhile.
+  /// It asks the User nothing.
+  public func refreshAccess() {
+    access = library.access
   }
 
   /// Returns once the running Scan, or the last one, has stopped, as

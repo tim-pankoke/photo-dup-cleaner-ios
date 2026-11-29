@@ -40,15 +40,98 @@
     #expect(model.photosInLibrary == 0)
   }
 
-  @MainActor @Test func withoutALaunchArgumentTheAppRunsOnAnEmptyLibrary() async throws {
+  @MainActor @Test func withoutALaunchArgumentTheAppRunsOnAnEmptyLibraryWithFullAccess()
+    async throws
+  {
     let model = try LibraryModel.launching(
       arguments: arguments(), storeDirectory: temporaryDirectory())
+    #expect(model.access == .full)
 
     await model.scan()
 
     #expect(model.scanState == .complete)
     #expect(model.photosInLibrary == 0)
     #expect(model.photosAnalyzed == 0)
+  }
+
+  @MainActor @Test func theStandInsOfTheLimitedFixtureStartWithLimitedAccessToItsSelectedPhotos()
+    async throws
+  {
+    let model = try LibraryModel.launching(
+      arguments: arguments("--stand-ins", "limited"), storeDirectory: temporaryDirectory())
+    #expect(model.access == .limited)
+
+    await model.scan()
+
+    #expect(model.photosInLibrary == 5)
+    #expect(model.photosAnalyzed == 5)
+  }
+
+  @MainActor
+  @Test(
+    "The access argument starts the Stand-ins with the Access it names",
+    arguments: [
+      ("not-yet-asked", LibraryAccess.notYetAsked), ("full", .full), ("limited", .limited),
+      ("denied", .denied), ("restricted", .restricted),
+    ])
+  func theAccessArgumentStartsTheStandInsWithTheAccessItNames(name: String, access: LibraryAccess)
+    throws
+  {
+    let model = try LibraryModel.launching(
+      arguments: arguments("--stand-ins", "small", "--access", name),
+      storeDirectory: temporaryDirectory())
+
+    #expect(model.access == access)
+  }
+
+  @MainActor
+  @Test(
+    "On the Stand-ins not yet asked, the first Scan waits for the answer in their alert",
+    .waitLimit,
+    arguments: [
+      ("small", LibraryAccess.full, 12), ("limited", .limited, 5), ("small", .denied, 0),
+    ])
+  func onTheStandInsNotYetAskedTheFirstScanWaitsForTheAnswerInTheirAlert(
+    fixture: String, answer: LibraryAccess, analyzed: Int
+  ) async throws {
+    let model = try LibraryModel.launching(
+      arguments: arguments("--stand-ins", fixture, "--access", "not-yet-asked"),
+      storeDirectory: temporaryDirectory())
+    guard case .standIn(let library) = model.accessDialogs else {
+      Issue.record("The Stand-ins leave their Access to iOS's dialogs.")
+      return
+    }
+
+    let scan = Task { await model.scan() }
+    #expect(await eventually { model.isAskingForAccess })
+    library.answer(answer)
+    await scan.value
+
+    #expect(model.access == answer)
+    #expect(model.photosAnalyzed == analyzed)
+  }
+
+  @MainActor @Test func theAccessArgumentWithAnUnknownAccessStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.unknownAccess("all")) {
+      try LibraryModel.launching(
+        arguments: arguments("--stand-ins", "small", "--access", "all"),
+        storeDirectory: temporaryDirectory())
+    }
+  }
+
+  @MainActor @Test func theAccessArgumentWithoutAnAccessStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.missingAccess) {
+      try LibraryModel.launching(
+        arguments: arguments("--stand-ins", "small", "--access"),
+        storeDirectory: temporaryDirectory())
+    }
+  }
+
+  @MainActor @Test func theAccessArgumentWithoutTheStandInsStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.accessWithoutStandIns) {
+      try LibraryModel.launching(
+        arguments: arguments("--access", "denied"), storeDirectory: temporaryDirectory())
+    }
   }
 
   @MainActor @Test(.waitLimit) func aScanOfTheLargeFixtureIsPacedSoThatItCanBeCaughtMidWay()
