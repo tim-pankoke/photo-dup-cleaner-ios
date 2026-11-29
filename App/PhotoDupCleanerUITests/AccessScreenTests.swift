@@ -57,6 +57,13 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertTrue(change.exists)
     screenshot("15-limited-access-says-only-the-selected-photos-are-scanned")
 
+    // The button presents the picker before the first Scan too, over the
+    // empty state.
+    change.tap()
+    XCTAssertTrue(app.navigationBars["Select Photos"].waitForExistence(timeout: 5))
+    app.buttons["Done"].tap()
+    XCTAssertTrue(note.waitForExistence(timeout: 5))
+
     app.buttons["Scan"].tap()
     XCTAssertTrue(app.staticTexts["5 of 5 Photos analyzed"].waitForExistence(timeout: 30))
     XCTAssertTrue(note.exists)

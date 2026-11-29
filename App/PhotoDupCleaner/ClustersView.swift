@@ -13,22 +13,6 @@ struct ClustersView: View {
       Group {
         if model.isWithoutAccess {
           NoAccessView()
-        } else if model.scanState == .idle {
-          VStack(spacing: 0) {
-            if model.access == .limited {
-              LimitedAccessNote()
-                .padding()
-                .background(.background.secondary, in: .rect(cornerRadius: 16))
-                .padding()
-            }
-            ContentUnavailableView {
-              Label("No Clusters Yet", systemImage: "square.stack.3d.up")
-            } description: {
-              Text("Scan your library to find the Photos that show the same thing.")
-            } actions: {
-              ScanButton(model: model)
-            }
-          }
         } else {
           List {
             if model.access == .limited {
@@ -36,8 +20,21 @@ struct ClustersView: View {
                 LimitedAccessNote()
               }
             }
-            Section {
-              ScanStatus(model: model)
+            if model.scanState != .idle {
+              Section {
+                ScanStatus(model: model)
+              }
+            }
+          }
+          .overlay {
+            if model.scanState == .idle {
+              ContentUnavailableView {
+                Label("No Clusters Yet", systemImage: "square.stack.3d.up")
+              } description: {
+                Text("Scan your library to find the Photos that show the same thing.")
+              } actions: {
+                ScanButton(model: model)
+              }
             }
           }
         }
