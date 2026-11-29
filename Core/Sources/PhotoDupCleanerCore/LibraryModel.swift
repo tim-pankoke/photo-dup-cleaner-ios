@@ -19,12 +19,12 @@ public final class LibraryModel {
   }
 
   public private(set) var scanState = ScanState.idle
-  /// The Photos the library handed out to the running Scan, or to the last
-  /// one. A Scan counts from 0 until it has read the library.
+  /// The Photos the library handed out when a Scan last read it: the running
+  /// one, or, until that has read the library, the last one. 0 until a Scan
+  /// has read the library.
   public private(set) var photosInLibrary = 0
-  /// The Photos of the library that have an Analysis: those the store held
-  /// when the running Scan, or the last one, read it, and those that Scan has
-  /// analyzed since. A Scan counts from 0 until it has read the library.
+  /// The Photos of those that have an Analysis: those the store held when
+  /// that Scan read it, and those analyzed since.
   public private(set) var photosAnalyzed = 0
   /// How far the running Scan has come, from 0 to 1: the share of the
   /// library's Photos that have an Analysis, so that a Scan that continues
@@ -107,8 +107,6 @@ public final class LibraryModel {
   /// Runs the Scan of `scan()` and `resume()`.
   private func start() async {
     scanState = .running
-    photosInLibrary = 0
-    photosAnalyzed = 0
     let stopped = scanTask
     let task = Task {
       // A stopped Scan saves what it analyzed before this one reads the store.
@@ -127,16 +125,19 @@ public final class LibraryModel {
   }
 
   /// The Scan of `scan()`, in its task, which a stop cancels. Once
-  /// cancelled, it changes no state of the model but its count of the
-  /// Analyses made.
+  /// cancelled, it changes no state of the model but its counts: those of
+  /// the library and the store, where it stopped while it read them, and of
+  /// the Analyses made.
   private func run() async {
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
     let stored = Set((try? await store.analyses())?.map(\.photoID) ?? [])
-    guard !Task.isCancelled else { return }
     let toAnalyze = photos.filter { !stored.contains($0.id) }
+    // Counted even by a Scan that stopped while it read: they are what the
+    // library and the store hold.
     photosInLibrary = photos.count
     photosAnalyzed = photos.count - toAnalyze.count
+    guard !Task.isCancelled else { return }
     progress = share(photosAnalyzed, of: photosInLibrary)
     let library = library
     let analyzer = analyzer

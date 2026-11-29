@@ -157,7 +157,8 @@
     #expect(model.photosInLibrary == 6)
   }
 
-  @MainActor @Test(.waitLimit) func aSecondScanShowsNoCountOfTheFirstWhileItReadsTheLibrary()
+  @MainActor @Test(.waitLimit)
+  func whileASecondScanReadsTheLibraryItShowsNoProgressAndTheCountsStayWhatTheFirstRead()
     async throws
   {
     let library = HeldLibrary(
@@ -170,11 +171,12 @@
 
     #expect(await eventually { model.scanState == .running })
     #expect(model.progress == nil)
-    #expect(model.photosInLibrary == 0)
-    #expect(model.photosAnalyzed == 0)
+    #expect(model.photosInLibrary == 6)
+    #expect(model.photosAnalyzed == 6)
     library.letGo()
     await second.value
     #expect(model.photosInLibrary == 6)
+    #expect(model.photosAnalyzed == 6)
   }
 
   @MainActor

@@ -80,7 +80,10 @@
     // analyses.
     let next = Task { await model.scan() }
 
-    #expect(await eventually { model.scanState == .running && model.photosInLibrary == 12 })
+    // A progress shows that the next Scan has read the library.
+    #expect(await eventually { model.progress != nil })
+    #expect(model.scanState == .running)
+    #expect(model.photosInLibrary == 12)
     #expect(model.photosAnalyzed == 5)
     #expect(model.progress == 5.0 / 12.0)
     analyzer.letGo()
@@ -91,12 +94,16 @@
     #expect(try await store.analyses().count == 12)
   }
 
-  @MainActor @Test(.waitLimit) func aScanCancelledWhileItReadsTheLibraryAnalyzesNothing()
-    async throws
-  {
-    let library = HeldLibrary(InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo")))
-    let analyzer = WatchedAnalyzer()
+  @MainActor @Test(.waitLimit)
+  func aScanCancelledWhileItReadsTheLibraryAnalyzesNothingAndCountsWhatItRead() async throws {
     let store = try SwiftDataStore()
+    let photos = GeneratedPhoto.distinct(6, idPrefix: "photo")
+    await LibraryModel(
+      library: InMemoryPhotoLibrary(Array(photos.prefix(4))), analyzer: StandInAnalyzer(),
+      store: store
+    ).scan()
+    let library = HeldLibrary(InMemoryPhotoLibrary(photos))
+    let analyzer = WatchedAnalyzer()
     let model = LibraryModel(library: library, analyzer: analyzer, store: store)
     let scan = Task { await model.scan() }
     #expect(await eventually { model.scanState == .running })
@@ -106,11 +113,11 @@
     await scan.value
 
     #expect(model.scanState == .cancelled)
-    #expect(model.photosInLibrary == 0)
-    #expect(model.photosAnalyzed == 0)
+    #expect(model.photosInLibrary == 6)
+    #expect(model.photosAnalyzed == 4)
     #expect(model.progress == nil)
     #expect(analyzer.calls == 0)
-    #expect(try await store.analyses() == [])
+    #expect(try await store.analyses().count == 4)
   }
 
   @MainActor @Test func cancellingWithoutARunningScanDoesNothing() async throws {
@@ -174,7 +181,9 @@
     // straight back; the gate holds back its analyses.
     let resumed = Task { await model.resume() }
 
-    #expect(await eventually { model.scanState == .running && model.photosInLibrary == 12 })
+    // A progress shows that the resumed Scan has read the library.
+    #expect(await eventually { model.progress != nil })
+    #expect(model.scanState == .running)
     #expect(model.photosAnalyzed == 5)
     analyzer.letGo()
     await paused.value
