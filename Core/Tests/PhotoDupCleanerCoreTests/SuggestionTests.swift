@@ -77,4 +77,24 @@
     #expect(ranked[0].score < ranked[1].score)
     #expect(ranked[1].score == ranked[2].score)
   }
+
+  @MainActor @Test
+  func aFavoriteSetAfterAScanIsAKeeperAtTheNextScanWithoutANewAnalysis() async throws {
+    let photos = Fixture.favoritesAndEdited.photos
+    let (model, library, analyzer, _) = try await scanned(photos)
+    let firstShot = "favorites-and-edited-shot-1"
+    #expect(
+      try #require(model.clusters.first).suggestion.keepers == ["favorites-and-edited-shot-3"])
+    let analyzed = analyzer.calls
+
+    // Marked a favorite in Photos, which leaves its modification date, and
+    // so its Analysis, as they are.
+    library.change(to: photos.map { $0.photo.id == firstShot ? $0.changed(isFavorite: true) : $0 })
+    await model.scan()
+
+    #expect(analyzer.calls == analyzed)
+    let series = try #require(model.clusters.first)
+    #expect(series.suggestion.keepers == [firstShot])
+    #expect(series.suggestion.rankedPhotos.first?.id == firstShot)
+  }
 #endif
