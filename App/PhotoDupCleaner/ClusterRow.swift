@@ -52,8 +52,9 @@ extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
   /// images from 0 to about 0.08 apart
   /// (docs/research/vision-photokit-swiftdata-in-tests.md), so two decimals
   /// would show most of them as 0.00 or 0.01 alike, where the User needs to
-  /// tell them apart, for Calibration among others. A fourth decimal would show noise: Vision's Distance of one
-  /// pair moves by 0.0004 with the device that computes it.
+  /// tell them apart, for Calibration among others. A fourth decimal would
+  /// show noise: Vision's Distance of one pair moves by 0.0004 with the
+  /// device that computes it.
   static var distance: Self {
     .number.precision(.fractionLength(3))
   }

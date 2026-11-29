@@ -181,8 +181,9 @@ extension Grouping {
   /// they are grouped. Of these, the Photos with the findings of an
   /// Analysis take part. Both the Distances the app keeps and the Clusters
   /// count each Photo's neighbours along it, among every Photo considered,
-  /// those without findings too: so that which Photos are neighbours depends on the
-  /// library and the settings, and not on which Photos a Scan has analyzed.
+  /// those without findings too: so that which Photos are neighbours
+  /// depends on the library and the settings, and not on which Photos a
+  /// Scan has analyzed.
   struct LineUp {
     /// The Photos, in creation order.
     let photos: [Photo]
