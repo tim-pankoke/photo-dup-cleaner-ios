@@ -12,9 +12,14 @@ final class ClustersScreenTests: XCTestCase {
     continueAfterFailure = false
   }
 
+  /// The small Fixture's Scan takes about three seconds, which the queries of
+  /// a slow runner can miss, so the Stand-ins hold it once it is done with
+  /// half of the Fixture's twelve Photos. The hold ends as the app leaves the
+  /// foreground, and the Scan, paused there, continues at the Fixture's pace
+  /// once the app returns.
   @MainActor
   func testAScanOfTheSmallFixtureShowsItsProgressAndThenHowManyPhotosItAnalyzed() {
-    let app = XCUIApplication.onStandIns(fixture: "small")
+    let app = XCUIApplication.onStandIns(fixture: "small", holdingTheScanAfter: 6)
     app.launch()
 
     XCTAssertTrue(app.staticTexts["No Clusters Yet"].waitForExistence(timeout: 10))
@@ -22,10 +27,12 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("01-before-the-first-scan")
 
     app.buttons["Scan"].tap()
-    let progress = app.progress(done: "([0-9]|1[01])", of: 12)
-    XCTAssertTrue(progress.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.progress(done: "6", of: 12).waitForExistence(timeout: 30))
     XCTAssertFalse(app.buttons["Scan"].exists)
     screenshot("02-a-scan-in-progress")
+
+    sendToTheBackground(app)
+    app.activate()
 
     XCTAssertTrue(app.staticTexts["12 of 12 Photos analyzed"].waitForExistence(timeout: 30))
     XCTAssertTrue(app.buttons["Scan"].exists)
