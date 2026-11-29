@@ -302,6 +302,19 @@
     #expect(model.photosInLibrary == 100)
   }
 
+  /// So that a person, or a UI test, sees the full-screen view's progress
+  /// while the Original loads.
+  @MainActor @Test func onTheStandInsEachOriginalTakesTheOriginalPace() async throws {
+    let launch = try launch("--stand-ins", "copies-far-apart")
+    let photo = try #require(await launch.standIns?.photos().first)
+
+    let took = await ContinuousClock().measure {
+      #expect(await launch.model.original(of: photo) != nil)
+    }
+
+    #expect(took >= Fixture.originalPace)
+  }
+
   /// Held, the Scan does not go on in twice the time the Fixture's pace
   /// gives the next four Photos.
   @MainActor @Test(.waitLimit, arguments: [0, 4])
