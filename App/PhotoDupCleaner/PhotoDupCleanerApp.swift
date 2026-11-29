@@ -21,14 +21,29 @@ struct PhotoDupCleanerApp: App {
     WindowGroup {
       ClustersView(model: model)
         .modifier(ScanFollowsTheApp(model: model))
+        .modifier(AccessFollowsSettings(model: model))
     }
+  }
+}
+
+/// Reads the Access again whenever the app returns to the foreground, since
+/// the User may have changed it in Settings meanwhile, so that the screen
+/// shows the Access as it is (spec 0001, Access to the library).
+private struct AccessFollowsSettings: ViewModifier {
+  let model: LibraryModel
+  @Environment(\.scenePhase) private var scenePhase
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active { model.refreshAccess() }
+      }
   }
 }
 
 /// Binds the Scan to the app's life (spec 0001, The Scan): leaving the
 /// foreground pauses it and returning resumes it, and the screen stays awake
-/// while the model asks for it. Returning also reads the Access again, which
-/// the User may have changed in Settings meanwhile.
+/// while the model asks for it.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
 /// in the background, the next launch starts idle, and the next Scan the
@@ -45,9 +60,7 @@ private struct ScanFollowsTheApp: ViewModifier {
           model.pause()
           // iOS may suspend the app soon after it leaves the foreground.
           keepRunning(while: "Pausing the Scan") { await model.waitUntilTheScanStops() }
-        case .active:
-          model.refreshAccess()
-          Task { await model.resume() }
+        case .active: Task { await model.resume() }
         default: break
         }
       }
