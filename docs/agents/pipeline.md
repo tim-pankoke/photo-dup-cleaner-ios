@@ -26,9 +26,9 @@ A ticket still red after 3 fix attempts, or with a violation still open, becomes
 
 A run starts with the current frontier: the spec's open, unblocked `ready-for-agent` tickets. Each time a ticket finishes, the run reads the frontier again and takes the next ticket, such as one a merge has unblocked. It ends when no frontier ticket is left: the spec is done, or the rest waits behind a `needs-human` ticket. With `merge: false` it stops at ready PRs instead, and the user merges them and runs `/ship-spec` again.
 
-The run ships **one ticket at a time**. Two runs of the UI tests would share the simulator and xcodebuild's DerivedData. Shipping in parallel needs a simulator and a `BUILD_DIR` per slot, which is not decided yet; the workflow script's `PARALLEL` is where it would go up.
+The run ships **up to two tickets at a time**, one per slot. Each ticket has its own worktree, and with it its own builds. Each slot runs its UI tests on its own simulator: slot 1 on `iPhone 17`, slot 2 on `iPhone 17 (slot 2)`. `/ship-spec`'s preflight creates the second with `.github/scripts/slot-simulators.sh`, at the iOS of the first. Every agent of a slot that may run the UI tests is told its simulator, and shuts down only that one. Two slots is the ceiling because a spec's tickets mostly depend on one another in a chain, so rarely more than two are unblocked at once. The list `SLOT_DEVICES` in the workflow script is where it would go up. Landing stays one PR at a time.
 
-Where two ticket PRs are open at once all the same, as after a run with `merge: false`, the second conflicts with `main` once the first is merged. The agent `resolve-conflicts` merges `main` into one such PR: it resolves the conflicts, verifies, pushes and comments. The Land step runs it, and so can the user on any PR.
+Where two ticket PRs are open at once, as when two slots finish close together or after a run with `merge: false`, the second conflicts with `main` once the first is merged. The agent `resolve-conflicts` merges `main` into one such PR: it resolves the conflicts, verifies, pushes and comments. The Land step runs it, and so can the user on any PR.
 
 ## Ship, per spec
 

@@ -23,7 +23,7 @@ The shell is zsh on macOS: quote globs (`'--include=*.swift'`), and use perl whe
 
    Done when no conflict marker is left and `make check-app` builds.
 
-4. **Verify.** Run `make fmt`, then `make check` and `make e2e`; `make e2e` uses the simulator, so no other run may be using it. Treat each failure as a lead to its cause. A failure that depends on the date, on timing or on the order of tests is a bug in the test: fix it at its source, such as the shared helper. Done when both exit 0.
+4. **Verify.** Run `make fmt`, then `make check` and `make e2e`; `make e2e` uses a simulator that no other run may be using: when your prompt names one, pass it as `DEVICE='<that simulator>'`. Treat each failure as a lead to its cause. A failure that depends on the date, on timing or on the order of tests is a bug in the test: fix it at its source, such as the shared helper. Done when both exit 0.
 
 5. **Publish.** Commit the merge as `chore: merge main, with <what main brought>, into <what the PR adds>`. Push with `git -C <worktree> push origin HEAD:<branch>`. Comment on the PR with `gh pr comment`: one bullet per resolution that took judgement (ported code, a rewritten test, a fixed flake), and the local results. Then watch `gh pr checks <pr> --watch --interval 30`. If a check fails, read its log with `gh run view <run> --job <job> --log-failed`, fix it, and push again. Done when every check passes and `gh pr view <pr> --json mergeable` says `MERGEABLE`. Then remove the worktree.
 

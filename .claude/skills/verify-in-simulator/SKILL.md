@@ -11,7 +11,7 @@ Checks of the app run as its own UI tests (XCUITest) in the simulator, never on 
 
    Done when every criterion has its test, or its result.
 
-2. **Run.** `make e2e SCREENSHOTS=<absolute screenshot folder>`, the folder you were given (default `artifacts/verify/<topic>/` of the worktree). It builds the app, runs every UI test on the simulator the Makefile names, and exports each screenshot as `<name>.png`. To run only some, add `ONLY=PhotoDupCleanerUITests/<class>[/<method>]`. Another run at the same time needs its own `BUILD_DIR`.
+2. **Run.** `make e2e SCREENSHOTS=<absolute screenshot folder>`, the folder you were given (default `artifacts/verify/<topic>/` of the worktree). It builds the app, runs every UI test on the simulator the Makefile names, and exports each screenshot as `<name>.png`. To run only some, add `ONLY=PhotoDupCleanerUITests/<class>[/<method>]`. When your prompt names a simulator, add `DEVICE='<that simulator>'`: another run may be using the default one. A run in another worktree has its own builds; one at the same time in the same worktree needs its own `BUILD_DIR`.
 
    When the run fails before any test, read the build's errors: that is "the check could not run", to report as such. A failed test fails the criteria it covers; the screenshots it took before failing are still exported. The result bundle `.build/e2e.xcresult` holds each failure's log.
 
@@ -23,6 +23,6 @@ Checks of the app run as its own UI tests (XCUITest) in the simulator, never on 
 
    Done when every criterion has a result, evidence and a one-line note.
 
-4. **Leave the simulator.** `xcrun simctl shutdown all` once you are done, so that the next run boots a clean one.
+4. **Leave the simulator.** Once you are done, shut down the simulator you ran on, so that the next run boots a clean one: `xcrun simctl shutdown <UDID>`, with the UDID `xcrun simctl list devices booted` shows for its name. Never `xcrun simctl shutdown all`, which would stop another run's simulator.
 
-   Done when `xcrun simctl list devices booted` lists no device.
+   Done when `xcrun simctl list devices booted` no longer lists yours.
