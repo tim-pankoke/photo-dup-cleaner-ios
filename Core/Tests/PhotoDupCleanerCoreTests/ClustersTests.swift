@@ -1,0 +1,177 @@
+// The Library Model under test runs on the Stand-ins, which exist in debug
+// builds only.
+#if DEBUG
+  import PhotoDupCleanerCore
+  import Testing
+
+  /// The Cluster of the copies-far-apart Fixture: its second Photo, and the
+  /// copies saved again three months and a year later.
+  private let copiesFarApart = [
+    "copies-far-apart-2", "copies-far-apart-copy-1", "copies-far-apart-copy-2",
+  ]
+
+  @MainActor @Test func beforeTheFirstScanTheModelHasNoClusters() throws {
+    #expect(try model(of: Fixture.copiesFarApart.photos).clusters.isEmpty)
+  }
+
+  @MainActor @Test func aScanGroupsCopiesOfAPhotoSavedFarApartInTimeIntoADuplicateCluster()
+    async throws
+  {
+    let model = try model(of: Fixture.copiesFarApart.photos)
+
+    await model.scan()
+
+    #expect(model.clusters.map(\.id) == [copiesFarApart])
+    #expect(model.clusters.map(\.tier) == [.duplicate])
+  }
+
+  @MainActor @Test func aScanOfDifferentPhotosFindsNoCluster() async throws {
+    let model = try model(of: Fixture.small.photos)
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 12)
+    #expect(model.clusters.isEmpty)
+  }
+
+  @MainActor @Test func aScanOfAnEmptyLibraryFindsNoCluster() async throws {
+    let model = try model(of: [])
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.clusters.isEmpty)
+  }
+
+  @MainActor @Test func aSecondScanOfTheUnchangedLibraryGroupsItsPhotosFromTheStoredAnalyses()
+    async throws
+  {
+    let (model, _, analyzer, _) = try await scanned(Fixture.copiesFarApart.photos)
+
+    await model.scan()
+
+    #expect(analyzer.calls == 8)
+    #expect(model.clusters.map(\.id) == [copiesFarApart])
+  }
+
+  @MainActor @Test func aScanLeavesACopyDeletedSinceTheLastScanOutOfItsCluster() async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let (model, library, _, _) = try await scanned(photos)
+
+    library.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
+    await model.scan()
+
+    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
+
+  @MainActor @Test func aScanFindsNoClusterWhereOnlyOneOfThePhotosCouldBeAnalyzed() async throws {
+    let photos = Fixture.copiesFarApart.photos.map { photo in
+      photo.photo.id.hasPrefix("copies-far-apart-copy") ? photo.unavailable() : photo
+    }
+    let model = try model(of: photos)
+
+    await model.scan()
+
+    #expect(model.photosNotAnalyzed == 2)
+    #expect(model.clusters.isEmpty)
+  }
+
+  @MainActor @Test func theModelHandsOutAPhotosThumbnailForTheScreensAsTheLibraryHasIt()
+    async throws
+  {
+    let copy = Fixture.copiesFarApart.photos[7]
+    let (model, library) = try modelAndLibrary(of: [copy])
+
+    let thumbnail = try #require(await model.thumbnail(of: copy.photo))
+
+    #expect(thumbnail.width == 400)
+    #expect(thumbnail.height == 300)
+    #expect(pixels(of: thumbnail) == pixels(of: try await library.thumbnail(of: copy.photo).image))
+  }
+
+  @MainActor @Test func aPhotoWhoseThumbnailDoesNotComeHasNoneForTheScreens() async throws {
+    let unavailable = Fixture.copiesFarApart.photos[1].unavailable()
+    let model = try model(of: [unavailable])
+
+    #expect(await model.thumbnail(of: unavailable.photo) == nil)
+  }
+
+  /// A store in memory that holds the Analyses of a Scan of the Photos.
+  @MainActor
+  private func storeScanned(_ photos: [GeneratedPhoto]) async throws -> SwiftDataStore {
+    let store = try SwiftDataStore()
+    try await model(of: photos, store: store).scan()
+    return store
+  }
+
+  @MainActor @Test func atLaunchTheModelGroupsTheLibrarysPhotosFromTheStoredAnalysesWithoutAScan()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: photos, analyzer: analyzer, store: try await storeScanned(photos))
+
+    await model.groupTheStoredAnalyses()
+
+    #expect(model.clusters.map(\.id) == [copiesFarApart])
+    #expect(model.scanState == .idle)
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+  }
+
+  @MainActor @Test func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyCluster()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let store = try await storeScanned(photos)
+    let edited = photos.map { $0.photo.id == "copies-far-apart-copy-1" ? $0.edited() : $0 }
+    let model = try model(of: edited, store: store)
+
+    await model.groupTheStoredAnalyses()
+
+    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
+
+  @MainActor @Test func atLaunchAnEmptyStoreGroupsNoCluster() async throws {
+    let model = try model(of: Fixture.copiesFarApart.photos)
+
+    await model.groupTheStoredAnalyses()
+
+    #expect(model.clusters.isEmpty)
+  }
+
+  @MainActor
+  @Test(arguments: [LibraryAccess.notYetAsked, .denied, .restricted])
+  func atLaunchWithoutAccessTheModelGroupsNothingAndAsksNothing(access: LibraryAccess)
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let (model, library) = try modelAndLibrary(
+      of: photos, access: access, store: try await storeScanned(photos))
+
+    await model.groupTheStoredAnalyses()
+
+    #expect(model.clusters.isEmpty)
+    #expect(model.access == access)
+    #expect(library.fullAccessRequests == 0)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aGroupingAtLaunchThatEndsAfterAScansLeavesTheScansClusters() async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let store = StoreHeldAfterItsFirstReading(try await storeScanned(photos))
+    let (model, library) = try modelAndLibrary(of: photos, store: store)
+    let launch = Task { await model.groupTheStoredAnalyses() }
+    try #require(await eventually { store.isHolding })
+
+    // The launch read the store before the copy was deleted.
+    library.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
+    await model.scan()
+    store.letGo()
+    await launch.value
+
+    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
+#endif

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -69,6 +70,20 @@ public final class LibraryModel {
   /// library and so cannot know how many Photos there are.
   public private(set) var progress: Double?
 
+  /// The Clusters of the library's Photos, newest first, grouped from their
+  /// Analyses: once the last Scan was complete, or, until a Scan starts, at
+  /// launch from the stored ones (`groupTheStoredAnalyses()`). None before
+  /// either, and a Scan that stops before it is complete leaves them as they
+  /// were.
+  public private(set) var clusters: [Cluster] = []
+
+  /// What grouping takes besides the distances: the defaults of spec 0001.
+  private let settings = GroupingSettings()
+  /// The distances of every pair of the Photos last grouped that the widest
+  /// settings can need, kept so that grouping them again after a changed
+  /// setting only filters them (spec 0001, Distances).
+  private var distances: [PhotoPair] = []
+
   /// Whether the app keeps the screen from locking: while a Scan runs, and
   /// only then, so that the Scan keeps going while the User watches it.
   public var keepsScreenAwake: Bool {
@@ -134,7 +149,9 @@ public final class LibraryModel {
   /// up to `analysesAtOnce` at a time and off the main actor, publishing its
   /// counts and progress as each Photo completes, and saves the Analyses in
   /// batches of `batchSize`, and the rest when it stops. A Photo that fails
-  /// does not stop it.
+  /// does not stop it. Once it has analyzed every Photo it could, it groups
+  /// the Photos into Clusters from their Analyses, off the main actor, and
+  /// only then is complete.
   public func scan() async {
     guard canStartScan else { return }
     if access == .notYetAsked {
@@ -185,6 +202,30 @@ public final class LibraryModel {
     access = library.access
   }
 
+  /// Groups the library's Photos from the Analyses the store keeps, as the
+  /// app does at launch, so that the Clusters of the last Scan show before
+  /// the next one: it reads the library's Photos, and of the stored Analyses
+  /// those that describe them as they are, and analyzes nothing. Where the
+  /// Access lets a Scan read nothing, or the User has not yet been asked, it
+  /// reads nothing, and asks nothing.
+  ///
+  /// Where a Scan starts before it ends, it publishes nothing: the Scan reads
+  /// the library and the store anew, and groups what it finds once it is
+  /// complete.
+  public func groupTheStoredAnalyses() async {
+    guard access.letsAScanRead else { return }
+    let photos = await library.photos()
+    await group(
+      photos, from: analyses(describing: photos, in: await storedAnalyses()),
+      unless: { scanState != .idle })
+  }
+
+  /// A thumbnail of the Photo for the screens, as the library hands it to a
+  /// Scan: from the iPhone, or else from iCloud Photos. Nil where none comes.
+  public func thumbnail(of photo: Photo) async -> CGImage? {
+    try? await library.thumbnail(of: photo).image
+  }
+
   /// Returns once the running Scan, or the last one, has stopped, as
   /// `scan()` does: a paused or cancelled one once its analyses under way
   /// have ended, after saving what it analyzed. Without a Scan, it returns
@@ -223,11 +264,10 @@ public final class LibraryModel {
   private func run(resuming: Bool) async {
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
-    let stored = Dictionary(
-      ((try? await store.analyses()) ?? []).map { ($0.photoID, $0) }, uniquingKeysWith: { $1 })
-    let toAnalyze = photos.filter { photo in
-      stored[photo.id].map { !$0.describes(photo, version: analysisVersion) } ?? true
-    }
+    let stored = await storedAnalyses()
+    let upToDate = analyses(describing: photos, in: stored)
+    let described = Set(upToDate.map(\.photoID))
+    let toAnalyze = photos.filter { !described.contains($0.id) }
     // Counted even by a Scan that stopped while it read: they are what the
     // library and the store hold.
     self.photos = photos
@@ -241,12 +281,11 @@ public final class LibraryModel {
     // Photos that are gone, and of those to analyze, so that one that fails
     // keeps none of how it looked before. Deleted before the Scan saves any
     // Analysis, so that none it saves is deleted.
-    let stillDescribed = Set(photos.map(\.id)).subtracting(toAnalyze.map(\.id))
-    await delete(analysesOf: Set(stored.keys).subtracting(stillDescribed))
+    await delete(analysesOf: Set(stored.keys).subtracting(described))
     let library = library
     let analyzer = analyzer
     let analysisVersion = analysisVersion
-    await withTaskGroup(of: Step.self) { group in
+    let made = await withTaskGroup(of: Step.self) { group in
       // Ends once the Scan stops, so that it saves what it analyzed then,
       // and not only once an analysis under way ends; or once it has nothing
       // left to analyze.
@@ -271,6 +310,7 @@ public final class LibraryModel {
       }
       if underWay == 0 { group.cancelAll() }
       var unsaved: [Analysis] = []
+      var made: [Analysis] = []
       // A stopped Scan still takes every Analysis made: those made before the
       // stop that it had not yet taken, and those of the analyses under way
       // that end with one all the same.
@@ -287,6 +327,7 @@ public final class LibraryModel {
         switch outcome.ending {
         case .analyzed(let analysis):
           unsaved.append(analysis)
+          made.append(analysis)
           photosAnalyzed += 1
         case .failed:
           photosNotAnalyzed += 1
@@ -302,10 +343,60 @@ public final class LibraryModel {
         }
       }
       await save(unsaved)
+      return made
     }
+    guard !Task.isCancelled else { return }
+    await group(photos, from: upToDate + made)
     guard !Task.isCancelled else { return }
     progress = nil
     scanState = .complete
+  }
+
+  /// The Analyses the store keeps, by their Photos' identifiers; none where
+  /// it cannot hand them out.
+  private func storedAnalyses() async -> [Photo.ID: Analysis] {
+    Dictionary(
+      ((try? await store.analyses()) ?? []).map { ($0.photoID, $0) }, uniquingKeysWith: { $1 })
+  }
+
+  /// The Analyses of those given that describe the Photos as they are, in
+  /// the Photos' order: of each Photo since its last edit, and of the version
+  /// a Scan analyzes with.
+  private func analyses(describing photos: [Photo], in analyses: [Photo.ID: Analysis])
+    -> [Analysis]
+  {
+    photos.compactMap { photo in
+      guard let analysis = analyses[photo.id], analysis.describes(photo, version: analysisVersion)
+      else { return nil }
+      return analysis
+    }
+  }
+
+  /// Groups the Photos from their Analyses off the main actor: it computes
+  /// the distances of their pairs that the widest settings can need, keeps
+  /// them, and publishes the Clusters grouped from them. Once its task is
+  /// cancelled, or where `isOutdated` comes true while it computes, it
+  /// publishes nothing.
+  private func group(
+    _ photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
+  ) async {
+    let grouped = await Self.distancesAndClusters(of: photos, from: analyses, settings: settings)
+    guard !Task.isCancelled, !isOutdated() else { return }
+    distances = grouped.distances
+    clusters = grouped.clusters
+  }
+
+  /// The distances of the pairs of the Analyses' Photos at most the highest
+  /// Duplicate threshold apart, and the Clusters of the Photos grouped from
+  /// them with the settings given. It runs off the main actor, since a
+  /// library of thousands of Photos takes it a while.
+  @concurrent
+  private nonisolated static func distancesAndClusters(
+    of photos: [Photo], from analyses: [Analysis], settings: GroupingSettings
+  ) async -> (distances: [PhotoPair], clusters: [Cluster]) {
+    let distances = PhotoPair.pairs(
+      of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
+    return (distances, Grouping.clusters(of: photos, distances: distances, settings: settings))
   }
 
   /// What a task of a Scan's task group ends with: an analysis, or the watch
