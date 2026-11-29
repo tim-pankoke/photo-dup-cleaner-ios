@@ -84,7 +84,17 @@ public final class LibraryModel {
   /// among the next Photos of another. A Scan that stops before it is
   /// complete groups the Photos it has Analyses of, those it found up to date
   /// and those it analyzed, so that they show what it analyzed (`isPartial`).
+  ///
+  /// They are `grouped` with the Decisions applied, and only
+  /// `applyTheDecisions()` sets them: after each grouping, and after each
+  /// change of the Decisions.
   public private(set) var clusters: [Cluster] = []
+
+  /// The Clusters as the model last grouped them, without the User's
+  /// Decisions: each grouping sets them, and so publishes `clusters`.
+  private var grouped: [Cluster] = [] {
+    didSet { applyTheDecisions() }
+  }
 
   /// Which Clusters the screen lists: those of every tier, as at launch, or
   /// of one tier alone.
@@ -149,8 +159,10 @@ public final class LibraryModel {
   private let analysisVersion: Int
 
   /// The User's Decisions: those the store kept, once the model has read
-  /// them, and those made since.
-  private var decisions = Decisions()
+  /// them, and those made since. Each change publishes `clusters` with them.
+  private var decisions = Decisions() {
+    didSet { applyTheDecisions() }
+  }
   /// Whether the model has read the Decisions the store keeps.
   private var hasReadTheStoredDecisions = false
   /// The saving of the Decisions made, each after the one made before, so
@@ -292,7 +304,6 @@ public final class LibraryModel {
       return refusal
     case .success(let decision):
       decisions.insert(decision)
-      clusters = decisions.applied(to: clusters)
       await save(decision)
       return nil
     }
@@ -375,7 +386,7 @@ public final class LibraryModel {
     // Those not analyzed are tried again, and so counted afresh.
     photosNotAnalyzed = 0
     if !resuming { photoIDsFetchedFromICloud = [] }
-    clusters = decisions.applied(to: regrouped)
+    grouped = regrouped
     guard !Task.isCancelled else {
       await publishClusters(of: photos, from: upToDate)
       return
@@ -484,11 +495,17 @@ public final class LibraryModel {
   private func publishClusters(
     of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
-    let grouped = await Grouping.distancesAndClusters(
+    let computed = await Grouping.distancesAndClusters(
       of: photos, from: analyses, settings: settings)
     guard !isOutdated() else { return }
-    lastGrouping = LastGrouping(grouped.distances, from: analyses)
-    clusters = decisions.applied(to: grouped.clusters)
+    lastGrouping = LastGrouping(computed.distances, from: analyses)
+    grouped = computed.clusters
+  }
+
+  /// Publishes `grouped` as `clusters`, each with the Decision that applies
+  /// to it: the one place that sets them.
+  private func applyTheDecisions() {
+    clusters = decisions.applied(to: grouped)
   }
 
   /// Reads the Decisions the store keeps, once, before the model first
