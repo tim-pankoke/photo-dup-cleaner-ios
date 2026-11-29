@@ -3,7 +3,9 @@ import SwiftUI
 
 /// A Cluster in the list of the Clusters screen: its tier, how many Photos it
 /// holds, their thumbnails in a row, in creation order, and its largest
-/// Distance.
+/// Distance. The row is the link to the Cluster screen, so its thumbnails do
+/// not scroll, which would take a tap on them: those that do not fit are cut
+/// off at its edge, and the Cluster screen shows them all.
 struct ClusterRow: View {
   let cluster: Cluster
   let model: LibraryModel
@@ -18,24 +20,41 @@ struct ClusterRow: View {
           .font(.subheadline)
           .foregroundStyle(.secondary)
       }
-      ScrollView(.horizontal) {
-        HStack(spacing: 4) {
-          ForEach(cluster.photos) { photo in
-            PhotoThumbnail(photo: photo, model: model)
-              .frame(width: 72, height: 72)
-          }
+      HStack(spacing: 4) {
+        ForEach(cluster.photos) { photo in
+          PhotoThumbnail(photo: photo, model: model)
+            .frame(width: 72, height: 72)
         }
       }
-      .scrollIndicators(.hidden)
-      Text(
-        "Largest Distance \(cluster.largestDistance.value, format: .number.precision(.fractionLength(2)))"
-      )
-      .font(.footnote.monospacedDigit())
-      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .clipped()
+      Text(largestDistanceOf: cluster)
+        .font(.footnote.monospacedDigit())
+        .foregroundStyle(.secondary)
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("Cluster")
+  }
+}
+
+extension Text {
+  /// "Largest Distance 0.213": the Cluster's largest Distance, as the list
+  /// and the Cluster screen show it.
+  init(largestDistanceOf cluster: Cluster) {
+    self.init("Largest Distance \(cluster.largestDistance.value, format: .distance)")
+  }
+}
+
+extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
+  /// How the screens show a Distance: with three decimals, as 0.213. Copies
+  /// lie under the Duplicate threshold of 0.10, Vision's copies of generated
+  /// images from 0 to about 0.08 apart
+  /// (docs/research/vision-photokit-swiftdata-in-tests.md), so two decimals
+  /// would show most of them as 0.00 or 0.01 alike, where the User needs to
+  /// tell them apart, for Calibration among others. A fourth decimal would show noise: Vision's Distance of one
+  /// pair moves by 0.0004 with the device that computes it.
+  static var distance: Self {
+    .number.precision(.fractionLength(3))
   }
 }
 

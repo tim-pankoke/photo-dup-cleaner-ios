@@ -1,8 +1,11 @@
 import XCTest
 
-/// The queries for what the Clusters screen shows: the Clusters it lists,
-/// which the UI tests on the Stand-ins count, and what it shows of a Scan,
-/// which those tests and the tests on the simulator's own library share.
+// What the UI tests find on the Clusters screen and on the Cluster screen,
+// the Scan they start, and how they leave the app: the Clusters the list
+// shows, which the tests on the Stand-ins count and open, and what it shows of
+// a Scan, which those tests and the tests on the simulator's own library
+// share.
+
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
   @MainActor
@@ -40,13 +43,64 @@ extension XCUIApplication {
   func fetchedFromICloud(matching photos: String) -> XCUIElement {
     staticText(matching: "\(photos) fetched from iCloud")
   }
+
+  /// Taps Scan, and waits until the Scan of the Fixture of that many Photos,
+  /// each of which it can analyze, is complete.
+  @MainActor
+  func scanUntilItIsComplete(photos: Int, file: StaticString = #filePath, line: UInt = #line) {
+    let scan = buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10), file: file, line: line)
+    scan.tap()
+    XCTAssertTrue(
+      photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 30), file: file, line: line)
+  }
 }
 
 extension XCUIElement {
+  /// The thumbnails of Photos it shows, as far as they have loaded.
+  @MainActor
+  var thumbnails: XCUIElementQuery {
+    images.matching(identifier: "Thumbnail")
+  }
+
   /// The first text inside the element whose whole label the regular
-  /// expression matches: on a screen of the app, or in iOS's alert.
+  /// expression matches: on a screen of the app, in a row or a pair of it, or
+  /// in iOS's alert.
   @MainActor
   func staticText(matching pattern: String) -> XCUIElement {
     staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
   }
+
+  /// The text of a Distance it shows, as every screen shows one: the label
+  /// given, such as "Largest Distance", and the Distance with three
+  /// decimals, such as "Largest Distance 0.213", or "0,213" by the locale.
+  @MainActor
+  func distance(labelled label: String) -> XCUIElement {
+    staticText(matching: "\(label) [0-9]+[.,][0-9]{3}")
+  }
+}
+
+extension XCTestCase {
+  /// Goes to the Home Screen, as the User does to leave the app, and waits
+  /// until the app has left the foreground.
+  @MainActor
+  func sendToTheBackground(_ app: XCUIApplication) {
+    XCUIDevice.shared.press(.home)
+    let left = expectation(
+      for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
+      evaluatedWith: app)
+    wait(for: [left], timeout: 10)
+  }
+}
+
+/// Asserts that the element shows the thumbnails of that many Photos, once
+/// they have loaded.
+@MainActor
+func assertThumbnails(
+  _ count: Int, in element: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+) {
+  XCTAssertTrue(
+    element.thumbnails.element(boundBy: count - 1).waitForExistence(timeout: 10),
+    "fewer than \(count) thumbnails", file: file, line: line)
+  XCTAssertEqual(element.thumbnails.count, count, file: file, line: line)
 }

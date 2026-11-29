@@ -48,6 +48,26 @@
     #expect(model.clusters.map(\.tier) == [.duplicate])
   }
 
+  @MainActor @Test
+  func theClusterOfTheCopiesFarApartHasThreePairsTheirTimeGapsTheMonthsBetweenTheCopies()
+    async throws
+  {
+    let model = try model(of: Fixture.copiesFarApart.photos)
+
+    await model.scan()
+
+    let pairs = try #require(model.clusters.first).pairsWithTimeGaps
+    #expect(
+      pairs.map { [$0.earlier.id, $0.later.id] } == [
+        [copiesFarApart[0], copiesFarApart[1]], [copiesFarApart[0], copiesFarApart[2]],
+        [copiesFarApart[1], copiesFarApart[2]],
+      ])
+    // Saved again three months and a year after the Photo they copy.
+    let day: TimeInterval = 86_400
+    #expect(pairs.map(\.timeGap) == [90 * day, 365 * day, 275 * day])
+    #expect(pairs.allSatisfy { $0.distance < DefaultThreshold.duplicate })
+  }
+
   /// The Clusters of the series Fixture, newest first: its series of four
   /// shots, and its first Photo with its copy saved a month later.
   private let seriesClusters = [
@@ -237,6 +257,23 @@
     await model.scan()
 
     #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+  }
+
+  @MainActor @Test
+  func aClusterOpenedBeforeAScanThatFindsACopyDeletedIsFollowedByItsPhotosStillThere()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let (model, library, _, _) = try await scanned(photos)
+    let opened = try #require(model.clusters.first).id
+
+    library.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
+    await model.scan()
+
+    #expect(
+      model.clusters.sharingTheMostPhotos(with: opened)?.id == [
+        "copies-far-apart-2", "copies-far-apart-copy-2",
+      ])
   }
 
   @MainActor @Test func aScanFindsNoClusterWhereOnlyOneOfThePhotosCouldBeAnalyzed() async throws {

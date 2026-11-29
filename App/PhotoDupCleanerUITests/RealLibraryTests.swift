@@ -354,7 +354,7 @@ extension XCUIApplication {
   /// would last until the simulator is erased.
   @MainActor
   fileprivate static func onTheSimulatorsLibrary(_ arguments: String...) -> XCUIApplication {
-    let app = XCUIApplication()
+    let app = withItsLogOffStandardError()
     app.launchArguments = arguments
     app.resetAuthorizationStatus(for: .photos)
     return app

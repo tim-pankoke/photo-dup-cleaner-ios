@@ -1,6 +1,20 @@
 import XCTest
 
 extension XCUIApplication {
+  /// The app as every UI test launches it: with its log kept off its
+  /// standard error. Xcode has the app copy its log there
+  /// (`OS_ACTIVITY_DT_MODE`), which xcodebuild reads into the result bundle,
+  /// and XCTest evaluates each query inside the app, logging every attribute
+  /// it reads. So each query waited on xcodebuild's reading: where a busy CI
+  /// runner read slowly for minutes, a query failed with "Timed out while
+  /// evaluating UI query". The log stays in the simulator's unified log.
+  @MainActor
+  static func withItsLogOffStandardError() -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
+    return app
+  }
+
   /// The app on the Stand-ins of ADR 0003, with the Fixture named and an
   /// empty store, with the Access named, such as `denied`, or else the
   /// Fixture's, and with its Scan held after `holdingTheScanAfter` Photos as
@@ -9,7 +23,7 @@ extension XCUIApplication {
   static func onStandIns(
     fixture: String, access: String? = nil, holdingTheScanAfter photos: Int? = nil
   ) -> XCUIApplication {
-    let app = XCUIApplication()
+    let app = withItsLogOffStandardError()
     app.launchArguments = ["--stand-ins", fixture, "--empty-store"]
     if let access { app.launchArguments += ["--access", access] }
     if let photos { app.holdTheScan(after: photos) }

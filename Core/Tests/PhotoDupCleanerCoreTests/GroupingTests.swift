@@ -8,8 +8,8 @@ import Testing
 
 /// The Clusters of the Photos, from the Distances given, with the settings
 /// given. Each Photo has the feature print given, or else one made up, the
-/// same for every Photo: only the largest Distance of a Cluster comes from
-/// them.
+/// same for every Photo: only the Distances of a Cluster's pairs, and so its
+/// largest Distance, come from them.
 private func clusters(
   of photos: [Photo], _ distances: [PhotoPair], featurePrints: [Photo.ID: [Float]]? = nil,
   settings: GroupingSettings = GroupingSettings()
@@ -265,6 +265,48 @@ private let twoShotsWithTwentyScreenshotsBetween =
   #expect(clusters.map(\.largestDistance) == [0.0625])
 }
 
+@Test func aClusterOfTwoHasOnePairOfItsPhotosWithTheirDistanceAndTimeGap() throws {
+  let photos = [photo("photo"), photo("copy", takenDaysLater: 365)]
+
+  let clusters = clusters(
+    of: photos, [PhotoPair("photo", "copy", distance: 0.01)],
+    featurePrints: ["photo": [0.5, 0.5], "copy": [0.5, 0.75]])
+
+  let pairs = try #require(clusters.first).pairsWithTimeGaps
+  #expect(pairs.map { [$0.earlier.id, $0.later.id] } == [["photo", "copy"]])
+  #expect(pairs.map(\.distance) == [0.0625])
+  #expect(pairs.map(\.timeGap) == [365 * 86_400])
+}
+
+@Test func aClusterOfThreeHasThreePairsEachWithItsDistanceAndTimeGapEarlierPhotoFirst() throws {
+  // Three shots along a line, half a minute apart, each a quarter from the
+  // next, and the ends 1 apart.
+  let photos = [
+    photo("shot-1", takenSecondsLater: 0), photo("shot-2", takenSecondsLater: 30),
+    photo("shot-3", takenSecondsLater: 60),
+  ]
+
+  let clusters = clusters(
+    of: photos,
+    [PhotoPair("shot-1", "shot-2", distance: 0.25), PhotoPair("shot-2", "shot-3", distance: 0.25)],
+    featurePrints: ["shot-1": [0, 0], "shot-2": [0.5, 0], "shot-3": [1, 0]])
+
+  let pairs = try #require(clusters.first).pairsWithTimeGaps
+  #expect(
+    pairs.map { [$0.earlier.id, $0.later.id] } == [
+      ["shot-1", "shot-2"], ["shot-1", "shot-3"], ["shot-2", "shot-3"],
+    ])
+  #expect(pairs.map(\.distance) == [0.25, 1, 0.25])
+  #expect(pairs.map(\.timeGap) == [30, 60, 30])
+}
+
+@Test func twoCopiesTakenAtOnceHaveATimeGapOfNothing() throws {
+  let clusters = clusters(
+    of: [photo("photo"), photo("copy")], [PhotoPair("photo", "copy", distance: 0.01)])
+
+  #expect(try #require(clusters.first).pairsWithTimeGaps.map(\.timeGap) == [0])
+}
+
 @Test func aPairJustUnderTheDefaultDuplicateThresholdOfTenHundredthsFormsACluster() {
   let clusters = clusters(
     of: [photo("a"), photo("b", takenDaysLater: 1)], [PhotoPair("a", "b", distance: 0.0999)])
@@ -359,4 +401,71 @@ private let twoShotsWithTwentyScreenshotsBetween =
     [PhotoPair("a", "a-copy", distance: 0.01), PhotoPair("b", "b-copy", distance: 0.01)])
 
   #expect(clusters.map(\.id) == [["b", "b-copy"], ["a", "a-copy"]])
+}
+
+// The Cluster that the Cluster screen shows for the Cluster it opened on, of
+// the Clusters grouped since.
+
+/// The Clusters of copies taken a day apart, each Cluster's Photos joined
+/// one to the next, newest first.
+private func clustersOfCopies(_ clusterPhotos: [[Photo.ID]]) -> [Cluster] {
+  let ids = clusterPhotos.flatMap { $0 }
+  return clusters(
+    of: ids.enumerated().map { photo($1, takenDaysLater: Double($0)) },
+    clusterPhotos.flatMap { photos in
+      zip(photos, photos.dropFirst()).map { PhotoPair($0, $1, distance: 0.01) }
+    })
+}
+
+@Test func theClusterSharingTheMostPhotosWithAClusterGroupedAgainAsItWasIsThatCluster() {
+  let clusters = clustersOfCopies([["a", "a-copy"], ["b", "b-copy"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["a", "a-copy"])?.id == ["a", "a-copy"])
+}
+
+@Test func theClusterSharingTheMostPhotosWithAClusterOneOfWhosePhotosIsGoneIsTheRestOfIt() {
+  let clusters = clustersOfCopies([["a", "a-copy-1"]])
+
+  #expect(
+    clusters.sharingTheMostPhotos(with: ["a", "a-copy-1", "a-copy-2"])?.id == ["a", "a-copy-1"])
+}
+
+@Test func theClusterSharingTheMostPhotosWithAClusterThatGainedAPhotoIsTheClusterWithIt() {
+  let clusters = clustersOfCopies([["a", "a-copy-1", "a-copy-2"]])
+
+  #expect(
+    clusters.sharingTheMostPhotos(with: ["a", "a-copy-1"])?.id == ["a", "a-copy-1", "a-copy-2"])
+}
+
+@Test func aClusterSharingOnePhotoWithAnotherIsTheOneSharingTheMostWhereNoneSharesMore() {
+  let clusters = clustersOfCopies([["a", "a-copy"], ["b", "b-copy"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["b", "c"])?.id == ["b", "b-copy"])
+}
+
+@Test func ofAChainSplitInTwoTheClusterSharingTheMostPhotosWithItIsTheLargerPiece() throws {
+  // The chain was a to e, joined through x, which is gone: the pieces come
+  // newest first, the smaller one first.
+  let clusters = clustersOfCopies([["a", "b", "c"], ["d", "e"]])
+  try #require(clusters.map(\.id) == [["d", "e"], ["a", "b", "c"]])
+
+  #expect(
+    clusters.sharingTheMostPhotos(with: ["a", "b", "c", "x", "d", "e"])?.id == ["a", "b", "c"])
+}
+
+@Test func ofTwoClustersSharingAsManyPhotosWithAnotherTheFirstSharesTheMost() throws {
+  let clusters = clustersOfCopies([["a", "b"], ["c", "d"]])
+  try #require(clusters.map(\.id) == [["c", "d"], ["a", "b"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["a", "b", "c", "d"])?.id == ["c", "d"])
+}
+
+@Test func noClusterSharesTheMostPhotosWithAClusterNoneOfWhosePhotosIsInACluster() {
+  let clusters = clustersOfCopies([["a", "a-copy"]])
+
+  #expect(clusters.sharingTheMostPhotos(with: ["b", "b-copy"]) == nil)
+}
+
+@Test func noClusterSharesTheMostPhotosWithAClusterWhereThereIsNone() {
+  #expect([Cluster]().sharingTheMostPhotos(with: ["a", "a-copy"]) == nil)
 }

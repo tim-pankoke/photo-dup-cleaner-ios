@@ -1,19 +1,20 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The app's screen: the Scan's status at the top, with the Scan button, and
-/// below it the Clusters, newest first, each with its tier, its number of
-/// Photos, their thumbnails and its largest Distance, under a filter by tier.
-/// Clusters of a Scan that stopped before it was done with every Photo are
-/// marked as partial, with how many Photos it analyzed out of how many.
+/// The app's first screen: the Scan's status at the top, with the Scan
+/// button, and below it the Clusters, newest first, each with its tier, its
+/// number of Photos, their thumbnails and its largest Distance, under a
+/// filter by tier. A tap on a Cluster opens its Cluster screen. Clusters of a
+/// Scan that stopped before it was done with every Photo are marked as
+/// partial, with how many Photos it analyzed out of how many.
 /// Before the first Scan, and until the Clusters of the last one show at
 /// launch, an empty state offers the Scan instead, whose first tap asks for
 /// Access. Under limited Access, a line above says so; without Access, the
 /// screen explains why nothing can be scanned.
 ///
-/// Each Cluster's row, a `ClusterRow`, carries the accessibility identifier
-/// "Cluster", by which the UI tests count the Clusters, whatever else the
-/// screen shows of their tiers.
+/// Each Cluster's link, which holds its `ClusterRow`, carries the
+/// accessibility identifier "Cluster", by which the UI tests count the
+/// Clusters and open them, whatever else the screen shows of their tiers.
 struct ClustersView: View {
   @Bindable var model: LibraryModel
 
@@ -44,7 +45,10 @@ struct ClustersView: View {
                 }
                 .pickerStyle(.segmented)
                 ForEach(model.clustersListed) { cluster in
-                  ClusterRow(cluster: cluster, model: model)
+                  NavigationLink(value: cluster) {
+                    ClusterRow(cluster: cluster, model: model)
+                  }
+                  .accessibilityIdentifier("Cluster")
                 }
                 if model.clustersListed.isEmpty {
                   Text("No \(Text(model.tierFilter.name)) Clusters")
@@ -72,6 +76,9 @@ struct ClustersView: View {
                 ScanButton(model: model)
               }
             }
+          }
+          .navigationDestination(for: Cluster.self) { cluster in
+            ClusterView(opened: cluster.id, model: model)
           }
         }
       }

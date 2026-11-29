@@ -12,9 +12,14 @@ final class ClustersScreenTests: XCTestCase {
     continueAfterFailure = false
   }
 
+  /// The small Fixture's Scan takes about three seconds, which the queries of
+  /// a slow runner can miss, so the Stand-ins hold it once it is done with
+  /// half of the Fixture's twelve Photos. The hold ends as the app leaves the
+  /// foreground, and the Scan, paused there, continues at the Fixture's pace
+  /// once the app returns.
   @MainActor
   func testAScanOfTheSmallFixtureShowsItsProgressAndThenHowManyPhotosItAnalyzed() {
-    let app = XCUIApplication.onStandIns(fixture: "small")
+    let app = XCUIApplication.onStandIns(fixture: "small", holdingTheScanAfter: 6)
     app.launch()
 
     XCTAssertTrue(app.staticTexts["No Clusters Yet"].waitForExistence(timeout: 10))
@@ -22,10 +27,12 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("01-before-the-first-scan")
 
     app.buttons["Scan"].tap()
-    let progress = app.progress(done: "([0-9]|1[01])", of: 12)
-    XCTAssertTrue(progress.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.progress(done: "6", of: 12).waitForExistence(timeout: 30))
     XCTAssertFalse(app.buttons["Scan"].exists)
     screenshot("02-a-scan-in-progress")
+
+    sendToTheBackground(app)
+    app.activate()
 
     XCTAssertTrue(app.staticTexts["12 of 12 Photos analyzed"].waitForExistence(timeout: 30))
     XCTAssertTrue(app.buttons["Scan"].exists)
@@ -184,7 +191,7 @@ final class ClustersScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
 
-    scanUntilItIsComplete(app, photos: 8)
+    app.scanUntilItIsComplete(photos: 8)
 
     assertTheDuplicateClusterOfTheCopiesFarApart(in: app)
     screenshot("30-copies-far-apart-in-time-form-a-duplicate-cluster")
@@ -201,7 +208,7 @@ final class ClustersScreenTests: XCTestCase {
   func testAtLaunchTheClustersOfTheLastScanShowWithoutAScan() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
-    scanUntilItIsComplete(app, photos: 8)
+    app.scanUntilItIsComplete(photos: 8)
     app.terminate()
 
     app.launchAgainOnItsStore()
@@ -220,7 +227,7 @@ final class ClustersScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
 
-    scanUntilItIsComplete(app, photos: 12)
+    app.scanUntilItIsComplete(photos: 12)
 
     // Newest first: the series, taken after the Photo whose copy was saved
     // a month later.
@@ -235,7 +242,7 @@ final class ClustersScreenTests: XCTestCase {
   func testTheFilterByTierShowsTheClustersOfEachTierAlone() {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
-    scanUntilItIsComplete(app, photos: 12)
+    app.scanUntilItIsComplete(photos: 12)
     let tiers = app.segmentedControls.firstMatch
     XCTAssertTrue(tiers.waitForExistence(timeout: 10))
     XCTAssertTrue(tiers.buttons["All"].isSelected)
@@ -265,7 +272,7 @@ final class ClustersScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "screenshots")
     app.launch()
 
-    scanUntilItIsComplete(app, photos: 8)
+    app.scanUntilItIsComplete(photos: 8)
 
     // The second Photo and its copy, without the screenshot of it; and no
     // Cluster of the two screenshots of one screen.
@@ -297,20 +304,10 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("36-a-cancelled-scan-shows-its-clusters-marked-as-partial")
 
     // The hold ended with the cancel, so this Scan runs at the Fixture's pace.
-    scanUntilItIsComplete(app, photos: 12)
+    app.scanUntilItIsComplete(photos: 12)
 
     XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
     XCTAssertFalse(app.staticText(matching: "Partial: .*").exists)
-  }
-
-  /// Taps Scan, and waits until the Scan of the Fixture of that many Photos,
-  /// each of which it can analyze, is complete.
-  @MainActor
-  private func scanUntilItIsComplete(_ app: XCUIApplication, photos: Int) {
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 30))
   }
 
   /// Asserts that the screen lists one Cluster: the Duplicate of the second
@@ -326,7 +323,7 @@ final class ClustersScreenTests: XCTestCase {
 
   /// Asserts that the Cluster in the list shows its tier, its number of
   /// Photos, as many thumbnails, and its largest Distance, such as
-  /// "Largest Distance 0.21".
+  /// "Largest Distance 0.213".
   @MainActor
   private func assertCluster(
     _ cluster: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
@@ -335,14 +332,9 @@ final class ClustersScreenTests: XCTestCase {
     XCTAssertTrue(cluster.staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
     XCTAssertTrue(cluster.staticTexts["\(photos) Photos"].exists, file: file, line: line)
     XCTAssertTrue(
-      cluster.staticTexts.matching(
-        NSPredicate(format: "label MATCHES %@", "Largest Distance [0-9]+[.,][0-9]{2}")
-      ).firstMatch.exists, "no largest Distance", file: file, line: line)
-    let thumbnails = cluster.images.matching(identifier: "Thumbnail")
-    XCTAssertTrue(
-      thumbnails.element(boundBy: photos - 1).waitForExistence(timeout: 10), file: file,
+      cluster.distance(labelled: "Largest Distance").exists, "no largest Distance", file: file,
       line: line)
-    XCTAssertEqual(thumbnails.count, photos, file: file, line: line)
+    assertThumbnails(photos, in: cluster, file: file, line: line)
   }
 
   /// Taps Scan on the large Fixture, and waits until the Scan, which the
@@ -353,17 +345,6 @@ final class ClustersScreenTests: XCTestCase {
     XCTAssertTrue(scan.waitForExistence(timeout: 10))
     scan.tap()
     XCTAssertTrue(app.progress(done: "\(Self.heldAfter)", of: 100).waitForExistence(timeout: 30))
-  }
-
-  /// Goes to the Home Screen, as the User does to leave the app, and waits
-  /// until the app has left the foreground.
-  @MainActor
-  private func sendToTheBackground(_ app: XCUIApplication) {
-    XCUIDevice.shared.press(.home)
-    let left = expectation(
-      for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
-      evaluatedWith: app)
-    wait(for: [left], timeout: 10)
   }
 
   /// The number a label starts with, such as 42 of "42 of 100".
