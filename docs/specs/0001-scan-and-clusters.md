@@ -256,7 +256,7 @@ A plain function in Core, from a Cluster's Photos with their Analyses and librar
 
 - **Access**: until access is granted, the start screen explains the Scan and has the Scan button; the first tap asks for access. Denied or restricted access shows why nothing can be scanned and a button that opens the app's page in Settings. Limited access shows a line above the Clusters that only the selected Photos are scanned, with the button to change the selection.
 - **Clusters**:
-  - The top shows the Scan's state: its progress and a cancel button while it runs; afterwards how many Photos were analyzed out of how many, whether the result is partial, how many Photos could not be analyzed, and how many were fetched from iCloud; and the Scan button.
+  - The top shows the Scan's state: while it runs, its progress, how many Photos it could not analyze and fetched from iCloud so far, and a cancel button; afterwards how many Photos were analyzed out of how many, whether the result is partial, how many Photos could not be analyzed, and how many were fetched from iCloud; and the Scan button.
   - Below come the Clusters, newest first, each with its tier, its number of Photos, its largest distance, its thumbnails with the Keepers first, and a mark when it changed since its Decision.
   - A filter by tier: all, Duplicate, Similar.
   - Before the first Scan, an empty state with the Scan button.
