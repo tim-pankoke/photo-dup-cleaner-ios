@@ -395,8 +395,8 @@ async function land(t, pr, branch) {
     const gated = await agent(
       `Land PR #${pr} of ticket ${tag} from the primary checkout. Change nothing, fix nothing: run and report.
 
-1. Wait for its checks to finish: \`gh pr checks ${pr} --watch --interval 30\`. It exits non-zero when a check fails; that is a result, not an error.
-2. Run the merge gate exactly as \`${MERGE_GATE} ${pr}\` and note its exit code and output. Never merge any other way.
+1. Wait for its checks to finish: run \`gh pr checks ${pr} --watch --interval 30\` with the Bash tool's timeout at its maximum, 600000 ms. CI can take longer than one command may run: when the command is cut off by its timeout, or exits 8 (a check still pending), run it again, and repeat until it exits with any other code. Exit 1 means a check failed; that is a result, not an error.
+2. Run the merge gate exactly as \`${MERGE_GATE} ${pr}\`, whatever step 1 ended with, and note its exit code and output. Never merge any other way.
 3. If it exited 0, wait until \`gh issue view ${t.number} --json state\` reads CLOSED, polling every 10 seconds for at most 2 minutes, then \`gh issue edit ${t.number} --remove-label in-progress\`.`,
       { label: `land ${tag} ${attempt}`, phase: 'Land', schema: GATED, ...RUN_AND_REPORT }
     );
@@ -430,7 +430,9 @@ async function land(t, pr, branch) {
 4. Remove the worktree from the primary checkout: \`git worktree remove .claude/worktrees/ticket-${t.number}\`.`,
         { label: `fix ${tag} ci ${attempt}`, phase: 'Land', schema: FIXED, agentType: IMPLEMENTER }
       );
-    } else if (gated.exitCode !== 3 && gated.exitCode !== 5) {
+    } else if (gated.exitCode === 1) {
+      // Refused for good. Any other code, 3 and 5 as well as a report
+      // without a real exit code from a land agent cut short, is tried again.
       break;
     }
   }
