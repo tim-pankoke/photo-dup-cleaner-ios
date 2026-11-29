@@ -2,13 +2,15 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// A Photo full-screen, so that the User can judge details its thumbnail
-/// hides: its Original, fitted to the screen on black, with its size in
-/// pixels below it. A long press on the Photo in the Cluster screen's grid
-/// shows it (`showsFullScreenOnLongPress(_:model:)`). The model loads the
-/// Original with network access allowed, so that iOS fetches it from iCloud
-/// Photos where the iPhone lacks it, and until it comes the view shows its
-/// progress; where none comes, it says so. Its close button returns to the
-/// Cluster screen, and so cancels an Original still loading.
+/// hides: its Original, fitted to the screen on black. A long press on the
+/// Photo in the Cluster screen's grid shows it
+/// (`showsFullScreenOnLongPress(_:model:)`). The model loads the Original
+/// with network access allowed, so that iOS fetches it from iCloud Photos
+/// where the iPhone lacks it, and until it comes the view shows its
+/// progress. Where none comes, as for a Photo deleted since the Scan, or
+/// one only in iCloud Photos while the iPhone is offline, the progress ends
+/// and the view says that the Original did not load. Its close button
+/// returns to the Cluster screen, and so cancels an Original still loading.
 struct FullScreenPhotoView: View {
   let photo: Photo
   let model: LibraryModel
@@ -34,16 +36,10 @@ struct FullScreenPhotoView: View {
             .scaledToFit()
             .accessibilityIdentifier("Original")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-              Text(PixelSize(of: image).text)
-                .font(.footnote.monospacedDigit())
-                .foregroundStyle(.secondary)
-            }
         case .noneCame:
           ContentUnavailableView(
-            "No Original", systemImage: "icloud.slash",
-            description: Text(
-              "This Photo's Original came neither from the iPhone nor from iCloud Photos."))
+            "No Original", systemImage: "photo.badge.exclamationmark",
+            description: Text("This Photo's Original did not load."))
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -83,12 +79,5 @@ private struct FullScreenOnLongPress: ViewModifier {
       .fullScreenCover(isPresented: $isShown) {
         FullScreenPhotoView(photo: photo, model: model)
       }
-  }
-}
-
-extension PixelSize {
-  /// "4032 × 3024": the size as the screens show it, width first.
-  var text: String {
-    "\(width) × \(height)"
   }
 }

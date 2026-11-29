@@ -36,9 +36,7 @@ final class FullScreenViewTests: XCTestCase {
     let original = app.images["Original"]
     XCTAssertTrue(original.waitForExistence(timeout: 10))
     XCTAssertFalse(loading.exists)
-    // At its full size, and fitted to the screen's width, since it is wider
-    // than tall.
-    XCTAssertTrue(app.staticTexts["4032 × 3024"].exists)
+    // Fitted to the screen's width, since it is wider than tall.
     XCTAssertEqual(original.frame.width, app.frame.width, accuracy: 1)
     screenshot("51-the-full-screen-view-shows-the-original-at-full-quality")
 
