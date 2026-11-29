@@ -30,13 +30,16 @@ struct ClustersView: View {
   }
 }
 
-/// A running Scan's progress, or, once it is complete, how many Photos it
-/// analyzed and the button for the next one.
+/// A running Scan's progress and its cancel button; a paused or cancelled
+/// Scan's state and how many Photos are analyzed; once a Scan is complete,
+/// how many Photos it analyzed. The Scan button follows wherever the User may
+/// start the next Scan.
 private struct ScanStatus: View {
   let model: LibraryModel
 
   var body: some View {
-    if model.scanState == .running {
+    switch model.scanState {
+    case .running:
       VStack(alignment: .leading, spacing: 8) {
         Text("Scanning…")
           .font(.headline)
@@ -50,10 +53,42 @@ private struct ScanStatus: View {
         }
       }
       .padding(.vertical, 4)
-    } else {
-      Text("\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
+      Button("Cancel", role: .cancel) {
+        model.cancel()
+      }
+    case .paused:
+      StoppedScan(title: "Scan Paused", model: model)
+    case .cancelled:
+      StoppedScan(title: "Scan Cancelled", model: model)
+      ScanButton(model: model)
+    case .idle, .complete:
+      PhotosAnalyzed(model: model)
       ScanButton(model: model)
     }
+  }
+}
+
+/// A Scan that stopped before it was complete: why, and how many Photos are
+/// analyzed so far.
+private struct StoppedScan: View {
+  let title: LocalizedStringKey
+  let model: LibraryModel
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(title)
+        .font(.headline)
+      PhotosAnalyzed(model: model)
+    }
+  }
+}
+
+/// "n of m Photos analyzed".
+private struct PhotosAnalyzed: View {
+  let model: LibraryModel
+
+  var body: some View {
+    Text("\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
   }
 }
 

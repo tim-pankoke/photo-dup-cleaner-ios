@@ -15,9 +15,7 @@ final class ClustersScreenTests: XCTestCase {
     screenshot("01-before-the-first-scan")
 
     app.buttons["Scan"].tap()
-    let progress = app.staticTexts.matching(
-      NSPredicate(format: "label MATCHES %@", "([0-9]|1[01]) of 12")
-    ).firstMatch
+    let progress = app.progress(analyzed: "([0-9]|1[01])", of: 12)
     XCTAssertTrue(progress.waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["Scan"].exists)
     screenshot("02-a-scan-in-progress")
@@ -38,5 +36,85 @@ final class ClustersScreenTests: XCTestCase {
 
     XCTAssertTrue(app.staticTexts["0 of 0 Photos analyzed"].waitForExistence(timeout: 10))
     screenshot("04-without-a-launch-argument")
+  }
+
+  @MainActor
+  func testACancelledScanShowsItsPartialCountAndTheNextScanCompletesIt() throws {
+    let app = XCUIApplication.onStandIns(fixture: "large")
+    app.launch()
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+
+    scan.tap()
+    let cancel = app.buttons["Cancel"]
+    XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+    // At least 8 Photos analyzed, so that a next Scan that started over
+    // would show fewer at first.
+    XCTAssertTrue(
+      app.progress(analyzed: "([89]|[1-9][0-9])", of: 100).waitForExistence(timeout: 10))
+    screenshot("05-a-running-scan-with-its-cancel-button")
+    cancel.tap()
+
+    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 5))
+    let partial = app.staticTexts.matching(
+      NSPredicate(format: "label MATCHES %@", "([89]|[1-9][0-9]) of 100 Photos analyzed")
+    ).firstMatch
+    XCTAssertTrue(partial.waitForExistence(timeout: 5))
+    XCTAssertFalse(cancel.exists)
+    XCTAssertTrue(scan.exists)
+    screenshot("06-a-cancelled-scan-with-its-partial-count")
+    let analyzedBefore = try XCTUnwrap(leadingNumber(of: partial.label))
+
+    scan.tap()
+    let progress = app.progress(analyzed: "[0-9]+", of: 100)
+    XCTAssertTrue(progress.waitForExistence(timeout: 10))
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: progress.label)), analyzedBefore)
+    XCTAssertTrue(app.staticTexts["100 of 100 Photos analyzed"].waitForExistence(timeout: 30))
+    XCTAssertFalse(app.staticTexts["Scan Cancelled"].exists)
+    screenshot("07-the-next-scan-completes-the-library")
+  }
+
+  @MainActor
+  func testAScanPausesWhenTheAppLeavesTheForegroundAndContinuesWhenItReturns() throws {
+    let app = XCUIApplication.onStandIns(fixture: "large")
+    app.launch()
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+    scan.tap()
+    let running = app.progress(analyzed: "([89]|[1-9][0-9])", of: 100)
+    XCTAssertTrue(running.waitForExistence(timeout: 10))
+    let analyzedBefore = try XCTUnwrap(leadingNumber(of: running.label))
+
+    XCUIDevice.shared.press(.home)
+    let left = expectation(
+      for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
+      evaluatedWith: app)
+    wait(for: [left], timeout: 10)
+    app.activate()
+
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+    let continued = app.progress(analyzed: "[0-9]+", of: 100)
+    XCTAssertTrue(continued.waitForExistence(timeout: 10))
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), analyzedBefore)
+    XCTAssertTrue(app.staticTexts["Scanning…"].exists)
+    XCTAssertTrue(app.buttons["Cancel"].exists)
+    screenshot("08-a-scan-continued-after-the-app-returned")
+    XCTAssertTrue(app.staticTexts["100 of 100 Photos analyzed"].waitForExistence(timeout: 30))
+    screenshot("09-the-continued-scan-completes-the-library")
+  }
+
+  /// The number a label starts with, such as 42 of "42 of 100".
+  private func leadingNumber(of label: String) -> Int? {
+    Int(label.prefix { $0.isNumber })
+  }
+}
+
+extension XCUIApplication {
+  /// The running Scan's progress, "n of m", where `analyzed` is a regular
+  /// expression that matches n.
+  @MainActor
+  fileprivate func progress(analyzed: String, of photos: Int) -> XCUIElement {
+    staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\(analyzed) of \(photos)"))
+      .firstMatch
   }
 }
