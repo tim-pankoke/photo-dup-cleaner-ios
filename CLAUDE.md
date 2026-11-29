@@ -22,7 +22,7 @@ The toolchain is Xcode alone, in the version `.xcode-version` pins, with jq and 
 - `make e2e`: the UI tests in `App/PhotoDupCleanerUITests/`, on the simulator `DEVICE` (default `iPhone 17`) at the newest iOS it is installed with, which `.github/scripts/boot-simulator.sh` boots, and waits for, before the build: the first test would otherwise launch the app on a device still starting up, and time out. Each screenshot a test keeps with `screenshot("<name>")` lands in `artifacts/e2e/<name>.png`, and CI shows them in the PR. `SCREENSHOTS=<dir>` puts them elsewhere, `ONLY=PhotoDupCleanerUITests/<class>[/<method>]` runs only those tests, and `BUILD_DIR=<dir>` keeps a second run at the same time apart.
 - `make fmt`: formats every Swift file with `swift format`.
 - `make build`: builds the app for the simulator.
-- `make run`: builds the app, and installs and launches it on the simulator `DEVICE`.
+- `make run`: builds the app, and installs and launches it on the device `make e2e` tests on, booted the same way.
 - `make deps`: switches on the git hooks in `.githooks/`. Every target above runs it.
 
 ## Code layout

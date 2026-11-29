@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests boot-simulator.sh against a fake xcrun that lists the simulators the
-# test installed, and make e2e against it and a fake xcodebuild. make check
-# runs it.
+# test installed, and make e2e and make run against it and a fake xcodebuild.
+# make check runs it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -165,6 +165,12 @@ check "it first boots the device and waits for its boot to finish" \
 check "then runs the UI tests on that device" \
   eval 'line 2 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER .* test$"'
 check "and does nothing else on a device" eval '[ "$(wc -l <"$FAKE_LOG")" -eq 2 ]'
+
+check "make run runs" made run
+check "it builds the app" eval 'line 1 | grep -qE "^xcodebuild .* build$"'
+check "then boots the same device as make e2e" eval '[ "$(line 2)" = "xcrun simctl bootstatus NEWER -b" ]'
+check "installs the app on it" eval 'line 3 | grep -qE "^xcrun simctl install NEWER .*/PhotoDupCleaner\.app$"'
+check "and launches it there" eval '[ "$(line 4)" = "xcrun simctl launch NEWER de.tim-pankoke.PhotoDupCleaner" ]'
 
 none
 check "with no such simulator make e2e fails" fails made e2e

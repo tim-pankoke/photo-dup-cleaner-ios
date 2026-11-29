@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Boots the simulator of the given name at the newest iOS it is installed with,
 # waits until its boot has finished, and prints its UDID. make e2e runs the UI
-# tests on that device. A device that xcodebuild boots itself can still be
-# starting up when the first UI test launches the app, which then fails with
-# "Timed out while launching application via Xcode".
+# tests on that device, and make run the app. A device that xcodebuild boots
+# itself can still be starting up when the first UI test launches the app,
+# which then fails with "Timed out while launching application via Xcode".
 #
 # Usage: boot-simulator.sh <device name>
 # Needs: xcrun (Xcode) and jq.
