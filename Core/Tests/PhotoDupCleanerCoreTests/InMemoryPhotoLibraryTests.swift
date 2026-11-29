@@ -32,22 +32,17 @@
     #expect(await InMemoryPhotoLibrary([]).photos() == [])
   }
 
-  @Test(
-    "A thumbnail fits into 512 × 512 and keeps the Photo's aspect",
-    arguments: [
-      (PixelSize(width: 4032, height: 3024), PixelSize(width: 512, height: 384)),
-      (PixelSize(width: 3024, height: 4032), PixelSize(width: 384, height: 512)),
-      (PixelSize(width: 513, height: 513), PixelSize(width: 512, height: 512)),
-      (PixelSize(width: 512, height: 512), PixelSize(width: 512, height: 512)),
-      (PixelSize(width: 511, height: 300), PixelSize(width: 511, height: 300)),
-    ])
-  func aThumbnailFitsInto512By512(photoSize: PixelSize, thumbnailSize: PixelSize) async throws {
-    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo", pixelSize: photoSize)
+  /// The sizes on each side of 512 are `PixelSize.thumbnailSize`'s tests.
+  @Test func theInMemoryLibraryHandsOutAThumbnailOfThePhotosThumbnailSize() async throws {
+    let generated = GeneratedPhoto.distinct(
+      1, idPrefix: "photo", pixelSize: PixelSize(width: 3024, height: 4032))
     let library = InMemoryPhotoLibrary(generated)
 
     let thumbnail = try await library.thumbnail(of: generated[0].photo)
 
-    #expect(PixelSize(width: thumbnail.width, height: thumbnail.height) == thumbnailSize)
+    #expect(
+      PixelSize(width: thumbnail.width, height: thumbnail.height)
+        == PixelSize(width: 384, height: 512))
   }
 
   @Test func aThumbnailShowsItsPhotosOwnImage() async throws {

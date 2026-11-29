@@ -105,7 +105,9 @@
     #expect(model.photosAnalyzed == 6)
   }
 
-  @MainActor @Test func aRunningScanCountsEachPhotoAsItsAnalysisCompletes() async throws {
+  @MainActor @Test(.waitLimit) func aRunningScanCountsEachPhotoAsItsAnalysisCompletes()
+    async throws
+  {
     let analyzer = WatchedAnalyzer(letThrough: 5)
     let model = try model(of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer)
 
@@ -120,7 +122,9 @@
     #expect(model.photosAnalyzed == 12)
   }
 
-  @MainActor @Test func aRunningScanPublishesItsProgressAsTheShareOfPhotosAnalyzed() async throws {
+  @MainActor @Test(.waitLimit) func aRunningScanPublishesItsProgressAsTheShareOfPhotosAnalyzed()
+    async throws
+  {
     let analyzer = WatchedAnalyzer(letThrough: 3)
     let model = try model(of: GeneratedPhoto.distinct(12, idPrefix: "photo"), analyzer: analyzer)
 
@@ -132,7 +136,8 @@
     await scan.value
   }
 
-  @MainActor @Test func aRunningScanThatHasReadTheLibraryButAnalyzedNothingHasProgressZero()
+  @MainActor @Test(.waitLimit)
+  func aRunningScanThatHasReadTheLibraryButAnalyzedNothingHasProgressZero()
     async throws
   {
     let analyzer = WatchedAnalyzer(letThrough: 0)
@@ -147,7 +152,9 @@
     await scan.value
   }
 
-  @MainActor @Test func aScanShowsNoProgressAndNoCountWhileItReadsTheLibrary() async throws {
+  @MainActor @Test(.waitLimit) func aScanShowsNoProgressAndNoCountWhileItReadsTheLibrary()
+    async throws
+  {
     let library = HeldLibrary(InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo")))
     let model = LibraryModel(
       library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
@@ -162,7 +169,9 @@
     #expect(model.photosInLibrary == 6)
   }
 
-  @MainActor @Test func aSecondScanShowsNoCountOfTheFirstWhileItReadsTheLibrary() async throws {
+  @MainActor @Test(.waitLimit) func aSecondScanShowsNoCountOfTheFirstWhileItReadsTheLibrary()
+    async throws
+  {
     let library = HeldLibrary(
       InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo")), letThrough: 1)
     let model = LibraryModel(
@@ -182,7 +191,7 @@
 
   @MainActor
   @Test(
-    "A Scan saves its Analyses in batches of 100, and the rest when it ends",
+    "A Scan saves its Analyses in batches of 100, and the rest when it ends", .waitLimit,
     arguments: [(99, 0), (100, 100), (101, 100), (200, 200)])
   func aScanSavesItsAnalysesInBatchesOf100(analyzed: Int, saved: Int) async throws {
     let analyzer = WatchedAnalyzer(letThrough: analyzed)
@@ -204,7 +213,7 @@
     #expect(try await store.analyses().count == 250)
   }
 
-  @MainActor @Test func aScanStartedWhileOneRunsStartsNoOther() async throws {
+  @MainActor @Test(.waitLimit) func aScanStartedWhileOneRunsStartsNoOther() async throws {
     let analyzer = WatchedAnalyzer(letThrough: 2)
     let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(6, idPrefix: "photo"))
     let model = LibraryModel(library: library, analyzer: analyzer, store: try SwiftDataStore())
