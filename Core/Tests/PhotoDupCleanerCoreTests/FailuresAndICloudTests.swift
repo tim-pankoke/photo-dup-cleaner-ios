@@ -201,6 +201,49 @@
     #expect(model.photosAnalyzed == 4)
   }
 
+  /// A Scan of six Photos only in iCloud, stopped as the given stop does
+  /// once it has analyzed two and fetched the thumbnails of all six: the
+  /// model, and its analyzer, which lets every later analysis through.
+  @MainActor
+  private func scanOfPhotosOnlyInICloudStoppedAfterFetchingAll(
+    by stop: (LibraryModel) -> Void
+  ) async throws -> (model: LibraryModel, analyzer: WatchedAnalyzer) {
+    let photos = GeneratedPhoto.distinct(6, idPrefix: "photo").map { $0.onlyInICloud() }
+    let (model, analyzer, scan) = try await scanCaught(after: 2, of: photos)
+    // The analyzer holds back the other four, whose thumbnails came.
+    try #require(await eventually { analyzer.calls == 6 })
+    stop(model)
+    await scan.value
+    analyzer.letGo()
+    return (model, analyzer)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aScanResumedAfterAPauseCountsThePhotosThePausedOneFetchedFromICloudEachOnce()
+    async throws
+  {
+    let (model, _) = try await scanOfPhotosOnlyInICloudStoppedAfterFetchingAll { $0.pause() }
+    #expect(model.photosFetchedFromICloud == 6)
+
+    // It fetches again the four whose analysis the pause cut short.
+    await model.resume()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 6)
+    #expect(model.photosFetchedFromICloud == 6)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aScanStartedAfterACancelCountsOnlyWhatItFetchedFromICloudItself() async throws {
+    let (model, _) = try await scanOfPhotosOnlyInICloudStoppedAfterFetchingAll { $0.cancel() }
+    #expect(model.photosFetchedFromICloud == 6)
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosFetchedFromICloud == 4)
+  }
+
   @MainActor @Test
   func aPhotoOnlyInICloudThatTheAnalyzerCannotAnalyzeIsCountedAsFetchedAndAsNotAnalyzed()
     async throws
