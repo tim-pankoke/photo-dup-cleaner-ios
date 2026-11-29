@@ -54,8 +54,7 @@ extension TierFilter {
   var name: LocalizedStringKey {
     switch self {
     case .all: "All"
-    case .duplicate: Cluster.Tier.duplicate.name
-    case .similar: Cluster.Tier.similar.name
+    case .only(let tier): tier.name
     }
   }
 }

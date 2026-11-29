@@ -2,8 +2,8 @@
 /// joined by pairs close enough, directly or through others of them
 /// (`Grouping`).
 public struct Cluster: Sendable, Hashable, Identifiable {
-  /// How close together a Cluster's Photos lie.
-  public enum Tier: Sendable, Hashable {
+  /// How close together a Cluster's Photos lie: the tiers, closest first.
+  public enum Tier: Sendable, Hashable, CaseIterable {
     /// Every pair of its Photos that joins them lies under the Duplicate
     /// threshold: they count as the same picture.
     case duplicate
@@ -33,15 +33,16 @@ public struct Cluster: Sendable, Hashable, Identifiable {
 /// tier alone.
 public enum TierFilter: Sendable, Hashable, CaseIterable {
   case all
-  case duplicate
-  case similar
+  case only(Cluster.Tier)
+
+  /// Every tier first, and then each tier alone, closest first.
+  public static var allCases: [TierFilter] {
+    [.all] + Cluster.Tier.allCases.map(TierFilter.only)
+  }
 
   /// Whether the screen lists the Cluster under this filter.
   public func lists(_ cluster: Cluster) -> Bool {
-    switch self {
-    case .all: true
-    case .duplicate: cluster.tier == .duplicate
-    case .similar: cluster.tier == .similar
-    }
+    guard case .only(let tier) = self else { return true }
+    return cluster.tier == tier
   }
 }

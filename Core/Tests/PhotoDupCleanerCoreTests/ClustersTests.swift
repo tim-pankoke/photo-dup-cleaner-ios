@@ -92,15 +92,16 @@
     #expect(model.clustersListed.map(\.id) == seriesClusters)
   }
 
-  @MainActor
-  @Test(arguments: [(TierFilter.duplicate, Cluster.Tier.duplicate), (.similar, .similar)])
-  func theFilterByTierListsTheClustersOfThatTierAlone(filter: TierFilter, tier: Cluster.Tier)
-    async throws
-  {
+  @Test func theFilterByTierOffersEveryTierFirstAndThenEachTierAloneClosestFirst() {
+    #expect(TierFilter.allCases == [.all, .only(.duplicate), .only(.similar)])
+  }
+
+  @MainActor @Test(arguments: Cluster.Tier.allCases)
+  func theFilterByTierListsTheClustersOfThatTierAlone(tier: Cluster.Tier) async throws {
     let model = try model(of: Fixture.series.photos)
     await model.scan()
 
-    model.tierFilter = filter
+    model.tierFilter = .only(tier)
 
     #expect(model.clustersListed.map(\.tier) == [tier])
     #expect(model.clusters.count == 2)
@@ -110,7 +111,7 @@
     let model = try model(of: Fixture.copiesFarApart.photos)
     await model.scan()
 
-    model.tierFilter = .similar
+    model.tierFilter = .only(.similar)
 
     #expect(model.clustersListed.isEmpty)
     #expect(model.clusters.count == 1)
@@ -119,7 +120,7 @@
   @MainActor @Test func theFilterByTierBackToAllListsEveryClusterAgain() async throws {
     let model = try model(of: Fixture.series.photos)
     await model.scan()
-    model.tierFilter = .duplicate
+    model.tierFilter = .only(.duplicate)
 
     model.tierFilter = .all
 
