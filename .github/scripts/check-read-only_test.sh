@@ -1,34 +1,13 @@
 #!/usr/bin/env bash
 # Tests check-read-only.sh on trees of Swift code written here, on a repo of
 # its own, and on this repo itself. It reads Swift code through
-# lib/swift-ways.sh, as check-no-network.sh does, whose test covers comments,
-# strings and the trees it reads. make check runs it.
+# lib/swift-ways.sh, as check-no-network.sh does, whose test covers comments
+# and strings, and hidden and missing directories. make check runs it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/lib/testing.sh"
-
-# tree <file> <code>: a fresh tree in $tmp/tree that holds one file, at the
-# path <file> below it, with <code> as its text.
-tree() {
-  rm -rf "$tmp/tree"
-  mkdir -p "$(dirname "$tmp/tree/$1")"
-  printf '%s\n' "$2" >"$tmp/tree/$1"
-}
-# scanned [<dir>...]: the check on the directories, $tmp/tree when none is
-# given, with its stderr in $tmp/stderr.
-scanned() { bash "$here/check-read-only.sh" "${@:-$tmp/tree}" 2>"$tmp/stderr"; }
-# finds <code> <finding> [<line>]: the check fails on a file that holds the
-# code, and names the finding at the line, its first by default.
-finds() {
-  tree Sources/Code.swift "$1"
-  fails scanned && said "$tmp/tree/Sources/Code.swift:${3:-1}: $2"
-}
-# ignores <code>: the check passes on a file that holds the code.
-ignores() {
-  tree Sources/Code.swift "$1"
-  scanned
-}
+source "$here/lib/swift-ways-testing.sh" "$here/check-read-only.sh"
 
 favorite=$'try await PHPhotoLibrary.shared().performChanges {\n  PHAssetChangeRequest(for: asset).isFavorite = true\n}'
 tree Sources/Keeper.swift $'import Photos\n\n'"$favorite"
@@ -102,17 +81,11 @@ tree README.md 'The app uses no performChanges.'
 check "a tree without Swift code passes" scanned
 check "and says nothing" test ! -s "$tmp/stderr"
 
-# A repo of its own, which holds the script, and the library it sources, where
-# this repo does, with a change in each of App/ and Core/ and one beside them.
-repo=$tmp/repo
-mkdir -p "$repo/.github/scripts/lib" "$repo/App/PhotoDupCleaner" "$repo/Core/Sources" "$repo/Tools"
-cp "$here/check-read-only.sh" "$repo/.github/scripts/"
-cp "$here/lib/swift-ways.sh" "$repo/.github/scripts/lib/"
-echo 'PHAssetChangeRequest.deleteAssets(assets)' >"$repo/App/PhotoDupCleaner/Delete.swift"
-echo 'UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)' >"$repo/Core/Sources/Save.swift"
-echo 'PHAssetCreationRequest.forAsset()' >"$repo/Tools/Seed.swift"
-(cd "$tmp" && bash "$repo/.github/scripts/check-read-only.sh" 2>"$tmp/stderr") && status=0 || status=$?
-check "without a directory, it checks App/ and Core/ of its repo, from anywhere" test "$status" -ne 0
+# A change in each of App/ and Core/, and one beside them.
+check "without a directory, it checks App/ and Core/ of its repo, from anywhere" \
+  fails in_a_repo_of_its_own App/PhotoDupCleaner/Delete.swift 'PHAssetChangeRequest.deleteAssets(assets)' \
+  Core/Sources/Save.swift 'UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)' \
+  Tools/Seed.swift 'PHAssetCreationRequest.forAsset()'
 check "it names the file in App/, by its path in the repo" \
   grep -qxF 'App/PhotoDupCleaner/Delete.swift:1: a change request: PHAssetChangeRequest' "$tmp/stderr"
 check "and the one in Core/" \

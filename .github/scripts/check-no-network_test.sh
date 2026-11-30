@@ -5,35 +5,13 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/lib/testing.sh"
-
-# tree <file> <code>: a fresh tree in $tmp/tree that holds one file, at the
-# path <file> below it, with <code> as its text.
-tree() {
-  rm -rf "$tmp/tree"
-  mkdir -p "$(dirname "$tmp/tree/$1")"
-  printf '%s\n' "$2" >"$tmp/tree/$1"
-}
-# scanned [<dir>...]: the check on the directories, $tmp/tree when none is
-# given, with its stderr in $tmp/stderr.
-scanned() { bash "$here/check-no-network.sh" "${@:-$tmp/tree}" 2>"$tmp/stderr"; }
+source "$here/lib/swift-ways-testing.sh" "$here/check-no-network.sh"
 
 tree Sources/Upload.swift $'import Foundation\n\nlet session = URLSession.shared'
 check "URLSession in code fails" fails scanned
 check "the failure names the file, the line and what it found" \
   said "$tmp/tree/Sources/Upload.swift:3: URL loading: URLSession"
 check "and the rule it breaks" said 'The app opens no network connection of its own (CLAUDE.md, Conventions).'
-
-# finds <code> <finding> [<line>]: the check fails on a file that holds the
-# code, and names the finding at the line, its first by default.
-finds() {
-  tree Sources/Code.swift "$1"
-  fails scanned && said "$tmp/tree/Sources/Code.swift:${3:-1}: $2"
-}
-# ignores <code>: the check passes on a file that holds the code.
-ignores() {
-  tree Sources/Code.swift "$1"
-  scanned
-}
 
 check "so does URLRequest" finds 'var request = URLRequest(url: url)' 'URL loading: URLRequest'
 check "and a type of either, by its whole name" \
@@ -165,17 +143,10 @@ check "a directory that does not exist fails, so that a moved one is not left ou
   fails scanned "$tmp/tree" "$tmp/nowhere"
 check "the failure names it" said "no directory $tmp/nowhere"
 
-# A repo of its own, which holds the script, and the library it sources, where
-# this repo does, with a use in each of App/ and Core/ and one beside them.
-repo=$tmp/repo
-mkdir -p "$repo/.github/scripts/lib" "$repo/App/PhotoDupCleaner" "$repo/Core/Sources" "$repo/Tools"
-cp "$here/check-no-network.sh" "$repo/.github/scripts/"
-cp "$here/lib/swift-ways.sh" "$repo/.github/scripts/lib/"
-echo "$session" >"$repo/App/PhotoDupCleaner/Upload.swift"
-echo 'import WebKit' >"$repo/Core/Sources/Help.swift"
-echo 'import Network' >"$repo/Tools/Probe.swift"
-(cd "$tmp" && bash "$repo/.github/scripts/check-no-network.sh" 2>"$tmp/stderr") && status=0 || status=$?
-check "without a directory, it checks App/ and Core/ of its repo, from anywhere" test "$status" -ne 0
+# A use in each of App/ and Core/, and one beside them.
+check "without a directory, it checks App/ and Core/ of its repo, from anywhere" \
+  fails in_a_repo_of_its_own App/PhotoDupCleaner/Upload.swift "$session" \
+  Core/Sources/Help.swift 'import WebKit' Tools/Probe.swift 'import Network'
 check "it names the file in App/, by its path in the repo" \
   grep -qxF 'App/PhotoDupCleaner/Upload.swift:1: URL loading: URLSession' "$tmp/stderr"
 check "and the one in Core/" said "Core/Sources/Help.swift:1: a web view: import WebKit"
