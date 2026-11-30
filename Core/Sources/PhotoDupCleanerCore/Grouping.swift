@@ -27,27 +27,19 @@ public struct GroupingSettings: Sendable, Hashable {
   /// The Distance under which a pair of Photos counts as the same picture,
   /// and joins them in a Duplicate Cluster: one of `duplicateThresholds`.
   /// Raised above the Similar threshold, it raises that too.
-  public var duplicateThreshold: Distance {
-    didSet {
-      duplicateThreshold = duplicateThreshold.clamped(to: Self.duplicateThresholds)
-      if similarThreshold < duplicateThreshold { similarThreshold = duplicateThreshold }
-    }
+  @Clamped(GroupingSettings.duplicateThresholds) public var duplicateThreshold: Distance {
+    didSet { if similarThreshold < duplicateThreshold { similarThreshold = duplicateThreshold } }
   }
   /// The Distance under which a Photo and one of its neighbours taken within
   /// the time window of it join, as Similar unless they lie under the
   /// Duplicate threshold too: one of `similarThresholds`. Lowered below the
   /// Duplicate threshold, it lowers that too.
-  public var similarThreshold: Distance {
-    didSet {
-      similarThreshold = similarThreshold.clamped(to: Self.similarThresholds)
-      if duplicateThreshold > similarThreshold { duplicateThreshold = similarThreshold }
-    }
+  @Clamped(GroupingSettings.similarThresholds) public var similarThreshold: Distance {
+    didSet { if duplicateThreshold > similarThreshold { duplicateThreshold = similarThreshold } }
   }
   /// How long after a Photo, in seconds, its neighbours can be taken and
   /// still join it as Similar: one of `timeWindows`.
-  public var timeWindow: TimeInterval {
-    didSet { timeWindow = timeWindow.clamped(to: Self.timeWindows) }
-  }
+  @Clamped(GroupingSettings.timeWindows) public var timeWindow: TimeInterval
   /// Whether screenshots take part in grouping like every other Photo.
   /// Where they do not, as by default, they join no Cluster and are no
   /// Photo's neighbours.
@@ -60,12 +52,11 @@ public struct GroupingSettings: Sendable, Hashable {
     duplicateThreshold: Distance = 0.10, similarThreshold: Distance = 0.50,
     timeWindow: TimeInterval = 120, groupsScreenshots: Bool = false
   ) {
-    let duplicateThreshold = duplicateThreshold.clamped(to: Self.duplicateThresholds)
-    self.duplicateThreshold = duplicateThreshold
-    self.similarThreshold = max(
-      similarThreshold.clamped(to: Self.similarThresholds), duplicateThreshold)
-    self.timeWindow = timeWindow.clamped(to: Self.timeWindows)
     self.groupsScreenshots = groupsScreenshots
+    self.duplicateThreshold = duplicateThreshold
+    self.timeWindow = timeWindow
+    // An initializer runs no `didSet`, which keeps the thresholds in order.
+    self.similarThreshold = max(similarThreshold, self.duplicateThreshold)
   }
 }
 

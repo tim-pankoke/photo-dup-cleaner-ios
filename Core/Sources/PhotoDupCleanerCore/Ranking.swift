@@ -21,28 +21,20 @@ public struct RankingSettings: Sendable, Hashable {
     /// The values a weight can take.
     public static let range: ClosedRange<Double> = 0...1
 
-    public var faceQuality: Double {
-      didSet { faceQuality = faceQuality.clamped(to: Self.range) }
-    }
-    public var sharpness: Double {
-      didSet { sharpness = sharpness.clamped(to: Self.range) }
-    }
-    public var aesthetics: Double {
-      didSet { aesthetics = aesthetics.clamped(to: Self.range) }
-    }
-    public var pixelCount: Double {
-      didSet { pixelCount = pixelCount.clamped(to: Self.range) }
-    }
+    @Clamped(Weights.range) public var faceQuality: Double
+    @Clamped(Weights.range) public var sharpness: Double
+    @Clamped(Weights.range) public var aesthetics: Double
+    @Clamped(Weights.range) public var pixelCount: Double
 
     /// The weights given, each within `range`, by default those of spec 0001.
     public init(
       faceQuality: Double = 0.35, sharpness: Double = 0.25, aesthetics: Double = 0.25,
       pixelCount: Double = 0.15
     ) {
-      self.faceQuality = faceQuality.clamped(to: Self.range)
-      self.sharpness = sharpness.clamped(to: Self.range)
-      self.aesthetics = aesthetics.clamped(to: Self.range)
-      self.pixelCount = pixelCount.clamped(to: Self.range)
+      self.faceQuality = faceQuality
+      self.sharpness = sharpness
+      self.aesthetics = aesthetics
+      self.pixelCount = pixelCount
     }
 
     /// The weight of the component given.

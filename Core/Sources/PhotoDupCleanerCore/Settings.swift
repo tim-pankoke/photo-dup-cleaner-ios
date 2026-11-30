@@ -27,9 +27,32 @@ public protocol SettingsStore: Sendable {
   func save(_ settings: Settings) async throws
 }
 
-extension Comparable {
+/// A setting that stays within the range of values it can take, stated once
+/// where the setting is declared: a value beyond it, given at first or set
+/// later, takes the nearest bound of it.
+@propertyWrapper
+public struct Clamped<Value: Comparable & Hashable & Sendable>: Hashable, Sendable {
+  private var value: Value
+  private let range: ClosedRange<Value>
+
+  public init(wrappedValue: Value, _ range: ClosedRange<Value>) {
+    self.range = range
+    value = Self.clamped(wrappedValue, to: range)
+  }
+
+  /// The lowest value of the range, until one is set: for a setting
+  /// declared without a value, which its type's initializer sets.
+  public init(_ range: ClosedRange<Value>) {
+    self.init(wrappedValue: range.lowerBound, range)
+  }
+
+  public var wrappedValue: Value {
+    get { value }
+    set { value = Self.clamped(newValue, to: range) }
+  }
+
   /// The value, or where it lies beyond the range, the nearest bound of it.
-  func clamped(to range: ClosedRange<Self>) -> Self {
-    min(max(self, range.lowerBound), range.upperBound)
+  private static func clamped(_ value: Value, to range: ClosedRange<Value>) -> Value {
+    min(max(value, range.lowerBound), range.upperBound)
   }
 }
