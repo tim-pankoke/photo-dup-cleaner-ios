@@ -2,7 +2,8 @@ import Foundation
 
 /// Two Photos, and how far apart they lie: in what they show, their
 /// Distance, and in time, their time gap. A pair of a Cluster's Photos
-/// (`Cluster.pairsWithTimeGaps`), or a Near Miss (`Grouping.nearMisses`).
+/// (`Cluster.pairsWithTimeGaps`), or a Near Miss
+/// (`Grouping.clustersAndNearMisses`).
 ///
 /// Unlike a `PhotoPair`, which holds the identifiers of two Photos for the
 /// Distances the app keeps of the library, it holds the Photos themselves,

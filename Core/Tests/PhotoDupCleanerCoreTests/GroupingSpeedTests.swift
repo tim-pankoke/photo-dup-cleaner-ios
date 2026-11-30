@@ -59,20 +59,6 @@
     vDSP.divide(numbers, sqrt(vDSP.sumOfSquares(numbers)))
   }
 
-  /// The Clusters and the Near Misses of the Photos, grouped from the
-  /// Distances given with the settings given, as the Library Model groups
-  /// them after a Scan, at launch, and again after a changed setting.
-  private func grouped(
-    _ photos: [Photo], from analyses: [Analysis], distances: KeptDistances, settings: Settings
-  ) -> (clusters: [Cluster], nearMisses: [PairWithTimeGap]) {
-    let findings = Dictionary(uniqueKeysWithValues: analyses.map { ($0.photoID, $0.findings) })
-    return (
-      Grouping.clusters(of: photos, findings: findings, distances: distances, settings: settings),
-      Grouping.nearMisses(
-        of: photos, findings: findings, distances: distances, settings: settings.grouping)
-    )
-  }
-
   /// It times what the app runs after a Scan, and the measured times are in
   /// `docs/research/grouping-speed.md`.
   @Test func computingTheDistancesOfEightThousandAnalysesAndGroupingThemTakesUnderTenSeconds()
@@ -85,7 +71,10 @@
     let elapsed = await ContinuousClock().measure {
       distances = await Grouping.keptDistances(of: photos, from: analyses)
       clusters =
-        grouped(photos, from: analyses, distances: distances, settings: Settings()).clusters
+        Grouping.clustersAndNearMisses(
+          of: photos, findings: findings(of: analyses), distances: distances,
+          settings: Settings()
+        ).clusters
     }
 
     #expect(elapsed < .seconds(10))
@@ -99,23 +88,27 @@
     #expect(tiers[.similar, default: []].allSatisfy { $0.photos.count == 6 })
   }
 
-  /// It times what the app runs when the User moves a slider, from the
-  /// Distances it kept after a Scan, and the measured times are in
-  /// `docs/research/grouping-speed.md`. The Similar threshold moved to 0.6
-  /// leaves the Clusters as they were, and makes the closest pairs of the
-  /// loose series, from about 0.7 apart, Near Misses: more than the 200
-  /// listed.
-  @Test func groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond() async {
+  /// It times what the Library Model runs off the main actor when the User
+  /// moves a slider, from the Distances it kept after a Scan, and the
+  /// measured times are in `docs/research/grouping-speed.md`. The Similar
+  /// threshold moved to 0.6 leaves the Clusters as they were, and makes the
+  /// closest pairs of the loose series, from about 0.7 apart, Near Misses:
+  /// more than the 200 listed.
+  @Test func groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond()
+    async throws
+  {
     let (photos, analyses) = libraryWithCopiesAndSeries()
     let distances = await Grouping.keptDistances(of: photos, from: analyses)
     var settings = Settings()
     settings.grouping.similarThreshold = 0.6
-    var found: (clusters: [Cluster], nearMisses: [PairWithTimeGap]) = ([], [])
+    var grouped: ClustersAndNearMisses?
 
     let elapsed = ContinuousClock().measure {
-      found = grouped(photos, from: analyses, distances: distances, settings: settings)
+      grouped = Grouping.clustersAndNearMisses(
+        of: photos, findings: findings(of: analyses), distances: distances, settings: settings)
     }
 
+    let found = try #require(grouped)
     #expect(elapsed < .seconds(1))
     let tiers = Dictionary(grouping: found.clusters, by: \.tier)
     #expect(tiers[.duplicate]?.count == 1_000)

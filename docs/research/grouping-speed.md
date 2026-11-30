@@ -49,7 +49,7 @@ So the test takes about 0.1 s more than the 0.21 s it measured before the Simila
 
 Measured on 2026-11-30, while building the Calibration panel (ticket #17), by `groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond` in the same file, on the same machine and build. The limit is 1 second.
 
-- **What it times**: what the Library Model runs off the main actor when the User moves a slider: `Grouping.clusters(of:findings:distances:settings:)` and `Grouping.nearMisses(of:findings:distances:settings:)`, from the Distances kept after the Scan, here with the Similar threshold moved from 0.50 to 0.60. Computing those Distances is not timed, since a changed setting only filters them; nor is the screen drawing the result.
+- **What it times**: what the Library Model runs off the main actor when the User moves a slider, at the first measurement `Grouping.clusters(of:findings:distances:settings:)` and `Grouping.nearMisses(of:findings:distances:settings:)`, from the Distances kept after the Scan, here with the Similar threshold moved from 0.50 to 0.60. Computing those Distances is not timed, since a changed setting only filters them; nor is the screen drawing the result.
 - **The library**: copies, series and loose series, as in the section above, whose 16,000 pairs kept it filters. Under 0.60, the Clusters stay as they were, 1,000 Duplicates of two and 500 Similar Clusters of six, and the closest pairs of the loose series, from about 0.7 apart, become Near Misses: more than the 200 it lists, so that it sorts them all and keeps the closest.
 
 | Run                                                                       | Time             |
@@ -59,6 +59,16 @@ Measured on 2026-11-30, while building the Calibration panel (ticket #17), by `g
 | Twice within the whole `swift test`, run in parallel with the other tests | 0.070 s, 0.072 s |
 
 The machine's load average was about 7 throughout, while the UI tests of another worktree ran.
+
+**One entry point**, measured on 2026-11-30 after the review of ticket #17, on the same machine and build. Until then, the Library Model called both functions with the same arguments, and the test called a copy of that pairing, which would not have followed a change to it. Both now call `Grouping.clustersAndNearMisses(of:findings:distances:settings:)`, which lines the Photos up once for the Clusters and the Near Misses, where each function lined them up again. What the test still leaves out of what the Library Model runs is its filter of the findings, before it calls the entry point, that leaves out the Photos edited since their Distances were computed: one look-up per Photo, none of which this library has.
+
+| Run                                                                       | Time             |
+| ------------------------------------------------------------------------- | ---------------- |
+| Three runs, the test alone                                                | 0.064–0.065 s    |
+| Three runs, in parallel with the test of the section above                | 0.078–0.102 s    |
+| Twice within the whole `swift test`, run in parallel with the other tests | 0.081 s, 0.065 s |
+
+The load average was about 6 before the runs, and 14 after them.
 
 Since then, the test of the section above times `Grouping.keptDistances(of:from:)`, which took the place of `distancesAndClusters`, and the grouping, which finds the Near Misses too, as the app runs them after a Scan: 0.37–0.38 s in three runs alone, 0.43–0.46 s in five runs in parallel with the test of this section, and 0.58 s and 0.73 s within the whole `swift test`.
 

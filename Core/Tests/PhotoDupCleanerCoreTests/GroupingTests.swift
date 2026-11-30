@@ -6,17 +6,13 @@ import Testing
 // default settings unless a test says otherwise. Photos taken a day apart lie
 // beyond the time window of each other, so that they join only as Duplicates.
 
-/// The Clusters of the Photos, from the Distances given, with the grouping
-/// settings given and the default ranking settings. Each Photo given a
-/// feature print has findings with it, or, where none are given, every Photo
-/// has findings with the same one (`findings(of:featurePrints:)`).
+/// The Clusters of the Photos, from the Distances given, as
+/// `grouped(_:_:featurePrints:grouping:)` groups them.
 private func clusters(
   of photos: [Photo], _ distances: [PhotoPair], featurePrints: [Photo.ID: [Float]]? = nil,
   grouping: GroupingSettings = GroupingSettings()
 ) -> [Cluster] {
-  Grouping.clusters(
-    of: photos, findings: findings(of: photos, featurePrints: featurePrints),
-    distances: KeptDistances(pairs: distances), settings: Settings(grouping: grouping))
+  grouped(photos, distances, featurePrints: featurePrints, grouping: grouping).clusters
 }
 
 @Test func copiesOfAPhotoTakenAYearApartFormADuplicateCluster() {

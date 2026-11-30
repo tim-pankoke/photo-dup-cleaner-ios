@@ -7,17 +7,13 @@ import Testing
 // at least the Similar threshold of 0.5 apart and at most 0.2 above it, the
 // 200 closest, closest first.
 
-/// The Near Misses of the Photos, from the Distances given, with the grouping
-/// settings given. Each Photo given a feature print has findings with it,
-/// or, where none are given, every Photo has findings
-/// (`findings(of:featurePrints:)`).
+/// The Near Misses of the Photos, from the Distances given, as
+/// `grouped(_:_:featurePrints:grouping:)` finds them.
 private func nearMisses(
   of photos: [Photo], _ distances: [PhotoPair], featurePrints: [Photo.ID: [Float]]? = nil,
   grouping: GroupingSettings = GroupingSettings()
 ) -> [PairWithTimeGap] {
-  Grouping.nearMisses(
-    of: photos, findings: findings(of: photos, featurePrints: featurePrints),
-    distances: KeptDistances(pairs: distances), settings: grouping)
+  grouped(photos, distances, featurePrints: featurePrints, grouping: grouping).nearMisses
 }
 
 /// The Near Misses of two Photos taken half a minute apart, the Distance

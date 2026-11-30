@@ -30,10 +30,9 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
       PhotoPair("photo-1", "photo-2", distance: 0.5),
       PhotoPair("photo-2", "photo-3", distance: 0.003_906_25),
     ])
-  let clusters = Grouping.clusters(
-    of: photos,
-    findings: Dictionary(uniqueKeysWithValues: analyses.map { ($0.photoID, $0.findings) }),
-    distances: distances, settings: Settings())
+  let clusters = Grouping.clustersAndNearMisses(
+    of: photos, findings: findings(of: analyses), distances: distances, settings: Settings()
+  ).clusters
   #expect(clusters.map(\.id) == [["photo-2", "photo-3"]])
 }
 

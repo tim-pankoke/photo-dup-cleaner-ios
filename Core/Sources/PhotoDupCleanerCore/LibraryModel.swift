@@ -102,7 +102,7 @@ public final class LibraryModel {
   /// whenever it groups them (`clusters`), with the settings as they were:
   /// the pairs of neighbours just too far apart to be Similar, which a
   /// looser Similar threshold would join, closest first
-  /// (`Grouping.nearMisses`). None before the first grouping.
+  /// (`Grouping.clustersAndNearMisses`). None before the first grouping.
   public private(set) var nearMisses: [PairWithTimeGap] = []
 
   /// The settings grouping and ranking take (spec 0001, Settings): those of
@@ -741,18 +741,9 @@ public final class LibraryModel {
     func grouped(with settings: Settings) async -> ClustersAndNearMisses {
       let asTheyAre = Set(photos.filter(isOf).map(\.id))
       let findings = analyses.filter { asTheyAre.contains($0.key) }.mapValues(\.findings)
-      return ClustersAndNearMisses(
-        clusters: Grouping.clusters(
-          of: photos, findings: findings, distances: distances, settings: settings),
-        nearMisses: Grouping.nearMisses(
-          of: photos, findings: findings, distances: distances, settings: settings.grouping))
+      return Grouping.clustersAndNearMisses(
+        of: photos, findings: findings, distances: distances, settings: settings)
     }
-  }
-
-  /// What grouping the Photos with one set of settings finds.
-  private struct ClustersAndNearMisses: Sendable {
-    let clusters: [Cluster]
-    let nearMisses: [PairWithTimeGap]
   }
 
   /// What a task of a Scan's task group ends with: an analysis, or the watch

@@ -15,3 +15,9 @@ func findings(of photos: [Photo], featurePrints: [Photo.ID: [Float]]? = nil) -> 
       (id, analysis(of: id, featurePrint: featurePrint).findings)
     })
 }
+
+/// The findings of the Analyses given, of one Photo each, by Photo, as
+/// grouping takes them beside the Distances.
+func findings(of analyses: [Analysis]) -> [Photo.ID: Analysis.Findings] {
+  Dictionary(uniqueKeysWithValues: analyses.map { ($0.photoID, $0.findings) })
+}

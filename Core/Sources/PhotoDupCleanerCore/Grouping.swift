@@ -69,16 +69,23 @@ public struct GroupingSettings: Sendable, Hashable {
   }
 }
 
+/// What grouping Photos with one set of settings finds: their Clusters, and
+/// their Near Misses (`Grouping.clustersAndNearMisses`).
+public struct ClustersAndNearMisses: Sendable, Hashable {
+  public let clusters: [Cluster]
+  public let nearMisses: [PairWithTimeGap]
+}
+
 /// Groups Photos into Clusters (spec 0001, Grouping) with the grouping
 /// settings, ranks each one's Photos into its Suggestion with the ranking
 /// settings (`Ranking`), and finds their Near Misses. It does no I/O.
-/// `clusters(of:findings:distances:settings:)` and
-/// `nearMisses(of:findings:distances:settings:)` take the findings and the
-/// Distances as given, so that tests can give them any they need. The app
-/// runs them off the main actor: `keptDistances(of:from:)` computes the
-/// Distances from the Analyses first, as the app does after a Scan and at
-/// launch, and the Library Model groups the Photos again from those, and the
-/// Analyses it keeps, when a Scan starts and whenever a setting changes.
+/// `clustersAndNearMisses(of:findings:distances:settings:)` takes the
+/// findings and the Distances as given, so that tests can give them any they
+/// need. The app runs it off the main actor: `keptDistances(of:from:)`
+/// computes the Distances from the Analyses first, as the app does after a
+/// Scan and at launch, and the Library Model groups the Photos again from
+/// those, and the Analyses it keeps, when a Scan starts and whenever a
+/// setting changes.
 public enum Grouping {
   /// What the app computes once per Scan, and at launch from the stored
   /// Analyses (spec 0001, Distances): the Distances that the widest settings
@@ -127,9 +134,26 @@ public enum Grouping {
   /// The Clusters of the Photos, given in creation order as the library hands
   /// them out, from the Distances of their pairs, grouped with the grouping
   /// settings given, each with its Suggestion, ranked with the ranking
-  /// settings given from its Photos and their findings, given by Photo. The
-  /// Photos with findings take part, those without, which have no Analysis,
-  /// take none, and neither do screenshots, unless the settings group them.
+  /// settings given from its Photos and their findings, given by Photo; and
+  /// their Near Misses. The Photos with findings take part, those without,
+  /// which have no Analysis, take none, and neither do screenshots, unless
+  /// the settings group them. What the Clusters are, and the Near Misses,
+  /// `clusters(in:distances:settings:)` and
+  /// `nearMisses(in:distances:settings:)` say.
+  public static func clustersAndNearMisses(
+    of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
+    settings: Settings
+  ) -> ClustersAndNearMisses {
+    let lineUp = LineUp(
+      photos, findings: findings, groupsScreenshots: settings.grouping.groupsScreenshots)
+    return ClustersAndNearMisses(
+      clusters: clusters(in: lineUp, distances: distances, settings: settings),
+      nearMisses: nearMisses(in: lineUp, distances: distances, settings: settings.grouping))
+  }
+
+  /// The Clusters of the Photos lined up, from the Distances of their pairs,
+  /// grouped with the grouping settings given, which lined them up, each
+  /// with its Suggestion, ranked with the ranking settings given.
   ///
   /// A pair joins its two Photos where it lies under the Duplicate
   /// threshold, whenever they were taken; or under the Similar threshold,
@@ -147,12 +171,10 @@ public enum Grouping {
   /// The Clusters come newest first, by the creation date of each one's
   /// earliest Photo, and of two as old, the one whose earliest Photo the
   /// library hands out later first.
-  public static func clusters(
-    of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
-    settings: Settings
+  private static func clusters(
+    in lineUp: LineUp, distances: KeptDistances, settings: Settings
   ) -> [Cluster] {
     let grouping = settings.grouping
-    let lineUp = LineUp(photos, findings: findings, groupsScreenshots: grouping.groupsScreenshots)
     let photos = lineUp.photos
     var joined = UnionFind(count: photos.count)
     // The positions of the Photos joined by a pair at or above the Duplicate
@@ -190,23 +212,21 @@ public enum Grouping {
     }
   }
 
-  /// The Near Misses of the Photos, given in creation order as the library
-  /// hands them out, from the Distances of their pairs, with the grouping
-  /// settings given: the pairs of neighbours that lie at least the Similar
-  /// threshold apart, and so join no Cluster as Similar, and at most
-  /// `GroupingSettings.nearMissBand` above it, so that a Similar threshold
-  /// looser by that much would join them. Which Photos take part, and which
-  /// are neighbours, is as for `clusters(of:findings:distances:settings:)`.
+  /// The Near Misses of the Photos lined up, from the Distances of their
+  /// pairs, with the grouping settings given, which lined them up: the pairs
+  /// of neighbours that lie at least the Similar threshold apart, and so join
+  /// no Cluster as Similar, and at most `GroupingSettings.nearMissBand` above
+  /// it, so that a Similar threshold looser by that much would join them.
+  /// Which Photos take part, and which are neighbours, is as for
+  /// `clusters(in:distances:settings:)`.
   ///
   /// They come closest first, at most `GroupingSettings.nearMissLimit` of
   /// them, and of two as close, the one whose earlier Photo comes first in
   /// creation order first, and then whose later one does. The Distance of
   /// each is the one given, which decided that it is a Near Miss.
-  public static func nearMisses(
-    of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
-    settings: GroupingSettings
+  private static func nearMisses(
+    in lineUp: LineUp, distances: KeptDistances, settings: GroupingSettings
   ) -> [PairWithTimeGap] {
-    let lineUp = LineUp(photos, findings: findings, groupsScreenshots: settings.groupsScreenshots)
     let band =
       settings
       .similarThreshold...Distance(

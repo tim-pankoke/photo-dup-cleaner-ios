@@ -12,16 +12,17 @@ import Testing
 /// rank in the order given but for the favorites, those of `favorites`,
 /// which rank first.
 private func copies(_ ids: [Photo.ID], favorites: Set<Photo.ID> = []) throws -> Cluster {
-  let clusters = Grouping.clusters(
+  let clusters = Grouping.clustersAndNearMisses(
     of: ids.enumerated().map { day, id in
       photo(id, takenDaysLater: Double(day), isFavorite: favorites.contains(id))
     },
-    findings: Dictionary(
-      uniqueKeysWithValues: ids.enumerated().map { place, id in
-        (id, analysis(of: id, sharpness: Float(ids.count - place)).findings)
+    findings: findings(
+      of: ids.enumerated().map { place, id in
+        analysis(of: id, sharpness: Float(ids.count - place))
       }),
     distances: KeptDistances(pairs: pairs(of: ids).map { PhotoPair($0, $1, distance: 0.01) }),
-    settings: Settings())
+    settings: Settings()
+  ).clusters
   try #require(clusters.count == 1)
   return try #require(clusters.first)
 }
