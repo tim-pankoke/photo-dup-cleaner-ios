@@ -24,10 +24,15 @@ failed() {
   jq -c -n --arg id "$1" '{nodeType: "Test Case", nodeIdentifier: $id, result: "Failed", children: [
     {nodeType: "Repetition", name: "First Run", result: "Failed"}, {nodeType: "Repetition", name: "Retry 1", result: "Failed"}]}'
 }
+# retried <identifier> [<failure>...]: the failures of its first attempt, by
+# default one as CI saw it.
 retried() {
-  jq -c -n --arg id "$1" '{nodeType: "Test Case", nodeIdentifier: $id, result: "Passed", details: "⚠️ Passed after 1 retry", children: [
-    {nodeType: "Repetition", name: "First Run", result: "Failed", children: [{nodeType: "Failure Message", name: "failed"}]},
-    {nodeType: "Repetition", name: "Retry 1", result: "Passed"}]}'
+  local id=$1
+  shift
+  [ $# -gt 0 ] || set -- 'Failed to terminate de.tim-pankoke.PhotoDupCleaner:4242'
+  jq -c -n --arg id "$id" --args '{nodeType: "Test Case", nodeIdentifier: $id, result: "Passed", details: "⚠️ Passed after 1 retry", children: [
+    {nodeType: "Repetition", name: "First Run", result: "Failed", children: [$ARGS.positional[] | {nodeType: "Failure Message", name: .}]},
+    {nodeType: "Repetition", name: "Retry 1", result: "Passed"}]}' "$@"
 }
 # tests <case>...: the bundle holds these test cases, in one suite.
 tests() {
@@ -41,19 +46,27 @@ says_nothing() { test ! -s "$tmp/stdout"; }
 
 unset GITHUB_ACTIONS
 tests "$(passed 'ClustersScreenTests/testA()')" "$(retried 'CalibrationTests/testB()')" \
-  "$(failed 'AccessScreenTests/testC()')" "$(retried 'RealLibraryTests/testD()')"
+  "$(failed 'AccessScreenTests/testC()')" \
+  "$(retried 'RealLibraryTests/testD()' $'XCTAssertTrue failed - the count\nis 7, not 100%' 'a second failure')"
 check "a run with tests that passed only on their retry" name_them
 check "says what that means" printed 'passed only on its retry, so it fails some of the time: fix it at its source'
-check "and names each" printed '  CalibrationTests/testB()'
-check "the other too" printed '  RealLibraryTests/testD()'
+check "and names each, with how its first attempt failed" printed '  CalibrationTests/testB(), whose first attempt failed: Failed to terminate de.tim-pankoke.PhotoDupCleaner:4242'
+check "the other too, its first failure on one line" printed '  RealLibraryTests/testD(), whose first attempt failed: XCTAssertTrue failed - the count is 7, not 100%'
+check "without the failures after it" fails printed 'a second failure'
 check "but no test that passed at once" fails printed 'testA'
 check "or failed both attempts, which fails the run anyway" fails printed 'testC'
 check "and warns on GitHub Actions only" fails printed '::warning'
 
 export GITHUB_ACTIONS=true
 name_them
-check "where each is a warning on the run" printed '::warning title=UI test passed only on its retry::CalibrationTests/testB() failed an attempt, then passed its retry'
+check "where each is a warning on the run, with its failure" printed '::warning title=UI test passed only on its retry::CalibrationTests/testB() failed an attempt, then passed its retry: fix it at its source. It failed: Failed to terminate de.tim-pankoke.PhotoDupCleaner:4242'
+check "escaping a % as GitHub reads it" printed 'the count is 7, not 100%25'
 unset GITHUB_ACTIONS
+
+tests "$(retried 'ClustersScreenTests/testE()' "$(printf 'x%.0s' {1..400})")"
+name_them
+check "a long failure is cut short" printed "$(printf 'x%.0s' {1..300})…"
+check "after 300 characters" fails printed "$(printf 'x%.0s' {1..301})"
 
 tests "$(passed 'ClustersScreenTests/testA()')" "$(failed 'AccessScreenTests/testC()')"
 check "a run whose tests needed no retry" name_them
