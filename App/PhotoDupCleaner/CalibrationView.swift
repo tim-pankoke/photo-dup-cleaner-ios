@@ -6,10 +6,13 @@ import SwiftUI
 /// time window, and the weight of each component of the score, each as a
 /// slider that shows its value, and the switches for edited Photos and
 /// screenshots — and below them the Near Misses, each with both thumbnails
-/// and its Distance. Every change groups and ranks again at once. The panel
-/// opens over half the screen, where the Clusters screen above it can still
-/// be used, so that the User sees the Clusters change while a slider moves;
-/// pulled up, it takes the whole screen.
+/// and its Distance, and its time gap besides, since the panel shows each as
+/// the Cluster screen shows a pair (`PairRow`): spec 0001 asks for no time
+/// gap there, and it tells the User how far apart in time the two Photos
+/// lie, in a panel that sets the time window. Every change groups and ranks
+/// again at once. The panel opens over half the screen, where the Clusters
+/// screen above it can still be used, so that the User sees the Clusters
+/// change while a slider moves; pulled up, it takes the whole screen.
 struct CalibrationView: View {
   @Bindable var model: LibraryModel
   @Environment(\.dismiss) private var dismiss
