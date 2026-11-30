@@ -60,10 +60,10 @@ final class CalibrationTests: XCTestCase {
     let duplicate = app.sliders["Duplicate threshold"]
     let similar = app.sliders["Similar threshold"]
 
-    similar.adjust(toNormalizedSliderPosition: 0.3)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.3)
     let similarBefore = try number(shownBy: similar)
     XCTAssertLessThan(similarBefore, 0.4)
-    duplicate.adjust(toNormalizedSliderPosition: 1)
+    duplicate.adjustUntilItsValueChanges(toNormalizedSliderPosition: 1)
 
     // The Duplicate threshold near its top of 0.5 raised the Similar one to
     // it.
@@ -72,7 +72,7 @@ final class CalibrationTests: XCTestCase {
     XCTAssertEqual(try number(shownBy: similar), raised)
     screenshot("73-the-duplicate-threshold-raised-past-the-similar-raises-it-too")
 
-    similar.adjust(toNormalizedSliderPosition: 0.2)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.2)
 
     let lowered = try number(shownBy: similar)
     XCTAssertLessThan(lowered, 0.5)
@@ -123,7 +123,7 @@ final class CalibrationTests: XCTestCase {
     openTheCalibrationPanel(in: app)
 
     let similar = app.sliders["Similar threshold"]
-    similar.adjust(toNormalizedSliderPosition: 0.8)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
 
     XCTAssertGreaterThan(try number(shownBy: similar), 0.7)
     // The Clusters screen above the panel shows the Cluster gain the shot
@@ -224,7 +224,7 @@ final class CalibrationTests: XCTestCase {
     let sharpness = app.sliders["Sharpness"]
     app.scrollDown(to: sharpness)
 
-    sharpness.adjust(toNormalizedSliderPosition: 0)
+    sharpness.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0)
 
     assertSlider("Sharpness", shows: "0[.,]00", in: app)
     screenshot("82-the-sharpness-weight-moved-to-0")
@@ -244,7 +244,7 @@ final class CalibrationTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 9)
     openTheCalibrationPanel(in: app)
     let similar = app.sliders["Similar threshold"]
-    similar.adjust(toNormalizedSliderPosition: 0.8)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
     let loosened = try XCTUnwrap(similar.value as? String)
     pullUpThePanel(in: app)
     let preferEdited = app.switches["Prefer edited Photos"]
@@ -267,31 +267,6 @@ final class CalibrationTests: XCTestCase {
     app.scrollDown(to: preferEdited)
     XCTAssertEqual(preferEdited.value as? String, "0")
     screenshot("79-the-settings-are-kept-across-launches")
-  }
-
-  /// Taps the Calibration button on the Clusters screen, and waits until the
-  /// panel shows.
-  @MainActor
-  private func openTheCalibrationPanel(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let button = app.buttons["Calibration"]
-    XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
-    button.tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertTrue(
-      app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
-  }
-
-  /// Taps Done on the Calibration panel, and waits until the panel is gone.
-  @MainActor
-  private func closeTheCalibrationPanel(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    app.buttons["Done"].tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Asserts that the Clusters screen shows the counts of the last Scan, of

@@ -4,11 +4,12 @@ import XCTest
 /// (spec 0001, The photo library protocol), where iOS's own alert asks for
 /// Access (ADR 0003): the smoke test, which analyzes with the Stand-in
 /// analyzer, the app as the iPhone runs it, without a launch argument, iOS's
-/// alert denied, and the Readout of the Seed.
+/// alert denied, the Readout of the Seed, and the app changing nothing in
+/// the library, with the Seed in it too.
 ///
 /// They run on the stock photos of a new simulator alone
 /// (`docs/research/vision-photokit-swiftdata-in-tests.md`), which only the
-/// Readout's test changes, by adding the Seed and removing it once done:
+/// tests in the Readout change, by adding the Seed and removing it once done:
 /// each checks the count that iOS's alert gives, and fails before the app
 /// reads anything where it is another, since a library of other photos may
 /// be a person's. Where a run stopped, as by a crash, while the library held
@@ -243,14 +244,92 @@ final class RealLibraryTests: XCTestCase {
     }
   }
 
-  /// Opens the Readout on the simulator's own library, once iOS's alert says
-  /// that it holds the stock photos alone, and returns the app once the
-  /// Readout lists the Photos with the Seed. The test removes the Seed once
-  /// it is done, even where it fails: the next run, and every later test of
-  /// the real library, would otherwise find other photos than the stock ones.
+  /// The app reads the library only, and changes nothing in it (spec 0001,
+  /// user story 66). The User does what the app offers, on the Clusters
+  /// screen that the Readout opens on the library with the Seed in it, which
+  /// so holds a Cluster: the Seed's three Photos on either side of 512
+  /// pixels, which show one image. That screen reads the library through
+  /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
+  /// Scan, a Keeper marked, a Photo shown full-screen, and a setting moved
+  /// on the Calibration panel.
+  ///
+  /// The Readout's Library tab lists the library as PhotoKit holds it, read
+  /// without the adapter, before and after: each asset, every frame of the
+  /// burst and the video too, with its modification date, favorite, edited
+  /// and hidden status. PhotoKit hands out no hidden asset, so a Photo the
+  /// app hid would be missing after, and one it showed again, as the Seed's
+  /// hidden Photo, would be new. iOS asks the User before an app hides or
+  /// deletes a Photo, so no alert of iOS's shows meanwhile; it asks nothing
+  /// before an app marks one a favorite, which the lists show
+  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
+  ///
+  /// Like the smoke test, it keeps a screenshot of the Scan's counts alone.
   @MainActor
-  private func readoutOfTheSeed() throws -> XCUIApplication {
+  func testTheAppChangesNothingInTheLibraryWhileTheUserDoesWhatItOffers() throws {
+    let app = try readoutOfTheSeed("--stand-in-analyzer")
+    let photos = Self.stockPhotoCount + 7
+    app.buttons["Library"].tap()
+    let before = app.readoutRows("Asset")
+    // The Seed's assets but its hidden Photo: its seven Photos, the two
+    // other frames of its burst, and its video.
+    XCTAssertEqual(before.count, Self.stockPhotoCount + 10)
+    XCTAssertEqual(before.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
+    XCTAssertFalse(before.contains { $0.name == "hidden" })
+
+    app.buttons["Open the Clusters screen"].tap()
+
+    // The Readout has full Access already, so the Scan asks for nothing.
+    let scan = app.buttons["Scan"]
+    XCTAssertTrue(scan.waitForExistence(timeout: 10))
+    scan.tap()
+    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 60))
+    screenshotOfTheCounts(
+      "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
+
+    let cluster = app.clusters.firstMatch
+    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+    assertCluster(cluster, tier: "Duplicate", photos: 3)
+    cluster.tap()
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    assertThumbnails(3, in: app.grid)
+    XCTAssertEqual(app.grid.keeperBadges.count, 1)
+    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    XCTAssertTrue(
+      app.rankedPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.grid.keeperBadges.count, 2)
+
+    app.rankedPhotos.element(boundBy: 2).thumbnails.firstMatch.press(forDuration: 1)
+    XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
+    app.buttons["Close"].tap()
+    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    app.navigationBars.buttons["Clusters"].tap()
+
+    openTheCalibrationPanel(in: app)
+    let similar = app.sliders["Similar threshold"]
+    let unmoved = similar.value as? String
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
+    XCTAssertNotEqual(similar.value as? String, unmoved)
+    closeTheCalibrationPanel(in: app)
+
+    XCTAssertFalse(XCUIApplication.iOSAlert.exists, "iOS asks about a change to the library")
+    app.buttons["Back to the Readout"].tap()
+
+    // The Readout reads the library again once the Clusters screen closes.
+    XCTAssertTrue(app.staticTexts["Asset 1"].waitForExistence(timeout: 120))
+    let after = app.readoutRows("Asset")
+    XCTAssertEqual(after.map(\.lines), before.map(\.lines))
+  }
+
+  /// Opens the Readout on the simulator's own library, with the launch
+  /// arguments given besides, once iOS's alert says that it holds the stock
+  /// photos alone, and returns the app once the Readout lists the Photos with
+  /// the Seed. The test removes the Seed once it is done, even where it
+  /// fails: the next run, and every later test of the real library, would
+  /// otherwise find other photos than the stock ones.
+  @MainActor
+  private func readoutOfTheSeed(_ arguments: String...) throws -> XCUIApplication {
     let app = XCUIApplication.onTheSimulatorsLibrary("--readout")
+    app.launchArguments += arguments
     app.launch()
     let alert = alertAskingForAccess()
     _ = try photoCount(in: alert)
@@ -362,8 +441,9 @@ extension XCUIApplication {
 
   /// The rows of the Readout's tab shown, each of the kind given, "Photo",
   /// "Thumbnail" or "Original", in the order the adapter handed out the
-  /// Photos, by the accessibility identifier each row carries, such as
-  /// "Photo 1" (`App/PhotoDupCleaner/ReadoutView.swift`).
+  /// Photos, or "Asset", in the order of the Library tab, by the
+  /// accessibility identifier each row carries, such as "Photo 1"
+  /// (`App/PhotoDupCleaner/ReadoutView.swift`).
   @MainActor
   fileprivate func readoutRows(_ kind: String) -> [ReadoutRow] {
     var rows: [ReadoutRow] = []
@@ -377,17 +457,38 @@ extension XCUIApplication {
   /// Removes the Seed from the library, where the Readout still holds it, and
   /// answers iOS's question "Delete": first "Don’t Allow" to a question left
   /// up, as by a test that failed while iOS asked to hide the Seed's hidden
-  /// Photo, which the removal then removes all the same.
+  /// Photo, which the removal then removes all the same. Where a test failed
+  /// on the Clusters screen that the Readout opened, it first returns to the
+  /// Readout, which then reads the library again before it offers to remove
+  /// the Seed.
   @MainActor
   fileprivate func removeTheSeed() {
     let alert = XCUIApplication.iOSAlert
     if alert.exists { alert.answer("Don’t Allow") }
     let remove = buttons["Remove the Seed"]
-    guard remove.waitForExistence(timeout: 10) else { return }
+    let returned = returnToTheReadout()
+    guard remove.waitForExistence(timeout: returned ? 120 : 10) else { return }
     remove.tap()
     XCTAssertTrue(alert.staticText(matching: ".*delete.*").waitForExistence(timeout: 30))
     alert.answer("Delete")
     XCTAssertTrue(remove.waitForNonExistence(timeout: 60))
+  }
+
+  /// Closes the Clusters screen that the Readout opened, where it is open,
+  /// with what a test that failed there left over it: the full-screen view,
+  /// which hides it, or the Calibration panel. It tells whether it closed
+  /// the screen.
+  @MainActor
+  fileprivate func returnToTheReadout() -> Bool {
+    var closed = false
+    for close in [buttons["Close"], buttons["Done"]] where close.exists {
+      close.tap()
+      closed = true
+    }
+    let back = buttons["Back to the Readout"]
+    guard closed ? back.waitForExistence(timeout: 10) : back.exists else { return false }
+    back.tap()
+    return true
   }
 }
 
