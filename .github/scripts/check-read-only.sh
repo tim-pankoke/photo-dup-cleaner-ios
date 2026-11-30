@@ -12,9 +12,10 @@
 # UIKit's functions that save to the library. It looks for them outside
 # comments and outside the code of builds for the simulator, as
 # lib/swift-ways.sh says which that is, and names each one it finds as
-# <file>:<line>: <way>: <what it found>. It knows no other way, such as a share sheet, in which the User
-# saves a Photo and the app none. A new way gets a row in the table and a test
-# in check-read-only_test.sh; CLAUDE.md points to the table and lists no way.
+# <file>:<line>: <way>: <what it found>. It knows no other way, such as a
+# share sheet, in which the User saves a Photo and the app none. A new way
+# gets a row in the table and a test in check-read-only_test.sh; CLAUDE.md
+# points to the table and lists no way.
 set -euo pipefail
 
 source "$(dirname "$0")/lib/swift-ways.sh"

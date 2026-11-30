@@ -4,9 +4,9 @@
 # network connection, and check-read-only.sh, for a way to change the photo
 # library.
 #
-# check_swift_ways [--simulator-code-passes] <ways> <rule> [<dir>...] fails when
-# the Swift code in the directories, by default App/ and Core/ of this repo,
-# uses one of the ways, outside comments, and names each one it finds as
+# check_swift_ways [--simulator-code-passes] <ways> <rule> [<dir>...] fails
+# when the Swift code in the directories, by default App/ and Core/ of this
+# repo, uses one of the ways, outside comments, and names each one it finds as
 # <file>:<line>: <way>: <what it found>, then the rule. <ways> is awk code that
 # names each way with a call of way() in a BEGIN block: its table.
 #
