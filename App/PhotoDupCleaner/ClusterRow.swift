@@ -151,7 +151,11 @@ struct KeeperBadge: View {
 }
 
 /// A Photo's thumbnail, filling its square, which the model loads once the
-/// view appears: a gray square until it comes, and where none comes.
+/// view appears: a gray square until it comes, and where none comes. Scaled
+/// to fill, the thumbnail is wider or taller than the square, and is cut off
+/// at its edges. The square alone takes a tap, and VoiceOver outlines it
+/// alone: the part cut off reaches over the thumbnail beside it in a grid,
+/// as on the Cluster screen, and would take a tap meant for that one.
 struct PhotoThumbnail: View {
   let photo: Photo
   let model: LibraryModel
@@ -169,6 +173,7 @@ struct PhotoThumbnail: View {
         }
       }
       .clipShape(.rect(cornerRadius: 6))
+      .contentShape(.rect(cornerRadius: 6))
       .task(id: photo.id) {
         image = await model.thumbnail(of: photo)
       }

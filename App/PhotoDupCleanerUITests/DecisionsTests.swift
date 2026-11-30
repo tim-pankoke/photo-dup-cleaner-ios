@@ -28,6 +28,30 @@ final class DecisionsTests: XCTestCase {
     screenshot("62-a-tap-on-a-keeper-unmarks-it-and-the-other-keeps-its-badge")
   }
 
+  /// A tap near the edge of a Photo's square toggles that Photo's Keeper
+  /// mark, as a tap at its middle does, and no other Photo's, and VoiceOver
+  /// outlines each Photo within its own square. The Photos are 4 : 3, so
+  /// each thumbnail, scaled to fill its square and cut off at its edges, is
+  /// wider than the square: a tap lands inside the edges the first two Photos
+  /// face each other with, where the cut-off part of the other's thumbnail
+  /// lies (`PhotoThumbnail`).
+  @MainActor
+  func testATapNearTheEdgeOfAPhotoTogglesThatPhotoAlone() {
+    let app = launchAndOpenTheClusterOfTheCopies()
+
+    tap(photo: 1, insideItsEdge: .left, in: app)
+    assertKeepers([0, 1], of: 3, in: app)
+
+    tap(photo: 0, insideItsEdge: .right, in: app)
+    assertKeepers([1], of: 3, in: app)
+    XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
+    screenshot("89-a-tap-near-the-edge-of-a-photo-unmarks-that-photo-and-not-the-one-beside-it")
+    XCTAssertFalse(
+      app.rankedPhotos.element(boundBy: 0).frame.intersects(
+        app.rankedPhotos.element(boundBy: 1).frame),
+      "the frames of the first two Photos, as VoiceOver outlines them, overlap")
+  }
+
   @MainActor
   func testADecisionIsKeptAfterARelaunch() {
     let app = launchAndOpenTheClusterOfTheCopiesWithItsSecondPhotoMarked()
@@ -179,6 +203,28 @@ final class DecisionsTests: XCTestCase {
     app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
     assertKeepers([0, 1], of: 3, in: app, file: file, line: line)
     return app
+  }
+
+  /// Taps the Photo of the Cluster screen's grid at the position given, in
+  /// rank order from 0, at the middle of the edge given of its square, 6
+  /// points inside it. The square is centered on the thumbnail's frame, and
+  /// its side is the frame's shorter side, whether the frame is the square
+  /// or the thumbnail scaled to fill it.
+  @MainActor
+  private func tap(photo index: Int, insideItsEdge edge: Edge, in app: XCUIApplication) {
+    let thumbnail = app.rankedPhotos.element(boundBy: index).thumbnails.firstMatch.frame
+    let halfSide = min(thumbnail.width, thumbnail.height) / 2
+    let x =
+      switch edge {
+      case .left: thumbnail.midX - halfSide + 6
+      case .right: thumbnail.midX + halfSide - 6
+      }
+    app.point(x: x, y: thumbnail.midY).tap()
+  }
+
+  /// The left or right edge of a Photo's square in the Cluster screen's grid.
+  private enum Edge {
+    case left, right
   }
 
   /// Opens the one Cluster of the copies-far-apart Fixture from the list,
