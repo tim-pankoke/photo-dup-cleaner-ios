@@ -99,6 +99,19 @@ final class CalibrationTests: XCTestCase {
     }
     XCTAssertFalse(app.staticTexts["No Near Misses"].exists)
     screenshot("75-the-near-misses-each-with-both-thumbnails-and-its-distance")
+
+    // Below them, what they are, with the band and the limit of spec 0001,
+    // as the Distances on the panel show them.
+    let explanation = app.staticTexts.matching(
+      NSPredicate(
+        format: "label MATCHES %@",
+        ".*at most 0[.,]200 above the Similar threshold, closest first, and at most 200\\..*")
+    ).firstMatch
+    app.scrollDown(to: explanation)
+    // Hittable once its first line shows; the screenshot shows all of it.
+    for _ in 0..<3 where !app.frame.contains(explanation.frame) { app.swipeUp() }
+    XCTAssertTrue(app.frame.contains(explanation.frame))
+    screenshot("80-below-the-near-misses-their-band-and-their-limit")
   }
 
   @MainActor

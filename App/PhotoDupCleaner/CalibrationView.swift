@@ -72,7 +72,7 @@ struct CalibrationView: View {
           Text("^[\(model.nearMisses.count) Near Miss](inflect: true)")
         } footer: {
           Text(
-            "Pairs of neighbours, Photos taken one soon after the other, just too far apart to be Similar: at most 0.2 above the Similar threshold, closest first, and at most 200. They show what a looser Similar threshold would add."
+            "Pairs of neighbours, Photos taken one soon after the other, just too far apart to be Similar: at most \(GroupingSettings.nearMissBand.value, format: .distance) above the Similar threshold, closest first, and at most \(GroupingSettings.nearMissLimit). They show what a looser Similar threshold would add."
           )
         }
       }
