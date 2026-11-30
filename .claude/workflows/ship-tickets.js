@@ -59,6 +59,7 @@ const MAX_REVIEW_ROUNDS = 2;
 const VIOLATION_ROUNDS = 1;
 const MAX_LAND_ATTEMPTS = 4;
 const MERGE_GATE = '.github/scripts/merge-ticket-pr.sh';
+const WAIT_FOR_CHECKS = '.github/scripts/wait-for-checks.sh';
 const GP = 'general-purpose';
 // The roles with their own agent in .claude/agents/; they run on the session's model.
 const IMPLEMENTER = 'implementer';
@@ -370,7 +371,7 @@ ${sim}
     `${here} Begin every Bash command with \`cd ${impl.worktree} &&\`.\n\nHand off ticket ${tag}.
 
 1. Push: \`git push -u origin ${branch}\`.
-2. Screenshots: put artifacts/verify/${t.number}/*.png under verify/${branch}/ on the \`screenshots\` branch (create it as an orphan branch if missing) through a separate temporary worktree, push, and remove that worktree. Another ticket's hand-off may push to that branch at the same time: when the push is rejected, fetch, rebase onto \`origin/screenshots\` and push again. Embed each image in the PR as https://github.com/<owner>/<repo>/raw/screenshots/verify/${branch}/<file>, wrapped in a link to its file page https://github.com/<owner>/<repo>/blob/screenshots/verify/${branch}/<file>, and name it in its table cell as a Markdown link to that page too.
+2. Screenshots: put artifacts/verify/${t.number}/*.png under verify/${branch}/ on the \`screenshots\` branch (create it as an orphan branch if missing) through a separate temporary worktree, push, and remove that worktree. Never switch the branch of the primary checkout or of the ticket worktree: the primary checkout stays on main for every other agent. Another ticket's hand-off may push to that branch at the same time: when the push is rejected, fetch, rebase onto \`origin/screenshots\` and push again. Embed each image in the PR as https://github.com/<owner>/<repo>/raw/screenshots/verify/${branch}/<file>, wrapped in a link to its file page https://github.com/<owner>/<repo>/blob/screenshots/verify/${branch}/<file>, and name it in its table cell as a Markdown link to that page too.
 3. Open the PR against main. Title: one Conventional Commit subject for the whole ticket. Body sections: Summary; Acceptance criteria (table: criterion, code, test, screenshot); Review (open findings first with your view on each, then the fixed findings per round); Verification (commands and results); then \`Closes #${t.number}\`.
    If an earlier run already opened a PR for the branch (\`gh pr list --head ${branch} --state open\`), update that one instead of opening another: replace its title and body, and remove its needs-human label.
 ${
@@ -408,7 +409,8 @@ async function land(t, pr, branch, sim) {
     const gated = await agent(
       `Land PR #${pr} of ticket ${tag} from the primary checkout. Change nothing, fix nothing: run and report.
 
-1. Wait for its checks to finish: run \`gh pr checks ${pr} --watch --interval 30\` with the Bash tool's timeout at its maximum, 600000 ms. CI can take longer than one command may run: when the command is cut off by its timeout, or exits 8 (a check still pending), run it again, and repeat until it exits with any other code. Exit 1 means a check failed; that is a result, not an error.
+0. The primary checkout stays on main. If \`git branch --show-current\` prints another branch, run \`git switch main\` and say so in your output; if git refuses, report its message and stop.
+1. Wait for its checks to finish: run \`bash ${WAIT_FOR_CHECKS} ${pr}\` with the Bash tool's timeout at its maximum, 600000 ms. It returns within 10 minutes. While it exits 8, a check is still pending: run it again, and repeat until it exits with another code. Never run it in the background or wait with Monitor: nobody reads a wait that outlasts your report, and the gate in step 2 must run before you report. Exit 1 means a check failed; that is a result, not an error.
 2. Run the merge gate exactly as \`${MERGE_GATE} ${pr}\`, whatever step 1 ended with, and note its exit code and output. Never merge any other way.
 3. If it exited 0, wait until \`gh issue view ${t.number} --json state\` reads CLOSED, polling every 10 seconds for at most 2 minutes, then \`gh issue edit ${t.number} --remove-label in-progress\`.`,
       { label: `land ${tag} ${attempt}`, phase: 'Land', schema: GATED, ...RUN_AND_REPORT }
