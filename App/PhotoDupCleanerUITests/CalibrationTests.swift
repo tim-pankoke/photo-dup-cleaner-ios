@@ -605,13 +605,6 @@ extension XCUIApplication {
   fileprivate var nearMisses: XCUIElementQuery {
     descendants(matching: .any).matching(identifier: "Near Miss")
   }
-
-  /// The point on the screen at the distances given from its top left
-  /// corner, in points, as an element's frame gives them.
-  @MainActor
-  fileprivate func point(x: CGFloat, y: CGFloat) -> XCUICoordinate {
-    coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
-  }
 }
 
 extension XCUIElement {

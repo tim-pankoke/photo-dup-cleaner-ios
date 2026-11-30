@@ -3,9 +3,10 @@ import XCTest
 // What the UI tests find on the Clusters screen, on the Cluster screen and on
 // the Calibration panel, how they scroll to it, the Scan they start, whether
 // one ran since the launch, how they open and close the Calibration panel and
-// move its sliders, and how they leave the app: the Clusters the list shows,
-// which the tests on the Stand-ins count and open, and what it shows of a
-// Scan, which those tests and the tests on the simulator's own library share.
+// move its sliders, the points on the screen they tap and drag to, and how
+// they leave the app: the Clusters the list shows, which the tests on the
+// Stand-ins count and open, and what it shows of a Scan, which those tests
+// and the tests on the simulator's own library share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -86,6 +87,13 @@ extension XCUIApplication {
   @MainActor
   var calibrationPanelBar: XCUIElement {
     navigationBars["Calibration"]
+  }
+
+  /// The point on the screen at the distances given from its top left
+  /// corner, in points, as an element's frame gives them.
+  @MainActor
+  func point(x: CGFloat, y: CGFloat) -> XCUICoordinate {
+    coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
   }
 }
 
@@ -225,9 +233,8 @@ func assertThumbnails(
 /// Distance 0.213", and that its texts and its Keeper badges lie whole within
 /// its row. A row laid out wider than the list pushes them past the row's
 /// edges, where they are cut off, though they are there to count all the
-/// same. The thumbnails are left out of that check: each one's frame is that
-/// of the thumbnail scaled to fill its square, wider than the square, and
-/// those that do not fit are cut off at the row's edge (`ClusterRow`).
+/// same. The thumbnails are left out of that check: those that do not fit
+/// are cut off at the row's edge (`ClusterRow`).
 @MainActor
 func assertCluster(
   _ cluster: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
