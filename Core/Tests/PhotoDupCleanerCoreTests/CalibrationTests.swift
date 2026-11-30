@@ -234,37 +234,38 @@
     #expect(returned.keeps(keeper))
   }
 
-  /// Settings that differ from the defaults in each grouping setting, and
-  /// that group the five shots of the near-misses Fixture into one Cluster.
-  private func loosened(_ settings: inout Settings) {
-    settings.grouping.similarThreshold = 0.7
-    settings.grouping.timeWindow = 300
-    settings.grouping.groupsScreenshots = true
-    settings.ranking.weights.sharpness = 0.9
-    settings.ranking.prefersEditedPhotos = false
-  }
+  /// Settings that differ from the defaults in every setting, and that group
+  /// all five shots of the near-misses Fixture into one Cluster, with the
+  /// Similar threshold loosened to 0.7.
+  private let everySettingChanged = Settings(
+    grouping: GroupingSettings(
+      duplicateThreshold: 0.05, similarThreshold: 0.7, timeWindow: 300, groupsScreenshots: true),
+    ranking: RankingSettings(
+      weights: RankingSettings.Weights(
+        faceQuality: 0.5, sharpness: 0.9, aesthetics: 0.1, pixelCount: 0.3),
+      prefersEditedPhotos: false))
 
   @MainActor @Test func theSettingsSurviveANewModelOnTheSameStoreAtLaunch() async throws {
     let (model, _, _, store) = try await scanned(Fixture.nearMisses.photos)
-    loosened(&model.settings)
+    model.settings = everySettingChanged
     await model.waitUntilTheSettingsApply()
 
     let launched = try PhotoDupCleanerCoreTests.model(of: Fixture.nearMisses.photos, store: store)
     await launched.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(launched.settings == model.settings)
+    #expect(launched.settings == everySettingChanged)
     #expect(launched.clusters.map(\.id) == [shots + [moved]])
   }
 
   @MainActor @Test func theSettingsSurviveANewModelOnTheSameStoreAndItsScan() async throws {
     let (model, _, _, store) = try await scanned(Fixture.nearMisses.photos)
-    loosened(&model.settings)
+    model.settings = everySettingChanged
     await model.waitUntilTheSettingsApply()
 
     let launched = try PhotoDupCleanerCoreTests.model(of: Fixture.nearMisses.photos, store: store)
     await launched.scan()
 
-    #expect(launched.settings == model.settings)
+    #expect(launched.settings == everySettingChanged)
     #expect(launched.clusters.map(\.id) == [shots + [moved]])
   }
 
@@ -283,22 +284,18 @@
     async throws
   {
     let store = try SwiftDataStore()
-    var settings = Settings()
-    loosened(&settings)
-    try await store.save(settings)
+    try await store.save(everySettingChanged)
 
     let launched = try model(of: Fixture.nearMisses.photos, access: access, store: store)
     await launched.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(launched.settings == settings)
+    #expect(launched.settings == everySettingChanged)
   }
 
   @MainActor @Test func aSettingChangedBeforeTheStoredSettingsAreReadTakesPrecedence() async throws
   {
     let store = try SwiftDataStore()
-    var stored = Settings()
-    loosened(&stored)
-    try await store.save(stored)
+    try await store.save(everySettingChanged)
     let launched = try model(of: Fixture.nearMisses.photos, store: store)
 
     launched.settings.grouping.duplicateThreshold = 0.2
