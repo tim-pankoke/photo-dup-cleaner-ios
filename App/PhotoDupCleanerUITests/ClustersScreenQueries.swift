@@ -1,11 +1,11 @@
 import XCTest
 
 // What the UI tests find on the Clusters screen, on the Cluster screen and on
-// the Calibration panel, how they scroll to it, the Scan they start, how they
-// open and close the Calibration panel and move its sliders, and how they
-// leave the app: the Clusters the list shows, which the tests on the
-// Stand-ins count and open, and what it shows of a Scan, which those tests
-// and the tests on the simulator's own library share.
+// the Calibration panel, how they scroll to it, the Scan they start, whether
+// one ran since the launch, how they open and close the Calibration panel and
+// move its sliders, and how they leave the app: the Clusters the list shows,
+// which the tests on the Stand-ins count and open, and what it shows of a
+// Scan, which those tests and the tests on the simulator's own library share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -67,6 +67,25 @@ extension XCUIApplication {
     scan.tap()
     XCTAssertTrue(
       photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 30), file: file, line: line)
+  }
+
+  /// Asserts that no Scan has run since the app launched, on the Fixture of
+  /// that many Photos: the Scan button shows, and neither a running Scan nor
+  /// the count of one that is not running.
+  @MainActor
+  func assertNoScanRanSinceTheLaunch(
+    of photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(buttons["Scan"].exists, "no Scan button", file: file, line: line)
+    XCTAssertFalse(staticTexts["Scanning…"].exists, "a Scan runs", file: file, line: line)
+    XCTAssertFalse(
+      photosAnalyzed("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
+  }
+
+  /// The Calibration panel's bar, which holds its title and its Done button.
+  @MainActor
+  var calibrationPanelBar: XCUIElement {
+    navigationBars["Calibration"]
   }
 }
 
@@ -156,8 +175,7 @@ extension XCTestCase {
     let button = app.buttons["Calibration"]
     XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
     button.tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(app.calibrationPanelBar.waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
       app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
   }
@@ -168,8 +186,7 @@ extension XCTestCase {
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
     app.buttons["Done"].tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForNonExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(app.calibrationPanelBar.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Goes to the Home Screen, as the User does to leave the app, and waits

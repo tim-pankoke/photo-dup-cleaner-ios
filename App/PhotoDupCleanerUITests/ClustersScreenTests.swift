@@ -214,10 +214,7 @@ final class ClustersScreenTests: XCTestCase {
     app.launchAgainOnItsStore()
 
     assertTheDuplicateClusterOfTheCopiesFarApart(in: app)
-    // No Scan has run since the launch.
-    XCTAssertTrue(app.buttons["Scan"].exists)
-    XCTAssertFalse(app.staticTexts["Scanning…"].exists)
-    XCTAssertFalse(app.photosAnalyzed("[0-9]+", of: 8).exists)
+    app.assertNoScanRanSinceTheLaunch(of: 8)
     XCTAssertFalse(app.staticTexts["No Clusters Yet"].exists)
     screenshot("31-at-launch-the-clusters-of-the-last-scan-show-without-a-scan")
   }
