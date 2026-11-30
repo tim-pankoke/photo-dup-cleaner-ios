@@ -2,10 +2,10 @@ import XCTest
 
 // What the UI tests find on the Clusters screen, on the Cluster screen and on
 // the Calibration panel, how they scroll to it, the Scan they start, how they
-// open and close the Calibration panel, and how they leave the app: the
-// Clusters the list shows, which the tests on the Stand-ins count and open,
-// and what it shows of a Scan, which those tests and the tests on the
-// simulator's own library share.
+// open and close the Calibration panel and move its sliders, and how they
+// leave the app: the Clusters the list shows, which the tests on the
+// Stand-ins count and open, and what it shows of a Scan, which those tests
+// and the tests on the simulator's own library share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -122,6 +122,27 @@ extension XCUIElement {
     labelled label: String, matching value: String = "[-−]?[0-9]+[.,][0-9]{3}"
   ) -> XCUIElement {
     staticText(matching: "\(label) \(value)")
+  }
+
+  /// Drags the slider's thumb to the normalized position given, where it
+  /// shows another value than it shows now, until its value has changed.
+  /// XCUITest's drag on a slider of the Calibration panel now and then moves
+  /// the panel in place of the thumb: the panel stretches under the finger,
+  /// and the slider keeps its value, as the Similar threshold kept 0.500 on
+  /// one run of `make e2e` and moved on the next. So it drags again where
+  /// the value stayed, as the User would, and fails after three drags.
+  @MainActor
+  func adjustUntilItsValueChanges(
+    toNormalizedSliderPosition position: CGFloat, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    let unmoved = value as? String
+    for _ in 0..<3 {
+      adjust(toNormalizedSliderPosition: position)
+      if value as? String != unmoved { return }
+    }
+    XCTFail(
+      "\(label) kept its value \(unmoved ?? "nil") after three drags", file: file, line: line)
   }
 }
 

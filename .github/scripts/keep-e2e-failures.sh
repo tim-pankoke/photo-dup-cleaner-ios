@@ -10,7 +10,9 @@
 # one failure of it keeps the whole bundle out.
 #
 # The bundle holds a test's recording only when the test failed: Xcode's
-# default, which the scheme keeps.
+# default, which the scheme keeps. make e2e runs a failed test once more, and
+# the recording of an attempt that failed stays in the bundle when the retry
+# passes, so such a test counts here as a failed one.
 #
 # Usage: keep-e2e-failures.sh <result bundle> <dir>
 # Needs: xcrun (Xcode) and jq.
@@ -30,19 +32,32 @@ mkdir -p "$dir"
 [ -e "$bundle" ] || { echo "no result bundle at $bundle: nothing to keep"; exit 0; }
 
 summary=$(mktemp)
-trap 'rm -f "$summary"' EXIT
-if ! xcrun xcresulttool get test-results summary --path "$bundle" >"$summary"; then
+tests=$(mktemp)
+trap 'rm -f "$summary" "$tests"' EXIT
+if ! xcrun xcresulttool get test-results summary --path "$bundle" >"$summary" ||
+  ! xcrun xcresulttool get test-results tests --path "$bundle" >"$tests"; then
   echo "keeping no result bundle: it cannot be read, so which tests failed is unknown" | tee "$dir/failures.txt"
   exit 0
 fi
 
-jq -r '.testFailures // [] | .[] | "\(.testIdentifierString): \(.failureText)"' "$summary" >"$dir/failures.txt"
+# The tests that failed an attempt and then passed their retry: the summary
+# counts them as passed and lists none of their failures.
+retried=$(jq -r '.. | objects | select(.nodeType? == "Test Case" and .result == "Passed")
+  | select(any(.children[]?; .nodeType == "Repetition" and .result == "Failed")) | .nodeIdentifier' "$tests")
+
+{
+  jq -r '.testFailures // [] | .[] | "\(.testIdentifierString): \(.failureText)"' "$summary"
+  [ -z "$retried" ] || sed 's/$/: failed an attempt, then passed its retry/' <<<"$retried"
+} >"$dir/failures.txt"
 cat "$dir/failures.txt"
 
 # The classes of the failed tests that are not on the list. A failure that
 # names no test, such as the test runner's crash before the first test, whose
 # identifier is a sentence without a <class>/<test>, counts as one.
-unlisted=$(jq -r '.testFailures // [] | .[] | (.testIdentifierString // "") | if test("^[A-Za-z0-9_]+/") then split("/")[0] else "a failure that names no test" end' "$summary" |
+unlisted=$({
+  jq -r '.testFailures // [] | .[] | .testIdentifierString // ""' "$summary"
+  [ -z "$retried" ] || printf '%s\n' "$retried"
+} | awk '/^[A-Za-z0-9_]+\// { sub(/\/.*/, ""); print; next } { print "a failure that names no test" }' |
   sort -u | grep -vxF -f <(printf '%s\n' "${stand_in_classes[@]}") | paste -sd ',' - | sed 's/,/, /g' || true)
 failed=$(jq '.failedTests // 0' "$summary")
 named=$(jq '.testFailures // [] | length' "$summary")

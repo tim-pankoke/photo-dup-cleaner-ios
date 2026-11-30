@@ -11,23 +11,54 @@ root=$(cd "$here/../.." && pwd)
 source "$here/lib/testing.sh"
 
 # The fake `xcrun xcresulttool get test-results summary` prints $FAKE_SUMMARY,
-# or fails when it is empty, as on a bundle it cannot read.
+# and `... tests` prints $FAKE_TESTS; each fails when its text is empty, as on
+# a bundle it cannot read.
 cat >"$tmp/bin/xcrun" <<'FAKE'
 #!/usr/bin/env bash
-[ "$1 $2 $3 $4" = "xcresulttool get test-results summary" ] || { echo "fake xcrun: unsupported: $*" >&2; exit 1; }
-[ -n "$FAKE_SUMMARY" ] || { echo "fake xcrun: cannot read the bundle" >&2; exit 1; }
-printf '%s\n' "$FAKE_SUMMARY"
+case "$1 $2 $3 $4" in
+  "xcresulttool get test-results summary") answer=$FAKE_SUMMARY ;;
+  "xcresulttool get test-results tests") answer=$FAKE_TESTS ;;
+  *) echo "fake xcrun: unsupported: $*" >&2; exit 1 ;;
+esac
+[ -n "$answer" ] || { echo "fake xcrun: cannot read the bundle" >&2; exit 1; }
+printf '%s\n' "$answer"
 FAKE
 chmod +x "$tmp/bin/xcrun"
 
-# failed <identifier>...: the run failed these tests, each with one failure.
+# The test cases of $FAKE_TESTS, nested as xcresulttool nests them.
+cases='[]'
+tests_are() {
+  FAKE_TESTS=$(jq -c -n --argjson cases "$cases" '{testNodes: [{nodeType: "Test Plan", result: "Failed", children: [
+    {nodeType: "UI test bundle", result: "Failed", children: [{nodeType: "Test Suite", children: $cases}]}]}]}')
+  export FAKE_TESTS
+}
+
+# failed <identifier>...: the run failed these tests, each with one failure, on
+# both attempts.
 failed() {
   local failures='[]' id
+  cases='[]'
   for id; do
     failures=$(jq -c --arg id "$id" '. + [{testName: ($id | split("/")[-1]), targetName: "PhotoDupCleanerUITests", failureText: "failed in \($id)", testIdentifier: 0, testIdentifierString: $id}]' <<<"$failures")
+    cases=$(jq -c --arg id "$id" '. + [{nodeType: "Test Case", nodeIdentifier: $id, result: "Failed", children: [
+      {nodeType: "Repetition", name: "First Run", result: "Failed", children: [{nodeType: "Failure Message", name: "failed in \($id)"}]},
+      {nodeType: "Repetition", name: "Retry 1", result: "Failed", children: [{nodeType: "Failure Message", name: "failed in \($id)"}]}]}]' <<<"$cases")
   done
   FAKE_SUMMARY=$(jq -c --argjson failures "$failures" -n '{result: "Failed", failedTests: ($failures | length), testFailures: $failures}')
   export FAKE_SUMMARY
+  tests_are
+}
+
+# retried <identifier>...: and these tests failed their first attempt and then
+# passed their retry, which the summary counts as passed, as Xcode does.
+retried() {
+  local id
+  for id; do
+    cases=$(jq -c --arg id "$id" '. + [{nodeType: "Test Case", nodeIdentifier: $id, result: "Passed", details: "⚠️ Passed after 1 retry", children: [
+      {nodeType: "Repetition", name: "First Run", result: "Failed", children: [{nodeType: "Failure Message", name: "failed in \($id)"}]},
+      {nodeType: "Repetition", name: "Retry 1", result: "Passed"}]}]' <<<"$cases")
+  done
+  tests_are
 }
 keep() {
   rm -rf "$tmp/out"
@@ -57,6 +88,19 @@ keep
 check "so does one of a class not on the list" fails kept_the_bundle
 check "and the reason names each class once" listed 'keeping no result bundle: NewScreenTests, RealLibraryTests may'
 
+failed 'ClustersScreenTests/testA()'
+retried 'RealLibraryTests/testC()'
+keep
+check "so does a test of the real library that failed before its retry passed" fails kept_the_bundle
+check "since its failed attempt's recording is in the bundle" listed "keeping no result bundle: RealLibraryTests may show"
+check "and failures.txt lists it" listed 'RealLibraryTests/testC(): failed an attempt, then passed its retry'
+
+failed 'ClustersScreenTests/testA()'
+retried 'AccessScreenTests/testB()'
+check "a Stand-in test that passed its retry" keep
+check "keeps the bundle" kept_the_bundle
+check "and is listed too" listed 'AccessScreenTests/testB(): failed an attempt, then passed its retry'
+
 failed ''
 keep
 check "so does a failure that names no test" fails kept_the_bundle
@@ -69,6 +113,8 @@ check "so does the test runner's crash" fails kept_the_bundle
 check "which counts as a failure that names no test" listed 'keeping no result bundle: a failure that names no test may'
 
 FAKE_SUMMARY='{"result": "Failed", "failedTests": 2, "testFailures": []}'
+cases='[]'
+tests_are
 keep
 check "so do failed tests the bundle names none of" fails kept_the_bundle
 check "which the reason says too" listed '2 test(s) failed, and the bundle names none'
@@ -81,6 +127,11 @@ FAKE_SUMMARY=''
 check "a bundle that cannot be read" keep
 check "is kept out" fails kept_the_bundle
 check "which failures.txt says" listed 'keeping no result bundle: it cannot be read'
+
+failed 'ClustersScreenTests/testA()'
+FAKE_TESTS=''
+keep
+check "so is one whose tests cannot be listed, since a retried test may hide there" fails kept_the_bundle
 
 rm -rf "$tmp/e2e.xcresult" "$tmp/out"
 check "without a result bundle, it keeps nothing and goes on" bash "$here/keep-e2e-failures.sh" "$tmp/e2e.xcresult" "$tmp/out"

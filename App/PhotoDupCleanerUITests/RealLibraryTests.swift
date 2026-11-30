@@ -307,7 +307,7 @@ final class RealLibraryTests: XCTestCase {
     openTheCalibrationPanel(in: app)
     let similar = app.sliders["Similar threshold"]
     let unmoved = similar.value as? String
-    similar.adjust(toNormalizedSliderPosition: 0.8)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
     XCTAssertNotEqual(similar.value as? String, unmoved)
     closeTheCalibrationPanel(in: app)
 

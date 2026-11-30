@@ -86,9 +86,11 @@ e2e: deps check-xcode
 	if [ $$status -eq 0 ]; then \
 	  bash .github/scripts/boot-simulator.sh '$(DEVICE)' >/dev/null || exit 1; \
 	  $(XCODEBUILD) -destination "$$destination" -resultBundlePath $(RESULT) \
+	    -retry-tests-on-failure -test-iterations 2 \
 	    $(if $(ONLY),-only-testing:$(ONLY)) test-without-building || status=$$?; \
 	fi; \
 	bash .github/scripts/export-screenshots.sh $(RESULT) '$(SCREENSHOTS)' || exit 1; \
+	bash .github/scripts/retried-tests.sh $(RESULT); \
 	exit $$status
 
 ## fmt: format every Swift file

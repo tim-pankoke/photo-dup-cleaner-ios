@@ -17,15 +17,22 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 xcrun xcresulttool export attachments --path "$bundle" --output-path "$work" >/dev/null
 
-# xcresulttool names each file by a UUID, and lists it in manifest.json with a
-# suggested name: the attachment's name, then _<n>_<UUID>, then the extension.
+# xcresulttool names each file by a UUID, and lists it in manifest.json, per
+# test, with a suggested name: the attachment's name, then _<n>_<UUID>, then
+# the extension. make e2e runs a failed test once more, and each attempt keeps
+# its own screenshots under the same names, numbered by repetitionNumber. Only
+# a test's last attempt counts: the one whose result the test has.
 count=0
-while IFS=$'\t' read -r file suggested; do
-  name=$(sed -E 's/_[0-9]+_[0-9A-Fa-f-]{36}\.png$//' <<<"$suggested")
+while IFS=$'\t' read -r file name; do
   # A name is a file name, never a path.
   [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || { echo "screenshot name '$name' may hold only letters, digits, dots, dashes and underscores" >&2; exit 1; }
   [ ! -e "$dir/$name.png" ] || { echo "two screenshots are named '$name'" >&2; exit 1; }
   cp "$work/$file" "$dir/$name.png"
   count=$((count + 1))
-done < <(jq -r '.[].attachments[] | select(.exportedFileName | endswith(".png")) | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$work/manifest.json")
+done < <(jq -r '
+  .[].attachments
+  | ([.[].repetitionNumber // 1] | max) as $last
+  | .[] | select((.repetitionNumber // 1) == $last and (.exportedFileName | endswith(".png")))
+  | [.exportedFileName, (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-Fa-f-]{36}\\.png$"; ""))]
+  | @tsv' "$work/manifest.json")
 echo "exported $count screenshot(s) to $dir"
