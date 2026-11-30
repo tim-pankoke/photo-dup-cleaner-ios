@@ -58,15 +58,22 @@ func eachWeightStaysFrom0To1(component: Suggestion.Component, values: (set: Doub
   #expect(weights[component] == values.kept)
 }
 
-@Test func settingAWeightChangesThatWeightAlone() {
+@Test(
+  arguments: [
+    (.faceQuality, RankingSettings.Weights(faceQuality: 0.9)),
+    (.sharpness, RankingSettings.Weights(sharpness: 0.9)),
+    (.aesthetics, RankingSettings.Weights(aesthetics: 0.9)),
+    (.pixelCount, RankingSettings.Weights(pixelCount: 0.9)),
+  ] as [(Suggestion.Component, RankingSettings.Weights)])
+func settingAWeightChangesThatWeightAlone(
+  component: Suggestion.Component, expected: RankingSettings.Weights
+) {
   var weights = RankingSettings.Weights()
 
-  weights[.sharpness] = 0.9
+  weights[component] = 0.9
 
-  #expect(
-    weights
-      == RankingSettings.Weights(
-        faceQuality: 0.35, sharpness: 0.9, aesthetics: 0.25, pixelCount: 0.15))
+  #expect(weights == expected)
+  #expect(weights[component] == 0.9)
 }
 
 @Test func theDuplicateThresholdRaisedToTheSimilarThresholdLeavesIt() {

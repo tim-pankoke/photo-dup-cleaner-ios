@@ -47,21 +47,19 @@ public struct RankingSettings: Sendable, Hashable {
 
     /// The weight of the component given.
     public subscript(component: Suggestion.Component) -> Double {
-      get {
-        switch component {
-        case .faceQuality: faceQuality
-        case .sharpness: sharpness
-        case .aesthetics: aesthetics
-        case .pixelCount: pixelCount
-        }
-      }
-      set {
-        switch component {
-        case .faceQuality: faceQuality = newValue
-        case .sharpness: sharpness = newValue
-        case .aesthetics: aesthetics = newValue
-        case .pixelCount: pixelCount = newValue
-        }
+      get { self[keyPath: Self.weight(of: component)] }
+      set { self[keyPath: Self.weight(of: component)] = newValue }
+    }
+
+    /// The weight of the component given, as the key path to it.
+    private static func weight(of component: Suggestion.Component) -> WritableKeyPath<
+      Weights, Double
+    > {
+      switch component {
+      case .faceQuality: \.faceQuality
+      case .sharpness: \.sharpness
+      case .aesthetics: \.aesthetics
+      case .pixelCount: \.pixelCount
       }
     }
   }
