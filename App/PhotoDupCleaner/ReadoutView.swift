@@ -131,7 +131,7 @@
         Button {
           showTheClusters()
         } label: {
-          Text(verbatim: "Open the Clusters Screen")
+          Text(verbatim: "Open the Clusters screen")
         }
         .buttonStyle(.bordered)
       }

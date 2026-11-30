@@ -263,8 +263,7 @@ final class RealLibraryTests: XCTestCase {
   /// before an app marks one a favorite, which the lists show
   /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   ///
-  /// Like the smoke test, it keeps a screenshot of the Scan's counts alone;
-  /// and one of the Library tab after, which lists no photo.
+  /// Like the smoke test, it keeps a screenshot of the Scan's counts alone.
   @MainActor
   func testTheAppChangesNothingInTheLibraryWhileTheUserDoesWhatItOffers() throws {
     let app = try readoutOfTheSeed("--stand-in-analyzer")
@@ -277,7 +276,7 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertEqual(before.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
     XCTAssertFalse(before.contains { $0.name == "hidden" })
 
-    app.buttons["Open the Clusters Screen"].tap()
+    app.buttons["Open the Clusters screen"].tap()
 
     // The Readout has full Access already, so the Scan asks for nothing.
     let scan = app.buttons["Scan"]
@@ -319,7 +318,6 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Asset 1"].waitForExistence(timeout: 120))
     let after = app.readoutRows("Asset")
     XCTAssertEqual(after.map(\.lines), before.map(\.lines))
-    screenshot("85-the-library-holds-each-asset-as-before")
   }
 
   /// Opens the Readout on the simulator's own library, with the launch
