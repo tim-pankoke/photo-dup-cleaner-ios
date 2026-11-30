@@ -12,7 +12,7 @@ The pipeline comes from `timpankoke-website`. It differs where an iOS app does: 
 | Ship    | `/ship-spec <spec>` → workflow `ship-tickets` (`.claude/workflows/ship-tickets.js`) | One PR per ticket, merged into `main`, until the spec has none left; then the spec checked on `main`, a README PR, and the tracking issue closed | The merge gate (`.github/scripts/merge-ticket-pr.sh`): a ticket PR against `main`, no draft, no `needs-human`, no conflict, every check green |
 | Release | User tags `main`                                                                    | Not set up yet: `docs/setup.md`                                                                                                                  | —                                                                                                                                             |
 
-`main` is protected on GitHub: it changes only through a PR whose checks `make check` and `make e2e` are green, and never by a force push. The merge gate stands on top of that, since it also refuses a draft, a `needs-human` PR and every PR that is no ticket PR.
+`main` is protected on GitHub: it changes only through a PR whose checks `make check` and `make e2e` are green, and never by a force push. For now CI skips its `make e2e` job, and a skipped check counts as passed, both on GitHub and at the merge gate. The merge gate stands on top of that, since it also refuses a draft, a `needs-human` PR and every PR that is no ticket PR.
 
 ## Ship, per ticket
 
