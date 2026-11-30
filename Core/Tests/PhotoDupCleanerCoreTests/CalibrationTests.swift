@@ -276,7 +276,10 @@
   /// with the Duplicate threshold at its top, they are a Duplicate Cluster.
   /// With edited Photos not preferred and sharpness counting for nothing,
   /// aesthetics alone ranks them, and the edited third shot first: neither
-  /// a face nor the pixel count, equal on every shot, counts.
+  /// a face nor the pixel count, equal on every shot, counts. The Fixture's
+  /// second Photo and its edited copy score the same, and so, with edited
+  /// Photos not preferred, rank in creation order behind the favorite copy:
+  /// the edited copy, saved a week later, last.
   @MainActor @Test func theKeptSettingsGroupAndRankTheClustersAtLaunch() async throws {
     let (model, _, _, store) = try await scanned(Fixture.favoritesAndEdited.photos)
     model.settings = Settings(
@@ -292,8 +295,8 @@
       of: Fixture.favoritesAndEdited.photos, store: store)
     await launched.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(launched.clusters.map(\.tier) == [.duplicate, .duplicate, .duplicate])
-    let series = try #require(launched.clusters.first)
+    try #require(launched.clusters.map(\.tier) == [.duplicate, .duplicate, .duplicate])
+    let series = launched.clusters[0]
     #expect(
       series.id == [
         "favorites-and-edited-shot-1", "favorites-and-edited-shot-2", "favorites-and-edited-shot-3",
@@ -302,6 +305,10 @@
     #expect(ranked.first?.id == "favorites-and-edited-shot-3")
     #expect(ranked.map(\.score) == ranked.map(\.score).sorted(by: >))
     #expect(series.keepers == ["favorites-and-edited-shot-3"])
+    #expect(
+      launched.clusters[1].suggestion.rankedPhotos.map(\.id) == [
+        "favorites-and-edited-favorite", "favorites-and-edited-2", "favorites-and-edited-edited",
+      ])
   }
 
   @MainActor @Test func aNewModelOnAStoreWithoutSettingsHasTheDefaultsAtLaunch() async throws {

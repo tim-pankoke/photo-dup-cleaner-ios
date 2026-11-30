@@ -9,7 +9,8 @@ import XCTest
 // 0.55 to 0.65 from each of them: a Near Miss of each under the default
 // Similar threshold of 0.5. What ranks again, and every setting kept across
 // launches, on the favorites-and-edited Fixture: its series of three shots,
-// of which the third is edited.
+// of which the third is edited, and its second Photo, with a copy edited and
+// a copy marked a favorite.
 final class CalibrationTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -225,7 +226,7 @@ final class CalibrationTests: XCTestCase {
     let sharpness = app.sliders["Sharpness"]
     app.scrollDown(to: sharpness)
 
-    pushAllTheWay(sharpness, to: 0, in: app)
+    pushAllTheWay(sharpness, to: .bottom, in: app)
 
     assertSlider("Sharpness", shows: "0[.,]00", in: app)
     screenshot("82-the-sharpness-weight-moved-to-0")
@@ -244,8 +245,12 @@ final class CalibrationTests: XCTestCase {
   /// 0.3 apart: with the Duplicate threshold at its top of 0.5, they form a
   /// Duplicate Cluster. With edited Photos not preferred and sharpness
   /// counting for nothing, aesthetics alone ranks them, the edited third
-  /// shot first, as `testAWeightMovedRanksAgainAtOnce` shows. The other
-  /// settings change nothing on that Fixture, and show on the panel alone.
+  /// shot first, as `testAWeightMovedRanksAgainAtOnce` shows; preferred, the
+  /// edited shot would rank first all the same. So the switch shows on the
+  /// Fixture's second Photo and its edited copy, which score the same: with
+  /// edited Photos not preferred, the copy, saved a week later, ranks behind
+  /// the Photo it copies, and preferred, ahead of it. The other settings
+  /// change nothing on that Fixture, and show on the panel alone.
   @MainActor
   func testEverySettingIsKeptAcrossLaunches() throws {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
@@ -255,7 +260,7 @@ final class CalibrationTests: XCTestCase {
     for (name, end, _) in Self.groupingMoved {
       pushAllTheWay(app.sliders[name], to: end, in: app)
     }
-    assertSlidersWhole(Self.groupingMoved, in: app)
+    assertShownWholeWithTheirValues(sliders: Self.groupingMoved, in: app)
     pullUpThePanel(in: app)
     showTheWeightsAndTheSwitches(in: app)
     for (name, end, _) in Self.weightsMoved {
@@ -264,8 +269,8 @@ final class CalibrationTests: XCTestCase {
     for (name, _) in Self.switchesFlipped {
       toggle(app.switches[name])
     }
-    assertSlidersWhole(Self.weightsMoved, in: app)
-    assertTheSwitchesFlipped(in: app)
+    assertShownWholeWithTheirValues(sliders: Self.weightsMoved, in: app)
+    assertShownWholeWithTheirValues(switches: Self.switchesFlipped, in: app)
     closeTheCalibrationPanel(in: app)
     openTheShots(of: "Duplicate", in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
@@ -274,34 +279,55 @@ final class CalibrationTests: XCTestCase {
     app.launchAgainOnItsStore()
 
     // At launch, without a Scan, the Clusters are grouped and ranked with
-    // the settings kept: the series as a Duplicate, the edited shot first.
+    // the settings kept: the series as a Duplicate.
     let series = app.clusters.firstMatch
     XCTAssertTrue(series.waitForExistence(timeout: 10))
     XCTAssertEqual(app.clusters.count, 3)
     assertCluster(series, tier: "Duplicate", photos: 3)
     app.assertNoScanRanSinceTheLaunch(of: 13)
     screenshot("84-at-launch-the-clusters-are-grouped-with-the-settings-kept-without-a-scan")
+    // The weights kept rank the edited shot first on its score.
     openTheShots(of: "Duplicate", in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
     let scores = try scoresOfTheRankedPhotos(in: app)
     XCTAssertEqual(scores, scores.sorted(by: >))
-    screenshot("85-at-launch-the-weights-and-the-switch-kept-rank-the-edited-shot-first")
+    screenshot("85-at-launch-the-weights-kept-rank-the-edited-shot-first")
+    app.navigationBars.buttons["Clusters"].tap()
+    // The switch kept ranks the edited copy behind the Photo it copies.
+    openTheCopiesOfTheSecondPhoto(in: app)
+    let statuses: [Set<String>] = [["Favorite"], [], ["Edited"]]
+    for (index, status) in statuses.enumerated() {
+      assertRankedPhoto(
+        app.rankedPhotos.element(boundBy: index), rank: index + 1, isKeeper: index == 0,
+        status: status)
+    }
+    screenshot("86-at-launch-the-switch-kept-ranks-the-edited-copy-behind-the-photo-it-copies")
     app.navigationBars.buttons["Clusters"].tap()
 
     openTheCalibrationPanel(in: app)
 
-    assertSlidersWhole(Self.groupingMoved, in: app)
-    screenshot("86-at-launch-the-panel-shows-the-thresholds-and-the-time-window-kept")
+    assertShownWholeWithTheirValues(sliders: Self.groupingMoved, in: app)
+    screenshot("87-at-launch-the-panel-shows-the-thresholds-and-the-time-window-kept")
     pullUpThePanel(in: app)
     showTheWeightsAndTheSwitches(in: app)
-    assertSlidersWhole(Self.weightsMoved, in: app)
-    assertTheSwitchesFlipped(in: app)
-    screenshot("87-at-launch-the-panel-shows-the-weights-and-the-switches-kept")
+    assertShownWholeWithTheirValues(sliders: Self.weightsMoved, in: app)
+    assertShownWholeWithTheirValues(switches: Self.switchesFlipped, in: app)
+    screenshot("88-at-launch-the-panel-shows-the-weights-and-the-switches-kept")
   }
 
-  /// A slider of the panel, the end of its range a test pushes it to, 0 or
-  /// 1, and the value it shows there, a regular expression.
-  private typealias MovedSlider = (name: String, end: CGFloat, shown: String)
+  /// An end of a slider's range: its bottom, at its left, or its top, at its
+  /// right.
+  private enum End {
+    case bottom, top
+  }
+
+  /// A slider of the panel, the end of its range a test pushes it to, and
+  /// the value it shows there, a regular expression.
+  private typealias MovedSlider = (name: String, end: End, shown: String)
+
+  /// A switch of the panel, and the value it shows once flipped from its
+  /// default: "0" off, and "1" on.
+  private typealias FlippedSwitch = (name: String, shown: String)
 
   /// The sliders of the panel's first section, each as
   /// `testEverySettingIsKeptAcrossLaunches` moves it, to an end of its range
@@ -309,38 +335,40 @@ final class CalibrationTests: XCTestCase {
   /// leaves the Similar threshold of 0.5 as it is, the Similar threshold to
   /// its top above it, and the time window to its bottom.
   private static let groupingMoved: [MovedSlider] = [
-    ("Duplicate threshold", 1, "0[.,]500"), ("Similar threshold", 1, "1[.,]000"),
-    ("Time window", 0, "10 seconds"),
+    ("Duplicate threshold", .top, "0[.,]500"), ("Similar threshold", .top, "1[.,]000"),
+    ("Time window", .bottom, "10 seconds"),
   ]
 
-  /// The weights, as `groupingMoved` the sliders above them: sharpness to 0
-  /// and aesthetics to 1, which rank the favorites-and-edited Fixture's
-  /// edited shot first while edited Photos are not preferred; and face
-  /// quality, which no generated Photo has, and the pixel count, equal on
-  /// each shot, to 1.
+  /// The weights, as `groupingMoved` the sliders above them: sharpness to
+  /// its bottom of 0 and aesthetics to its top of 1, which rank the
+  /// favorites-and-edited Fixture's edited shot first while edited Photos
+  /// are not preferred; and face quality, which no generated Photo has, and
+  /// the pixel count, equal on each shot, to their top.
   private static let weightsMoved: [MovedSlider] = [
-    ("Face quality", 1, "1[.,]00"), ("Sharpness", 0, "0[.,]00"), ("Aesthetics", 1, "1[.,]00"),
-    ("Pixel count", 1, "1[.,]00"),
+    ("Face quality", .top, "1[.,]00"), ("Sharpness", .bottom, "0[.,]00"),
+    ("Aesthetics", .top, "1[.,]00"), ("Pixel count", .top, "1[.,]00"),
   ]
 
-  /// The switches, each with the value it shows once flipped from its
-  /// default: "0" off, and "1" on.
-  private static let switchesFlipped: [(name: String, shown: String)] = [
+  /// The switches, each as `testEverySettingIsKeptAcrossLaunches` flips it.
+  private static let switchesFlipped: [FlippedSwitch] = [
     ("Prefer edited Photos", "0"), ("Group screenshots", "1"),
   ]
 
-  /// Drags the slider's thumb past the end of its range given, 0 or 1, as the
-  /// User pushes a slider all the way, so that it stops at that end:
+  /// Drags the slider's thumb past the end of its range given, as the User
+  /// pushes a slider all the way, so that it stops at that end:
   /// `adjust(toNormalizedSliderPosition:)` to an end stopped a step short of
   /// it now and then, as at 0.05 of a weight, or did not move the slider at
   /// all, as the pixel count's from its default of 0.15 to 0.
   @MainActor
-  private func pushAllTheWay(_ slider: XCUIElement, to end: CGFloat, in app: XCUIApplication) {
+  private func pushAllTheWay(_ slider: XCUIElement, to end: End, in app: XCUIApplication) {
     let thumb = slider.coordinate(
       withNormalizedOffset: CGVector(dx: slider.normalizedSliderPosition, dy: 0.5))
     let frame = slider.frame
-    let past = app.coordinate(withNormalizedOffset: .zero).withOffset(
-      CGVector(dx: end == 0 ? frame.minX - 16 : frame.maxX + 16, dy: frame.midY))
+    let past =
+      switch end {
+      case .bottom: app.point(x: frame.minX - 16, y: frame.midY)
+      case .top: app.point(x: frame.maxX + 16, y: frame.midY)
+      }
 
     thumb.press(forDuration: 0.2, thenDragTo: past, withVelocity: .slow, thenHoldForDuration: 0.1)
   }
@@ -350,8 +378,8 @@ final class CalibrationTests: XCTestCase {
   /// slider below them. The panel holds only the rows it shows, so that it
   /// has none of a section scrolled away.
   @MainActor
-  private func assertSlidersWhole(
-    _ sliders: [MovedSlider], in app: XCUIApplication, file: StaticString = #filePath,
+  private func assertShownWholeWithTheirValues(
+    sliders: [MovedSlider], in app: XCUIApplication, file: StaticString = #filePath,
     line: UInt = #line
   ) {
     for (name, _, shown) in sliders {
@@ -361,13 +389,14 @@ final class CalibrationTests: XCTestCase {
     }
   }
 
-  /// Asserts that each switch shows the value of `switchesFlipped`, and that
-  /// the panel shows it whole: its row, which holds its name and its value.
+  /// Asserts that each switch given shows its value, and that the panel
+  /// shows it whole: its row, which holds its name and its value.
   @MainActor
-  private func assertTheSwitchesFlipped(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  private func assertShownWholeWithTheirValues(
+    switches: [FlippedSwitch], in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
   ) {
-    for (name, shown) in Self.switchesFlipped {
+    for (name, shown) in switches {
       XCTAssertEqual(app.switches[name].value as? String, shown, name, file: file, line: line)
       assertWholeOnThePanel([app.switches[name]], in: app, file: file, line: line)
     }
@@ -376,7 +405,7 @@ final class CalibrationTests: XCTestCase {
   /// Scrolls the panel, pulled up, until the header of its weights lies just
   /// below its bar, where the four weights and the two switches below them
   /// show together, as the User drags the panel's content up and holds it
-  /// before letting go: a swipe would fling it on by a distance of its own.
+  /// before letting go. That they show whole is for the caller to assert.
   @MainActor
   private func showTheWeightsAndTheSwitches(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
@@ -385,16 +414,9 @@ final class CalibrationTests: XCTestCase {
     let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Weights"))
       .firstMatch
     app.scrollDown(to: header, file: file, line: line)
-    let bar = app.navigationBars["Calibration"].frame
-    let below = app.coordinate(withNormalizedOffset: .zero).withOffset(
-      CGVector(dx: header.frame.midX, dy: bar.maxY + header.frame.height))
+    let bar = app.calibrationPanelBar.frame
 
-    header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
-      forDuration: 0.1, thenDragTo: below, withVelocity: .slow, thenHoldForDuration: 0.3)
-
-    let rows = Self.weightsMoved.flatMap { [app.staticTexts[$0.name], app.sliders[$0.name]] }
-    assertWholeOnThePanel(
-      rows + Self.switchesFlipped.map { app.switches[$0.name] }, in: app, file: file, line: line)
+    header.dragAndHold(to: app.point(x: header.frame.midX, y: bar.maxY + header.frame.height))
   }
 
   /// Asserts that the panel shows each element given whole, below its bar
@@ -404,7 +426,7 @@ final class CalibrationTests: XCTestCase {
     _ elements: [XCUIElement], in app: XCUIApplication, file: StaticString = #filePath,
     line: UInt = #line
   ) {
-    let bar = app.navigationBars["Calibration"].frame
+    let bar = app.calibrationPanelBar.frame
     let panel = CGRect(
       x: app.frame.minX, y: bar.maxY, width: app.frame.width, height: app.frame.maxY - bar.maxY)
     for element in elements {
@@ -424,8 +446,7 @@ final class CalibrationTests: XCTestCase {
     let button = app.buttons["Calibration"]
     XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
     button.tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(app.calibrationPanelBar.waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
       app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
   }
@@ -436,8 +457,7 @@ final class CalibrationTests: XCTestCase {
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
     app.buttons["Done"].tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForNonExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(app.calibrationPanelBar.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Asserts that the Clusters screen shows the counts of the last Scan, of
@@ -459,9 +479,30 @@ final class CalibrationTests: XCTestCase {
     of tier: String = "Similar", in app: XCUIApplication, file: StaticString = #filePath,
     line: UInt = #line
   ) {
-    let series = app.clusters.firstMatch
-    XCTAssertTrue(series.waitForExistence(timeout: 10), file: file, line: line)
-    series.tap()
+    openTheCluster(at: 0, of: tier, in: app, file: file, line: line)
+  }
+
+  /// Taps the second Cluster of the favorites-and-edited Fixture, newest
+  /// first: its second Photo, a copy saved a week later and edited, and a
+  /// copy saved a month later, smaller, and marked a favorite. It waits until
+  /// the Cluster screen shows all three, as a Duplicate Cluster.
+  @MainActor
+  private func openTheCopiesOfTheSecondPhoto(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    openTheCluster(at: 1, of: "Duplicate", in: app, file: file, line: line)
+  }
+
+  /// Taps the Cluster of the favorites-and-edited Fixture at the place
+  /// given in the list, from 0 for the newest, and waits until the Cluster
+  /// screen shows its three Photos, as a Cluster of the tier named.
+  @MainActor
+  private func openTheCluster(
+    at index: Int, of tier: String, in app: XCUIApplication, file: StaticString, line: UInt
+  ) {
+    let cluster = app.clusters.element(boundBy: index)
+    XCTAssertTrue(cluster.waitForExistence(timeout: 10), file: file, line: line)
+    cluster.tap()
     XCTAssertTrue(
       app.navigationBars["\(tier) Cluster"].waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
@@ -495,9 +536,8 @@ final class CalibrationTests: XCTestCase {
   }
 
   /// Pulls the panel up from half the screen to the whole of it, as the User
-  /// does to see more of it, so that a swipe on the screen scrolls the panel.
-  /// It drags the panel's bar to the top of the screen and holds it there
-  /// before letting go, so that the panel stays where the finger leaves it.
+  /// does to see more of it, so that a swipe on the screen scrolls the panel:
+  /// it drags the panel's bar to the top of the screen and holds it there.
   /// A swipe on the bar flicks it up by its own height alone, some 40
   /// points, and the panel took that for a pull now and then only, on CI's
   /// runner not even in three swipes.
@@ -505,11 +545,9 @@ final class CalibrationTests: XCTestCase {
   private func pullUpThePanel(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    let bar = app.navigationBars["Calibration"]
-    let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+    let bar = app.calibrationPanelBar
 
-    bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
-      forDuration: 0.1, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 0.3)
+    bar.dragAndHold(to: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
 
     XCTAssertLessThan(
       bar.frame.minY, app.frame.height / 4, "the panel is not pulled up", file: file, line: line)
@@ -574,5 +612,30 @@ extension XCUIApplication {
   @MainActor
   fileprivate var nearMisses: XCUIElementQuery {
     descendants(matching: .any).matching(identifier: "Near Miss")
+  }
+
+  /// The Calibration panel's bar, which holds its title and its Done button.
+  @MainActor
+  fileprivate var calibrationPanelBar: XCUIElement {
+    navigationBars["Calibration"]
+  }
+
+  /// The point on the screen at the distances given from its top left
+  /// corner, in points, as an element's frame gives them.
+  @MainActor
+  fileprivate func point(x: CGFloat, y: CGFloat) -> XCUICoordinate {
+    coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+  }
+}
+
+extension XCUIElement {
+  /// Drags the element by its middle to the point given, and holds it there
+  /// before letting go, as the User drags the panel or its content to where
+  /// it is to stay: let go at once, it would fling on by a distance of its
+  /// own.
+  @MainActor
+  fileprivate func dragAndHold(to point: XCUICoordinate) {
+    coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+      forDuration: 0.1, thenDragTo: point, withVelocity: .slow, thenHoldForDuration: 0.3)
   }
 }
