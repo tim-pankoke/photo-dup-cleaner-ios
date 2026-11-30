@@ -163,11 +163,12 @@ check "a directory that does not exist fails, so that a moved one is not left ou
   fails scanned "$tmp/tree" "$tmp/nowhere"
 check "the failure names it" said "no directory $tmp/nowhere"
 
-# A repo of its own, which holds the script where this repo does, with a use
-# in each of App/ and Core/ and one beside them.
+# A repo of its own, which holds the script, and the library it sources, where
+# this repo does, with a use in each of App/ and Core/ and one beside them.
 repo=$tmp/repo
-mkdir -p "$repo/.github/scripts" "$repo/App/PhotoDupCleaner" "$repo/Core/Sources" "$repo/Tools"
+mkdir -p "$repo/.github/scripts/lib" "$repo/App/PhotoDupCleaner" "$repo/Core/Sources" "$repo/Tools"
 cp "$here/check-no-network.sh" "$repo/.github/scripts/"
+cp "$here/lib/swift-ways.sh" "$repo/.github/scripts/lib/"
 echo "$session" >"$repo/App/PhotoDupCleaner/Upload.swift"
 echo 'import WebKit' >"$repo/Core/Sources/Help.swift"
 echo 'import Network' >"$repo/Tools/Probe.swift"
