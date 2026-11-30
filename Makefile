@@ -18,10 +18,10 @@ ONLY ?=
 
 XCODEBUILD := xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -derivedDataPath $(DERIVED_DATA)
 
-.PHONY: build check check-app check-core check-format check-no-network check-scripts check-xcode deps e2e fmt run
+.PHONY: build check check-app check-core check-format check-no-network check-read-only check-scripts check-xcode deps e2e fmt run
 
-## check: the format lint, the no-network check, the package's unit tests, the app's build with warnings as errors, and the *_test.sh in .github/scripts/
-check: check-format check-no-network check-core check-app check-scripts
+## check: the format lint, the no-network check, the read-only check, the package's unit tests, the app's build with warnings as errors, and the *_test.sh in .github/scripts/
+check: check-format check-no-network check-read-only check-core check-app check-scripts
 
 # deps switches on the git hooks in .githooks/. Every target that an agent
 # runs before it commits depends on it.
@@ -39,6 +39,11 @@ check-format: deps
 # (CLAUDE.md, Conventions).
 check-no-network: deps
 	bash .github/scripts/check-no-network.sh
+
+# The Swift code of App/ and Core/ changes nothing in the photo library,
+# outside debug builds (CLAUDE.md, Conventions).
+check-read-only: deps
+	bash .github/scripts/check-read-only.sh
 
 # The package's tests in debug, then in release, which has no Stand-ins and
 # ignores the launch arguments (ReleaseBuildTests.swift).

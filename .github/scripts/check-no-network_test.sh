@@ -138,6 +138,8 @@ check "nor a string over several lines" \
 check "nor a string in an interpolation" \
   finds "let text = \"\\(label(\"//\")) //\"; $session" 'URL loading: URLSession'
 check "a comment after a string still does not count" ignores 'let text = "a"  // URLSession'
+check "code of debug builds alone counts too, as they open no connection either" \
+  finds $'#if DEBUG\n'"$session"$'\n#endif' 'URL loading: URLSession' 2
 
 tree Sources/Scan.swift $'import Foundation\nimport SwiftUI\n\nlet store = URL(fileURLWithPath: "/tmp/store")'
 check "a clean tree passes" scanned
