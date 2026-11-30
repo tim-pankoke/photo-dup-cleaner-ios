@@ -110,36 +110,10 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   /// each Photo with every later one, in creation order, so that of its
   /// Photos a, b and c they are (a, b), (a, c) and (b, c). A Cluster of n
   /// Photos has n × (n − 1) / 2 of them.
+  /// Their Distances come from their feature prints.
   public var pairsWithTimeGaps: [PairWithTimeGap] {
     zip(eachPair(of: photos), pairDistances).map { photos, distance in
       PairWithTimeGap(earlier: photos.0, later: photos.1, distance: distance)
-    }
-  }
-
-  /// Two Photos of a Cluster, and how far apart they lie: in what they show,
-  /// their Distance, from their feature prints, and in time, their time gap.
-  ///
-  /// Unlike a `PhotoPair`, which holds the identifiers of two Photos for the
-  /// Distances the app keeps of the library, it holds the Photos themselves,
-  /// whose thumbnails the Cluster screen shows and whose creation dates give
-  /// the time gap. Wrapping a `PhotoPair` would hold each identifier twice.
-  public struct PairWithTimeGap: Sendable, Hashable, Identifiable {
-    /// The Photo taken first, or of two taken at once, the one first in
-    /// creation order.
-    public let earlier: Photo
-    public let later: Photo
-    public let distance: Distance
-
-    /// How long after the earlier Photo the later was taken, in seconds: 0
-    /// for two Photos taken at once.
-    public var timeGap: TimeInterval {
-      later.creationDate.timeIntervalSince(earlier.creationDate)
-    }
-
-    /// The identifiers of its two Photos, the earlier first: no other pair of
-    /// its Cluster holds both.
-    public var id: [Photo.ID] {
-      [earlier.id, later.id]
     }
   }
 }

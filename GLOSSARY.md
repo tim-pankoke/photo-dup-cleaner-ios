@@ -64,6 +64,10 @@ _Avoid_: Time difference, age, interval
 Finding the Distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
 _Avoid_: Tuning, debugging
 
+**Calibration panel**:
+The panel, opened from the Clusters screen, that holds every setting: the Duplicate and Similar thresholds, the time window, the weight of each component, and whether edited Photos are preferred and screenshots grouped. Every change groups and ranks the Photos again at once, without a Scan, and the settings are kept across launches. Below them it lists the Near Misses, so that the User sees what a looser Similar threshold would add before loosening it.
+_Avoid_: Settings screen, debug view
+
 **Near Miss**:
 A pair of Photos that the app compared and found just too far apart to be Similar.
 _Avoid_: Candidate, almost-match

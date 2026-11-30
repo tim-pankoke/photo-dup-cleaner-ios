@@ -164,3 +164,60 @@ import Testing
 
   #expect(try await store.decisions() == [decision])
 }
+
+/// Settings that differ from the defaults in every value.
+private let calibrated = Settings(
+  grouping: GroupingSettings(
+    duplicateThreshold: 0.15, similarThreshold: 0.65, timeWindow: 300, groupsScreenshots: true),
+  ranking: RankingSettings(
+    weights: RankingSettings.Weights(
+      faceQuality: 0.1, sharpness: 0.2, aesthetics: 0.3, pixelCount: 0.4),
+    prefersEditedPhotos: false))
+
+@Test func theSettingsComeBackFromTheStoreWithEveryValue() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(calibrated)
+
+  #expect(try await store.settings() == calibrated)
+}
+
+@Test func aNewStoreHoldsNoSettings() async throws {
+  #expect(try await SwiftDataStore().settings() == nil)
+}
+
+@Test func theStoreKeepsTheSettingsSavedLast() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(Settings())
+  try await store.save(calibrated)
+
+  #expect(try await store.settings() == calibrated)
+}
+
+@Test func settingsOnDiskOutliveTheirStore() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(calibrated)
+
+  #expect(try await SwiftDataStore(directory: directory).settings() == calibrated)
+}
+
+@Test func aStoreOpenedErasingHoldsNoSettings() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(calibrated)
+
+  #expect(try await SwiftDataStore(directory: directory, erasing: true).settings() == nil)
+}
+
+@Test func theSettingsAreKeptBesideTheAnalysesAndTheDecisions() async throws {
+  let store = try SwiftDataStore()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"])
+  try await store.save([analysis(of: "a"), analysis(of: "b")])
+  try await store.save(decision)
+
+  try await store.save(calibrated)
+
+  #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
+  #expect(try await store.decisions() == [decision])
+  #expect(try await store.settings() == calibrated)
+}

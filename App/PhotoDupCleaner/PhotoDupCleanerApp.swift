@@ -62,7 +62,9 @@ private struct AccessFollowsSettings: ViewModifier {
 
 /// Binds the Scan to the app's life (spec 0001, The Scan): leaving the
 /// foreground pauses it and returning resumes it, and the screen stays awake
-/// while the model asks for it.
+/// while the model asks for it. Leaving the foreground, the app keeps
+/// running until the paused Scan has saved what it analyzed, and the store
+/// the settings changed last.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
 /// in the background, the next launch starts idle, and the next Scan the
@@ -78,7 +80,10 @@ private struct ScanFollowsTheApp: ViewModifier {
         case .background:
           model.pause()
           // iOS may suspend the app soon after it leaves the foreground.
-          keepRunning(while: "Pausing the Scan") { await model.waitUntilTheScanStops() }
+          keepRunning(while: "Pausing the Scan and saving the settings") {
+            await model.waitUntilTheScanStops()
+            await model.waitUntilTheSettingsApply()
+          }
         case .active: Task { await model.resume() }
         default: break
         }

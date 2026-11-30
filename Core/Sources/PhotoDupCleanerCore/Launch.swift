@@ -2,10 +2,10 @@ import Foundation
 
 /// What the app runs on, chosen by its launch arguments. Without one, it runs
 /// on the real library, which the app hands over (the PhotoKit adapter),
-/// analyzes it with the Vision analyzer, and keeps the Analyses and the
-/// User's Decisions in its store in `storeDirectory`, which is its own and
-/// kept out of backups (`SwiftDataStore`): the app's is `PhotoDupCleaner` in
-/// Application Support.
+/// analyzes it with the Vision analyzer, and keeps the Analyses, the User's
+/// Decisions and the settings in its store in `storeDirectory`, which is its
+/// own and kept out of backups (`SwiftDataStore`): the app's is
+/// `PhotoDupCleaner` in Application Support.
 ///
 /// Debug builds know six launch arguments, which UI tests pass; release
 /// builds ignore them all:
@@ -31,12 +31,13 @@ import Foundation
 ///   smoke test runs on the simulator's own library. It keeps the Analyses
 ///   in a store in memory, which starts empty at every launch, so that they
 ///   never meet the Vision analyzer's in its store: a launch without the
-///   argument would take them as up to date. The User's Decisions made on
-///   that launch stay in that store too, and so are gone at the next launch.
+///   argument would take them as up to date. The User's Decisions and the
+///   settings changed on that launch stay in that store too, and so are gone
+///   at the next launch.
 ///   So the store on disk stays as it is, `--empty-store` beside it too.
 ///   Beside `--stand-ins`, whose analyzer it is already, it changes nothing.
-/// - `--empty-store` erases the store before the app opens it, its Analyses
-///   and its Decisions.
+/// - `--empty-store` erases the store before the app opens it, its Analyses,
+///   its Decisions and its settings.
 /// - `--readout` shows the Readout in place of the Clusters screen: it adds
 ///   the Seed to the real library and lists what the PhotoKit adapter hands
 ///   out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as

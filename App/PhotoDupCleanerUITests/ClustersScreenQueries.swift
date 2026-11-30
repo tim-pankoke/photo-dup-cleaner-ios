@@ -1,10 +1,10 @@
 import XCTest
 
-// What the UI tests find on the Clusters screen and on the Cluster screen,
-// the Scan they start, and how they leave the app: the Clusters the list
-// shows, which the tests on the Stand-ins count and open, and what it shows of
-// a Scan, which those tests and the tests on the simulator's own library
-// share.
+// What the UI tests find on the Clusters screen, on the Cluster screen and on
+// the Calibration panel, how they scroll to it, the Scan they start, and how
+// they leave the app: the Clusters the list shows, which the tests on the
+// Stand-ins count and open, and what it shows of a Scan, which those tests
+// and the tests on the simulator's own library share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -70,6 +70,22 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
+  /// Swipes up on it until the element given is on the screen, up to ten
+  /// times, as the User scrolls down to see it.
+  @MainActor
+  func scrollDown(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    for _ in 0..<10 where !element.isHittable { swipeUp() }
+    XCTAssertTrue(element.isHittable, file: file, line: line)
+  }
+
+  /// Swipes down on it until the element given is on the screen, up to ten
+  /// times, as the User scrolls up to see it.
+  @MainActor
+  func scrollUp(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    for _ in 0..<10 where !element.isHittable { swipeDown() }
+    XCTAssertTrue(element.isHittable, file: file, line: line)
+  }
+
   /// The thumbnails of Photos it shows, as far as they have loaded.
   @MainActor
   var thumbnails: XCUIElementQuery {
@@ -138,4 +154,71 @@ func assertThumbnails(
     element.thumbnails.element(boundBy: count - 1).waitForExistence(timeout: 10),
     "fewer than \(count) thumbnails", file: file, line: line)
   XCTAssertEqual(element.thumbnails.count, count, file: file, line: line)
+}
+
+/// Asserts that the Cluster in the list shows its tier, its number of
+/// Photos, as many thumbnails, and its largest Distance, such as "Largest
+/// Distance 0.213", and that its texts and its Keeper badges lie whole within
+/// its row. A row laid out wider than the list pushes them past the row's
+/// edges, where they are cut off, though they are there to count all the
+/// same. The thumbnails are left out of that check: each one's frame is that
+/// of the thumbnail scaled to fill its square, wider than the square, and
+/// those that do not fit are cut off at the row's edge (`ClusterRow`).
+@MainActor
+func assertCluster(
+  _ cluster: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
+  line: UInt = #line
+) {
+  let texts = [
+    ("tier \(tier)", cluster.staticTexts[tier]),
+    ("\(photos) Photos", cluster.staticTexts["\(photos) Photos"]),
+    ("largest Distance", cluster.number(labelled: "Largest Distance")),
+  ]
+  for (name, text) in texts {
+    XCTAssertTrue(text.exists, "no \(name)", file: file, line: line)
+  }
+  assertThumbnails(photos, in: cluster, file: file, line: line)
+  let badges = cluster.keeperBadges.allElementsBoundByIndex.map { ("Keeper badge", $0) }
+  for (name, element) in texts + badges where element.exists {
+    XCTAssertTrue(
+      cluster.frame.contains(element.frame),
+      "the \(name) at \(element.frame) is cut off by the edge of its row at \(cluster.frame)",
+      file: file, line: line)
+  }
+}
+
+/// Asserts that the Photo of the Cluster screen's grid shows its thumbnail,
+/// its rank, such as "Rank 1", its score, such as "Score 0.734", the Keeper
+/// badge where it is a Keeper, and the library status given, of "Favorite"
+/// and "Edited".
+@MainActor
+func assertRankedPhoto(
+  _ photo: XCUIElement, rank: Int, isKeeper: Bool, status: Set<String>,
+  file: StaticString = #filePath, line: UInt = #line
+) {
+  assertThumbnails(1, in: photo, file: file, line: line)
+  XCTAssertTrue(
+    photo.staticTexts["Rank \(rank)"].exists, "no rank \(rank)", file: file, line: line)
+  XCTAssertTrue(photo.number(labelled: "Score").exists, "no score", file: file, line: line)
+  XCTAssertEqual(
+    photo.keeperBadges.count, isKeeper ? 1 : 0, "Keeper badges", file: file, line: line)
+  for label in ["Favorite", "Edited"] {
+    XCTAssertEqual(
+      photo.staticTexts[label].exists, status.contains(label), label, file: file, line: line)
+  }
+}
+
+/// Asserts that the pair shows the thumbnails of its two Photos, their
+/// Distance, such as "Distance 0.012", and their time gap, such as "Time gap
+/// 90 days", or where none is given, any time gap: a pair of the Cluster
+/// screen's Cluster, or a Near Miss of the Calibration panel.
+@MainActor
+func assertPair(
+  _ pair: XCUIElement, timeGap: String? = nil, file: StaticString = #filePath, line: UInt = #line
+) {
+  XCTAssertTrue(pair.number(labelled: "Distance").exists, "no Distance", file: file, line: line)
+  XCTAssertTrue(
+    pair.staticText(matching: "Time gap \(timeGap ?? ".+")").exists,
+    "no time gap \(timeGap ?? "")", file: file, line: line)
+  assertThumbnails(2, in: pair, file: file, line: line)
 }

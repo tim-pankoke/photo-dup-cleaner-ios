@@ -78,6 +78,7 @@ public protocol DecisionStore: Sendable {
   func save(_ decision: Decision) async throws
 }
 
-/// Where the Library Model keeps what outlives the app: the Analyses and the
-/// User's Decisions, as `SwiftDataStore` keeps both.
-public typealias LibraryModelStore = AnalysisStore & DecisionStore
+/// Where the Library Model keeps what outlives the app: the Analyses, the
+/// User's Decisions and the settings, as `SwiftDataStore` keeps all three in
+/// one store.
+public typealias LibraryModelStore = AnalysisStore & DecisionStore & SettingsStore

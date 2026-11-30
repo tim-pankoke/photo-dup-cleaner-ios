@@ -34,7 +34,10 @@ struct ClusterRow: View {
           .frame(width: 72, height: 72)
         }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      // As wide as the row, whatever the thumbnails' width: without a
+      // minimum, the frame would take theirs where they are wider, and push
+      // the whole row past the list's edges, the chevron off it.
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       .clipped()
       Text(largestDistanceOf: cluster)
         .font(.footnote.monospacedDigit())

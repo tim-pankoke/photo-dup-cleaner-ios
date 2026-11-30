@@ -45,4 +45,33 @@ The library holds 8,000 Photos a minute apart, so that each Photo's next 10 lie 
 
 So the test takes about 0.1 s more than the 0.21 s it measured before the Similar tier, on a library whose 3,000 Photos in place of the loose series lay far from every other. During the same session, while the UI tests of another branch kept the machine at a load of about 140, the same test measured 0.42–0.83 s.
 
-**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); grouping again after a changed setting, whose limit is 1 second; and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.
+## Grouping again after a changed setting
+
+Measured on 2026-11-30, while building the Calibration panel (ticket #17), by `groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond` in the same file, on the same machine and build. The limit is 1 second.
+
+- **What it times**: what the Library Model runs off the main actor when the User moves a slider, at the first measurement `Grouping.clusters(of:findings:distances:settings:)` and `Grouping.nearMisses(of:findings:distances:settings:)`, from the Distances kept after the Scan, here with the Similar threshold moved from 0.50 to 0.60. Computing those Distances is not timed, since a changed setting only filters them; nor is the screen drawing the result.
+- **The library**: copies, series and loose series, as in the section above, whose 16,000 pairs kept it filters. Under 0.60, the Clusters stay as they were, 1,000 Duplicates of two and 500 Similar Clusters of six, and the closest pairs of the loose series, from about 0.7 apart, become Near Misses: more than the 200 it lists, so that it sorts them all and keeps the closest.
+
+| Run                                                                       | Time             |
+| ------------------------------------------------------------------------- | ---------------- |
+| Three runs, the test alone                                                | 0.069–0.078 s    |
+| Five runs, in parallel with the test of the section above                 | 0.093–0.106 s    |
+| Twice within the whole `swift test`, run in parallel with the other tests | 0.070 s, 0.072 s |
+
+The machine's load average was about 7 throughout, while the UI tests of another worktree ran.
+
+**One entry point**, measured on 2026-11-30 after the review of ticket #17, on the same machine and build. Until then, the Library Model called both functions with the same arguments, and the test called a copy of that pairing, which would not have followed a change to it. Both now call `Grouping.clustersAndNearMisses(of:findings:distances:settings:)`, which lines the Photos up once for the Clusters and the Near Misses, where each function lined them up again. What the test still leaves out of what the Library Model runs is its filter of the findings, before it calls the entry point, that leaves out the Photos edited since their Distances were computed: one look-up per Photo, none of which this library has.
+
+| Run                                                                       | Time             |
+| ------------------------------------------------------------------------- | ---------------- |
+| Three runs, the test alone                                                | 0.064–0.065 s    |
+| Three runs, in parallel with the test of the section above                | 0.078–0.102 s    |
+| Twice within the whole `swift test`, run in parallel with the other tests | 0.081 s, 0.065 s |
+
+The load average was about 6 before the runs, and 14 after them.
+
+**While a slider moves**, the Library Model groups again one grouping at a time, since the review of ticket #17: a change that comes while one is under way waits for it, which publishes what it found, and then the model groups with the settings as they are, so that the Clusters change each time a grouping ends. Before, each change cancelled the grouping under way, which ran to its end all the same, beside the next, and was thrown away, so that the Clusters could stay as they were until the slider rested. `aSettingChangedWhileItsLastValueIsGroupedShowsBothValuesInTurn` in `CalibrationTests.swift` tests it on a Fixture of nine Photos. How often the Clusters change while the User drags a slider over a library of this size is not measured.
+
+Since then, the test of the section above times `Grouping.keptDistances(of:from:)`, which took the place of `distancesAndClusters`, and the grouping, which finds the Near Misses too, as the app runs them after a Scan: 0.37–0.38 s in three runs alone, 0.43–0.46 s in five runs in parallel with the test of this section, and 0.58 s and 0.73 s within the whole `swift test`.
+
+**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.

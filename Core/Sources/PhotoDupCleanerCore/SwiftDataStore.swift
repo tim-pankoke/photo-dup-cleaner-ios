@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Keeps the Analyses and the User's Decisions with SwiftData, in a file of
-/// its own or in memory.
+/// Keeps the Analyses, the User's Decisions and the settings with SwiftData,
+/// in a file of its own or in memory.
 public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
@@ -19,7 +19,8 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
   /// (spec 0001, story 65); a later Scan makes the Analyses again, and the
-  /// Decisions stay behind with them. So `directory` is the store's own.
+  /// Decisions and the settings stay behind with them. So `directory` is the
+  /// store's own.
   public init(directory: URL, erasing: Bool = false) throws {
     let fileName = "PhotoDupCleaner.store"
     if erasing {
@@ -41,10 +42,11 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   }
 
   private init(_ configuration: ModelConfiguration) throws {
-    // A store of a version without Decisions gains them by SwiftData's
-    // lightweight migration, keeping its Analyses.
+    // A store of a version without Decisions or settings gains them by
+    // SwiftData's lightweight migration, keeping what it holds.
     let container = try ModelContainer(
-      for: StoredAnalysis.self, StoredDecision.self, configurations: configuration)
+      for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
+      configurations: configuration)
     modelContainer = container
     modelExecutor = DefaultSerialModelExecutor(modelContext: ModelContext(container))
   }
@@ -81,6 +83,57 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public func save(_ decision: Decision) throws {
     modelContext.insert(try StoredDecision(decision))
     try modelContext.save()
+  }
+
+  public func settings() throws -> Settings? {
+    try modelContext.fetch(FetchDescriptor<StoredSettings>()).first?.settings
+  }
+
+  public func save(_ settings: Settings) throws {
+    modelContext.insert(StoredSettings(settings))
+    try modelContext.save()
+  }
+}
+
+/// The settings as SwiftData keeps them: one row, whose unique key makes
+/// newer settings replace the older.
+@Model final class StoredSettings {
+  @Attribute(.unique) var key: String
+  var duplicateThreshold: Float
+  var similarThreshold: Float
+  var timeWindow: Double
+  var groupsScreenshots: Bool
+  var faceQualityWeight: Double
+  var sharpnessWeight: Double
+  var aestheticsWeight: Double
+  var pixelCountWeight: Double
+  var prefersEditedPhotos: Bool
+
+  init(_ settings: Settings) {
+    key = "settings"
+    duplicateThreshold = settings.grouping.duplicateThreshold.value
+    similarThreshold = settings.grouping.similarThreshold.value
+    timeWindow = settings.grouping.timeWindow
+    groupsScreenshots = settings.grouping.groupsScreenshots
+    let weights = settings.ranking.weights
+    faceQualityWeight = weights.faceQuality
+    sharpnessWeight = weights.sharpness
+    aestheticsWeight = weights.aesthetics
+    pixelCountWeight = weights.pixelCount
+    prefersEditedPhotos = settings.ranking.prefersEditedPhotos
+  }
+
+  var settings: Settings {
+    Settings(
+      grouping: GroupingSettings(
+        duplicateThreshold: Distance(duplicateThreshold),
+        similarThreshold: Distance(similarThreshold), timeWindow: timeWindow,
+        groupsScreenshots: groupsScreenshots),
+      ranking: RankingSettings(
+        weights: RankingSettings.Weights(
+          faceQuality: faceQualityWeight, sharpness: sharpnessWeight,
+          aesthetics: aestheticsWeight, pixelCount: pixelCountWeight),
+        prefersEditedPhotos: prefersEditedPhotos))
   }
 }
 

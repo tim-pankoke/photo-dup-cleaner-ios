@@ -205,26 +205,6 @@ final class ClusterScreenTests: XCTestCase {
     screenshot("46-every-favorite-of-a-cluster-is-a-keeper")
   }
 
-  /// Asserts that the ranked Photo shows its thumbnail, its rank, such as
-  /// "Rank 1", its score, such as "Score 0.734", the Keeper badge where it
-  /// is a Keeper, and the library status given, of "Favorite" and "Edited".
-  @MainActor
-  private func assertRankedPhoto(
-    _ photo: XCUIElement, rank: Int, isKeeper: Bool, status: Set<String>,
-    file: StaticString = #filePath, line: UInt = #line
-  ) {
-    assertThumbnails(1, in: photo, file: file, line: line)
-    XCTAssertTrue(
-      photo.staticTexts["Rank \(rank)"].exists, "no rank \(rank)", file: file, line: line)
-    XCTAssertTrue(photo.number(labelled: "Score").exists, "no score", file: file, line: line)
-    XCTAssertEqual(
-      photo.keeperBadges.count, isKeeper ? 1 : 0, "Keeper badges", file: file, line: line)
-    for label in ["Favorite", "Edited"] {
-      XCTAssertEqual(
-        photo.staticTexts[label].exists, status.contains(label), label, file: file, line: line)
-    }
-  }
-
   /// Asserts that the ranked Photo shows its score of each of the
   /// components given, those that count in its Cluster, such as "Sharpness
   /// 0.812", and of every other one, that it does not count.
@@ -258,21 +238,6 @@ final class ClusterScreenTests: XCTestCase {
     XCTAssertTrue(
       last.waitForExistence(timeout: 10), "fewer than \(count) pairs", file: file, line: line)
     XCTAssertEqual(app.pairs.count, count, file: file, line: line)
-  }
-
-  /// Asserts that the pair shows the thumbnails of its two Photos, their
-  /// Distance, such as "Distance 0.012", and their time gap, such as
-  /// "Time gap 90 days".
-  @MainActor
-  private func assertPair(
-    _ pair: XCUIElement, timeGap: String, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    XCTAssertTrue(
-      pair.number(labelled: "Distance").exists, "no Distance", file: file, line: line)
-    XCTAssertTrue(
-      pair.staticTexts["Time gap \(timeGap)"].exists, "no time gap \(timeGap)", file: file,
-      line: line)
-    assertThumbnails(2, in: pair, file: file, line: line)
   }
 }
 
