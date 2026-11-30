@@ -28,7 +28,8 @@ import Foundation
 ///   holds nothing.
 /// - `--stand-in-analyzer` analyzes the real library with the Stand-in
 ///   analyzer, since Vision gives no usable results in the simulator, as the
-///   smoke test runs on the simulator's own library. It keeps the Analyses
+///   smoke test runs on the simulator's own library, and the test that the
+///   app changes nothing in it, in the Readout. It keeps the Analyses
 ///   in a store in memory, which starts empty at every launch, so that they
 ///   never meet the Vision analyzer's in its store: a launch without the
 ///   argument would take them as up to date. The User's Decisions and the
@@ -41,7 +42,9 @@ import Foundation
 /// - `--readout` shows the Readout in place of the Clusters screen: it adds
 ///   the Seed to the real library and lists what the PhotoKit adapter hands
 ///   out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as
-///   without it, and no screen shows it.
+///   without it, and the Clusters screen that the Readout opens binds to it.
+///   Only debug builds for the simulator hold the Readout, since it changes
+///   the library; a debug build for the iPhone shows the Clusters screen.
 @MainActor
 public struct Launch {
   /// The model the app's screens bind to.

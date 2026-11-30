@@ -13,7 +13,7 @@ Checks of the app run as its own UI tests (XCUITest) in the simulator, never on 
 
 2. **Run.** `make e2e SCREENSHOTS=<absolute screenshot folder>`, the folder you were given (default `artifacts/verify/<topic>/` of the worktree). It builds the app, runs every UI test on the simulator the Makefile names, and exports each screenshot as `<name>.png`. To run only some, add `ONLY=PhotoDupCleanerUITests/<class>[/<method>]`. When your prompt names a simulator, add `DEVICE='<that simulator>'`: another run may be using the default one. A run in another worktree has its own builds; one at the same time in the same worktree needs its own `BUILD_DIR`.
 
-   When the run fails before any test, read the build's errors: that is "the check could not run", to report as such. A failed test fails the criteria it covers; the screenshots it took before failing are still exported. The result bundle `.build/e2e.xcresult` holds each failure's log.
+   When the run fails before any test, read the build's errors: that is "the check could not run", to report as such. A failed test runs once more, and only its last attempt counts. A test that failed both attempts fails the criteria it covers, and the screenshots its last attempt took before failing are still exported. A test the run names under "passed only on its retry" passed: grade its criteria by its screenshots, and name the test in your note as one that fails some of the time. The result bundle `.build/e2e.xcresult` holds each failure's log.
 
    Done when the run has ended and the folder holds the screenshots.
 

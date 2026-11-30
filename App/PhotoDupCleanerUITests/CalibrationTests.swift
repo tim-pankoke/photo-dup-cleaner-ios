@@ -62,10 +62,10 @@ final class CalibrationTests: XCTestCase {
     let duplicate = app.sliders["Duplicate threshold"]
     let similar = app.sliders["Similar threshold"]
 
-    similar.adjust(toNormalizedSliderPosition: 0.3)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.3)
     let similarBefore = try number(shownBy: similar)
     XCTAssertLessThan(similarBefore, 0.4)
-    duplicate.adjust(toNormalizedSliderPosition: 1)
+    duplicate.adjustUntilItsValueChanges(toNormalizedSliderPosition: 1)
 
     // The Duplicate threshold near its top of 0.5 raised the Similar one to
     // it.
@@ -74,7 +74,7 @@ final class CalibrationTests: XCTestCase {
     XCTAssertEqual(try number(shownBy: similar), raised)
     screenshot("73-the-duplicate-threshold-raised-past-the-similar-raises-it-too")
 
-    similar.adjust(toNormalizedSliderPosition: 0.2)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.2)
 
     let lowered = try number(shownBy: similar)
     XCTAssertLessThan(lowered, 0.5)
@@ -125,7 +125,7 @@ final class CalibrationTests: XCTestCase {
     openTheCalibrationPanel(in: app)
 
     let similar = app.sliders["Similar threshold"]
-    similar.adjust(toNormalizedSliderPosition: 0.8)
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
 
     XCTAssertGreaterThan(try number(shownBy: similar), 0.7)
     // The Clusters screen above the panel shows the Cluster gain the shot
@@ -358,19 +358,34 @@ final class CalibrationTests: XCTestCase {
   /// pushes a slider all the way, so that it stops at that end:
   /// `adjust(toNormalizedSliderPosition:)` to an end stopped a step short of
   /// it now and then, as at 0.05 of a weight, or did not move the slider at
-  /// all, as the pixel count's from its default of 0.15 to 0.
+  /// all, as the pixel count's from its default of 0.15 to 0. The slider is
+  /// to show another value at that end than it shows now. A drag on a slider
+  /// of the panel now and then moves the panel in place of the thumb, as
+  /// `adjustUntilItsValueChanges(toNormalizedSliderPosition:)` says, so it
+  /// pushes again where the value stayed, and fails after three pushes.
   @MainActor
-  private func pushAllTheWay(_ slider: XCUIElement, to end: End, in app: XCUIApplication) {
-    let thumb = slider.coordinate(
-      withNormalizedOffset: CGVector(dx: slider.normalizedSliderPosition, dy: 0.5))
-    let frame = slider.frame
-    let past =
-      switch end {
-      case .bottom: app.point(x: frame.minX - 16, y: frame.midY)
-      case .top: app.point(x: frame.maxX + 16, y: frame.midY)
-      }
+  private func pushAllTheWay(
+    _ slider: XCUIElement, to end: End, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    let unmoved = slider.value as? String
+    for _ in 0..<3 {
+      let thumb = slider.coordinate(
+        withNormalizedOffset: CGVector(dx: slider.normalizedSliderPosition, dy: 0.5))
+      let frame = slider.frame
+      let past =
+        switch end {
+        case .bottom: app.point(x: frame.minX - 16, y: frame.midY)
+        case .top: app.point(x: frame.maxX + 16, y: frame.midY)
+        }
 
-    thumb.press(forDuration: 0.2, thenDragTo: past, withVelocity: .slow, thenHoldForDuration: 0.1)
+      thumb.press(
+        forDuration: 0.2, thenDragTo: past, withVelocity: .slow, thenHoldForDuration: 0.1)
+      if slider.value as? String != unmoved { return }
+    }
+    XCTFail(
+      "\(slider.label) kept its value \(unmoved ?? "nil") after three pushes", file: file,
+      line: line)
   }
 
   /// Asserts that each slider given shows its value, and that the panel shows
@@ -435,29 +450,6 @@ final class CalibrationTests: XCTestCase {
         panel.contains(element.frame), "\(element) at \(element.frame) is cut off at \(panel)",
         file: file, line: line)
     }
-  }
-
-  /// Taps the Calibration button on the Clusters screen, and waits until the
-  /// panel shows.
-  @MainActor
-  private func openTheCalibrationPanel(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let button = app.buttons["Calibration"]
-    XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
-    button.tap()
-    XCTAssertTrue(app.calibrationPanelBar.waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertTrue(
-      app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
-  }
-
-  /// Taps Done on the Calibration panel, and waits until the panel is gone.
-  @MainActor
-  private func closeTheCalibrationPanel(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    app.buttons["Done"].tap()
-    XCTAssertTrue(app.calibrationPanelBar.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Asserts that the Clusters screen shows the counts of the last Scan, of
@@ -612,12 +604,6 @@ extension XCUIApplication {
   @MainActor
   fileprivate var nearMisses: XCUIElementQuery {
     descendants(matching: .any).matching(identifier: "Near Miss")
-  }
-
-  /// The Calibration panel's bar, which holds its title and its Done button.
-  @MainActor
-  fileprivate var calibrationPanelBar: XCUIElement {
-    navigationBars["Calibration"]
   }
 
   /// The point on the screen at the distances given from its top left

@@ -2,10 +2,10 @@ import XCTest
 
 // What the UI tests find on the Clusters screen, on the Cluster screen and on
 // the Calibration panel, how they scroll to it, the Scan they start, whether
-// one ran since the launch, and how they leave the app: the Clusters the list
-// shows, which the tests on the Stand-ins count and open, and what it shows of
-// a Scan, which those tests and the tests on the simulator's own library
-// share.
+// one ran since the launch, how they open and close the Calibration panel and
+// move its sliders, and how they leave the app: the Clusters the list shows,
+// which the tests on the Stand-ins count and open, and what it shows of a
+// Scan, which those tests and the tests on the simulator's own library share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -81,6 +81,12 @@ extension XCUIApplication {
     XCTAssertFalse(
       photosAnalyzed("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
   }
+
+  /// The Calibration panel's bar, which holds its title and its Done button.
+  @MainActor
+  var calibrationPanelBar: XCUIElement {
+    navigationBars["Calibration"]
+  }
 }
 
 extension XCUIElement {
@@ -136,9 +142,53 @@ extension XCUIElement {
   ) -> XCUIElement {
     staticText(matching: "\(label) \(value)")
   }
+
+  /// Drags the slider's thumb to the normalized position given, where it
+  /// shows another value than it shows now, until its value has changed.
+  /// XCUITest's drag on a slider of the Calibration panel now and then moves
+  /// the panel in place of the thumb: the panel stretches under the finger,
+  /// and the slider keeps its value, as the Similar threshold kept 0.500 on
+  /// one run of `make e2e` and moved on the next. So it drags again where
+  /// the value stayed, as the User would, and fails after three drags.
+  @MainActor
+  func adjustUntilItsValueChanges(
+    toNormalizedSliderPosition position: CGFloat, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    let unmoved = value as? String
+    for _ in 0..<3 {
+      adjust(toNormalizedSliderPosition: position)
+      if value as? String != unmoved { return }
+    }
+    XCTFail(
+      "\(label) kept its value \(unmoved ?? "nil") after three drags", file: file, line: line)
+  }
 }
 
 extension XCTestCase {
+  /// Taps the Calibration button on the Clusters screen, and waits until the
+  /// panel shows.
+  @MainActor
+  func openTheCalibrationPanel(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let button = app.buttons["Calibration"]
+    XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
+    button.tap()
+    XCTAssertTrue(app.calibrationPanelBar.waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(
+      app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Taps Done on the Calibration panel, and waits until the panel is gone.
+  @MainActor
+  func closeTheCalibrationPanel(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    app.buttons["Done"].tap()
+    XCTAssertTrue(app.calibrationPanelBar.waitForNonExistence(timeout: 10), file: file, line: line)
+  }
+
   /// Goes to the Home Screen, as the User does to leave the app, and waits
   /// until XCTest knows that the app has left the foreground, so that
   /// `activate()` brings it back.

@@ -1,5 +1,6 @@
-// The Readout exists in debug builds only, and so does its image manager.
-#if DEBUG
+// The Readout exists in debug builds for the simulator only, and so does its
+// image manager.
+#if DEBUG && targetEnvironment(simulator)
   import Photos
   import Synchronization
   import UIKit

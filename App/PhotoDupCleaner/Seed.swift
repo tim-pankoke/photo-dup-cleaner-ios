@@ -1,5 +1,7 @@
-// The Readout exists in debug builds only, and so does its Seed.
-#if DEBUG
+// The Readout exists in debug builds for the simulator only, and so does its
+// Seed, which changes the library: the User's iPhone runs a debug build too
+// (CLAUDE.md, Conventions).
+#if DEBUG && targetEnvironment(simulator)
   import AVFoundation
   import ImageIO
   import Photos
@@ -9,10 +11,11 @@
 
   /// The Seed (GLOSSARY.md): what the Readout adds to the simulator's own
   /// library through PhotoKit, beside the six stock photos, and removes once
-  /// its UI test is done, so that the test meets what the stock photos lack.
-  /// Its Photos are drawn in code (`GeneratedImage`), and its video is a
-  /// second of gray frames, so that no photo of anyone's enters the library or
-  /// the repo (CLAUDE.md, Data and secrets). It holds, in creation order:
+  /// the UI test that asked for it is done, so that the test meets what the
+  /// stock photos lack. Its Photos are drawn in code (`GeneratedImage`), and
+  /// its video is a second of gray frames, so that no photo of anyone's
+  /// enters the library or the repo (CLAUDE.md, Data and secrets). It holds,
+  /// in creation order:
   ///
   /// - a favorite;
   /// - a video;
@@ -21,7 +24,8 @@
   /// - a burst of three frames, a second apart;
   /// - a hidden Photo;
   /// - Photos 513, 512 and 511 pixels wide, on either side of the 512 × 512
-  ///   that a thumbnail fits into.
+  ///   that a thumbnail fits into, of one image, so that the Stand-in
+  ///   analyzer finds them a Duplicate Cluster: the stock photos form none.
   ///
   /// The others are 4032 × 3024. Their creation dates lie between those of
   /// the stock photos, and the Seed adds them newest first, so that the
@@ -48,10 +52,10 @@
       names.filter { assets[$0] == nil }
     }
 
-    /// The name of the Seed's asset that is the Photo, by its identifier, or
-    /// nil where the Photo is none of the Seed's.
-    func name(of photo: Photo) -> String? {
-      assets.first { $0.value.localIdentifier == photo.id }?.key
+    /// The name of the Seed's asset of the identifier given, a Photo's or
+    /// another asset's, or nil where the asset is none of the Seed's.
+    func name(of id: String) -> String? {
+      assets.first { $0.value.localIdentifier == id }?.key
     }
 
     /// Adds the Seed to the library, which takes full Access, and returns it,
@@ -139,10 +143,10 @@
         kind: .photo(seed: 9, size: PixelSize(width: 513, height: 385))),
       Item(
         name: "512 wide", created: "2021-01-01T10:00:00Z",
-        kind: .photo(seed: 10, size: PixelSize(width: 512, height: 384))),
+        kind: .photo(seed: 9, size: PixelSize(width: 512, height: 384))),
       Item(
         name: "511 wide", created: "2022-01-01T10:00:00Z",
-        kind: .photo(seed: 11, size: PixelSize(width: 511, height: 383))),
+        kind: .photo(seed: 9, size: PixelSize(width: 511, height: 383))),
     ]
 
     /// Asks, inside a block of `performChanges`, for the item to be added,
