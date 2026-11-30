@@ -1,5 +1,6 @@
-// The Readout exists in debug builds only, and so does its Library tab.
-#if DEBUG
+// The Readout exists in debug builds for the simulator only, and so does its
+// Library tab.
+#if DEBUG && targetEnvironment(simulator)
   import Photos
 
   /// One asset of the photo library, an image or a video, as PhotoKit holds

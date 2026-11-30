@@ -41,7 +41,7 @@ check-no-network: deps
 	bash .github/scripts/check-no-network.sh
 
 # The Swift code of App/ and Core/ changes nothing in the photo library,
-# outside debug builds (CLAUDE.md, Conventions).
+# outside builds for the simulator (CLAUDE.md, Conventions).
 check-read-only: deps
 	bash .github/scripts/check-read-only.sh
 

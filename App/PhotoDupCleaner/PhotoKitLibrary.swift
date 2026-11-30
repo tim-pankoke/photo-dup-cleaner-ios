@@ -53,7 +53,7 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   private let imageManager: PHImageManager
 
   /// The adapter, which loads images through the image manager given:
-  /// PhotoKit's own, or in debug builds the Readout's.
+  /// PhotoKit's own, or in debug builds for the simulator the Readout's.
   init(imageManager: PHImageManager = .default()) {
     self.imageManager = imageManager
   }

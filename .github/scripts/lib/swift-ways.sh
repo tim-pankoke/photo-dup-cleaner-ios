@@ -4,21 +4,25 @@
 # network connection, and check-read-only.sh, for a way to change the photo
 # library.
 #
-# check_swift_ways [--debug-code-passes] <ways> <rule> [<dir>...] fails when
+# check_swift_ways [--simulator-code-passes] <ways> <rule> [<dir>...] fails when
 # the Swift code in the directories, by default App/ and Core/ of this repo,
 # uses one of the ways, outside comments, and names each one it finds as
 # <file>:<line>: <way>: <what it found>, then the rule. <ways> is awk code that
 # names each way with a call of way() in a BEGIN block: its table.
 #
-# With --debug-code-passes, code that only debug builds compile passes: that
-# of #if DEBUG and of #elseif DEBUG, and of the branches after #if !DEBUG, also
-# where other conditions lie within it. A condition that names DEBUG among
-# others, such as DEBUG || os(macOS), counts as one that release builds may
-# compile too.
+# With --simulator-code-passes, code that only builds for the simulator
+# compile passes: that of #if and #elseif targetEnvironment(simulator), also
+# joined to other conditions by &&, as in DEBUG && targetEnvironment(simulator),
+# and of the branches after #if !targetEnvironment(simulator), also where other
+# conditions lie within it. Code of debug builds alone is no such code, as the
+# User's iPhone runs a debug build. A condition that names the simulator among
+# others joined by ||, which a build for a device may compile, counts as one
+# that a build for a device compiles, and so does any it reads no further,
+# such as one in parentheses.
 check_swift_ways() {
-  local debug_passes=0
-  if [ "$1" = --debug-code-passes ]; then
-    debug_passes=1
+  local simulator_passes=0
+  if [ "$1" = --simulator-code-passes ]; then
+    simulator_passes=1
     shift
   fi
   local ways=$1 rule=$2
@@ -41,7 +45,7 @@ check_swift_ways() {
   # The bash of macOS, 3.2, calls an empty array unbound.
   [ ${#files[@]} -gt 0 ] || return 0
 
-  awk -v rule="$rule" -v debug_passes="$debug_passes" "$ways"'
+  awk -v rule="$rule" -v simulator_passes="$simulator_passes" "$ways"'
   # way(what, modules, names, functions) is a row of the table: the name the
   # check reports the way by, then regexes, "" for none, of the modules whose
   # import counts, of the names of its API, and of its functions that count
@@ -121,12 +125,25 @@ check_swift_ways() {
     return out
   }
 
+  # for_the_simulator(condition) tells whether a condition of #if holds in
+  # builds for the simulator alone: targetEnvironment(simulator), alone or
+  # joined to others by &&.
+  function for_the_simulator(condition,    term, terms, i) {
+    if (condition ~ /\|\|/) return 0
+    terms = split(condition, term, /&&/)
+    for (i = 1; i <= terms; i++) {
+      gsub(/^[ \t]+|[ \t]+$/, "", term[i])
+      if (term[i] == "targetEnvironment(simulator)") return 1
+    }
+    return 0
+  }
+
   # directive(code) tells whether the line of code, without its comments, is a
   # directive of conditional compilation, #if, #elseif, #else or #endif, and
-  # follows it. blocks is how many #if blocks the lines below lie in: debug[b]
-  # tells whether the branch of block b that they lie in is compiled in debug
-  # builds alone, and negated[b] whether block b opened with #if !DEBUG, after
-  # which every branch is.
+  # follows it. blocks is how many #if blocks the lines below lie in:
+  # simulated[b] tells whether the branch of block b that they lie in is
+  # compiled in builds for the simulator alone, and negated[b] whether block b
+  # opened with #if !targetEnvironment(simulator), after which every branch is.
   function directive(code,    keyword, condition) {
     if (!match(code, /^[ \t]*#(if|elseif|else|endif)([ \t]|$)/)) return 0
     keyword = substr(code, 1, RLENGTH)
@@ -135,18 +152,18 @@ check_swift_ways() {
     gsub(/^[ \t]+|[ \t]+$/, "", condition)
     if (keyword == "if") {
       blocks++
-      debug[blocks] = condition == "DEBUG"
-      negated[blocks] = condition == "!DEBUG"
-    } else if (keyword == "elseif") debug[blocks] = negated[blocks] || condition == "DEBUG"
-    else if (keyword == "else") debug[blocks] = negated[blocks]
+      simulated[blocks] = for_the_simulator(condition)
+      negated[blocks] = condition == "!targetEnvironment(simulator)"
+    } else if (keyword == "elseif") simulated[blocks] = negated[blocks] || for_the_simulator(condition)
+    else if (keyword == "else") simulated[blocks] = negated[blocks]
     else if (blocks > 0) blocks--
     return 1
   }
 
-  # in_debug_code() tells whether the lines lie in a branch, of any block,
-  # that debug builds alone compile.
-  function in_debug_code(    b) {
-    for (b = 1; b <= blocks; b++) if (debug[b]) return 1
+  # in_simulator_code() tells whether the lines lie in a branch, of any
+  # block, that builds for the simulator alone compile.
+  function in_simulator_code(    b) {
+    for (b = 1; b <= blocks; b++) if (simulated[b]) return 1
     return 0
   }
 
@@ -156,7 +173,7 @@ check_swift_ways() {
     starts_in_code = top == 1
     line = uncommented($0)
     if (starts_in_code && directive(line)) next
-    if (debug_passes && in_debug_code()) next
+    if (simulator_passes && in_simulator_code()) next
     # The words of the code, in order, and the column each starts at.
     n = split("", word)
     rest = line

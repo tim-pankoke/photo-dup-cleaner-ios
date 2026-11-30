@@ -1,5 +1,7 @@
-// The Readout exists in debug builds only, and so does its Seed.
-#if DEBUG
+// The Readout exists in debug builds for the simulator only, and so does its
+// Seed, which changes the library: the User's iPhone runs a debug build too
+// (CLAUDE.md, Conventions).
+#if DEBUG && targetEnvironment(simulator)
   import AVFoundation
   import ImageIO
   import Photos

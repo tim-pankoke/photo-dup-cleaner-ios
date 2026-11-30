@@ -1,5 +1,7 @@
-// The Readout exists in debug builds only.
-#if DEBUG
+// The Readout exists in debug builds for the simulator only, since it adds
+// the Seed to the library, and the User's iPhone runs a debug build too
+// (CLAUDE.md, Conventions).
+#if DEBUG && targetEnvironment(simulator)
   import PhotoDupCleanerCore
   import SwiftUI
 

@@ -20,7 +20,9 @@ struct PhotoDupCleanerApp: App {
 
   var body: some Scene {
     WindowGroup {
-      #if DEBUG
+      // The Readout changes the library, the simulator's, so a debug build
+      // for the iPhone holds none (CLAUDE.md, Conventions).
+      #if DEBUG && targetEnvironment(simulator)
         if launch.showsTheReadout {
           ReadoutView { clustersScreen }
         } else {

@@ -43,6 +43,8 @@ import Foundation
 ///   the Seed to the real library and lists what the PhotoKit adapter hands
 ///   out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as
 ///   without it, and the Clusters screen that the Readout opens binds to it.
+///   Only debug builds for the simulator hold the Readout, since it changes
+///   the library; a debug build for the iPhone shows the Clusters screen.
 @MainActor
 public struct Launch {
   /// The model the app's screens bind to.

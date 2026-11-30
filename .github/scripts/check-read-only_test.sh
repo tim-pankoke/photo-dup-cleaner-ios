@@ -44,36 +44,50 @@ check "and checking that a video could be saved, which saves nothing" \
   ignores 'let savable = UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(path)'
 check "a mention in a comment does not count" ignores '/// Changes nothing: no performChanges, no PHAssetChangeRequest.'
 
-# Debug builds alone may change the library, as the Readout adds the Seed.
-debug() { printf '#if DEBUG\n%s\n#endif' "$1"; }
-check "a change in code of debug builds alone passes" ignores "$(debug "$favorite")"
-check "also with a comment after the condition" ignores $'#if DEBUG  // The Seed.\n'"$favorite"$'\n#endif'
-check "also indented" ignores $'  #if DEBUG\n    '"$favorite"$'\n  #endif'
-check "and within another condition there" \
-  ignores "$(debug $'#if os(iOS)\n'"$favorite"$'\n#endif')"
-check "but one after its #endif fails" \
-  finds "$(debug 'let seed = 1')"$'\n'"$favorite" 'a block of changes: performChanges' 4
-check "and one after another condition within it, in code of debug builds alone, passes" \
-  ignores "$(debug $'#if os(iOS)\nlet x = 1\n#endif\n'"$favorite")"
-check "one in the #else of #if DEBUG fails" \
-  finds $'#if DEBUG\nlet x = 1\n#else\n'"$favorite"$'\n#endif' 'a block of changes: performChanges' 4
-check "and one in #if !DEBUG" \
-  finds $'#if !DEBUG\n'"$favorite"$'\n#endif' 'a block of changes: performChanges' 2
-check "but one in its #else passes" ignores $'#if !DEBUG\nlet x = 1\n#else\n'"$favorite"$'\n#endif'
-check "one in #elseif DEBUG passes" ignores $'#if os(macOS)\nlet x = 1\n#elseif DEBUG\n'"$favorite"$'\n#endif'
+# Builds for the simulator alone may change the library, the simulator's own,
+# as the Readout adds the Seed to it. The User's iPhone runs a debug build
+# (docs/setup.md, Building to the iPhone), so code of debug builds alone may
+# not.
+fails_at() { finds "$1" 'a block of changes: performChanges' "$2"; }
+simulator() { printf '#if targetEnvironment(simulator)\n%s\n#endif' "$1"; }
+check "a change in code of debug builds alone fails, as the User's iPhone runs one" \
+  fails_at $'#if DEBUG\n'"$favorite"$'\n#endif' 2
+check "a change in code of builds for the simulator alone passes" ignores "$(simulator "$favorite")"
+check "also of debug builds for the simulator alone, as the Readout's" \
+  ignores $'#if DEBUG && targetEnvironment(simulator)\n'"$favorite"$'\n#endif'
+check "also with the conditions the other way round" \
+  ignores $'#if targetEnvironment(simulator) && DEBUG\n'"$favorite"$'\n#endif'
+check "but one where either holds fails" \
+  fails_at $'#if DEBUG || targetEnvironment(simulator)\n'"$favorite"$'\n#endif' 2
+check "and one of debug builds for a device" \
+  fails_at $'#if DEBUG && !targetEnvironment(simulator)\n'"$favorite"$'\n#endif' 2
+check "and one in parentheses, which the check reads no further" \
+  fails_at $'#if (DEBUG && targetEnvironment(simulator))\n'"$favorite"$'\n#endif' 2
+check "also with a comment after the condition" \
+  ignores $'#if targetEnvironment(simulator)  // The Seed.\n'"$favorite"$'\n#endif'
+check "also indented" ignores $'  #if targetEnvironment(simulator)\n    '"$favorite"$'\n  #endif'
+check "and within another condition there" ignores "$(simulator $'#if os(iOS)\n'"$favorite"$'\n#endif')"
+check "and within one of debug builds there" ignores "$(simulator "$(printf '#if DEBUG\n%s\n#endif' "$favorite")")"
+check "but one after its #endif fails" fails_at "$(simulator 'let seed = 1')"$'\n'"$favorite" 4
+check "and one after another condition within it, in code of builds for the simulator alone, passes" \
+  ignores "$(simulator $'#if os(iOS)\nlet x = 1\n#endif\n'"$favorite")"
+check "one in the #else of #if targetEnvironment(simulator) fails" \
+  fails_at $'#if targetEnvironment(simulator)\nlet x = 1\n#else\n'"$favorite"$'\n#endif' 4
+check "and one in #if !targetEnvironment(simulator)" \
+  fails_at $'#if !targetEnvironment(simulator)\n'"$favorite"$'\n#endif' 2
+check "but one in its #else passes" \
+  ignores $'#if !targetEnvironment(simulator)\nlet x = 1\n#else\n'"$favorite"$'\n#endif'
+check "one in #elseif targetEnvironment(simulator) passes" \
+  ignores $'#if os(macOS)\nlet x = 1\n#elseif targetEnvironment(simulator)\n'"$favorite"$'\n#endif'
 check "but not in the #else after it" \
-  finds $'#if os(macOS)\nlet x = 1\n#elseif DEBUG\nlet y = 1\n#else\n'"$favorite"$'\n#endif' \
-  'a block of changes: performChanges' 6
-check "and one in a condition that only holds DEBUG among others fails" \
-  finds $'#if DEBUG || targetEnvironment(simulator)\n'"$favorite"$'\n#endif' 'a block of changes: performChanges' 2
-check "#if DEBUG in a comment counts for nothing" \
-  finds $'// #if DEBUG\n'"$favorite" 'a block of changes: performChanges' 2
-check "nor in a block comment" \
-  finds $'/*\n#if DEBUG\n*/\n'"$favorite" 'a block of changes: performChanges' 4
+  fails_at $'#if os(macOS)\nlet x = 1\n#elseif targetEnvironment(simulator)\nlet y = 1\n#else\n'"$favorite"$'\n#endif' 6
+check "#if targetEnvironment(simulator) in a comment counts for nothing" \
+  fails_at $'// #if targetEnvironment(simulator)\n'"$favorite" 2
+check "nor in a block comment" fails_at $'/*\n#if targetEnvironment(simulator)\n*/\n'"$favorite" 4
 check "nor in a string over several lines" \
-  finds $'let text = """\n#if DEBUG\n"""\n'"$favorite" 'a block of changes: performChanges' 4
-check "each file starts outside debug builds' code" \
-  bash -c 'mkdir -p "$1/tree/Sources" && printf "#if DEBUG\nlet x = 1\n" >"$1/tree/Sources/A.swift" &&
+  fails_at $'let text = """\n#if targetEnvironment(simulator)\n"""\n'"$favorite" 4
+check "each file starts outside code of builds for the simulator alone" \
+  bash -c 'mkdir -p "$1/tree/Sources" && printf "#if targetEnvironment(simulator)\nlet x = 1\n" >"$1/tree/Sources/A.swift" &&
     printf "%s\n" "$2" >"$1/tree/Sources/B.swift" && ! bash "$3" "$1/tree" 2>/dev/null' \
   _ "$tmp/files" "$favorite" "$here/check-read-only.sh"
 
