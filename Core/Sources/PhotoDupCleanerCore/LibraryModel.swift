@@ -114,9 +114,13 @@ public final class LibraryModel {
   /// without a Scan, from the Distances kept when they were grouped, off the
   /// main actor, and publishes their Clusters and Near Misses once it has
   /// them; and it saves the settings in the store, each change after the one
-  /// before (`waitUntilTheSettingsApply()`). A Decision whose Cluster a
-  /// change takes Photos from or adds Photos to waits, as after a Scan, and
-  /// applies again once the Cluster holds its Photos again. A change made
+  /// before (`waitUntilTheSettingsApply()`). It groups again one grouping at
+  /// a time: changes that come while one is under way, as while the User
+  /// moves a slider, wait for it, which publishes what it found all the same,
+  /// so that the Clusters change while the slider moves; then it groups
+  /// again with the settings as they are. A Decision whose Cluster a change
+  /// takes Photos from or adds Photos to waits, as after a Scan, and applies
+  /// again once the Cluster holds its Photos again. A change made
   /// before the model has read the settings its store keeps takes their
   /// place. Settings the store cannot save apply all the same, as long as
   /// the app runs.
@@ -135,8 +139,11 @@ public final class LibraryModel {
   /// Whether the model has read the settings the store keeps, or the User
   /// changed one before it did.
   private var hasReadTheStoredSettings = false
-  /// The grouping again under way, with the settings changed last, of the
-  /// Photos grouped last.
+  /// The settings the Clusters and the Near Misses published were grouped
+  /// with: those of spec 0001 before the first grouping.
+  private var publishedSettings = Settings()
+  /// The grouping again under way, of the Photos grouped last, with the
+  /// settings as they were when it started: one at a time.
   private var regrouping: Task<Void, Never>?
   /// The saving of the settings, each change after the one before, so that
   /// the store keeps the last.
@@ -165,6 +172,10 @@ public final class LibraryModel {
   /// changed setting only filters them (spec 0001, Distances), and the
   /// Analyses those were computed from.
   private var lastGrouping = LastGrouping()
+  /// How many times the model has kept the Photos it grouped as
+  /// `lastGrouping`, so that a grouping again of Photos it no longer keeps
+  /// publishes nothing.
+  private var groupingsKept = 0
 
   /// Whether the app keeps the screen from locking: while a Scan runs, and
   /// only then, so that the Scan keeps going while the User watches it.
@@ -573,31 +584,43 @@ public final class LibraryModel {
   }
 
   /// Publishes the Clusters and the Near Misses found of the Photos given,
-  /// which it keeps as those grouped last, in place of any grouping again
-  /// under way. Where the settings changed while they were found, it groups
-  /// those Photos again with the settings as they are.
+  /// which it keeps as those grouped last, so that any grouping again under
+  /// way, of the Photos it kept before, publishes nothing. Where the settings
+  /// changed while they were found, it groups those Photos again with the
+  /// settings as they are.
   private func publish(
     _ found: ClustersAndNearMisses, of photos: LastGrouping, groupedWith settings: Settings
   ) {
     lastGrouping = photos
-    regrouping?.cancel()
+    groupingsKept += 1
+    publish(found, groupedWith: settings)
+    regroup()
+  }
+
+  /// Publishes the Clusters and the Near Misses found with the settings
+  /// given.
+  private func publish(_ found: ClustersAndNearMisses, groupedWith settings: Settings) {
     grouped = found.clusters
     nearMisses = found.nearMisses
-    if settings != self.settings { regroup() }
+    publishedSettings = settings
   }
 
   /// Groups the Photos grouped last again with the settings as they are, off
-  /// the main actor, in place of any grouping again under way, and publishes
-  /// their Clusters and Near Misses, unless a later grouping takes its place
-  /// first.
+  /// the main actor, and publishes their Clusters and Near Misses, where those
+  /// published were grouped with other settings. Where a grouping again is
+  /// under way, it waits for that one, which publishes what it found, unless
+  /// a Scan's Photos took the place of its own meanwhile, and then groups
+  /// again where the settings changed since; so that one grouping runs at a
+  /// time, and while the settings change faster than it ends, the Clusters
+  /// still change each time it does.
   private func regroup() {
-    regrouping?.cancel()
-    let (photos, settings) = (lastGrouping, settings)
+    guard regrouping == nil, publishedSettings != settings else { return }
+    let (photos, settings, kept) = (lastGrouping, settings, groupingsKept)
     regrouping = Task {
       let found = await photos.grouped(with: settings)
-      guard !Task.isCancelled else { return }
-      grouped = found.clusters
-      nearMisses = found.nearMisses
+      regrouping = nil
+      if kept == groupingsKept { publish(found, groupedWith: settings) }
+      regroup()
     }
   }
 

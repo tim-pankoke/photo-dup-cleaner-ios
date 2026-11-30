@@ -1,0 +1,29 @@
+import Observation
+
+/// Every value that something observable reads as, such as the Library
+/// Model's Clusters: the one it reads as now, and each it reads as after a
+/// change since, read on the main actor once the change is done. So a test
+/// sees a value that the model publishes and replaces before the test looks
+/// again.
+@MainActor
+final class Recording<Value> {
+  /// The values, the first first.
+  private(set) var values: [Value] = []
+  private let read: @MainActor () -> Value
+
+  init(of read: @escaping @MainActor () -> Value) {
+    self.read = read
+    record()
+  }
+
+  /// Records the value as it is, and records it again after its next change.
+  private func record() {
+    let value = withObservationTracking {
+      read()
+    } onChange: { [weak self] in
+      // Called before the change: the value is read once it is done.
+      Task { @MainActor in self?.record() }
+    }
+    values.append(value)
+  }
+}

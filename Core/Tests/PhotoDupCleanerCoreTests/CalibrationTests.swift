@@ -91,6 +91,23 @@
     #expect(model.nearMisses == nearMisses)
   }
 
+  /// As a slider moves faster than the model groups: the second value comes
+  /// before the first is grouped. The grouping of the first publishes its
+  /// Clusters all the same, so that the User sees them change while the
+  /// slider moves, and the last Clusters are those of the second.
+  @MainActor @Test func aSettingChangedWhileItsLastValueIsGroupedShowsBothValuesInTurn()
+    async throws
+  {
+    let (model, _, _, _) = try await scanned(Fixture.nearMisses.photos)
+    let shown = Recording { model.clusters.map(\.id) }
+
+    model.settings.grouping.similarThreshold = 0.7
+    model.settings.grouping.similarThreshold = 0.1
+    await model.waitUntilTheSettingsApply()
+
+    #expect(shown.values == [[shots], [shots + [moved]], []])
+  }
+
   @MainActor @Test func aShorterTimeWindowLeavesTheShotsTakenFartherApartOutAtOnce() async throws {
     let (model, _, _, _) = try await scanned(Fixture.nearMisses.photos)
 
