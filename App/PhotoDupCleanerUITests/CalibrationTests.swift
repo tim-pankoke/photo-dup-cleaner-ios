@@ -347,18 +347,23 @@ final class CalibrationTests: XCTestCase {
 
   /// Pulls the panel up from half the screen to the whole of it, as the User
   /// does to see more of it, so that a swipe on the screen scrolls the panel.
+  /// It drags the panel's bar to the top of the screen and holds it there
+  /// before letting go, so that the panel stays where the finger leaves it.
+  /// A swipe on the bar flicks it up by its own height alone, some 40
+  /// points, and the panel took that for a pull now and then only, on CI's
+  /// runner not even in three swipes.
   @MainActor
   private func pullUpThePanel(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
     let bar = app.navigationBars["Calibration"]
-    func isPulledUp() -> Bool {
-      bar.frame.minY < app.frame.height / 4
-    }
-    for _ in 0..<3 where !isPulledUp() {
-      bar.swipeUp()
-    }
-    XCTAssertTrue(isPulledUp(), "the panel is not pulled up", file: file, line: line)
+    let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+
+    bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+      forDuration: 0.1, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 0.3)
+
+    XCTAssertLessThan(
+      bar.frame.minY, app.frame.height / 4, "the panel is not pulled up", file: file, line: line)
   }
 
   /// Asserts that the slider named shows a value, the whole of which the
