@@ -190,6 +190,6 @@ conventions=$(section "$here/../../CLAUDE.md" '## Conventions')
 check "CLAUDE.md's Conventions state the rule" grep -qF 'The app opens no network connection of its own' <<<"$conventions"
 check "and name the check" grep -qF '.github/scripts/check-no-network.sh' <<<"$conventions"
 check "and say that it knows only the ways its table lists" \
-  grep -qF 'It knows only the ways that its table lists' <<<"$conventions"
+  grep -qF 'It knows only the ways that its table lists' <<<"$(grep -F 'check-no-network.sh' <<<"$conventions")"
 
 finish
