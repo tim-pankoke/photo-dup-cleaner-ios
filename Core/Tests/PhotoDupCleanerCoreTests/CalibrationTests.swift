@@ -105,7 +105,7 @@
     model.settings.grouping.similarThreshold = 0.1
     await model.waitUntilTheSettingsApply()
 
-    #expect(shown.values == [[shots], [shots + [moved]], []])
+    #expect(await shown.values(once: 3) == [[shots], [shots + [moved]], []])
   }
 
   @MainActor @Test func aShorterTimeWindowLeavesTheShotsTakenFartherApartOutAtOnce() async throws {
