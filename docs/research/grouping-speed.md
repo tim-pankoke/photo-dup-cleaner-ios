@@ -70,6 +70,8 @@ The machine's load average was about 7 throughout, while the UI tests of another
 
 The load average was about 6 before the runs, and 14 after them.
 
+**While a slider moves**, the Library Model groups again one grouping at a time, since the review of ticket #17: a change that comes while one is under way waits for it, which publishes what it found, and then the model groups with the settings as they are, so that the Clusters change each time a grouping ends. Before, each change cancelled the grouping under way, which ran to its end all the same, beside the next, and was thrown away, so that the Clusters could stay as they were until the slider rested. `aSettingChangedWhileItsLastValueIsGroupedShowsBothValuesInTurn` in `CalibrationTests.swift` tests it on a Fixture of nine Photos. How often the Clusters change while the User drags a slider over a library of this size is not measured.
+
 Since then, the test of the section above times `Grouping.keptDistances(of:from:)`, which took the place of `distancesAndClusters`, and the grouping, which finds the Near Misses too, as the app runs them after a Scan: 0.37–0.38 s in three runs alone, 0.43–0.46 s in five runs in parallel with the test of this section, and 0.58 s and 0.73 s within the whole `swift test`.
 
 **Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.
