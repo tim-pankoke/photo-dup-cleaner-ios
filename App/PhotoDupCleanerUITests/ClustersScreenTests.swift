@@ -352,22 +352,6 @@ final class ClustersScreenTests: XCTestCase {
     assertCluster(cluster, tier: "Duplicate", photos: 3)
   }
 
-  /// Asserts that the Cluster in the list shows its tier, its number of
-  /// Photos, as many thumbnails, and its largest Distance, such as
-  /// "Largest Distance 0.213".
-  @MainActor
-  private func assertCluster(
-    _ cluster: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
-    line: UInt = #line
-  ) {
-    XCTAssertTrue(cluster.staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
-    XCTAssertTrue(cluster.staticTexts["\(photos) Photos"].exists, file: file, line: line)
-    XCTAssertTrue(
-      cluster.number(labelled: "Largest Distance").exists, "no largest Distance", file: file,
-      line: line)
-    assertThumbnails(photos, in: cluster, file: file, line: line)
-  }
-
   /// Taps Scan on the large Fixture, and waits until the Scan, which the
   /// Stand-ins hold, is done with the first `heldAfter` Photos.
   @MainActor

@@ -128,7 +128,7 @@ final class CalibrationTests: XCTestCase {
     XCTAssertGreaterThan(try number(shownBy: similar), 0.7)
     // The Clusters screen above the panel shows the Cluster gain the shot
     // after the camera moved.
-    XCTAssertTrue(app.clusters.firstMatch.staticTexts["5 Photos"].waitForExistence(timeout: 10))
+    assertTheSeries(of: 5, in: app)
     screenshot("76-a-looser-similar-threshold-adds-a-photo-to-the-cluster-at-once")
 
     closeTheCalibrationPanel(in: app)
@@ -162,10 +162,7 @@ final class CalibrationTests: XCTestCase {
     XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
     XCTAssertEqual(app.clusters.count, 2)
     for (index, photos) in [2, 3].enumerated() {
-      let cluster = app.clusters.element(boundBy: index)
-      XCTAssertTrue(cluster.staticTexts["Duplicate"].exists)
-      XCTAssertTrue(cluster.staticTexts["\(photos) Photos"].exists)
-      assertThumbnails(photos, in: cluster)
+      assertCluster(app.clusters.element(boundBy: index), tier: "Duplicate", photos: photos)
     }
     assertNoScanRanSinceTheLast(of: 8, in: app)
     screenshot("78-with-screenshots-grouped-they-join-the-clusters-at-once")
@@ -402,7 +399,8 @@ final class CalibrationTests: XCTestCase {
 
   /// Asserts that the Clusters screen lists one Cluster, the Similar Cluster
   /// of the near-misses Fixture's series, of that many Photos: its four
-  /// shots, or with the shot after the camera moved, five.
+  /// shots, or with the shot after the camera moved, five, more than fit in
+  /// its row.
   @MainActor
   private func assertTheSeries(
     of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
@@ -413,8 +411,7 @@ final class CalibrationTests: XCTestCase {
       cluster.staticTexts["\(photos) Photos"].waitForExistence(timeout: 10), file: file,
       line: line)
     XCTAssertEqual(app.clusters.count, 1, file: file, line: line)
-    XCTAssertTrue(cluster.staticTexts["Similar"].exists, file: file, line: line)
-    assertThumbnails(photos, in: cluster, file: file, line: line)
+    assertCluster(cluster, tier: "Similar", photos: photos, file: file, line: line)
   }
 }
 
