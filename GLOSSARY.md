@@ -117,9 +117,9 @@ A named library of generated Photos for the Stand-ins, built for one scenario.
 _Avoid_: Sample library, test data
 
 **Seed**:
-Photos generated in code, and a video, that the Readout adds to the simulator's own library through PhotoKit and removes once its UI test is done, so that the PhotoKit adapter meets what the six stock photos lack: a favorite, an edited Photo, a screenshot, a burst, a hidden Photo, Photos on either side of a thumbnail's 512 pixels, and a video.
+Photos generated in code, and a video, that the Readout adds to the simulator's own library through PhotoKit and removes once the UI test that asked for it is done, so that the PhotoKit adapter meets what the six stock photos lack: a favorite, an edited Photo, a screenshot, a burst, a hidden Photo, Photos on either side of a thumbnail's 512 pixels, which show one image and so form a Cluster, and a video.
 _Avoid_: Test photos, seed data
 
 **Readout**:
-A screen of debug builds that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library.
+A screen of debug builds that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library. It also lists all that the library holds, as PhotoKit reports it, videos and every frame of a burst too, and opens the Clusters screen on the library with the Seed, so that a UI test checks that what the User does there changes nothing in the library.
 _Avoid_: Inspector, debug screen

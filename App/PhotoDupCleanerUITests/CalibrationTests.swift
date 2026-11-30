@@ -269,31 +269,6 @@ final class CalibrationTests: XCTestCase {
     screenshot("79-the-settings-are-kept-across-launches")
   }
 
-  /// Taps the Calibration button on the Clusters screen, and waits until the
-  /// panel shows.
-  @MainActor
-  private func openTheCalibrationPanel(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let button = app.buttons["Calibration"]
-    XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
-    button.tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertTrue(
-      app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
-  }
-
-  /// Taps Done on the Calibration panel, and waits until the panel is gone.
-  @MainActor
-  private func closeTheCalibrationPanel(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    app.buttons["Done"].tap()
-    XCTAssertTrue(
-      app.navigationBars["Calibration"].waitForNonExistence(timeout: 10), file: file, line: line)
-  }
-
   /// Asserts that the Clusters screen shows the counts of the last Scan, of
   /// that many Photos, each analyzed, and no Scan running: none ran since.
   @MainActor

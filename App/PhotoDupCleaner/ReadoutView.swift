@@ -8,8 +8,15 @@
   /// and hides the Seed's hidden Photo, and lists what the PhotoKit adapter
   /// hands out (`Readout.read(_:)`): each Photo, its thumbnail and its
   /// Original, on a tab each, in the order the adapter hands out the Photos,
-  /// and the Photos of the Seed it does not hand out. Then it removes the
-  /// Seed once the User asks.
+  /// and the Photos of the Seed it does not hand out. A fourth tab, Library,
+  /// lists every asset of the library as PhotoKit holds it, read without the
+  /// adapter (`LibraryAsset`). Then it removes the Seed once the User asks.
+  ///
+  /// While the library holds the Seed, it opens the app's Clusters screen,
+  /// the one given, once the User asks, and reads the library again once
+  /// the User closes it, so that its UI test sees that what the User did
+  /// there changed nothing in it (spec 0001, user story 66). Until then it
+  /// lists nothing, so that a list it shows is one read after.
   ///
   /// The adapter loads every image through an image manager that hands it
   /// PhotoKit's results off the main thread (`OffMainThreadImageManager`),
@@ -17,15 +24,16 @@
   /// whether the adapter's request for it allowed network access.
   ///
   /// Each row carries the accessibility identifier of its tab's kind and its
-  /// position, such as "Photo 1", "Thumbnail 1" or "Original 1", by which
-  /// `RealLibraryTests` reads it, and shows its lines in one text.
-  struct ReadoutView: View {
+  /// position, such as "Photo 1", "Thumbnail 1", "Original 1" or "Asset 1",
+  /// by which `RealLibraryTests` reads it, and shows its lines in one text.
+  struct ReadoutView<Clusters: View>: View {
     private enum Stage: Equatable {
       case askingForAccess
       case withoutFullAccess
       case addingTheSeed
       case reading
       case read
+      case showingTheClusters
       case removingTheSeed
       case failed(String)
 
@@ -38,15 +46,24 @@
       case photos = "Photos"
       case thumbnails = "Thumbnails"
       case originals = "Originals"
+      case library = "Library"
     }
 
+    /// The app's Clusters screen, which the Readout opens.
+    private let clusters: Clusters
     @State private var imageManager = OffMainThreadImageManager()
     @State private var stage = Stage.askingForAccess
     @State private var seed: Seed?
     @State private var entries: [Readout.Entry] = []
+    @State private var assets: [LibraryAsset] = []
     @State private var resultsHandedOver = 0
     @State private var requests: [OffMainThreadImageManager.Request] = []
     @State private var tab = Tab.photos
+    @State private var showsTheClusters = false
+
+    init(@ViewBuilder clusters: () -> Clusters) {
+      self.clusters = clusters()
+    }
 
     private var library: PhotoKitLibrary {
       PhotoKitLibrary(imageManager: imageManager)
@@ -67,8 +84,8 @@
                 }
               }
               .pickerStyle(.segmented)
-              ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                row(at: index + 1, entry)
+              ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                view(of: row, at: index + 1)
               }
             }
           }
@@ -79,6 +96,19 @@
         .navigationBarTitleDisplayMode(.inline)
       }
       .task { await addTheSeedAndRead() }
+      .sheet(isPresented: $showsTheClusters, onDismiss: readAgain) {
+        clusters
+          .safeAreaInset(edge: .bottom) {
+            Button {
+              showsTheClusters = false
+            } label: {
+              Text(verbatim: "Back to the Readout")
+            }
+            .buttonStyle(.borderedProminent)
+          }
+          // Only the button closes it, so that the Readout reads again.
+          .interactiveDismissDisabled()
+      }
     }
 
     @ViewBuilder
@@ -88,10 +118,20 @@
       case .withoutFullAccess: Text(verbatim: "The Readout needs full Access to add the Seed.")
       case .addingTheSeed: Text(verbatim: "Adding the Seed…")
       case .reading: Text(verbatim: "Reading the library…")
+      case .showingTheClusters:
+        Text(verbatim: "The Readout reads the library again once the Clusters screen closes.")
       case .removingTheSeed: Text(verbatim: "Removing the Seed…")
       case .failed(let error): Text(verbatim: "Failed: \(error)")
       case .read where seed == nil: Text(verbatim: "The Seed is removed.")
       case .read: EmptyView()
+      }
+      if seed != nil, stage == .read {
+        Button {
+          showTheClusters()
+        } label: {
+          Text(verbatim: "Open the Clusters Screen")
+        }
+        .buttonStyle(.bordered)
       }
       if seed != nil, stage == .read || stage.isFailure {
         Button {
@@ -107,8 +147,9 @@
     private var summary: some View {
       VStack(alignment: .leading, spacing: 4) {
         Text(verbatim: "\(entries.count) Photos, in the order the PhotoKit adapter hands them out")
+        Text(verbatim: "\(assets.count) assets in the library, as PhotoKit holds them")
         if let seed {
-          let handedOut = Set(entries.compactMap { seed.name(of: $0.photo) })
+          let handedOut = Set(entries.compactMap { seed.name(of: $0.photo.id) })
           let notHandedOut = seed.names.filter { !handedOut.contains($0) }
           Text(
             verbatim: "Seeded, not handed out: "
@@ -125,38 +166,79 @@
       .foregroundStyle(.secondary)
     }
 
-    /// The row of the Photo at the position given, on the tab shown.
-    private func row(at position: Int, _ entry: Readout.Entry) -> some View {
-      let photo = entry.photo
-      var heading = AttributedString("\(position). \(seed?.name(of: photo) ?? "Not seeded")")
-      heading.font = .caption.bold()
+    /// A row of a tab: of the kind of the tab, "Photo", "Thumbnail",
+    /// "Original" or "Asset", for the Photo or the asset of the identifier
+    /// given, with its lines.
+    private struct Row {
       let kind: String
+      let id: String
       let lines: [String]
+    }
+
+    /// The rows of the tab shown: one for each Photo, in the order the
+    /// adapter handed them out, or on the Library tab for each asset.
+    private var rows: [Row] {
       switch tab {
       case .photos:
-        kind = "Photo"
-        let statuses = [
-          photo.isFavorite ? "Favorite" : nil, photo.isEdited ? "Edited" : nil,
-          photo.isScreenshot ? "Screenshot" : nil,
-        ]
-        lines = [
-          ([Self.text(of: photo.pixelSize)] + statuses.compactMap { $0 }).joined(separator: " · "),
-          "Created \(Self.text(of: photo.creationDate))"
-            + " · Modified \(Self.text(of: photo.modificationDate))",
-          photo.id,
-        ]
+        entries.map { Row(kind: "Photo", id: $0.photo.id, lines: Self.photoLines(of: $0.photo)) }
       case .thumbnails:
-        kind = "Thumbnail"
-        lines = [Self.thumbnailLine(of: entry)]
+        entries.map {
+          Row(kind: "Thumbnail", id: $0.photo.id, lines: [Self.thumbnailLine(of: $0)])
+        }
       case .originals:
-        kind = "Original"
-        let request = requests.last { $0.assetID == photo.id && $0.asksForTheFullSize }
-        lines = [Self.originalLine(of: entry, request: request)]
+        entries.map { entry in
+          let request = requests.last { $0.assetID == entry.photo.id && $0.asksForTheFullSize }
+          return Row(
+            kind: "Original", id: entry.photo.id,
+            lines: [Self.originalLine(of: entry, request: request)])
+        }
+      case .library:
+        assets.map { Row(kind: "Asset", id: $0.id, lines: Self.assetLines(of: $0)) }
       }
-      return Text(heading + AttributedString(lines.map { "\n" + $0 }.joined()))
+    }
+
+    /// The row at the position given: its heading, the position and the name
+    /// of the Seed's asset it shows, or "Not seeded", such as "1. favorite",
+    /// and below it its lines.
+    private func view(of row: Row, at position: Int) -> some View {
+      var heading = AttributedString("\(position). \(seed?.name(of: row.id) ?? "Not seeded")")
+      heading.font = .caption.bold()
+      return Text(heading + AttributedString(row.lines.map { "\n" + $0 }.joined()))
         .font(.caption.monospacedDigit())
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityIdentifier("\(kind) \(position)")
+        .accessibilityIdentifier("\(row.kind) \(position)")
+    }
+
+    /// "4032 × 3024 · Favorite", where it is a favorite, edited or a
+    /// screenshot, "Created … · Modified …" to the second, and its
+    /// identifier.
+    private static func photoLines(of photo: Photo) -> [String] {
+      let statuses = [
+        photo.isFavorite ? "Favorite" : nil, photo.isEdited ? "Edited" : nil,
+        photo.isScreenshot ? "Screenshot" : nil,
+      ]
+      return [
+        ([text(of: photo.pixelSize)] + statuses.compactMap { $0 }).joined(separator: " · "),
+        "Created \(text(of: photo.creationDate)) · Modified \(text(of: photo.modificationDate))",
+        photo.id,
+      ]
+    }
+
+    /// "Image · Favorite", or "Video", where it is a favorite, edited or
+    /// hidden, "Modified …" to the millisecond, and its identifier.
+    private static func assetLines(of asset: LibraryAsset) -> [String] {
+      let statuses = [
+        asset.isFavorite ? "Favorite" : nil, asset.isEdited ? "Edited" : nil,
+        asset.isHidden ? "Hidden" : nil,
+      ]
+      let modified = asset.modificationDate.map {
+        $0.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+      }
+      return [
+        ([asset.isVideo ? "Video" : "Image"] + statuses.compactMap { $0 }).joined(separator: " · "),
+        "Modified \(modified ?? "never")",
+        asset.id,
+      ]
     }
 
     /// "4032 × 3024 → 512 × 384, on the iPhone": the Photo's size, its
@@ -224,9 +306,24 @@
     private func read() async {
       stage = .reading
       entries = await Readout.read(library)
+      assets = LibraryAsset.all()
       resultsHandedOver = imageManager.resultsHandedOver
       requests = imageManager.requests
       stage = .read
+    }
+
+    /// Opens the Clusters screen, and forgets what the Readout read, which
+    /// it reads again once the screen closes (`readAgain()`).
+    private func showTheClusters() {
+      entries = []
+      assets = []
+      stage = .showingTheClusters
+      showsTheClusters = true
+    }
+
+    /// Reads the library again, as once the Clusters screen has closed.
+    private func readAgain() {
+      Task { await read() }
     }
 
     private func removeTheSeed() async {

@@ -22,7 +22,7 @@ struct PhotoDupCleanerApp: App {
     WindowGroup {
       #if DEBUG
         if launch.showsTheReadout {
-          ReadoutView()
+          ReadoutView { clustersScreen }
         } else {
           clustersScreen
         }

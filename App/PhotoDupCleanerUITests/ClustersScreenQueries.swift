@@ -1,10 +1,11 @@
 import XCTest
 
 // What the UI tests find on the Clusters screen, on the Cluster screen and on
-// the Calibration panel, how they scroll to it, the Scan they start, and how
-// they leave the app: the Clusters the list shows, which the tests on the
-// Stand-ins count and open, and what it shows of a Scan, which those tests
-// and the tests on the simulator's own library share.
+// the Calibration panel, how they scroll to it, the Scan they start, how they
+// open and close the Calibration panel, and how they leave the app: the
+// Clusters the list shows, which the tests on the Stand-ins count and open,
+// and what it shows of a Scan, which those tests and the tests on the
+// simulator's own library share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -125,6 +126,31 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
+  /// Taps the Calibration button on the Clusters screen, and waits until the
+  /// panel shows.
+  @MainActor
+  func openTheCalibrationPanel(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let button = app.buttons["Calibration"]
+    XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
+    button.tap()
+    XCTAssertTrue(
+      app.navigationBars["Calibration"].waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(
+      app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Taps Done on the Calibration panel, and waits until the panel is gone.
+  @MainActor
+  func closeTheCalibrationPanel(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    app.buttons["Done"].tap()
+    XCTAssertTrue(
+      app.navigationBars["Calibration"].waitForNonExistence(timeout: 10), file: file, line: line)
+  }
+
   /// Goes to the Home Screen, as the User does to leave the app, and waits
   /// until XCTest knows that the app has left the foreground, so that
   /// `activate()` brings it back.

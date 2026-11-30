@@ -24,7 +24,9 @@ import UIKit
 ///   asks for one.
 ///
 /// The Readout's UI test checks each on the Seed, in the simulator
-/// (`RealLibraryTests`).
+/// (`RealLibraryTests`). Another UI test there checks that the app changes
+/// nothing in the library, and `make check` fails where code outside debug
+/// builds would change it (`.github/scripts/check-read-only.sh`).
 ///
 /// No PhotoKit callback runs code isolated to the main actor. The adapter is
 /// nonisolated, and so is every closure it hands PhotoKit, which calls some
