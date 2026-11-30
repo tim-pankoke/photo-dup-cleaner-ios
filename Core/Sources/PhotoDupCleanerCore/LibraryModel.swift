@@ -84,6 +84,8 @@ public final class LibraryModel {
   /// among the next Photos of another. A Scan that stops before it is
   /// complete groups the Photos it has Analyses of, those it found up to date
   /// and those it analyzed, so that they show what it analyzed (`isPartial`).
+  /// A changed setting groups the Photos grouped last again from the
+  /// Distances kept, without a Scan (`settings`).
   ///
   /// They are `grouped` with the Decisions applied, and only
   /// `applyTheDecisions()` sets them: after each grouping, and after each
@@ -95,6 +97,50 @@ public final class LibraryModel {
   private var grouped: [Cluster] = [] {
     didSet { applyTheDecisions() }
   }
+
+  /// The Near Misses of the Photos the model grouped last, found with them
+  /// whenever it groups them (`clusters`), with the settings as they were:
+  /// the pairs of neighbours just too far apart to be Similar, which a
+  /// looser Similar threshold would join, closest first
+  /// (`Grouping.nearMisses`). None before the first grouping.
+  public private(set) var nearMisses: [PairWithTimeGap] = []
+
+  /// The settings grouping and ranking take (spec 0001, Settings): those of
+  /// spec 0001, until the model has read those its store keeps, at launch
+  /// (`groupThePhotosFromTheStoredAnalyses()`) or with a Scan, or the User
+  /// changes one, in the Calibration panel.
+  ///
+  /// Each change groups and ranks the Photos grouped last again at once,
+  /// without a Scan, from the Distances kept when they were grouped, off the
+  /// main actor, and publishes their Clusters and Near Misses once it has
+  /// them; and it saves the settings in the store, each change after the one
+  /// before (`waitUntilTheSettingsApply()`). A Decision whose Cluster a
+  /// change takes Photos from or adds Photos to waits, as after a Scan, and
+  /// applies again once the Cluster holds its Photos again. A change made
+  /// before the model has read the settings its store keeps takes their
+  /// place. Settings the store cannot save apply all the same, as long as
+  /// the app runs.
+  public var settings: Settings {
+    get { appliedSettings }
+    set {
+      guard newValue != appliedSettings else { return }
+      appliedSettings = newValue
+      hasReadTheStoredSettings = true
+      regroup()
+      saveTheSettings()
+    }
+  }
+  /// The settings grouping and ranking take now: `settings`.
+  private var appliedSettings = Settings()
+  /// Whether the model has read the settings the store keeps, or the User
+  /// changed one before it did.
+  private var hasReadTheStoredSettings = false
+  /// The grouping again under way, with the settings changed last, of the
+  /// Photos grouped last.
+  private var regrouping: Task<Void, Never>?
+  /// The saving of the settings, each change after the one before, so that
+  /// the store keeps the last.
+  private var savingSettings: Task<Void, Never>?
 
   /// Which Clusters the screen lists: those of every tier, as at launch, or
   /// of one tier alone.
@@ -114,13 +160,10 @@ public final class LibraryModel {
     (scanState == .cancelled || scanState == .paused) && photosDone < photosInLibrary
   }
 
-  /// What grouping and ranking take besides the Distances and the Analyses:
-  /// the defaults of spec 0001.
-  private let settings = Settings()
-  /// The Distances of every pair of the Photos last grouped that the widest
-  /// settings can need, kept so that grouping them again after a changed
-  /// setting only filters them (spec 0001, Distances), with the Analyses
-  /// they were computed from.
+  /// The Photos last grouped, with the Distances of every pair of them that
+  /// the widest settings can need, kept so that grouping them again after a
+  /// changed setting only filters them (spec 0001, Distances), and the
+  /// Analyses those were computed from.
   private var lastGrouping = LastGrouping()
 
   /// Whether the app keeps the screen from locking: while a Scan runs, and
@@ -170,10 +213,10 @@ public final class LibraryModel {
   private var savingDecisions: Task<Void, Never>?
 
   /// A model of the library, which analyzes with the analyzer and keeps the
-  /// Analyses and the User's Decisions in the store. Its Analyses carry
-  /// `analysisVersion`, and a Scan analyzes again each Photo whose Analysis
-  /// carries another, as the app does once `Analysis.currentVersion` is
-  /// raised.
+  /// Analyses, the User's Decisions and the settings in the store. Its
+  /// Analyses carry `analysisVersion`, and a Scan analyzes again each Photo
+  /// whose Analysis carries another, as the app does once
+  /// `Analysis.currentVersion` is raised.
   public init(
     library: any PhotoLibrary, analyzer: any PhotoAnalyzer, store: any LibraryModelStore,
     analysisVersion: Int = Analysis.currentVersion
@@ -264,15 +307,17 @@ public final class LibraryModel {
 
   /// Groups the library's Photos from the Analyses the store keeps, as the
   /// app does at launch, so that the Clusters of the last Scan show before
-  /// the next one: it reads the library's Photos, and of the stored Analyses
-  /// those that describe them as they are, and analyzes nothing. Where the
-  /// Access lets a Scan read nothing, or the User has not yet been asked, it
-  /// reads nothing, and asks nothing.
+  /// the next one: it reads the settings the store keeps, the library's
+  /// Photos, and of the stored Analyses those that describe them as they
+  /// are, and analyzes nothing. Where the Access lets a Scan read nothing, or
+  /// the User has not yet been asked, it reads the settings alone, and asks
+  /// nothing.
   ///
   /// Where a Scan starts before it ends, it publishes nothing: the Scan reads
   /// the library and the store anew, and groups what it finds once it is
   /// complete or has stopped.
   public func groupThePhotosFromTheStoredAnalyses() async {
+    await readTheStoredSettings()
     guard access.letsAScanRead else { return }
     let photos = await library.photos()
     await readTheStoredDecisions()
@@ -330,6 +375,21 @@ public final class LibraryModel {
     try? await library.original(of: photo)
   }
 
+  /// Returns once the Clusters and the Near Misses the model publishes are
+  /// grouped with the settings as they are, and the store has saved them, or
+  /// could not: at once, unless a change of `settings` is under way. The app
+  /// waits with it in the background, where iOS would otherwise suspend it
+  /// before it has saved them.
+  public func waitUntilTheSettingsApply() async {
+    while true {
+      let (regrouping, savingSettings) = (regrouping, savingSettings)
+      await regrouping?.value
+      await savingSettings?.value
+      // A change made meanwhile has its own.
+      if regrouping == self.regrouping && savingSettings == self.savingSettings { return }
+    }
+  }
+
   /// Returns once the running Scan, or the last one, has stopped, as
   /// `scan()` does: a paused or cancelled one once its analyses under way
   /// have ended, after saving what it analyzed and grouping the Photos it
@@ -369,6 +429,7 @@ public final class LibraryModel {
   /// once it has stopped. `resuming`, it keeps the Photos the paused Scan
   /// fetched from iCloud.
   private func run(resuming: Bool) async {
+    await readTheStoredSettings()
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
     let stored = await storedAnalyses()
@@ -381,7 +442,9 @@ public final class LibraryModel {
     // whose kept Distances are not those of its feature print as it is (spec
     // 0001, Distances): grouped again from the kept Distances, among the
     // Photos this Scan read.
-    let regrouped = await lastGrouping.clusters(of: photos, settings: settings)
+    let amongThem = lastGrouping.among(photos)
+    let settings = settings
+    let regrouped = await amongThem.grouped(with: settings)
     await readTheStoredDecisions()
     // Published even by a Scan that stopped while it read or grouped: they
     // are what the library and the store hold. Published together, so that
@@ -391,7 +454,7 @@ public final class LibraryModel {
     // Those not analyzed are tried again, and so counted afresh.
     photosNotAnalyzed = 0
     if !resuming { photoIDsFetchedFromICloud = [] }
-    grouped = regrouped
+    publish(regrouped, of: amongThem, groupedWith: settings)
     guard !Task.isCancelled else {
       await publishClusters(of: photos, from: upToDate)
       return
@@ -495,16 +558,77 @@ public final class LibraryModel {
 
   /// Groups the Photos from their Analyses off the main actor: it computes
   /// the Distances of their pairs that the widest settings can need, keeps
-  /// them, and publishes the Clusters grouped from them. Where `isOutdated`
-  /// comes true while it computes, it publishes nothing.
+  /// them, and publishes the Clusters and the Near Misses found from them.
+  /// Where `isOutdated` comes true while it computes, it publishes nothing.
   private func publishClusters(
     of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
-    let computed = await Grouping.distancesAndClusters(
-      of: photos, from: analyses, settings: settings)
+    let distances = await Grouping.keptDistances(of: photos, from: analyses)
     guard !isOutdated() else { return }
-    lastGrouping = LastGrouping(computed.distances, from: analyses)
-    grouped = computed.clusters
+    let computed = LastGrouping(distances, of: photos, from: analyses)
+    let settings = settings
+    let found = await computed.grouped(with: settings)
+    guard !isOutdated() else { return }
+    publish(found, of: computed, groupedWith: settings)
+  }
+
+  /// Publishes the Clusters and the Near Misses found of the Photos given,
+  /// which it keeps as those grouped last, in place of any grouping again
+  /// under way. Where the settings changed while they were found, it groups
+  /// those Photos again with the settings as they are.
+  private func publish(
+    _ found: ClustersAndNearMisses, of photos: LastGrouping, groupedWith settings: Settings
+  ) {
+    lastGrouping = photos
+    regrouping?.cancel()
+    grouped = found.clusters
+    nearMisses = found.nearMisses
+    if settings != self.settings { regroup() }
+  }
+
+  /// Groups the Photos grouped last again with the settings as they are, off
+  /// the main actor, in place of any grouping again under way, and publishes
+  /// their Clusters and Near Misses, unless a later grouping takes its place
+  /// first.
+  private func regroup() {
+    regrouping?.cancel()
+    let (photos, settings) = (lastGrouping, settings)
+    regrouping = Task {
+      let found = await photos.grouped(with: settings)
+      guard !Task.isCancelled else { return }
+      grouped = found.clusters
+      nearMisses = found.nearMisses
+    }
+  }
+
+  /// Reads the settings the store keeps, once, before the model first groups
+  /// with them; where it keeps none, the model keeps those it has. Where the
+  /// User changed one first, it reads none, and where the store cannot hand
+  /// them out, a later call reads them again.
+  private func readTheStoredSettings() async {
+    guard !hasReadTheStoredSettings else { return }
+    let stored: Settings?
+    do {
+      stored = try await store.settings()
+    } catch {
+      return
+    }
+    guard !hasReadTheStoredSettings else { return }
+    hasReadTheStoredSettings = true
+    guard let stored, stored != appliedSettings else { return }
+    appliedSettings = stored
+    regroup()
+  }
+
+  /// Saves the settings as they are, after the settings changed before, so
+  /// that the store keeps the last.
+  private func saveTheSettings() {
+    let (earlier, store, settings) = (savingSettings, store, settings)
+    savingSettings = Task {
+      await earlier?.value
+      // Settings that cannot be saved still apply, until the app ends.
+      try? await store.save(settings)
+    }
   }
 
   /// Publishes `grouped` as `clusters`, each with the Decision that applies
@@ -538,26 +662,44 @@ public final class LibraryModel {
     await saving.value
   }
 
-  /// What the model keeps of the Photos it last grouped: the Distances it
-  /// kept of them, and the Analyses they were computed from, of each Photo
-  /// one, whose findings grouping takes beside the Distances, and which tell
-  /// whose Distances they still are.
+  /// What the model keeps of the Photos it last grouped: the Photos, the
+  /// Distances it kept of them, and the Analyses those were computed from,
+  /// of each Photo one, whose findings grouping takes beside the Distances,
+  /// and which tell whose Distances they still are.
   private struct LastGrouping {
-    let distances: KeptDistances
+    /// The Photos, in creation order, as the library handed them out.
+    private let photos: [Photo]
+    private let distances: KeptDistances
     /// The Analyses, by their Photos' identifiers. Every Analysis the model
     /// groups carries the version it analyzes with.
     private let analyses: [Photo.ID: Analysis]
 
     /// None, as before the model has grouped.
     init() {
-      distances = KeptDistances()
-      analyses = [:]
+      self.init(photos: [], distances: KeptDistances(), analyses: [:])
     }
 
-    /// The Distances given, computed from the Analyses given.
-    init(_ distances: KeptDistances, from analyses: [Analysis]) {
+    /// The Photos given, with the Distances given, computed from the
+    /// Analyses given.
+    init(_ distances: KeptDistances, of photos: [Photo], from analyses: [Analysis]) {
+      self.init(
+        photos: photos, distances: distances,
+        analyses: Dictionary(analyses.map { ($0.photoID, $0) }, uniquingKeysWith: { $1 }))
+    }
+
+    private init(photos: [Photo], distances: KeptDistances, analyses: [Photo.ID: Analysis]) {
+      self.photos = photos
       self.distances = distances
-      self.analyses = Dictionary(analyses.map { ($0.photoID, $0) }, uniquingKeysWith: { $1 })
+      self.analyses = analyses
+    }
+
+    /// Its Distances and Analyses, among the Photos given in place of its
+    /// own, as a Scan read them: a Photo whose Distances these are not takes
+    /// no part, as one without an Analysis takes none, and still counts
+    /// among the Photos after another, as every Photo given does; a pair of
+    /// a Photo not given joins nothing.
+    func among(_ photos: [Photo]) -> LastGrouping {
+      LastGrouping(photos: photos, distances: distances, analyses: analyses)
     }
 
     /// Whether its Distances are those of the Photo as it is: computed from
@@ -568,19 +710,26 @@ public final class LibraryModel {
       analyses[photo.id]?.photoModificationDate == photo.modificationDate
     }
 
-    /// The Clusters of the Photos given, in creation order, grouped again
-    /// from its Distances and ranked from its Analyses' findings, off the
-    /// caller's actor, since the more pairs it keeps, the longer it takes. A
-    /// Photo whose Distances these are not takes no part, as one without an
-    /// Analysis takes none, and still counts among the Photos after another,
-    /// as every Photo given does; a pair of a Photo not given joins nothing.
+    /// The Clusters of its Photos, grouped again from its Distances with the
+    /// settings given and ranked from its Analyses' findings, and their Near
+    /// Misses, off the caller's actor, since the more pairs it keeps, the
+    /// longer it takes. A Photo whose Distances these are not takes no part.
     @concurrent
-    func clusters(of photos: [Photo], settings: Settings) async -> [Cluster] {
+    func grouped(with settings: Settings) async -> ClustersAndNearMisses {
       let asTheyAre = Set(photos.filter(isOf).map(\.id))
       let findings = analyses.filter { asTheyAre.contains($0.key) }.mapValues(\.findings)
-      return Grouping.clusters(
-        of: photos, findings: findings, distances: distances, settings: settings)
+      return ClustersAndNearMisses(
+        clusters: Grouping.clusters(
+          of: photos, findings: findings, distances: distances, settings: settings),
+        nearMisses: Grouping.nearMisses(
+          of: photos, findings: findings, distances: distances, settings: settings.grouping))
     }
+  }
+
+  /// What grouping the Photos with one set of settings finds.
+  private struct ClustersAndNearMisses: Sendable {
+    let clusters: [Cluster]
+    let nearMisses: [PairWithTimeGap]
   }
 
   /// What a task of a Scan's task group ends with: an analysis, or the watch

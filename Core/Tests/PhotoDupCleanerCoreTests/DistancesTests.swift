@@ -23,24 +23,24 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
   // A day apart, beyond the time window of each other.
   let photos = analyses.enumerated().map { photo($1.photoID, takenDaysLater: Double($0)) }
 
-  let grouped = await Grouping.distancesAndClusters(
-    of: photos, from: analyses, settings: Settings())
+  let distances = await Grouping.keptDistances(of: photos, from: analyses)
 
   #expect(
-    Set(grouped.distances.pairs) == [
+    Set(distances.pairs) == [
       PhotoPair("photo-1", "photo-2", distance: 0.5),
       PhotoPair("photo-2", "photo-3", distance: 0.003_906_25),
     ])
-  #expect(grouped.clusters.map(\.id) == [["photo-2", "photo-3"]])
+  let clusters = Grouping.clusters(
+    of: photos,
+    findings: Dictionary(uniqueKeysWithValues: analyses.map { ($0.photoID, $0.findings) }),
+    distances: distances, settings: Settings())
+  #expect(clusters.map(\.id) == [["photo-2", "photo-3"]])
 }
 
 /// The Distances the app keeps of the Photos given, from their Analyses
 /// given, as the pairs of Photos they join.
 private func keptPairs(of photos: [Photo], from analyses: [Analysis]) async -> [Set<Photo.ID>] {
-  await Grouping.distancesAndClusters(
-    of: photos, from: analyses, settings: Settings()
-  )
-  .distances.pairs.map { [$0.first, $0.second] }
+  await Grouping.keptDistances(of: photos, from: analyses).pairs.map { [$0.first, $0.second] }
 }
 
 /// Feature prints of `count` numbers, one for each of the Photos "photo-0"

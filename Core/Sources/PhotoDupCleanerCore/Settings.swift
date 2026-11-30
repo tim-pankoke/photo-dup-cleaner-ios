@@ -15,3 +15,21 @@ public struct Settings: Sendable, Hashable {
     self.ranking = ranking
   }
 }
+
+/// Where the Library Model keeps the settings, so that they outlive the app
+/// (spec 0001, Settings).
+public protocol SettingsStore: Sendable {
+  /// The settings kept; nil where none are, as before the User first changed
+  /// one.
+  func settings() async throws -> Settings?
+
+  /// Keeps the settings, in place of any kept before.
+  func save(_ settings: Settings) async throws
+}
+
+extension Comparable {
+  /// The value, or where it lies beyond the range, the nearest bound of it.
+  func clamped(to range: ClosedRange<Self>) -> Self {
+    min(max(self, range.lowerBound), range.upperBound)
+  }
+}

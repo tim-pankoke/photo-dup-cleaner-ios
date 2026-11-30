@@ -45,4 +45,21 @@ The library holds 8,000 Photos a minute apart, so that each Photo's next 10 lie 
 
 So the test takes about 0.1 s more than the 0.21 s it measured before the Similar tier, on a library whose 3,000 Photos in place of the loose series lay far from every other. During the same session, while the UI tests of another branch kept the machine at a load of about 140, the same test measured 0.42–0.83 s.
 
-**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); grouping again after a changed setting, whose limit is 1 second; and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.
+## Grouping again after a changed setting
+
+Measured on 2026-11-30, while building the Calibration panel (ticket #17), by `groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond` in the same file, on the same machine and build. The limit is 1 second.
+
+- **What it times**: what the Library Model runs off the main actor when the User moves a slider: `Grouping.clusters(of:findings:distances:settings:)` and `Grouping.nearMisses(of:findings:distances:settings:)`, from the Distances kept after the Scan, here with the Similar threshold moved from 0.50 to 0.60. Computing those Distances is not timed, since a changed setting only filters them; nor is the screen drawing the result.
+- **The library**: copies, series and loose series, as in the section above, whose 16,000 pairs kept it filters. Under 0.60, the Clusters stay as they were, 1,000 Duplicates of two and 500 Similar Clusters of six, and the closest pairs of the loose series, from about 0.7 apart, become Near Misses: more than the 200 it lists, so that it sorts them all and keeps the closest.
+
+| Run                                                                       | Time             |
+| ------------------------------------------------------------------------- | ---------------- |
+| Three runs, the test alone                                                | 0.069–0.078 s    |
+| Five runs, in parallel with the test of the section above                 | 0.093–0.106 s    |
+| Twice within the whole `swift test`, run in parallel with the other tests | 0.070 s, 0.072 s |
+
+The machine's load average was about 7 throughout, while the UI tests of another worktree ran.
+
+Since then, the test of the section above times `Grouping.keptDistances(of:from:)`, which took the place of `distancesAndClusters`, and the grouping, which finds the Near Misses too, as the app runs them after a Scan: 0.37–0.38 s in three runs alone, 0.43–0.46 s in five runs in parallel with the test of this section, and 0.58 s and 0.73 s within the whole `swift test`.
+
+**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.

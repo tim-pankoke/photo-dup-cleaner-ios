@@ -11,8 +11,8 @@
     }
   }
 
-  /// A store that can read, save and delete nothing: no Analysis, and no
-  /// Decision.
+  /// A store that can read, save and delete nothing: no Analysis, no
+  /// Decision, and no settings.
   struct FailingStore: LibraryModelStore {
     func analyses() async throws -> [Analysis] {
       throw Failure()
@@ -31,6 +31,14 @@
     }
 
     func save(_ decision: Decision) async throws {
+      throw Failure()
+    }
+
+    func settings() async throws -> Settings? {
+      throw Failure()
+    }
+
+    func save(_ settings: Settings) async throws {
       throw Failure()
     }
   }

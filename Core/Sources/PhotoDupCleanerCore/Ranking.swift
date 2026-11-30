@@ -13,32 +13,55 @@ public struct RankingSettings: Sendable, Hashable {
     self.prefersEditedPhotos = prefersEditedPhotos
   }
 
-  /// The weight of each component in a Photo's score, from 0 to 1. They need
+  /// The weight of each component in a Photo's score, each one of `range`,
+  /// from 0 to 1: a value beyond it takes the nearest within it. They need
   /// not sum to 1: a score is divided by the sum of the weights of the
   /// components that count in its Cluster.
   public struct Weights: Sendable, Hashable {
-    public var faceQuality: Double
-    public var sharpness: Double
-    public var aesthetics: Double
-    public var pixelCount: Double
+    /// The values a weight can take.
+    public static let range: ClosedRange<Double> = 0...1
 
+    public var faceQuality: Double {
+      didSet { faceQuality = faceQuality.clamped(to: Self.range) }
+    }
+    public var sharpness: Double {
+      didSet { sharpness = sharpness.clamped(to: Self.range) }
+    }
+    public var aesthetics: Double {
+      didSet { aesthetics = aesthetics.clamped(to: Self.range) }
+    }
+    public var pixelCount: Double {
+      didSet { pixelCount = pixelCount.clamped(to: Self.range) }
+    }
+
+    /// The weights given, each within `range`, by default those of spec 0001.
     public init(
       faceQuality: Double = 0.35, sharpness: Double = 0.25, aesthetics: Double = 0.25,
       pixelCount: Double = 0.15
     ) {
-      self.faceQuality = faceQuality
-      self.sharpness = sharpness
-      self.aesthetics = aesthetics
-      self.pixelCount = pixelCount
+      self.faceQuality = faceQuality.clamped(to: Self.range)
+      self.sharpness = sharpness.clamped(to: Self.range)
+      self.aesthetics = aesthetics.clamped(to: Self.range)
+      self.pixelCount = pixelCount.clamped(to: Self.range)
     }
 
     /// The weight of the component given.
     public subscript(component: Suggestion.Component) -> Double {
-      switch component {
-      case .faceQuality: faceQuality
-      case .sharpness: sharpness
-      case .aesthetics: aesthetics
-      case .pixelCount: pixelCount
+      get {
+        switch component {
+        case .faceQuality: faceQuality
+        case .sharpness: sharpness
+        case .aesthetics: aesthetics
+        case .pixelCount: pixelCount
+        }
+      }
+      set {
+        switch component {
+        case .faceQuality: faceQuality = newValue
+        case .sharpness: sharpness = newValue
+        case .aesthetics: aesthetics = newValue
+        case .pixelCount: pixelCount = newValue
+        }
       }
     }
   }

@@ -200,7 +200,7 @@ extension FormatStyle where Self == FloatingPointFormatStyle<Double> {
 /// A pair of a Cluster's Photos: both thumbnails, the earlier first, and the
 /// pair's Distance and time gap.
 private struct PairRow: View {
-  let pair: Cluster.PairWithTimeGap
+  let pair: PairWithTimeGap
   let model: LibraryModel
 
   var body: some View {
