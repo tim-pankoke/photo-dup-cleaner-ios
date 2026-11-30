@@ -1,10 +1,10 @@
 import XCTest
 
-// What the UI tests find on the Clusters screen and on the Cluster screen,
-// the Scan they start, and how they leave the app: the Clusters the list
-// shows, which the tests on the Stand-ins count and open, and what it shows of
-// a Scan, which those tests and the tests on the simulator's own library
-// share.
+// What the UI tests find on the Clusters screen, on the Cluster screen and on
+// the Calibration panel, how they scroll to it, the Scan they start, and how
+// they leave the app: the Clusters the list shows, which the tests on the
+// Stand-ins count and open, and what it shows of a Scan, which those tests
+// and the tests on the simulator's own library share.
 
 extension XCUIApplication {
   /// The Clusters the screen lists, in their order.
@@ -70,6 +70,22 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
+  /// Swipes up on it until the element given is on the screen, up to ten
+  /// times, as the User scrolls down to see it.
+  @MainActor
+  func scrollDown(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    for _ in 0..<10 where !element.isHittable { swipeUp() }
+    XCTAssertTrue(element.isHittable, file: file, line: line)
+  }
+
+  /// Swipes down on it until the element given is on the screen, up to ten
+  /// times, as the User scrolls up to see it.
+  @MainActor
+  func scrollUp(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    for _ in 0..<10 where !element.isHittable { swipeDown() }
+    XCTAssertTrue(element.isHittable, file: file, line: line)
+  }
+
   /// The thumbnails of Photos it shows, as far as they have loaded.
   @MainActor
   var thumbnails: XCUIElementQuery {
@@ -138,4 +154,19 @@ func assertThumbnails(
     element.thumbnails.element(boundBy: count - 1).waitForExistence(timeout: 10),
     "fewer than \(count) thumbnails", file: file, line: line)
   XCTAssertEqual(element.thumbnails.count, count, file: file, line: line)
+}
+
+/// Asserts that the pair shows the thumbnails of its two Photos, their
+/// Distance, such as "Distance 0.012", and their time gap, such as "Time gap
+/// 90 days", or where none is given, any time gap: a pair of the Cluster
+/// screen's Cluster, or a Near Miss of the Calibration panel.
+@MainActor
+func assertPair(
+  _ pair: XCUIElement, timeGap: String? = nil, file: StaticString = #filePath, line: UInt = #line
+) {
+  XCTAssertTrue(pair.number(labelled: "Distance").exists, "no Distance", file: file, line: line)
+  XCTAssertTrue(
+    pair.staticText(matching: "Time gap \(timeGap ?? ".+")").exists,
+    "no time gap \(timeGap ?? "")", file: file, line: line)
+  assertThumbnails(2, in: pair, file: file, line: line)
 }

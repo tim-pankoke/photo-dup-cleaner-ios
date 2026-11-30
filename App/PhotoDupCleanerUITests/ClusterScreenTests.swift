@@ -259,21 +259,6 @@ final class ClusterScreenTests: XCTestCase {
       last.waitForExistence(timeout: 10), "fewer than \(count) pairs", file: file, line: line)
     XCTAssertEqual(app.pairs.count, count, file: file, line: line)
   }
-
-  /// Asserts that the pair shows the thumbnails of its two Photos, their
-  /// Distance, such as "Distance 0.012", and their time gap, such as
-  /// "Time gap 90 days".
-  @MainActor
-  private func assertPair(
-    _ pair: XCUIElement, timeGap: String, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    XCTAssertTrue(
-      pair.number(labelled: "Distance").exists, "no Distance", file: file, line: line)
-    XCTAssertTrue(
-      pair.staticTexts["Time gap \(timeGap)"].exists, "no time gap \(timeGap)", file: file,
-      line: line)
-    assertThumbnails(2, in: pair, file: file, line: line)
-  }
 }
 
 extension XCUIApplication {

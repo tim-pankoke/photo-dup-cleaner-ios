@@ -13,11 +13,15 @@ import SwiftUI
 /// Access. Under limited Access, a line above says so; without Access, the
 /// screen explains why nothing can be scanned.
 ///
+/// The Calibration button in the navigation bar opens the Calibration panel
+/// (`CalibrationView`), before the first Scan too.
+///
 /// Each Cluster's link, which holds its `ClusterRow`, carries the
 /// accessibility identifier "Cluster", by which the UI tests count the
 /// Clusters and open them, whatever else the screen shows of their tiers.
 struct ClustersView: View {
   @Bindable var model: LibraryModel
+  @State private var showsCalibration = false
 
   var body: some View {
     NavigationStack {
@@ -84,6 +88,16 @@ struct ClustersView: View {
         }
       }
       .navigationTitle("Clusters")
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Calibration", systemImage: "slider.horizontal.3") {
+            showsCalibration = true
+          }
+        }
+      }
+      .sheet(isPresented: $showsCalibration) {
+        CalibrationView(model: model)
+      }
     }
   }
 }

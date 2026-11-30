@@ -374,20 +374,6 @@ extension XCUIApplication {
     }
   }
 
-  /// Swipes up until the element is on the screen, up to ten times.
-  @MainActor
-  fileprivate func scrollDown(to element: XCUIElement) {
-    for _ in 0..<10 where !element.isHittable { swipeUp() }
-    XCTAssertTrue(element.isHittable)
-  }
-
-  /// Swipes down until the element is on the screen, up to ten times.
-  @MainActor
-  fileprivate func scrollUp(to element: XCUIElement) {
-    for _ in 0..<10 where !element.isHittable { swipeDown() }
-    XCTAssertTrue(element.isHittable)
-  }
-
   /// Removes the Seed from the library, where the Readout still holds it, and
   /// answers iOS's question "Delete": first "Don’t Allow" to a question left
   /// up, as by a test that failed while iOS asked to hide the Seed's hidden
