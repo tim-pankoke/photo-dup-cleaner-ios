@@ -282,11 +282,4 @@ extension XCUIApplication {
   fileprivate var pairs: XCUIElementQuery {
     descendants(matching: .any).matching(identifier: "Pair")
   }
-
-  /// The Photos of the Cluster screen's grid, each with its rank, score and
-  /// components, in rank order.
-  @MainActor
-  fileprivate var rankedPhotos: XCUIElementQuery {
-    grid.descendants(matching: .any).matching(identifier: "Ranked Photo")
-  }
 }

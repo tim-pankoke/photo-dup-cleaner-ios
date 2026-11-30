@@ -105,7 +105,6 @@
     #expect(Set(copies.id) == Set(copiesOfTheFirstInRankOrder))
     let ranked = copies.suggestion.rankedPhotos
     #expect(ranked.map(\.id) == copiesOfTheFirstInRankOrder)
-    #expect(ranked.map(\.isKeeper) == [true, true, false])
     #expect(copies.suggestion.keepers == Set(copiesOfTheFirstInRankOrder.prefix(2)))
     #expect(ranked.map(\.score) == [1, 0.25, 1])
   }

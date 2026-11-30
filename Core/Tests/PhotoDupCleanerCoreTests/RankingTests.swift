@@ -49,7 +49,6 @@ private func suggestion(
 
   #expect(suggestion.rankedPhotos.map(\.id) == ["sharper favorite", "favorite", "sharpest"])
   #expect(suggestion.keepers == ["favorite", "sharper favorite"])
-  #expect(suggestion.rankedPhotos.map(\.isKeeper) == [true, true, false])
 }
 
 @Test func byDefaultEditedPhotosRankAfterTheFavoritesAndAheadOfTheRestThoughTheyScoreLower() {
@@ -121,7 +120,6 @@ func theKeepersRankAheadOfEveryOtherPhoto(favorites: Int) {
   let keepers = max(favorites, 1)
   #expect(suggestion.keepers.count == keepers)
   #expect(Set(suggestion.rankedPhotos.prefix(keepers).map(\.id)) == suggestion.keepers)
-  #expect(suggestion.rankedPhotos.map(\.isKeeper) == (0..<4).map { $0 < keepers })
 }
 
 @Test func withoutAFavoriteTheFirstRankedPhotoIsTheOnlyKeeper() {
@@ -129,7 +127,6 @@ func theKeepersRankAheadOfEveryOtherPhoto(favorites: Int) {
 
   #expect(suggestion.rankedPhotos.map(\.id) == ["sharper", "sharp"])
   #expect(suggestion.keepers == ["sharper"])
-  #expect(suggestion.rankedPhotos.map(\.isKeeper) == [true, false])
 }
 
 @Test func eachRankedPhotoHoldsItsRankFrom1ForTheFirst() {

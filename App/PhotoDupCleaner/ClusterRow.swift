@@ -2,11 +2,12 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// A Cluster in the list of the Clusters screen: its tier, how many Photos it
-/// holds, their thumbnails in a row, in the rank order of its Suggestion, so
-/// that its Keepers come first, each with the Keeper badge, and its largest
-/// Distance. The row is the link to the Cluster screen, so its thumbnails do
-/// not scroll, which would take a tap on them: those that do not fit are cut
-/// off at its edge, and the Cluster screen shows them all.
+/// holds, the mark where it changed since the User's Decision, their
+/// thumbnails in a row, its Keepers first, each with the Keeper badge, and
+/// the rest after them, each in the rank order of its Suggestion, and its
+/// largest Distance. The row is the link to the Cluster screen, so its
+/// thumbnails do not scroll, which would take a tap on them: those that do
+/// not fit are cut off at its edge, and the Cluster screen shows them all.
 struct ClusterRow: View {
   let cluster: Cluster
   let model: LibraryModel
@@ -21,10 +22,16 @@ struct ClusterRow: View {
           .font(.subheadline)
           .foregroundStyle(.secondary)
       }
+      if cluster.hasChangedSinceItsDecision {
+        ChangedSinceTheDecisionMark()
+      }
       HStack(spacing: 4) {
-        ForEach(cluster.suggestion.rankedPhotos) { ranked in
-          RankedPhotoThumbnail(ranked: ranked, model: model, namesTheKeeper: false)
-            .frame(width: 72, height: 72)
+        ForEach(cluster.rankedPhotosKeepersFirst) { ranked in
+          KeeperBadgedThumbnail(
+            photo: ranked.photo, isKeeper: cluster.keeps(ranked.id), model: model,
+            namesTheKeeper: false
+          )
+          .frame(width: 72, height: 72)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,21 +87,34 @@ extension TierFilter {
   }
 }
 
+/// "Changed since your Decision": the mark of a Cluster whose Photos are no
+/// longer those of the User's Decision, so that its Suggestion applies
+/// (`Cluster.hasChangedSinceItsDecision`), in the Clusters list and on the
+/// Cluster screen alike.
+struct ChangedSinceTheDecisionMark: View {
+  var body: some View {
+    Label("Changed since your Decision", systemImage: "arrow.triangle.2.circlepath")
+      .font(.subheadline)
+      .foregroundStyle(.orange)
+  }
+}
+
 /// A Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper badge
-/// at its top left where its Cluster's Suggestion keeps it
-/// (`Suggestion.RankedPhoto.isKeeper`): the Clusters list's and the Cluster
-/// screen's alike. The badge shows the word "Keeper" beside its seal where
-/// `namesTheKeeper`, as the Cluster screen's grid has room for; the list's
-/// thumbnails have the seal alone.
-struct RankedPhotoThumbnail: View {
-  let ranked: Suggestion.RankedPhoto
+/// at its top left where `isKeeper`, as where its Cluster keeps it
+/// (`Cluster.keeps(_:)`): the Clusters list's and the Cluster screen's alike.
+/// The badge shows the word "Keeper" beside its seal where `namesTheKeeper`,
+/// as the Cluster screen's grid has room for; the list's thumbnails have the
+/// seal alone.
+struct KeeperBadgedThumbnail: View {
+  let photo: Photo
+  let isKeeper: Bool
   let model: LibraryModel
   let namesTheKeeper: Bool
 
   var body: some View {
-    PhotoThumbnail(photo: ranked.photo, model: model)
+    PhotoThumbnail(photo: photo, model: model)
       .overlay(alignment: .topLeading) {
-        if ranked.isKeeper {
+        if isKeeper {
           KeeperBadge(showsItsName: namesTheKeeper)
             .padding(namesTheKeeper ? 6 : 4)
         }

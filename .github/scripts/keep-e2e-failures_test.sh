@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tests keep-e2e-failures.sh against a fake xcrun that reports the summary the
 # test prepared, and checks the repo around it: that the classes it lists
-# launch the app on the Stand-ins alone, and that CI uploads what it keeps, not
-# the result bundle itself. make check runs it.
+# launch the app on the Stand-ins alone, that it lists each class that does,
+# and that CI uploads what it keeps, not the result bundle itself. make check
+# runs it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -97,6 +98,20 @@ for class in $classes; do
   check "$class launches the app on the Stand-ins alone" fails grep -qE 'XCUIApplication\(\)|onTheSimulatorsLibrary' "$file"
 done
 check "RealLibraryTests is not on the list" fails grep -qw RealLibraryTests <<<"$classes"
+
+# And the other way round: each class whose file launches the app through
+# onStandIns alone is on the list, or a failure of one of its tests would keep
+# the bundle out for nothing.
+found=0
+for file in "$root"/App/PhotoDupCleanerUITests/*.swift; do
+  grep -qF 'onStandIns(' "$file" || continue
+  ! grep -qE 'XCUIApplication\(\)|onTheSimulatorsLibrary' "$file" || continue
+  for class in $(sed -nE 's/^.*class ([A-Za-z0-9_]+): XCTestCase.*$/\1/p' "$file"); do
+    found=$((found + 1))
+    check "$class, which launches the app on the Stand-ins alone, is on the list" grep -qw -- "$class" <<<"$classes"
+  done
+done
+check "the UI tests have classes that launch the app on the Stand-ins alone" test "$found" -gt 0
 
 e2e=$(block "$root/.github/workflows/ci.yml" '  e2e:')
 check "CI runs the script on a failed make e2e" grep -qF 'bash .github/scripts/keep-e2e-failures.sh .build/e2e.xcresult .build/e2e-failures' <<<"$e2e"

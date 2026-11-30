@@ -1,8 +1,9 @@
 import Foundation
 import SwiftData
 
-/// Keeps the Analyses with SwiftData, in a file of its own or in memory.
-public actor SwiftDataStore: AnalysisStore, ModelActor {
+/// Keeps the Analyses and the User's Decisions with SwiftData, in a file of
+/// its own or in memory.
+public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
 
@@ -17,8 +18,8 @@ public actor SwiftDataStore: AnalysisStore, ModelActor {
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
-  /// (spec 0001, story 65); a later Scan makes the Analyses again. So
-  /// `directory` is the store's own.
+  /// (spec 0001, story 65); a later Scan makes the Analyses again, and the
+  /// Decisions stay behind with them. So `directory` is the store's own.
   public init(directory: URL, erasing: Bool = false) throws {
     let fileName = "PhotoDupCleaner.store"
     if erasing {
@@ -40,7 +41,10 @@ public actor SwiftDataStore: AnalysisStore, ModelActor {
   }
 
   private init(_ configuration: ModelConfiguration) throws {
-    let container = try ModelContainer(for: StoredAnalysis.self, configurations: configuration)
+    // A store of a version without Decisions gains them by SwiftData's
+    // lightweight migration, keeping its Analyses.
+    let container = try ModelContainer(
+      for: StoredAnalysis.self, StoredDecision.self, configurations: configuration)
     modelContainer = container
     modelExecutor = DefaultSerialModelExecutor(modelContext: ModelContext(container))
   }
@@ -66,6 +70,38 @@ public actor SwiftDataStore: AnalysisStore, ModelActor {
       modelContext.delete(stored)
     }
     try modelContext.save()
+  }
+
+  /// Every Decision kept, in the order of their Photos' identifiers.
+  public func decisions() throws -> [Decision] {
+    try modelContext.fetch(FetchDescriptor<StoredDecision>(sortBy: [SortDescriptor(\.photos)]))
+      .map(\.decision)
+  }
+
+  public func save(_ decision: Decision) throws {
+    modelContext.insert(try StoredDecision(decision))
+    try modelContext.save()
+  }
+}
+
+/// A Decision as SwiftData keeps it. The identifiers of its Photos are
+/// unique, so that a newer Decision on the same Photos replaces the older
+/// one.
+@Model final class StoredDecision {
+  /// The identifiers of the Decision's Photos, sorted, as a JSON array: one
+  /// text for each set of identifiers, whatever characters they hold.
+  @Attribute(.unique) var photos: String
+  var keepers: [String]
+
+  init(_ decision: Decision) throws {
+    photos = String(decoding: try JSONEncoder().encode(decision.photoIDs.sorted()), as: UTF8.self)
+    keepers = decision.keepers.sorted()
+  }
+
+  var decision: Decision {
+    // Every text in the store is one that the initializer encoded.
+    let photoIDs = (try? JSONDecoder().decode([Photo.ID].self, from: Data(photos.utf8))) ?? []
+    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers))
   }
 }
 

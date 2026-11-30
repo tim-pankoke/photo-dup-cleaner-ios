@@ -105,6 +105,43 @@
         pace: .seconds(1))
     }()
 
+    /// The Photos of the copies-far-apart Fixture, and a third copy of its
+    /// second Photo, saved again two years after it at 800 × 600: the library
+    /// once the User saved that copy too, or, after it, once they deleted the
+    /// copy again. A Scan groups the second Photo and its three copies into
+    /// one Duplicate Cluster, and the rest into none. Launched on the store
+    /// of a Scan of either Fixture, the app finds each Photo the two share
+    /// with its Analysis. In the app, a Scan of them takes about three
+    /// seconds, and on the store of the copies-far-apart Fixture, one.
+    public static let copiesFarApartWithAnotherCopy: Fixture = {
+      let photos = copiesFarApart.photos
+      let copied = photos[1]
+      return Fixture(
+        name: "copies-far-apart-with-another-copy",
+        photos: photos + [
+          copied.copy(
+            id: "copies-far-apart-copy-3", savedAt: copied.photo.creationDate + 2 * 365 * 86_400,
+            pixelSize: PixelSize(width: 800, height: 600))
+        ],
+        pace: .seconds(1))
+    }()
+
+    /// The Photos of the copies-far-apart Fixture, its second Photo, the one
+    /// copied, marked a favorite: the library once the User marked it a
+    /// favorite in Photos, which leaves its modification date, and so its
+    /// Analysis, as they are. A Scan groups the second Photo and its copies
+    /// into one Duplicate Cluster, whose Keeper is the favorite, and the rest
+    /// into none. Launched on the store of a Scan of the copies-far-apart
+    /// Fixture, the app finds every Photo with its Analysis. In the app, a
+    /// Scan of them takes about two seconds, and on the store of the
+    /// copies-far-apart Fixture, none.
+    public static let copiesFarApartWithAFavorite = Fixture(
+      name: "copies-far-apart-with-a-favorite",
+      photos: copiesFarApart.photos.enumerated().map { index, photo in
+        index == 1 ? photo.changed(isFavorite: true) : photo
+      },
+      pace: .seconds(1))
+
     /// Six different Photos, an hour apart; between the third and the
     /// fourth, ten minutes after the third, a series of four shots of one
     /// scene, taken half a minute apart, with a ball rolling across it; a
@@ -228,8 +265,8 @@
     }()
 
     public static let all = [
-      small, large, empty, failingAndICloud, limited, copiesFarApart, series, screenshots,
-      favoritesAndEdited,
+      small, large, empty, failingAndICloud, limited, copiesFarApart, copiesFarApartWithAnotherCopy,
+      copiesFarApartWithAFavorite, series, screenshots, favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {

@@ -101,3 +101,66 @@ import Testing
 @Test func aStoreErasedOnItsFirstOpeningStartsEmpty() async throws {
   #expect(try await SwiftDataStore(directory: temporaryDirectory(), erasing: true).analyses() == [])
 }
+
+@Test func aDecisionComesBackFromTheStoreWithItsPhotosAndItsKeepers() async throws {
+  let store = try SwiftDataStore()
+  let decision = Decision(photoIDs: ["a", "b", "c"], keepers: ["a", "c"])
+
+  try await store.save(decision)
+
+  #expect(try await store.decisions() == [decision])
+}
+
+@Test func aNewStoreHoldsNoDecision() async throws {
+  #expect(try await SwiftDataStore().decisions() == [])
+}
+
+@Test func theStoreKeepsOneDecisionPerSetOfPhotos() async throws {
+  let store = try SwiftDataStore()
+  let newer = Decision(photoIDs: ["b", "a"], keepers: ["b"])
+
+  try await store.save(Decision(photoIDs: ["a", "b"], keepers: ["a"]))
+  try await store.save(newer)
+
+  #expect(try await store.decisions() == [newer])
+}
+
+@Test func theStoreKeepsDecisionsOnDifferentSetsOfPhotosThoughTheyShareSome() async throws {
+  let store = try SwiftDataStore()
+  let (two, three) = (
+    Decision(photoIDs: ["a", "b"], keepers: ["b"]),
+    Decision(photoIDs: ["a", "b", "c"], keepers: ["a"])
+  )
+
+  try await store.save(two)
+  try await store.save(three)
+
+  #expect(try await Set(store.decisions()) == [two, three])
+}
+
+@Test func decisionsOnDiskOutliveTheirStore() async throws {
+  let directory = temporaryDirectory()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"])
+  try await SwiftDataStore(directory: directory).save(decision)
+
+  #expect(try await SwiftDataStore(directory: directory).decisions() == [decision])
+}
+
+@Test func aStoreOpenedErasingHoldsNoDecision() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(
+    Decision(photoIDs: ["a", "b"], keepers: ["a"]))
+
+  #expect(try await SwiftDataStore(directory: directory, erasing: true).decisions() == [])
+}
+
+@Test func deletingTheAnalysesOfADecisionsPhotosKeepsTheDecision() async throws {
+  let store = try SwiftDataStore()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"])
+  try await store.save([analysis(of: "a"), analysis(of: "b")])
+  try await store.save(decision)
+
+  try await store.deleteAnalyses(of: ["a", "b"])
+
+  #expect(try await store.decisions() == [decision])
+}

@@ -5,14 +5,15 @@
   /// A store whose first reading of its Analyses reads them at once, and
   /// hands them out only once the test lets it go, so that what it hands out
   /// is what the store held then, whatever a Scan saved or deleted since.
-  /// Every later reading hands them out at once.
-  final class StoreHeldAfterItsFirstReading: AnalysisStore {
-    private let store: any AnalysisStore
+  /// Every later reading hands them out at once. It keeps the Decisions as
+  /// the store given does.
+  final class StoreHeldAfterItsFirstReading: LibraryModelStore {
+    private let store: any LibraryModelStore
     private let gate = Gate(letThrough: 0)
     private let readings = Mutex(0)
     private let holding = Mutex(false)
 
-    init(_ store: any AnalysisStore) {
+    init(_ store: any LibraryModelStore) {
       self.store = store
     }
 
@@ -47,6 +48,14 @@
 
     func deleteAnalyses(of photoIDs: Set<Photo.ID>) async throws {
       try await store.deleteAnalyses(of: photoIDs)
+    }
+
+    func decisions() async throws -> [Decision] {
+      try await store.decisions()
+    }
+
+    func save(_ decision: Decision) async throws {
+      try await store.save(decision)
     }
   }
 #endif

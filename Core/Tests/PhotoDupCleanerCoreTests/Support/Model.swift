@@ -8,7 +8,7 @@
   @MainActor
   func model(
     of photos: [GeneratedPhoto], access: LibraryAccess = .full,
-    analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
+    analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any LibraryModelStore)? = nil
   ) throws -> LibraryModel {
     try modelAndLibrary(of: photos, access: access, analyzer: analyzer, store: store).model
   }
@@ -22,7 +22,7 @@
   func modelAndLibrary(
     of photos: [GeneratedPhoto], pace: Duration = .zero, access: LibraryAccess = .full,
     whenAsked: LibraryAccess? = .full, holdingAfter held: Int? = nil,
-    analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any AnalysisStore)? = nil
+    analyzer: any PhotoAnalyzer = StandInAnalyzer(), store: (any LibraryModelStore)? = nil
   ) throws -> (model: LibraryModel, library: InMemoryPhotoLibrary) {
     let library = InMemoryPhotoLibrary(
       photos, pace: pace, access: access, whenAsked: whenAsked, holdingAfter: held)
@@ -57,7 +57,7 @@
   /// Scan stops, or, `holdingThroughAStop`, until the test lets them go.
   @MainActor
   func scanCaught(
-    after analyzed: Int, of photos: [GeneratedPhoto], store: (any AnalysisStore)? = nil,
+    after analyzed: Int, of photos: [GeneratedPhoto], store: (any LibraryModelStore)? = nil,
     holdingThroughAStop: Bool = false
   ) async throws -> CaughtScan {
     try await scanCaught(
@@ -69,7 +69,7 @@
   /// does, for a test that watches the library too.
   @MainActor
   func scanCaught(
-    after analyzed: Int, in library: any PhotoLibrary, store: (any AnalysisStore)? = nil,
+    after analyzed: Int, in library: any PhotoLibrary, store: (any LibraryModelStore)? = nil,
     holdingThroughAStop: Bool = false
   ) async throws -> CaughtScan {
     let analyzer = WatchedAnalyzer(letThrough: analyzed, holdingThroughAStop: holdingThroughAStop)
