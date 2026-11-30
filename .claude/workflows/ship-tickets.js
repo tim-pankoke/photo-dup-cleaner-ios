@@ -170,7 +170,14 @@ const VERIFIED = {
 };
 const OPENED = {
   type: 'object',
-  properties: { url: { type: 'string' }, draft: { type: 'boolean' } },
+  properties: {
+    url: { type: 'string', description: 'the PR\'s URL, as gh printed it; empty only when there is no PR' },
+    draft: { type: 'boolean' },
+    problem: {
+      type: 'string',
+      description: 'when there is no PR, or a step failed: the command, and the message it was refused or failed with',
+    },
+  },
   required: ['url', 'draft'],
 };
 const GATED = {
@@ -372,14 +379,16 @@ ${sim}
 
 1. Push: \`git push -u origin ${branch}\`.
 2. Screenshots: put artifacts/verify/${t.number}/*.png under verify/${branch}/ on the \`screenshots\` branch (create it as an orphan branch if missing) through a separate temporary worktree, push, and remove that worktree. Never switch the branch of the primary checkout or of the ticket worktree: the primary checkout stays on main for every other agent. Another ticket's hand-off may push to that branch at the same time: when the push is rejected, fetch, rebase onto \`origin/screenshots\` and push again. Embed each image in the PR as https://github.com/<owner>/<repo>/raw/screenshots/verify/${branch}/<file>, wrapped in a link to its file page https://github.com/<owner>/<repo>/blob/screenshots/verify/${branch}/<file>, and name it in its table cell as a Markdown link to that page too.
-3. Open the PR against main. Title: one Conventional Commit subject for the whole ticket. Body sections: Summary; Acceptance criteria (table: criterion, code, test, screenshot); Review (open findings first with your view on each, then the fixed findings per round); Verification (commands and results); then \`Closes #${t.number}\`.
+3. Open the PR against main. Title: one Conventional Commit subject for the whole ticket. Body sections: Summary; Acceptance criteria (table: criterion, code, test, screenshot); Review (open findings first with your view on each, then the fixed findings per round); Verification (commands and results); then \`Closes #${t.number}\`, which ends the body: no footer and no attribution line (CLAUDE.md). Write the body to a file first, and run \`gh pr create\` (or \`gh pr edit\`) as a command of its own, with nothing chained after it.
    If an earlier run already opened a PR for the branch (\`gh pr list --head ${branch} --state open\`), update that one instead of opening another: replace its title and body, and remove its needs-human label.
 ${
   stuck
     ? `   The ticket is stuck: open the PR as a draft (or turn the existing one into a draft with \`gh pr ready --undo\`) with a "Why it is stuck" section first (what failed, what was tried, and each review violation still open), add the label needs-human to the PR and to issue ${tag}, and remove in-progress from the issue.`
     : '   Open it ready for review (an existing draft: `gh pr ready`).'
 }
-4. Remove the ticket worktree from the primary checkout, keeping the branch: \`git worktree remove ${impl.worktree}\` (this one command runs without the cd prefix).
+4. Remove the ticket worktree from the primary checkout, keeping the branch: \`git worktree remove ${impl.worktree}\` (this one command runs without the cd prefix). Never with \`--force\`: when git refuses, leave the worktree and say why in \`problem\`.
+
+Return the PR's URL as \`gh\` printed it. When a step is refused or fails, as a command the permission check denies, and you cannot open the PR, stop: return an empty \`url\`, and in \`problem\` the command and its message word for word. The run then ends the ticket with that problem; it never lands a PR it has no URL for.
 
 Report data for the PR body:
 ${JSON.stringify(report, null, 2)}`,
@@ -394,8 +403,15 @@ ${JSON.stringify(report, null, 2)}`,
     openFindings: openFindings.length,
     fixAttempts: attempts,
   };
-  if (stuck || !opened || !MERGE) return result;
-  const pr = Number(opened.url.split('/').pop());
+  // A hand-off that opened no PR ends the ticket as an error: the next run
+  // continues from its pushed branch. Landing it would run the gate on no PR.
+  const opening = /\/pull\/(\d+)$/.exec((opened && opened.url) || '');
+  if (!opening) {
+    const why = (opened && opened.problem) || 'the hand-off agent gave no reason';
+    return { ...result, status: 'error', pr: null, note: `the hand-off opened no PR: ${why}` };
+  }
+  if (stuck || !MERGE) return result;
+  const pr = Number(opening[1]);
   const landed = await oneAtATime(() => land(t, pr, branch, sim));
   return { ...result, status: landed.merged ? 'merged' : 'needs-human', note: landed.note };
 }
