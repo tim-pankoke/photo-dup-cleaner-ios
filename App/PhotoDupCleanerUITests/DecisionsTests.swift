@@ -9,8 +9,12 @@ final class DecisionsTests: XCTestCase {
     continueAfterFailure = false
   }
 
+  /// A tap on a Photo that is no Keeper marks it, and a tap on one of the
+  /// Cluster's two Keepers then, neither of them a favorite, unmarks it,
+  /// while the other keeps its badge: the User stops keeping the first-ranked
+  /// Photo, the Suggestion's own Keeper, and keeps the copy they marked.
   @MainActor
-  func testATapMarksAPhotoAsAKeeperAndTheDecisionIsKeptAfterARelaunch() {
+  func testATapMarksAPhotoAsAKeeperAndATapOnAKeeperUnmarksIt() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
     app.scanUntilItIsComplete(photos: 8)
@@ -21,7 +25,25 @@ final class DecisionsTests: XCTestCase {
 
     assertKeepers([0, 1], of: 3, in: app)
     screenshot("53-a-tap-marks-a-photo-as-a-keeper")
+    XCTAssertFalse(
+      app.rankedPhotos.element(boundBy: 0).staticTexts["Favorite"].exists,
+      "the first-ranked Photo is a favorite")
 
+    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+
+    assertKeepers([1], of: 3, in: app)
+    XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
+    screenshot("62-a-tap-on-a-keeper-unmarks-it-and-the-other-keeps-its-badge")
+  }
+
+  @MainActor
+  func testADecisionIsKeptAfterARelaunch() {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    openTheClusterOfTheCopies(in: app, photos: 3)
+    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    assertKeepers([0, 1], of: 3, in: app)
     app.terminate()
     app.launchAgainOnItsStore()
 
@@ -194,7 +216,9 @@ final class DecisionsTests: XCTestCase {
 
   /// Asserts that the Cluster screen's grid shows `count` Photos, and the
   /// Keeper badge on those at the positions given, in rank order from 0, and
-  /// on no other.
+  /// on no other. A tap toggles a Photo's Keeper mark in a task of its own,
+  /// so it waits until each Photo shows as many badges as it should, by
+  /// their count (`keeperBadges`).
   @MainActor
   private func assertKeepers(
     _ keepers: Set<Int>, of count: Int, in app: XCUIApplication, file: StaticString = #filePath,
@@ -206,14 +230,12 @@ final class DecisionsTests: XCTestCase {
     XCTAssertEqual(app.rankedPhotos.count, count, file: file, line: line)
     for index in 0..<count {
       let badges = app.rankedPhotos.element(boundBy: index).keeperBadges
-      if keepers.contains(index) {
-        XCTAssertTrue(
-          badges.firstMatch.waitForExistence(timeout: 10), "no Keeper badge on Photo \(index + 1)",
-          file: file, line: line)
-      }
+      let expected = keepers.contains(index) ? 1 : 0
+      let counted = XCTNSPredicateExpectation(
+        predicate: NSPredicate(format: "count == %d", expected), object: badges)
+      _ = XCTWaiter.wait(for: [counted], timeout: 10)
       XCTAssertEqual(
-        badges.count, keepers.contains(index) ? 1 : 0, "Keeper badges of Photo \(index + 1)",
-        file: file, line: line)
+        badges.count, expected, "Keeper badges of Photo \(index + 1)", file: file, line: line)
     }
   }
 }

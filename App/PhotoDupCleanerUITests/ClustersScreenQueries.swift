@@ -116,6 +116,13 @@ extension XCUIElement {
   /// one, as the text inside it, reads "Keeper", which
   /// `matching(identifier:)` would match too, so it is found by its
   /// identifier alone.
+  ///
+  /// Of a Photo of the Cluster screen's grid, count them, and wait on their
+  /// count, not on their `firstMatch`: the Photo's frame is that of its
+  /// thumbnail scaled to fill its square, wider than the square, and reaches
+  /// over the badge of the Photo beside it, which `firstMatch` finds there
+  /// though `count` finds none, as it found the second Photo's badge on the
+  /// first once the User had unmarked the first.
   @MainActor
   var keeperBadges: XCUIElementQuery {
     descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", "Keeper"))
