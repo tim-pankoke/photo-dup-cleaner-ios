@@ -7,7 +7,8 @@ import XCTest
 // the near-misses Fixture: a series of four shots, which forms a Similar
 // Cluster, and a fifth, taken once the camera had moved, which lies from
 // 0.55 to 0.65 from each of them: a Near Miss of each under the default
-// Similar threshold of 0.5.
+// Similar threshold of 0.5. What ranks again, on the favorites-and-edited
+// Fixture: its series of three shots, of which the third is edited.
 final class CalibrationTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -46,9 +47,8 @@ final class CalibrationTests: XCTestCase {
     XCTAssertFalse(app.nearMisses.firstMatch.exists)
     screenshot("72-before-the-first-scan-the-panel-lists-no-near-misses")
 
-    app.buttons["Done"].tap()
+    closeTheCalibrationPanel(in: app)
 
-    XCTAssertTrue(app.navigationBars["Calibration"].waitForNonExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
   }
 
@@ -131,13 +131,10 @@ final class CalibrationTests: XCTestCase {
     XCTAssertTrue(app.clusters.firstMatch.staticTexts["5 Photos"].waitForExistence(timeout: 10))
     screenshot("76-a-looser-similar-threshold-adds-a-photo-to-the-cluster-at-once")
 
-    app.buttons["Done"].tap()
+    closeTheCalibrationPanel(in: app)
 
-    XCTAssertTrue(app.navigationBars["Calibration"].waitForNonExistence(timeout: 10))
     assertTheSeries(of: 5, in: app)
-    // No Scan ran since: the screen shows the counts of the last one.
-    XCTAssertTrue(app.photosAnalyzed("9", of: 9).exists)
-    XCTAssertFalse(app.staticTexts["Scanning…"].exists)
+    assertNoScanRanSinceTheLast(of: 9, in: app)
     screenshot("77-the-cluster-holds-the-fifth-shot-without-a-new-scan")
   }
 
@@ -159,8 +156,7 @@ final class CalibrationTests: XCTestCase {
     toggle(groupScreenshots)
 
     XCTAssertEqual(groupScreenshots.value as? String, "1")
-    app.buttons["Done"].tap()
-    XCTAssertTrue(app.navigationBars["Calibration"].waitForNonExistence(timeout: 10))
+    closeTheCalibrationPanel(in: app)
     // Newest first: the two screenshots of one screen, and the second Photo
     // with its copy and the screenshot of it.
     XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
@@ -171,8 +167,77 @@ final class CalibrationTests: XCTestCase {
       XCTAssertTrue(cluster.staticTexts["\(photos) Photos"].exists)
       assertThumbnails(photos, in: cluster)
     }
-    XCTAssertFalse(app.staticTexts["Scanning…"].exists)
+    assertNoScanRanSinceTheLast(of: 8, in: app)
     screenshot("78-with-screenshots-grouped-they-join-the-clusters-at-once")
+  }
+
+  /// The series of the favorites-and-edited Fixture, whose third shot is
+  /// edited: preferred, it ranks first, though it scores lowest of the
+  /// three (spec 0001, user stories 46 and 47).
+  @MainActor
+  func testSwitchingEditedPhotosOffLetsTheScoreAloneRankAtOnce() throws {
+    let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 13)
+    openTheShots(in: app)
+    assertTheShots(rankingTheEditedOneAt: 1, in: app)
+    let preferred = try scoresOfTheRankedPhotos(in: app)
+    XCTAssertNotEqual(preferred, preferred.sorted(by: >), "\(preferred)")
+    app.navigationBars.buttons["Clusters"].tap()
+    openTheCalibrationPanel(in: app)
+    pullUpThePanel(in: app)
+    let preferEdited = app.switches["Prefer edited Photos"]
+    app.scrollDown(to: preferEdited)
+
+    toggle(preferEdited)
+
+    XCTAssertEqual(preferEdited.value as? String, "0")
+    closeTheCalibrationPanel(in: app)
+    assertNoScanRanSinceTheLast(of: 13, in: app)
+    openTheShots(in: app)
+    // The score alone ranks them: the edited shot last, and the Keeper, the
+    // first-ranked, scores highest.
+    assertTheShots(rankingTheEditedOneAt: 3, in: app)
+    let scores = try scoresOfTheRankedPhotos(in: app)
+    XCTAssertEqual(scores, scores.sorted(by: >))
+    screenshot("81-with-edited-photos-not-preferred-the-score-alone-ranks-a-series-at-once")
+  }
+
+  /// The series of the favorites-and-edited Fixture, as its scores alone
+  /// rank it, with edited Photos not preferred: its edited third shot
+  /// scores lowest of the three under the default weights, and highest
+  /// while sharpness counts for nothing, on its aesthetics (spec 0001, user
+  /// stories 58 and 59).
+  @MainActor
+  func testAWeightMovedRanksAgainAtOnce() throws {
+    let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 13)
+    openTheCalibrationPanel(in: app)
+    pullUpThePanel(in: app)
+    let preferEdited = app.switches["Prefer edited Photos"]
+    app.scrollDown(to: preferEdited)
+    toggle(preferEdited)
+    closeTheCalibrationPanel(in: app)
+    openTheShots(in: app)
+    assertTheShots(rankingTheEditedOneAt: 3, in: app)
+    app.navigationBars.buttons["Clusters"].tap()
+    openTheCalibrationPanel(in: app)
+    pullUpThePanel(in: app)
+    let sharpness = app.sliders["Sharpness"]
+    app.scrollDown(to: sharpness)
+
+    sharpness.adjust(toNormalizedSliderPosition: 0)
+
+    assertSlider("Sharpness", shows: "0[.,]00", in: app)
+    screenshot("82-the-sharpness-weight-moved-to-0")
+    closeTheCalibrationPanel(in: app)
+    assertNoScanRanSinceTheLast(of: 13, in: app)
+    openTheShots(in: app)
+    assertTheShots(rankingTheEditedOneAt: 1, in: app)
+    let scores = try scoresOfTheRankedPhotos(in: app)
+    XCTAssertEqual(scores, scores.sorted(by: >))
+    screenshot("83-a-weight-moved-makes-another-photo-the-keeper-at-once")
   }
 
   @MainActor
@@ -189,7 +254,7 @@ final class CalibrationTests: XCTestCase {
     app.scrollDown(to: preferEdited)
     toggle(preferEdited)
     XCTAssertEqual(preferEdited.value as? String, "0")
-    app.buttons["Done"].tap()
+    closeTheCalibrationPanel(in: app)
     assertTheSeries(of: 5, in: app)
     app.terminate()
 
@@ -220,6 +285,67 @@ final class CalibrationTests: XCTestCase {
       app.navigationBars["Calibration"].waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
       app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Taps Done on the Calibration panel, and waits until the panel is gone.
+  @MainActor
+  private func closeTheCalibrationPanel(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    app.buttons["Done"].tap()
+    XCTAssertTrue(
+      app.navigationBars["Calibration"].waitForNonExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Asserts that the Clusters screen shows the counts of the last Scan, of
+  /// that many Photos, each analyzed, and no Scan running: none ran since.
+  @MainActor
+  private func assertNoScanRanSinceTheLast(
+    of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).exists, file: file, line: line)
+    XCTAssertFalse(app.staticTexts["Scanning…"].exists, file: file, line: line)
+  }
+
+  /// Taps the newest Cluster of the favorites-and-edited Fixture, its series
+  /// of three shots, and waits until the Cluster screen shows all three.
+  @MainActor
+  private func openTheShots(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let series = app.clusters.firstMatch
+    XCTAssertTrue(series.waitForExistence(timeout: 10), file: file, line: line)
+    series.tap()
+    XCTAssertTrue(
+      app.navigationBars["Similar Cluster"].waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(
+      app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertEqual(app.rankedPhotos.count, 3, file: file, line: line)
+  }
+
+  /// Asserts that the Cluster screen ranks the three shots of the
+  /// favorites-and-edited Fixture's series with the edited one at the rank
+  /// given, from 1, and keeps the first-ranked alone, as the Suggestion of a
+  /// Cluster without a favorite does.
+  @MainActor
+  private func assertTheShots(
+    rankingTheEditedOneAt rank: Int, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    for index in 0..<3 {
+      assertRankedPhoto(
+        app.rankedPhotos.element(boundBy: index), rank: index + 1, isKeeper: index == 0,
+        status: index + 1 == rank ? ["Edited"] : [], file: file, line: line)
+    }
+  }
+
+  /// The scores the Cluster screen shows of its Photos, in rank order.
+  @MainActor
+  private func scoresOfTheRankedPhotos(in app: XCUIApplication) throws -> [Double] {
+    try (0..<app.rankedPhotos.count).map { index in
+      let shown = app.rankedPhotos.element(boundBy: index).number(labelled: "Score").label
+      return try number(in: String(try XCTUnwrap(shown.split(separator: " ").last, shown)))
+    }
   }
 
   /// Pulls the panel up from half the screen to the whole of it, as the User
@@ -258,8 +384,13 @@ final class CalibrationTests: XCTestCase {
   /// mark.
   @MainActor
   private func number(shownBy slider: XCUIElement) throws -> Double {
-    let shown = try XCTUnwrap(slider.value as? String)
-    return try XCTUnwrap(Double(shown.replacingOccurrences(of: ",", with: ".")), shown)
+    try number(in: try XCTUnwrap(slider.value as? String))
+  }
+
+  /// The number of the text given, such as 0.5 of "0.500", by either
+  /// decimal mark.
+  private func number(in shown: String) throws -> Double {
+    try XCTUnwrap(Double(shown.replacingOccurrences(of: ",", with: ".")), shown)
   }
 
   /// Flips the switch, as the User does with a tap on it, and not on its

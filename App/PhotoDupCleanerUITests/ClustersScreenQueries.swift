@@ -156,6 +156,27 @@ func assertThumbnails(
   XCTAssertEqual(element.thumbnails.count, count, file: file, line: line)
 }
 
+/// Asserts that the Photo of the Cluster screen's grid shows its thumbnail,
+/// its rank, such as "Rank 1", its score, such as "Score 0.734", the Keeper
+/// badge where it is a Keeper, and the library status given, of "Favorite"
+/// and "Edited".
+@MainActor
+func assertRankedPhoto(
+  _ photo: XCUIElement, rank: Int, isKeeper: Bool, status: Set<String>,
+  file: StaticString = #filePath, line: UInt = #line
+) {
+  assertThumbnails(1, in: photo, file: file, line: line)
+  XCTAssertTrue(
+    photo.staticTexts["Rank \(rank)"].exists, "no rank \(rank)", file: file, line: line)
+  XCTAssertTrue(photo.number(labelled: "Score").exists, "no score", file: file, line: line)
+  XCTAssertEqual(
+    photo.keeperBadges.count, isKeeper ? 1 : 0, "Keeper badges", file: file, line: line)
+  for label in ["Favorite", "Edited"] {
+    XCTAssertEqual(
+      photo.staticTexts[label].exists, status.contains(label), label, file: file, line: line)
+  }
+}
+
 /// Asserts that the pair shows the thumbnails of its two Photos, their
 /// Distance, such as "Distance 0.012", and their time gap, such as "Time gap
 /// 90 days", or where none is given, any time gap: a pair of the Cluster
