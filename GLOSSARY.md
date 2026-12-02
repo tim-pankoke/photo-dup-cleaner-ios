@@ -1,6 +1,6 @@
 # Photo Dup Cleaner
 
-An iOS app that finds duplicate and similar photos in a person's photo library and helps clean them up. This is the language of its code, tests, issues and screens.
+An iOS app that finds very similar photos in a person's photo library and helps the User keep the best and delete the rest. This is the language of its code, tests, issues and screens.
 
 ## Language
 
@@ -15,96 +15,82 @@ What the User lets the app read of the photo library: not yet asked, full, limit
 _Avoid_: Authorization, permission
 
 **Scan**:
-One pass over the library that analyzes every Photo whose Analysis is missing or out of date, forgets the Analyses of Photos that are gone, and then groups the Photos into Clusters.
+One pass over the library that analyzes every Photo whose Analysis is missing or out of date, forgets the Analyses of Photos that are gone, and then groups the Photos into Photo Groups. The User starts it with a tap, and it goes on when they leave the app.
 _Avoid_: Analysis run, sync
+
+**Check**:
+A Scan that the app starts by itself when it opens, once a Scan was complete, to find what changed in the library. It runs only while the app is open.
+_Avoid_: Auto scan, refresh, sync
 
 **Analysis**:
 What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one.
 _Avoid_: Cache entry, fingerprint
 
 **Original**:
-A Photo at its full size, as the library holds it with its edits, which only the full-screen view loads, from iCloud Photos where the iPhone lacks it. A Scan analyzes a small thumbnail of each Photo instead. Every Photo has its Original, copies too: which of a Cluster's Photos stay is a matter of Keepers.
+A Photo at its full size, as the library holds it with its edits, which only the full-screen view loads, from iCloud Photos where the iPhone lacks it. A Scan analyzes a small thumbnail of each Photo instead. Every Photo has its Original, copies too: which of a Photo Group's Photos stay is a matter of Keepers.
 _Avoid_: Full-size image, master
 
 ### Grouping
 
 **Distance**:
-How far apart two Photos lie in what they show, as the app measures it from their Analyses: 0 for a Photo and its copy, and the more they differ, the more. The Duplicate and Similar thresholds are Distances.
+How far apart two Photos lie in what they show, as the app measures it from their Analyses: 0 for a Photo and its copy, and the more they differ, the more. The similarity threshold is a Distance.
 _Avoid_: Difference, similarity, score
 
-**Cluster**:
-Two or more Photos that the app judges to show the same thing.
-_Avoid_: Group, set
-
-**Duplicate**:
-The closer of the two tiers of a Cluster: every pair of its Photos that joins them is close enough to count as the same picture, whenever each was taken.
-_Avoid_: Exact, identical
+**Photo Group**:
+Two or more Photos that the app judges to show the same thing: each is similar to every other, and each was taken within the time window of another of them or is a copy of one. On the screens, "Similar Photos".
+_Avoid_: Cluster, set, stack; Group alone in code, which is SwiftUI's
 
 **Similar**:
-The looser of the two tiers of a Cluster: at least one pair of its Photos that joins them is too far apart to count as the same picture, but close enough for two neighbours, as the shots of a series are.
+Of two Photos: closer to each other than the similarity threshold, which the User moves with "How similar" in the Settings.
 _Avoid_: Near-duplicate, alike
 
+**Copy**:
+Of a Photo: one so close to it that it counts as the same picture, whenever it was saved, such as a Photo saved again from a messenger.
+_Avoid_: Duplicate, exact, identical
+
 **Series**:
-Photos of one moment, its shots, taken one soon after the other, of which one would do. It is what the User took; the app groups the shots that lie close enough into a Similar Cluster.
+Photos of one moment, its shots, taken one soon after the other, of which one would do. It is what the User took; the app finds the similar shots among them and forms a Photo Group.
 _Avoid_: Burst, sequence
 
-**Neighbour**:
-Of a Photo, one of the next 20 Photos in creation order taken within the time window of it, counting every Photo, analyzed or not, but screenshots only while they are grouped. Only a neighbour can join a Photo as Similar.
-_Avoid_: Candidate, nearby Photo
-
 **Time window**:
-How long after a Photo its neighbours can be taken: a setting.
+How soon after a Photo another can be taken to join it in a Photo Group as a shot of the same moment: 2 minutes.
 _Avoid_: Interval, time span
 
-**Time gap**:
-How long apart two Photos were taken: the time from the earlier one's creation to the later one's. Beside their Distance, it tells how far apart a pair of Photos lies in time.
-_Avoid_: Time difference, age, interval
+### Settings
 
-**Calibration**:
-Finding the Distances below which Photos count as Duplicate or Similar, by looking at the Clusters they produce on a real library.
-_Avoid_: Tuning, debugging
-
-**Calibration panel**:
-The panel, opened from the Clusters screen, that holds every setting: the Duplicate and Similar thresholds, the time window, the weight of each component, and whether edited Photos are preferred and screenshots grouped. Every change groups and ranks the Photos again at once, without a Scan, and the settings are kept across launches. Below them it lists the Near Misses, so that the User sees what a looser Similar threshold would add before loosening it.
-_Avoid_: Settings screen, debug view
-
-**Near Miss**:
-A pair of Photos that the app compared and found just too far apart to be Similar.
-_Avoid_: Candidate, almost-match
+**Settings**:
+The screen that holds every setting: how similar Photos must be, and whether screenshots are included. Under Advanced, what finds the best Photo: the weight of each component, and whether edited Photos are preferred. One button resets them all to their defaults.
+_Avoid_: Calibration, preferences
 
 ### Cleaning up
 
 **Keeper**:
-A Photo of a Cluster that stays in the library.
+A Photo of a Photo Group that stays in the library.
 _Avoid_: Best photo, winner, original
 
 **Suggestion**:
-The app's proposal for one Cluster: its Photos ranked, favorites first, then edited Photos unless the User turns that off, then by score; and which of them are its Keepers, and which are to be deleted.
+The app's proposal for one Photo Group: its Photos ranked, favorites first, then edited Photos unless the User turns that off, then by score; and which of them are its Keepers, and which are to be deleted.
 _Avoid_: Recommendation, pick
 
 **Score**:
-How well a Photo does against the other Photos of its Cluster, from 0 to 1: its scores of the components that count in the Cluster, each weighted by a setting, summed and divided by the sum of their weights.
+How well a Photo does against the other Photos of its Photo Group, from 0 to 1: its scores of the components that count in the Photo Group, each weighted by a setting, summed and divided by the sum of their weights.
 _Avoid_: Rating, grade
 
 **Component**:
-One of the four things a Photo's score is made of, of which it has a score of its own from 0 to 1: face quality, sharpness, aesthetics and pixel count. A component counts in a Cluster unless its Photos are all equal on it, and face quality only where every Photo has a face; the weight of one that does not count is spread over those that do, in proportion to theirs.
+One of the four things a Photo's score is made of, of which it has a score of its own from 0 to 1: face quality, sharpness, aesthetics and pixel count. A component counts in a Photo Group unless its Photos are all equal on it, and face quality only where every Photo has a face; the weight of one that does not count is spread over those that do, in proportion to theirs.
 _Avoid_: Factor, criterion, metric
 
-**Confidence**:
-How close the choice of a Suggestion was: the score of its first-ranked Photo less that of the second, below 0 where a favorite or an edited Photo ranks ahead of one that scores higher.
-_Avoid_: Certainty, margin
-
 **Decision**:
-The User's own choice of Keepers for one Cluster, made while seeing exactly its Photos, which takes precedence over its Suggestion while the Cluster holds exactly those Photos, and keeps every favorite besides. A Cluster that holds others since, such as a copy saved later, has changed since its Decision while no Decision holds exactly its Photos, and its Suggestion applies, until the User decides on its Photos as they are; the Decision is kept, and applies again once the Cluster holds its Photos again.
+The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides.
 _Avoid_: Override, selection
 
-**Reclaimable Space**:
-The storage that deleting a Cluster's Photos other than its Keepers would free.
-_Avoid_: Savings, freeable space
+**Reviewed**:
+Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again.
+_Avoid_: Approved, processed, resolved
 
-**Dry Run**:
-A deletion that is only simulated and logged, and leaves the library as it is.
-_Avoid_: Test mode, simulation
+**Reclaimable Space**:
+The storage that deleting the Photos of the reviewed Photo Groups that are not their Keepers would free, once Recently Deleted is emptied.
+_Avoid_: Savings, freeable space
 
 ### Testing
 
@@ -117,9 +103,9 @@ A named library of generated Photos for the Stand-ins, built for one scenario.
 _Avoid_: Sample library, test data
 
 **Seed**:
-Photos generated in code, and a video, that the Readout adds to the simulator's own library through PhotoKit and removes once the UI test that asked for it is done, so that the PhotoKit adapter meets what the six stock photos lack: a favorite, an edited Photo, a screenshot, a burst, a hidden Photo, Photos on either side of a thumbnail's 512 pixels, which show one image and so form a Cluster, and a video.
+Photos generated in code, and a video, that the Readout adds to the simulator's own library through PhotoKit and removes once the UI test that asked for it is done, so that the PhotoKit adapter meets what the six stock photos lack: a favorite, an edited Photo, a screenshot, a burst, a hidden Photo, Photos on either side of a thumbnail's 512 pixels, which show one image and so form a Photo Group, and a video.
 _Avoid_: Test photos, seed data
 
 **Readout**:
-A screen of debug builds for the simulator that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library. It also lists all that the library holds, as PhotoKit reports it, videos and every frame of a burst too, and opens the Clusters screen on the library with the Seed, so that a UI test checks that what the User does there changes nothing in the library.
+A screen of debug builds for the simulator that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library. It also lists all that the library holds, as PhotoKit reports it, videos and every frame of a burst too, and opens the Similar Photos screen on the library with the Seed, so that a UI test checks that what the User does there changes nothing in the library.
 _Avoid_: Inspector, debug screen

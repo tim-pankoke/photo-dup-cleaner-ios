@@ -26,7 +26,12 @@ _Not checked yet._
 
 ## The thresholds and weights that fit
 
-_Not checked yet._
+Told by the User in the grilling of spec 0002, on 2026-12-02, without the build, the library's size or the Near Misses:
+
+- **Similar threshold**: 0.18. At the default of 0.50, Clusters held Photos that are not really the same.
+- **The Suggestion**: its Keeper is mostly the Photo the User would keep.
+
+Both were found under the grouping of spec 0001, which chains Photos.
 
 ## Chains
 
