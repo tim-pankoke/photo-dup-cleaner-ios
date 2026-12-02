@@ -530,8 +530,8 @@
   @MainActor
   @Test(
     """
-    A Photo that a stopped Scan analyzed again since its edit takes part in the PhotoGroups as it \
-    looks since, once that Scan has stopped and while the next one runs
+    A Photo that a stopped Scan analyzed again since its edit takes part in the Photo Groups as \
+    it looks since, once that Scan has stopped and while the next one runs
     """,
     .waitLimit, arguments: [LibraryModel.ScanState.paused, .cancelled])
   func aPhotoAStoppedScanAnalyzedAgainTakesPartAsItLooksSinceOnceThatScanHasStopped(
