@@ -26,7 +26,8 @@ final class HomeScreenTests: XCTestCase {
     XCTAssertGreaterThan(badge, 50, "The green of the badge")
     let sun = try pixelCount(of: (0xFF, 0xD3, 0x4D), in: icon)
     XCTAssertGreaterThan(sun, 50, "The yellow of the sun")
-    screenshot("90-the-home-screen-shows-photo-cleaner-with-its-icon", of: icon, insetBy: 4)
+    screenshot(
+      "90-the-home-screen-shows-photo-cleaner-with-its-icon", of: icon, withoutItsSides: 4)
   }
 
   /// How many pixels the element shows in the sRGB color given, or one that
