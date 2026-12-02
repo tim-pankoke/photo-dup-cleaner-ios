@@ -50,12 +50,10 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertGreaterThan(photos, 0)
     alert.answer("Allow Full Access")
 
-    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 60))
-    XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
-    // The stock photos are on the simulator: none came from iCloud.
-    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
+    app.assertTheScanEnds(checking: photos, of: photos)
+    XCTAssertFalse(app.notChecked(matching: "[0-9]+ photos?").exists)
     screenshotOfTheCounts(
-      "27-the-smoke-test-scans-the-simulators-own-library", in: app, analyzed: photos, of: photos)
+      "27-the-smoke-test-scans-the-simulators-own-library", in: app, checked: photos, of: photos)
   }
 
   /// Without a launch argument, the app runs as on the iPhone: on the
@@ -77,20 +75,20 @@ final class RealLibraryTests: XCTestCase {
     alert.answer("Allow Full Access")
 
     let visionFails = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
-    let analyzed = visionFails ? 0 : photos
-    XCTAssertTrue(app.photosAnalyzed("\(analyzed)", of: photos).waitForExistence(timeout: 60))
+    let checked = visionFails ? 0 : photos
+    app.assertTheScanEnds(checking: checked, of: photos)
     if visionFails {
-      XCTAssertTrue(app.notAnalyzed(matching: "\(photos) Photos?").exists)
+      XCTAssertTrue(app.notChecked(matching: "\(photos) photos?").exists)
     } else {
-      XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
+      XCTAssertFalse(app.notChecked(matching: "[0-9]+ photos?").exists)
     }
-    screenshotOfTheCounts("04-without-a-launch-argument", in: app, analyzed: analyzed, of: photos)
+    screenshotOfTheCounts("04-without-a-launch-argument", in: app, checked: checked, of: photos)
   }
 
   /// The adapter reports iOS's answer as the model expects it: the screen of
   /// denied Access, which offers no Scan.
   @MainActor
-  func testDeniedInIOSsAlertTheAppExplainsThatNothingCanBeScanned() throws {
+  func testDeniedInIOSsAlertTheAppExplainsThatItCannotFindSimilarPhotos() throws {
     let app = XCUIApplication.onTheSimulatorsLibrary()
     app.launch()
 
@@ -99,8 +97,8 @@ final class RealLibraryTests: XCTestCase {
     alert.answer("Don’t Allow")
 
     XCTAssertTrue(app.staticTexts["No Access to Photos"].waitForExistence(timeout: 10))
-    XCTAssertFalse(app.buttons["Scan"].exists)
-    screenshot("28-denied-in-ios-alert-the-app-explains-why-nothing-is-scanned")
+    XCTAssertFalse(app.findSimilarPhotos.exists)
+    screenshot("28-denied-in-ios-alert-the-app-explains-that-it-cannot-find-similar-photos")
   }
 
   /// The PhotoKit adapter on the Seed, in the Readout, which lists what the
@@ -276,22 +274,18 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertEqual(before.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
     XCTAssertFalse(before.contains { $0.name == "hidden" })
 
-    app.buttons["Open the Clusters screen"].tap()
+    app.buttons["Open the Similar Photos screen"].tap()
 
     // The Readout has full Access already, so the Scan asks for nothing.
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 60))
+    app.scanUntilItIsComplete(photos: photos)
     screenshotOfTheCounts(
-      "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
+      "84-the-app-scans-the-library-with-the-seed", in: app, checked: photos, of: photos)
 
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertPhotoGroup(photoGroup, tier: "Duplicate", photos: 3)
     photoGroup.tap()
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    assertThumbnails(3, in: app.grid)
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
     XCTAssertEqual(app.grid.keeperBadges.count, 1)
     app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
     XCTAssertTrue(
@@ -301,8 +295,8 @@ final class RealLibraryTests: XCTestCase {
     app.rankedPhotos.element(boundBy: 2).thumbnails.firstMatch.press(forDuration: 1)
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.buttons["Close"].tap()
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    app.navigationBars.buttons["Clusters"].tap()
+    XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))
+    app.navigationBars.buttons["Similar Photos"].tap()
 
     openTheCalibrationPanel(in: app)
     let similar = app.sliders["Similar threshold"]
@@ -355,16 +349,15 @@ final class RealLibraryTests: XCTestCase {
     return ISO8601DateFormatter().date(from: String(line[start...].prefix(20)))
   }
 
-  /// Taps Scan before the first Scan, where iOS has not yet asked for
-  /// Access, and returns iOS's alert, which asks only then.
+  /// Taps Find Similar Photos before the first Scan, where iOS has not yet
+  /// asked for Access, and returns iOS's alert, which asks only then.
   @MainActor
   private func firstScanAsksForAccess(in app: XCUIApplication) -> XCUIElement {
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
+    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].exists)
     XCTAssertFalse(XCUIApplication.iOSAlert.exists)
 
-    scan.tap()
+    app.findSimilarPhotos.tap()
     return alertAskingForAccess()
   }
 
@@ -378,17 +371,17 @@ final class RealLibraryTests: XCTestCase {
     return alert
   }
 
-  /// Keeps a screenshot of the row of the Scan's counts alone, "n of m Photos
-  /// analyzed" and the lines below it, under the name given. Below that row
+  /// Keeps a screenshot of the row of the Scan's counts alone, "n of m photos
+  /// checked" and the line below it, under the name given. Below that row
   /// the screen lists the Photo Groups, whose thumbnails would be photos of
   /// the simulator's library, which are Apple's; the screenshot leaves them
   /// out whether there are any or not, which the stock photos decide.
   @MainActor
   private func screenshotOfTheCounts(
-    _ name: String, in app: XCUIApplication, analyzed: Int, of photos: Int
+    _ name: String, in app: XCUIApplication, checked: Int, of photos: Int
   ) {
     let counts = app.cells.containing(
-      NSPredicate(format: "label == %@", "\(analyzed) of \(photos) Photos analyzed")
+      NSPredicate(format: "label == %@", "\(checked) of \(photos) photos checked")
     ).firstMatch
     XCTAssertTrue(counts.exists, "No row shows the Scan's counts")
     screenshot(name, of: counts)

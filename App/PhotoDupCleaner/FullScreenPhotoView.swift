@@ -9,7 +9,7 @@ import SwiftUI
 /// where the iPhone lacks it, and until it comes the view shows its
 /// progress. Where none comes, as for a Photo deleted since the Scan, or
 /// one only in iCloud Photos while the iPhone is offline, the progress ends
-/// and the view says that the Original did not load. Its close button
+/// and the view says that the photo did not load. Its close button
 /// returns to the Photo Group screen, and so cancels an Original still
 /// loading.
 struct FullScreenPhotoView: View {
@@ -30,17 +30,17 @@ struct FullScreenPhotoView: View {
       Group {
         switch original {
         case .inProgress:
-          ProgressView("Loading the Original…")
+          ProgressView("Loading the photo…")
         case .came(let image):
-          Image(image, scale: 1, label: Text("Original"))
+          Image(image, scale: 1, label: Text("Photo"))
             .resizable()
             .scaledToFit()
             .accessibilityIdentifier("Original")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .noneCame:
           ContentUnavailableView(
-            "No Original", systemImage: "photo.badge.exclamationmark",
-            description: Text("This Photo's Original did not load."))
+            "Photo Not Loaded", systemImage: "photo.badge.exclamationmark",
+            description: Text("This photo did not load."))
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)

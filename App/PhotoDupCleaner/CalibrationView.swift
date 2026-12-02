@@ -5,15 +5,10 @@ import SwiftUI
 /// (`LibraryModel.settings`) — the Duplicate and Similar thresholds and the
 /// time window, and the weight of each component of the score, each as a
 /// slider that shows its value, and the switches for edited Photos and
-/// screenshots — and below them the Near Misses, each with both thumbnails
-/// and its Distance, and its time gap besides, since the panel shows each as
-/// the Photo Group screen shows a pair (`PairRow`): spec 0001 asks for no
-/// time gap there, and it tells the User how far apart in time the two Photos
-/// lie, in a panel that sets the time window. Every change groups and ranks
-/// again at once. The panel opens over half the screen, where the
-/// Photo Groups screen above it can still be used, so that the User sees the
-/// Photo Groups change while a slider moves; pulled up, it takes the whole
-/// screen.
+/// screenshots. Every change groups and ranks again at once. The panel opens
+/// over half the screen, where the Photo Groups screen above it can still be
+/// used, so that the User sees the Photo Groups change while a slider moves;
+/// pulled up, it takes the whole screen.
 struct CalibrationView: View {
   @Bindable var model: LibraryModel
   @Environment(\.dismiss) private var dismiss
@@ -34,12 +29,12 @@ struct CalibrationView: View {
           SettingSlider(
             "Time window", value: $model.settings.grouping.timeWindow,
             in: GroupingSettings.timeWindows, step: 10
-          ) { Text(Duration.seconds($0), format: .timeGap) }
+          ) { Text(Duration.seconds($0), format: .timeWindow) }
         } header: {
           Text("Grouping")
         } footer: {
           Text(
-            "Two Photos closer than the Duplicate threshold count as the same picture, whenever they were taken; closer than the Similar threshold, as two shots of a series, if taken within the time window of each other. The Duplicate threshold never lies above the Similar threshold: moving either one past the other moves both."
+            "Two photos under the Duplicate threshold count as the same picture, whenever they were taken; under the Similar threshold, as two shots of a series, if taken within the time window of each other. The Duplicate threshold never lies above the Similar threshold: moving either one past the other moves both."
           )
         }
         Section {
@@ -53,30 +48,15 @@ struct CalibrationView: View {
           Text("Weights")
         } footer: {
           Text(
-            "How much each component counts in a Photo's score. The weights need not add up to 1."
+            "How much each of these counts when the app suggests which photo to keep. The weights need not add up to 1."
           )
         }
         Section {
-          Toggle("Prefer edited Photos", isOn: $model.settings.ranking.prefersEditedPhotos)
+          Toggle("Prefer edited photos", isOn: $model.settings.ranking.prefersEditedPhotos)
           Toggle("Group screenshots", isOn: $model.settings.grouping.groupsScreenshots)
         } footer: {
           Text(
-            "Edited Photos rank ahead of unedited ones, after the favorites, while preferred. Screenshots join Clusters only while grouped."
-          )
-        }
-        Section {
-          if model.nearMisses.isEmpty {
-            Text("No Near Misses")
-              .foregroundStyle(.secondary)
-          }
-          ForEach(model.nearMisses) { nearMiss in
-            PairRow(pair: nearMiss, model: model, identifier: "Near Miss")
-          }
-        } header: {
-          Text("^[\(model.nearMisses.count) Near Miss](inflect: true)")
-        } footer: {
-          Text(
-            "Pairs of neighbours, Photos taken one soon after the other, just too far apart to be Similar: at most \(GroupingSettings.nearMissBand.value, format: .distance) above the Similar threshold, closest first, and at most \(GroupingSettings.nearMissLimit). They show what a looser Similar threshold would add."
+            "While preferred, edited photos come ahead of unedited ones, after the favorites. Screenshots count as similar photos only while grouped."
           )
         }
       }
@@ -144,10 +124,39 @@ where Value.Stride: BinaryFloatingPoint {
   }
 }
 
+extension Suggestion.Component {
+  /// The component's name beside the slider of its weight.
+  fileprivate var name: LocalizedStringKey {
+    switch self {
+    case .faceQuality: "Face quality"
+    case .sharpness: "Sharpness"
+    case .aesthetics: "Aesthetics"
+    case .pixelCount: "Pixel count"
+    }
+  }
+}
+
+extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
+  /// How the Calibration panel shows a threshold, a Distance: with three
+  /// decimals, as 0.105, as the slider of the Duplicate threshold moves it in
+  /// steps of 0.005.
+  fileprivate static var distance: Self {
+    .number.precision(.fractionLength(3))
+  }
+}
+
+extension FormatStyle where Self == Duration.UnitsFormatStyle {
+  /// How the Calibration panel shows the time window: in minutes and seconds,
+  /// as "1 minute, 30 seconds".
+  fileprivate static var timeWindow: Self {
+    .units(allowed: [.minutes, .seconds], width: .wide)
+  }
+}
+
 extension FormatStyle where Self == FloatingPointFormatStyle<Double> {
   /// How the Calibration panel shows a component's weight: with two
   /// decimals, as 0.35, as its slider moves it in steps of 0.05.
-  static var weight: Self {
+  fileprivate static var weight: Self {
     .number.precision(.fractionLength(2))
   }
 }

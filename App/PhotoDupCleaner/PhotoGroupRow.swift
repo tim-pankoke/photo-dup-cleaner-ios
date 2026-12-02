@@ -3,12 +3,11 @@ import SwiftUI
 
 /// A Photo Group in the list of the Photo Groups screen: its tier, how many
 /// Photos it holds, the mark where it changed since the User's Decision,
-/// their thumbnails in a row, its Keepers first, each with the Keeper badge,
-/// and the rest after them, each in the rank order of its Suggestion, and its
-/// largest Distance. The row is the link to the Photo Group screen, so its
-/// thumbnails do not scroll, which would take a tap on them: those that do
-/// not fit are cut off at its edge, and the Photo Group screen shows them
-/// all.
+/// and their thumbnails in a row, its Keepers first, each with the Keeper
+/// badge, and the rest after them, each in the rank order of its Suggestion.
+/// The row is the link to the Photo Group screen, so its thumbnails do not
+/// scroll, which would take a tap on them: those that do not fit are cut off
+/// at its edge, and the Photo Group screen shows them all.
 struct PhotoGroupRow: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
@@ -19,7 +18,7 @@ struct PhotoGroupRow: View {
         Text(photoGroup.tier.name)
           .font(.headline)
         Spacer()
-        Text("^[\(photoGroup.photos.count) Photo](inflect: true)")
+        Text(numberOfPhotosIn: photoGroup)
           .font(.subheadline)
           .foregroundStyle(.secondary)
       }
@@ -40,9 +39,6 @@ struct PhotoGroupRow: View {
       // the whole row past the list's edges, the chevron off it.
       .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       .clipped()
-      Text(largestDistanceOf: photoGroup)
-        .font(.footnote.monospacedDigit())
-        .foregroundStyle(.secondary)
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .contain)
@@ -50,24 +46,10 @@ struct PhotoGroupRow: View {
 }
 
 extension Text {
-  /// "Largest Distance 0.213": the Photo Group's largest Distance, as the
-  /// list and the Photo Group screen show it.
-  init(largestDistanceOf photoGroup: PhotoGroup) {
-    self.init("Largest Distance \(photoGroup.largestDistance.value, format: .distance)")
-  }
-}
-
-extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
-  /// How the screens show a Distance: with three decimals, as 0.213. Copies
-  /// lie under the Duplicate threshold of 0.10, Vision's copies of generated
-  /// images from 0 to about 0.08 apart
-  /// (docs/research/vision-photokit-swiftdata-in-tests.md), so two decimals
-  /// would show most of them as 0.00 or 0.01 alike, where the User needs to
-  /// tell them apart, for Calibration among others. A fourth decimal would
-  /// show noise: Vision's Distance of one pair moves by 0.0004 with the
-  /// device that computes it.
-  static var distance: Self {
-    .number.precision(.fractionLength(3))
+  /// "6 photos": how many Photos the Photo Group holds, as the list and the
+  /// title of the Photo Group screen show it.
+  init(numberOfPhotosIn photoGroup: PhotoGroup) {
+    self.init("^[\(photoGroup.photos.count) photo](inflect: true)")
   }
 }
 
@@ -91,13 +73,13 @@ extension TierFilter {
   }
 }
 
-/// "Changed since your Decision": the mark of a Photo Group whose Photos are
+/// "Changed since your choice": the mark of a Photo Group whose Photos are
 /// no longer those of the User's Decision, so that its Suggestion applies
 /// (`PhotoGroup.hasChangedSinceItsDecision`), in the Photo Groups list and on
 /// the Photo Group screen alike.
 struct ChangedSinceTheDecisionMark: View {
   var body: some View {
-    Label("Changed since your Decision", systemImage: "arrow.triangle.2.circlepath")
+    Label("Changed since your choice", systemImage: "arrow.triangle.2.circlepath")
       .font(.subheadline)
       .foregroundStyle(.orange)
   }
@@ -106,7 +88,7 @@ struct ChangedSinceTheDecisionMark: View {
 /// A Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper badge
 /// at its top left where `isKeeper`, as where its Photo Group keeps it
 /// (`PhotoGroup.keeps(_:)`): the Photo Groups list's and the Photo Group
-/// screen's alike. The badge shows the word "Keeper" beside its seal where
+/// screen's alike. The badge shows the word "Keep" beside its seal where
 /// `namesTheKeeper`, as the Photo Group screen's grid has room for; the
 /// list's thumbnails have the seal alone.
 struct KeeperBadgedThumbnail: View {
@@ -126,14 +108,14 @@ struct KeeperBadgedThumbnail: View {
   }
 }
 
-/// The mark of a Keeper on its thumbnail: a seal, with the word "Keeper"
-/// beside it where `showsItsName`. It reads "Keeper" either way.
+/// The mark of a Keeper on its thumbnail: a seal, with the word "Keep"
+/// beside it where `showsItsName`. It reads "Keep" either way.
 struct KeeperBadge: View {
   let showsItsName: Bool
 
   var body: some View {
     Group {
-      let label = Label("Keeper", systemImage: "checkmark.seal.fill")
+      let label = Label("Keep", systemImage: "checkmark.seal.fill")
       if showsItsName {
         label.labelStyle(.titleAndIcon)
       } else {

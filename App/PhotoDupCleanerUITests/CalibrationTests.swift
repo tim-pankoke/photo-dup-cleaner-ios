@@ -3,14 +3,12 @@ import XCTest
 // The Calibration panel (spec 0001, Settings and The screens), which the
 // Photo Groups screen opens: its sliders, each showing its value, and its
 // switches, each change of which groups and ranks again at once, without a
-// Scan; its Near Misses; and its settings, kept across launches. Mostly on
-// the near-misses Fixture: a series of four shots, which forms a Similar
-// Photo Group, and a fifth, taken once the camera had moved, which lies from
-// 0.55 to 0.65 from each of them: a Near Miss of each under the default
-// Similar threshold of 0.5. What ranks again, and every setting kept across
-// launches, on the favorites-and-edited Fixture: its series of three shots,
-// of which the third is edited, and its second Photo, with a copy edited and
-// a copy marked a favorite.
+// Scan; and its settings, kept across launches. The thresholds on the series
+// Fixture: a series of four shots, which lie from 0.1 to 0.3 apart and form a
+// Similar Photo Group, and a Photo with its copy. What ranks again, and every
+// setting kept across launches, on the favorites-and-edited Fixture: its
+// series of three shots, of which the third is edited, and its second Photo,
+// with a copy edited and a copy marked a favorite.
 final class CalibrationTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -18,9 +16,9 @@ final class CalibrationTests: XCTestCase {
 
   @MainActor
   func testThePanelOpensFromThePhotoGroupsScreenWithEverySettingAtItsDefault() {
-    let app = XCUIApplication.onStandIns(fixture: "near-misses")
+    let app = XCUIApplication.onStandIns(fixture: "small")
     app.launch()
-    XCTAssertTrue(app.staticTexts["No Clusters Yet"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].waitForExistence(timeout: 10))
 
     openTheCalibrationPanel(in: app)
 
@@ -37,26 +35,21 @@ final class CalibrationTests: XCTestCase {
       app.scrollDown(to: app.sliders[weight])
       assertSlider(weight, shows: value, in: app)
     }
-    let preferEdited = app.switches["Prefer edited Photos"]
+    let preferEdited = app.switches["Prefer edited photos"]
     let groupScreenshots = app.switches["Group screenshots"]
     app.scrollDown(to: groupScreenshots)
     XCTAssertEqual(preferEdited.value as? String, "1")
     XCTAssertEqual(groupScreenshots.value as? String, "0")
     screenshot("71-the-weights-and-the-switches-at-their-defaults")
-    // Before the first Scan, no Photos are grouped, and so none is a Near
-    // Miss.
-    app.scrollDown(to: app.staticTexts["No Near Misses"])
-    XCTAssertFalse(app.nearMisses.firstMatch.exists)
-    screenshot("72-before-the-first-scan-the-panel-lists-no-near-misses")
 
     closeTheCalibrationPanel(in: app)
 
-    XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
+    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].exists)
   }
 
   @MainActor
   func testTheDuplicateThresholdMovedPastTheSimilarThresholdMovesItToo() throws {
-    let app = XCUIApplication.onStandIns(fixture: "near-misses")
+    let app = XCUIApplication.onStandIns(fixture: "small")
     app.launch()
     openTheCalibrationPanel(in: app)
     let duplicate = app.sliders["Duplicate threshold"]
@@ -82,62 +75,38 @@ final class CalibrationTests: XCTestCase {
     screenshot("74-the-similar-threshold-lowered-past-the-duplicate-lowers-it-too")
   }
 
+  /// The shots of the series lie from 0.17 to 0.25 apart, its Photo and the
+  /// copy of it at 0: the Similar threshold lowered under the shots takes the
+  /// series apart and leaves the copies, and raised, it forms the series
+  /// again.
   @MainActor
-  func testThePanelListsTheNearMissesEachWithBothThumbnailsAndItsDistance() {
-    let app = XCUIApplication.onStandIns(fixture: "near-misses")
+  func testTheSimilarThresholdTakesASeriesApartAndFormsItAgainAtOnceWithoutAScan() throws {
+    let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
-    app.scanUntilItIsComplete(photos: 9)
-    assertTheSeries(of: 4, in: app)
-
+    app.scanUntilItIsComplete(photos: 12)
+    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
     openTheCalibrationPanel(in: app)
-    pullUpThePanel(in: app)
-
-    // The shot after the camera moved, with each of the four shots.
-    let last = app.nearMisses.element(boundBy: 3)
-    app.scrollDown(to: last)
-    XCTAssertEqual(app.nearMisses.count, 4)
-    for index in 0..<4 {
-      assertPair(app.nearMisses.element(boundBy: index))
-    }
-    XCTAssertFalse(app.staticTexts["No Near Misses"].exists)
-    screenshot("75-the-near-misses-each-with-both-thumbnails-and-its-distance")
-
-    // Below them, what they are, with the band and the limit of spec 0001,
-    // as the Distances on the panel show them.
-    let explanation = app.staticTexts.matching(
-      NSPredicate(
-        format: "label MATCHES %@",
-        ".*at most 0[.,]200 above the Similar threshold, closest first, and at most 200\\..*")
-    ).firstMatch
-    app.scrollDown(to: explanation)
-    // Hittable once its first line shows; the screenshot shows all of it.
-    for _ in 0..<3 where !app.frame.contains(explanation.frame) { app.swipeUp() }
-    XCTAssertTrue(app.frame.contains(explanation.frame))
-    screenshot("80-below-the-near-misses-their-band-and-their-limit")
-  }
-
-  @MainActor
-  func testALooserSimilarThresholdAddsAPhotoToAPhotoGroupAtOnceWithoutAScan() throws {
-    let app = XCUIApplication.onStandIns(fixture: "near-misses")
-    app.launch()
-    app.scanUntilItIsComplete(photos: 9)
-    assertTheSeries(of: 4, in: app)
-    openTheCalibrationPanel(in: app)
-
     let similar = app.sliders["Similar threshold"]
-    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
 
-    XCTAssertGreaterThan(try number(shownBy: similar), 0.7)
-    // The Photo Groups screen above the panel shows the Photo Group gain the
-    // shot after the camera moved.
-    assertTheSeries(of: 5, in: app)
-    screenshot("76-a-looser-similar-threshold-adds-a-photo-to-the-photo-group-at-once")
+    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.15)
 
+    let lowered = try number(shownBy: similar)
+    XCTAssertGreaterThan(lowered, 0)
+    XCTAssertLessThan(lowered, 0.17)
+    // The Photo Groups screen above the panel shows the copies alone.
+    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForNonExistence(timeout: 10))
+    assertPhotoGroup(app.photoGroups.firstMatch, tier: "Duplicate", photos: 2)
+    screenshot("76-a-tighter-similar-threshold-takes-a-series-apart-at-once")
+
+    pushAllTheWay(similar, to: .top, in: app)
+
+    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
     closeTheCalibrationPanel(in: app)
-
-    assertTheSeries(of: 5, in: app)
-    assertNoScanRanSinceTheLast(of: 9, in: app)
-    screenshot("77-the-photo-group-holds-the-fifth-shot-without-a-new-scan")
+    XCTAssertEqual(app.photoGroups.count, 2)
+    assertPhotoGroup(app.photoGroups.element(boundBy: 0), tier: "Similar", photos: 4)
+    assertPhotoGroup(app.photoGroups.element(boundBy: 1), tier: "Duplicate", photos: 2)
+    assertNoScanRanSinceTheLast(of: 12, in: app)
+    screenshot("77-a-looser-similar-threshold-forms-the-series-again-without-a-new-scan")
   }
 
   /// The screenshots Fixture: four different Photos, a copy of the second,
@@ -172,20 +141,18 @@ final class CalibrationTests: XCTestCase {
 
   /// The series of the favorites-and-edited Fixture, whose third shot is
   /// edited: preferred, it ranks first, though it scores lowest of the
-  /// three (spec 0001, user stories 46 and 47).
+  /// three, and last once it is not (spec 0001, user stories 46 and 47).
   @MainActor
-  func testSwitchingEditedPhotosOffLetsTheScoreAloneRankAtOnce() throws {
+  func testSwitchingEditedPhotosOffRanksTheEditedShotByItsScoreAtOnce() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
     openTheShots(in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
-    let preferred = try scoresOfTheRankedPhotos(in: app)
-    XCTAssertNotEqual(preferred, preferred.sorted(by: >), "\(preferred)")
-    app.navigationBars.buttons["Clusters"].tap()
+    app.navigationBars.buttons["Similar Photos"].tap()
     openTheCalibrationPanel(in: app)
     pullUpThePanel(in: app)
-    let preferEdited = app.switches["Prefer edited Photos"]
+    let preferEdited = app.switches["Prefer edited photos"]
     app.scrollDown(to: preferEdited)
 
     toggle(preferEdited)
@@ -194,12 +161,8 @@ final class CalibrationTests: XCTestCase {
     closeTheCalibrationPanel(in: app)
     assertNoScanRanSinceTheLast(of: 13, in: app)
     openTheShots(in: app)
-    // The score alone ranks them: the edited shot last, and the Keeper, the
-    // first-ranked, scores highest.
     assertTheShots(rankingTheEditedOneAt: 3, in: app)
-    let scores = try scoresOfTheRankedPhotos(in: app)
-    XCTAssertEqual(scores, scores.sorted(by: >))
-    screenshot("81-with-edited-photos-not-preferred-the-score-alone-ranks-a-series-at-once")
+    screenshot("81-with-edited-photos-not-preferred-another-shot-is-the-keeper-at-once")
   }
 
   /// The series of the favorites-and-edited Fixture, as its scores alone
@@ -208,19 +171,19 @@ final class CalibrationTests: XCTestCase {
   /// while sharpness counts for nothing, on its aesthetics (spec 0001, user
   /// stories 58 and 59).
   @MainActor
-  func testAWeightMovedRanksAgainAtOnce() throws {
+  func testAWeightMovedRanksAgainAtOnce() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
     openTheCalibrationPanel(in: app)
     pullUpThePanel(in: app)
-    let preferEdited = app.switches["Prefer edited Photos"]
+    let preferEdited = app.switches["Prefer edited photos"]
     app.scrollDown(to: preferEdited)
     toggle(preferEdited)
     closeTheCalibrationPanel(in: app)
     openTheShots(in: app)
     assertTheShots(rankingTheEditedOneAt: 3, in: app)
-    app.navigationBars.buttons["Clusters"].tap()
+    app.navigationBars.buttons["Similar Photos"].tap()
     openTheCalibrationPanel(in: app)
     pullUpThePanel(in: app)
     let sharpness = app.sliders["Sharpness"]
@@ -234,8 +197,6 @@ final class CalibrationTests: XCTestCase {
     assertNoScanRanSinceTheLast(of: 13, in: app)
     openTheShots(in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
-    let scores = try scoresOfTheRankedPhotos(in: app)
-    XCTAssertEqual(scores, scores.sorted(by: >))
     screenshot("83-a-weight-moved-makes-another-photo-the-keeper-at-once")
   }
 
@@ -252,7 +213,7 @@ final class CalibrationTests: XCTestCase {
   /// the Photo it copies, and preferred, ahead of it. The other settings
   /// change nothing on that Fixture, and show on the panel alone.
   @MainActor
-  func testEverySettingIsKeptAcrossLaunches() throws {
+  func testEverySettingIsKeptAcrossLaunches() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
@@ -289,20 +250,17 @@ final class CalibrationTests: XCTestCase {
     // The weights kept rank the edited shot first on its score.
     openTheShots(of: "Duplicate", in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
-    let scores = try scoresOfTheRankedPhotos(in: app)
-    XCTAssertEqual(scores, scores.sorted(by: >))
     screenshot("85-at-launch-the-weights-kept-rank-the-edited-shot-first")
-    app.navigationBars.buttons["Clusters"].tap()
+    app.navigationBars.buttons["Similar Photos"].tap()
     // The switch kept ranks the edited copy behind the Photo it copies.
     openTheCopiesOfTheSecondPhoto(in: app)
     let statuses: [Set<String>] = [["Favorite"], [], ["Edited"]]
     for (index, status) in statuses.enumerated() {
       assertRankedPhoto(
-        app.rankedPhotos.element(boundBy: index), rank: index + 1, isKeeper: index == 0,
-        status: status)
+        app.rankedPhotos.element(boundBy: index), isKeeper: index == 0, status: status)
     }
     screenshot("86-at-launch-the-switch-kept-ranks-the-edited-copy-behind-the-photo-it-copies")
-    app.navigationBars.buttons["Clusters"].tap()
+    app.navigationBars.buttons["Similar Photos"].tap()
 
     openTheCalibrationPanel(in: app)
 
@@ -351,7 +309,7 @@ final class CalibrationTests: XCTestCase {
 
   /// The switches, each as `testEverySettingIsKeptAcrossLaunches` flips it.
   private static let switchesFlipped: [FlippedSwitch] = [
-    ("Prefer edited Photos", "0"), ("Group screenshots", "1"),
+    ("Prefer edited photos", "0"), ("Group screenshots", "1"),
   ]
 
   /// Drags the slider's thumb past the end of its range given, as the User
@@ -452,14 +410,14 @@ final class CalibrationTests: XCTestCase {
     }
   }
 
-  /// Asserts that the Photo Groups screen shows the counts of the last Scan,
-  /// of that many Photos, each analyzed, and no Scan running: none ran since.
+  /// Asserts that the Photo Groups screen shows the count of the last Scan,
+  /// of that many Photos, each checked, and no Scan running: none ran since.
   @MainActor
   private func assertNoScanRanSinceTheLast(
     of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    XCTAssertTrue(app.photosAnalyzed("\(photos)", of: photos).exists, file: file, line: line)
-    XCTAssertFalse(app.staticTexts["Scanning…"].exists, file: file, line: line)
+    XCTAssertTrue(app.photosChecked("\(photos)", of: photos).exists, file: file, line: line)
+    XCTAssertFalse(app.lookingThroughThePhotos.exists, file: file, line: line)
   }
 
   /// Taps the newest Photo Group of the favorites-and-edited Fixture, its
@@ -496,11 +454,7 @@ final class CalibrationTests: XCTestCase {
     let photoGroup = app.photoGroups.element(boundBy: index)
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
     photoGroup.tap()
-    XCTAssertTrue(
-      app.navigationBars["\(tier) Cluster"].waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertTrue(
-      app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertEqual(app.rankedPhotos.count, 3, file: file, line: line)
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: tier, file: file, line: line)
   }
 
   /// Asserts that the Photo Group screen ranks the three shots of the
@@ -514,36 +468,9 @@ final class CalibrationTests: XCTestCase {
   ) {
     for index in 0..<3 {
       assertRankedPhoto(
-        app.rankedPhotos.element(boundBy: index), rank: index + 1, isKeeper: index == 0,
+        app.rankedPhotos.element(boundBy: index), isKeeper: index == 0,
         status: index + 1 == rank ? ["Edited"] : [], file: file, line: line)
     }
-  }
-
-  /// The scores the Photo Group screen shows of its Photos, in rank order.
-  @MainActor
-  private func scoresOfTheRankedPhotos(in app: XCUIApplication) throws -> [Double] {
-    try (0..<app.rankedPhotos.count).map { index in
-      let shown = app.rankedPhotos.element(boundBy: index).number(labelled: "Score").label
-      return try number(in: String(try XCTUnwrap(shown.split(separator: " ").last, shown)))
-    }
-  }
-
-  /// Pulls the panel up from half the screen to the whole of it, as the User
-  /// does to see more of it, so that a swipe on the screen scrolls the panel:
-  /// it drags the panel's bar to the top of the screen and holds it there.
-  /// A swipe on the bar flicks it up by its own height alone, some 40
-  /// points, and the panel took that for a pull now and then only, on CI's
-  /// runner not even in three swipes.
-  @MainActor
-  private func pullUpThePanel(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let bar = app.calibrationPanelBar
-
-    bar.dragAndHold(to: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
-
-    XCTAssertLessThan(
-      bar.frame.minY, app.frame.height / 4, "the panel is not pulled up", file: file, line: line)
   }
 
   /// Asserts that the slider named shows a value, the whole of which the
@@ -566,13 +493,8 @@ final class CalibrationTests: XCTestCase {
   /// mark.
   @MainActor
   private func number(shownBy slider: XCUIElement) throws -> Double {
-    try number(in: try XCTUnwrap(slider.value as? String))
-  }
-
-  /// The number of the text given, such as 0.5 of "0.500", by either
-  /// decimal mark.
-  private func number(in shown: String) throws -> Double {
-    try XCTUnwrap(Double(shown.replacingOccurrences(of: ",", with: ".")), shown)
+    let shown = try XCTUnwrap(slider.value as? String)
+    return try XCTUnwrap(Double(shown.replacingOccurrences(of: ",", with: ".")), shown)
   }
 
   /// Flips the switch, as the User does with a tap on it, and not on its
@@ -580,42 +502,5 @@ final class CalibrationTests: XCTestCase {
   @MainActor
   private func toggle(_ toggle: XCUIElement) {
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-  }
-
-  /// Asserts that the Photo Groups screen lists one Photo Group, the Similar
-  /// Photo Group of the near-misses Fixture's series, of that many Photos:
-  /// its four shots, or with the shot after the camera moved, five, more than
-  /// fit in its row.
-  @MainActor
-  private func assertTheSeries(
-    of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let photoGroup = app.photoGroups.firstMatch
-    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertTrue(
-      photoGroup.staticTexts["\(photos) Photos"].waitForExistence(timeout: 10), file: file,
-      line: line)
-    XCTAssertEqual(app.photoGroups.count, 1, file: file, line: line)
-    assertPhotoGroup(photoGroup, tier: "Similar", photos: photos, file: file, line: line)
-  }
-}
-
-extension XCUIApplication {
-  /// The Near Misses the Calibration panel lists, in their order.
-  @MainActor
-  fileprivate var nearMisses: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Near Miss")
-  }
-}
-
-extension XCUIElement {
-  /// Drags the element by its middle to the point given, and holds it there
-  /// before letting go, as the User drags the panel or its content to where
-  /// it is to stay: let go at once, it would fling on by a distance of its
-  /// own.
-  @MainActor
-  fileprivate func dragAndHold(to point: XCUICoordinate) {
-    coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
-      forDuration: 0.1, thenDragTo: point, withVelocity: .slow, thenHoldForDuration: 0.3)
   }
 }

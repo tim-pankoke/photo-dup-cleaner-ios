@@ -64,7 +64,7 @@ final class DecisionsTests: XCTestCase {
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
-    XCTAssertFalse(app.staticTexts["Scanning…"].exists)
+    XCTAssertFalse(app.lookingThroughThePhotos.exists)
     screenshot("54-after-a-relaunch-the-photo-groups-list-shows-the-keepers-of-the-decision")
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
@@ -79,8 +79,8 @@ final class DecisionsTests: XCTestCase {
     app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
 
     assertTheAlert(
-      "A Cluster Keeps at Least One Photo",
-      says: "This Photo is the Cluster's last Keeper. Mark another Photo as a Keeper first.",
+      "Keep at Least One Photo",
+      says: "This is the only photo here marked Keep. Mark another one first.",
       screenshot: "56-the-last-keeper-of-a-photo-group-stays-and-the-screen-says-why", in: app)
     assertKeepers([0], of: 3, in: app)
   }
@@ -95,15 +95,15 @@ final class DecisionsTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 13)
     XCTAssertTrue(app.photoGroups.element(boundBy: 2).waitForExistence(timeout: 10))
     app.photoGroups.element(boundBy: 2).tap()
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
     assertKeepers([0, 1], of: 3, in: app)
 
     app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
 
     assertTheAlert(
-      "Favorites Stay Keepers",
+      "Favorites Are Always Kept",
       says:
-        "This Photo is a favorite, and a Cluster keeps every favorite. To stop keeping it, unfavorite it in Photos first.",
+        "This photo is a favorite. To stop keeping it, remove it from your favorites in Photos first.",
       screenshot: "57-a-favorite-stays-a-keeper-and-the-screen-says-why", in: app)
     assertKeepers([0, 1], of: 3, in: app)
   }
@@ -129,7 +129,7 @@ final class DecisionsTests: XCTestCase {
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
-    XCTAssertFalse(photoGroup.staticTexts["Changed since your Decision"].exists)
+    XCTAssertFalse(photoGroup.staticTexts["Changed since your choice"].exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
@@ -157,12 +157,12 @@ final class DecisionsTests: XCTestCase {
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(4, in: photoGroup)
-    XCTAssertTrue(photoGroup.staticTexts["Changed since your Decision"].exists)
+    XCTAssertTrue(photoGroup.staticTexts["Changed since your choice"].exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 1)
-    screenshot("58-a-photo-group-that-gained-a-copy-is-marked-as-changed-since-the-decision")
+    screenshot("58-a-photo-group-that-gained-a-copy-is-marked-as-changed-since-the-users-choice")
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 4, tapping: false)
-    XCTAssertTrue(app.staticTexts["Changed since your Decision"].exists)
+    XCTAssertTrue(app.staticTexts["Changed since your choice"].exists)
     assertKeepers([0], of: 4, in: app)
     screenshot("59-the-photo-group-screen-marks-the-change-and-shows-the-suggestion")
     app.terminate()
@@ -172,7 +172,7 @@ final class DecisionsTests: XCTestCase {
 
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
-    XCTAssertFalse(photoGroup.staticTexts["Changed since your Decision"].exists)
+    XCTAssertFalse(photoGroup.staticTexts["Changed since your choice"].exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
     screenshot("60-the-decision-returns-once-the-copy-is-gone")
   }
@@ -242,9 +242,7 @@ final class DecisionsTests: XCTestCase {
         app.photoGroups.firstMatch.waitForExistence(timeout: 10), file: file, line: line)
       app.photoGroups.firstMatch.tap()
     }
-    XCTAssertTrue(
-      app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10), file: file, line: line)
-    assertThumbnails(photos, in: app.grid, file: file, line: line)
+    app.assertThePhotoGroupScreenShows(photos: photos, tier: "Duplicate", file: file, line: line)
   }
 
   /// Asserts that the app's alert titled as given shows, and says the

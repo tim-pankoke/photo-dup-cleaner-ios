@@ -16,7 +16,7 @@ final class FullScreenViewTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 12)
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
     app.photoGroups.firstMatch.tap()
-    let photoGroupScreen = app.navigationBars["Similar Cluster"]
+    let photoGroupScreen = app.navigationBars["4 photos"]
     XCTAssertTrue(photoGroupScreen.waitForExistence(timeout: 10))
     assertThumbnails(4, in: app.grid)
 
@@ -28,7 +28,7 @@ final class FullScreenViewTests: XCTestCase {
     XCTAssertTrue(
       loading.exists || loading.waitForExistence(timeout: 3), "no progress while the Original loads"
     )
-    XCTAssertTrue(app.staticTexts["Loading the Original…"].exists)
+    XCTAssertTrue(app.staticTexts["Loading the photo…"].exists)
     XCTAssertFalse(
       photoGroupScreen.isHittable, "the full-screen view does not cover the Photo Group screen")
     screenshot("50-a-long-press-shows-the-photo-full-screen-while-its-original-loads")

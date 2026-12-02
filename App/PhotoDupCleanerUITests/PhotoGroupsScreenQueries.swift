@@ -2,11 +2,12 @@ import XCTest
 
 // What the UI tests find on the Photo Groups screen, on the Photo Group
 // screen and on the Calibration panel, how they scroll to it, the Scan they
-// start, whether one ran since the launch, how they open and close the
-// Calibration panel and move its sliders, the points on the screen they tap
-// and drag to, and how they leave the app: the Photo Groups the list shows,
-// which the tests on the Stand-ins count and open, and what it shows of a
-// Scan, which those tests and the tests on the simulator's own library share.
+// start, whether one ran since the launch, how they open, pull up and close
+// the Calibration panel and move its sliders, the points on the screen they
+// tap and drag to, and how they leave the app: the Photo Groups the list
+// shows, which the tests on the Stand-ins count and open, and what it shows
+// of a Scan, which those tests and the tests on the simulator's own library
+// share.
 
 extension XCUIApplication {
   /// The Photo Groups the screen lists, in their order.
@@ -21,66 +22,90 @@ extension XCUIApplication {
     descendants(matching: .any).matching(identifier: "Grid").firstMatch
   }
 
-  /// The Photos of the Photo Group screen's grid, each with its rank, score
-  /// and components, in rank order.
+  /// The Photos of the Photo Group screen's grid, in rank order.
   @MainActor
   var rankedPhotos: XCUIElementQuery {
     grid.descendants(matching: .any).matching(identifier: "Ranked Photo")
   }
 
-  /// The running Scan's progress, "n of m", where n counts the Photos it is
-  /// done with, analyzed or not, and `done` is a regular expression that
-  /// matches n.
+  /// Waits until the Photo Group screen shows that many Photos: in its title,
+  /// as "3 photos", and as thumbnails in its grid; and asserts that it shows
+  /// the tier named.
   @MainActor
-  func progress(done: String, of photos: Int) -> XCUIElement {
-    staticText(matching: "\(done) of \(photos)")
+  func assertThePhotoGroupScreenShows(
+    photos: Int, tier: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(
+      navigationBars["\(photos) photos"].waitForExistence(timeout: 10),
+      "no Photo Group screen of \(photos) photos", file: file, line: line)
+    XCTAssertTrue(staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
+    assertThumbnails(photos, in: grid, file: file, line: line)
+    XCTAssertEqual(rankedPhotos.count, photos, file: file, line: line)
   }
 
-  /// The count of a Scan that is not running, "n of m Photos analyzed",
-  /// where `analyzed` is a regular expression that matches n.
+  /// The count of a Scan, running or not, "n of m photos checked", where
+  /// `checked` is a regular expression that matches n, such as "12". The Scan
+  /// of the thousands Fixture groups its digits, as "3,000 of 8,000", so its
+  /// test finds its count itself.
   @MainActor
-  func photosAnalyzed(_ analyzed: String, of photos: Int) -> XCUIElement {
-    staticText(matching: "\(analyzed) of \(photos) Photos analyzed")
+  func photosChecked(_ checked: String, of photos: Int) -> XCUIElement {
+    staticText(matching: "\(checked) of \(photos) photos checked")
   }
 
-  /// How many Photos a Scan that is not running could not analyze, such as
-  /// "2 Photos could not be analyzed", where `photos` is a regular expression
-  /// that matches "2 Photos".
+  /// How many Photos a Scan, running or not, could not analyze, such as "2
+  /// photos could not be checked", where `photos` is a regular expression
+  /// that matches "2 photos".
   @MainActor
-  func notAnalyzed(matching photos: String) -> XCUIElement {
-    staticText(matching: "\(photos) could not be analyzed")
+  func notChecked(matching photos: String) -> XCUIElement {
+    staticText(matching: "\(photos) could not be checked")
   }
 
-  /// How many Photos a Scan that is not running fetched from iCloud, such as
-  /// "2 Photos fetched from iCloud", where `photos` is a regular expression
-  /// that matches "2 Photos".
+  /// The button that starts a Scan, which shows while none runs.
   @MainActor
-  func fetchedFromICloud(matching photos: String) -> XCUIElement {
-    staticText(matching: "\(photos) fetched from iCloud")
+  var findSimilarPhotos: XCUIElement {
+    buttons["Find Similar Photos"]
   }
 
-  /// Taps Scan, and waits until the Scan of the Fixture of that many Photos,
-  /// each of which it can analyze, is complete.
+  /// The headline of a running Scan, which shows while one runs.
+  @MainActor
+  var lookingThroughThePhotos: XCUIElement {
+    staticTexts["Looking through your photos…"]
+  }
+
+  /// Taps Find Similar Photos, and waits until the Scan of the Fixture of
+  /// that many Photos, each of which it can analyze, is complete.
   @MainActor
   func scanUntilItIsComplete(photos: Int, file: StaticString = #filePath, line: UInt = #line) {
-    let scan = buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10), file: file, line: line)
-    scan.tap()
+    XCTAssertTrue(findSimilarPhotos.waitForExistence(timeout: 10), file: file, line: line)
+    findSimilarPhotos.tap()
+    assertTheScanEnds(checking: photos, of: photos, file: file, line: line)
+  }
+
+  /// Waits until the Scan under way, or one that has just ended, shows that
+  /// it checked that many of the library's Photos, and the button that starts
+  /// the next: a running Scan shows its count too, and no button, as while
+  /// it groups the Photos, done with each of them.
+  @MainActor
+  func assertTheScanEnds(
+    checking checked: Int, of photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
     XCTAssertTrue(
-      photosAnalyzed("\(photos)", of: photos).waitForExistence(timeout: 30), file: file, line: line)
+      photosChecked("\(checked)", of: photos).waitForExistence(timeout: 60), file: file, line: line)
+    XCTAssertTrue(findSimilarPhotos.waitForExistence(timeout: 30), file: file, line: line)
   }
 
   /// Asserts that no Scan has run since the app launched, on the Fixture of
-  /// that many Photos: the Scan button shows, and neither a running Scan nor
-  /// the count of one that is not running.
+  /// that many Photos: the button that starts one shows, and neither a
+  /// running Scan nor a Scan's count.
   @MainActor
   func assertNoScanRanSinceTheLaunch(
     of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
-    XCTAssertTrue(buttons["Scan"].exists, "no Scan button", file: file, line: line)
-    XCTAssertFalse(staticTexts["Scanning…"].exists, "a Scan runs", file: file, line: line)
+    XCTAssertTrue(
+      findSimilarPhotos.exists, "no button that starts a Scan", file: file, line: line)
+    XCTAssertFalse(lookingThroughThePhotos.exists, "a Scan runs", file: file, line: line)
     XCTAssertFalse(
-      photosAnalyzed("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
+      photosChecked("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
   }
 
   /// The Calibration panel's bar, which holds its title and its Done button.
@@ -120,35 +145,19 @@ extension XCUIElement {
     images.matching(identifier: "Thumbnail")
   }
 
-  /// The Keeper badges it shows, one on the thumbnail of each Keeper. Each
-  /// one, as the text inside it, reads "Keeper", which
-  /// `matching(identifier:)` would match too, so it is found by its
-  /// identifier alone.
+  /// The Keeper badges it shows, one on the thumbnail of each Keeper, each of
+  /// which reads "Keep".
   @MainActor
   var keeperBadges: XCUIElementQuery {
-    descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", "Keeper"))
+    descendants(matching: .any).matching(identifier: "Keeper")
   }
 
   /// The first text inside the element whose whole label the regular
-  /// expression matches: on a screen of the app, in a row or a pair of it, or
-  /// in iOS's alert.
+  /// expression matches: on a screen of the app, in a row of it, or in iOS's
+  /// alert.
   @MainActor
   func staticText(matching pattern: String) -> XCUIElement {
     staticTexts.matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
-  }
-
-  /// The text of a number it shows with three decimals, as the screens show
-  /// a Distance, a score, a component of one and a confidence: the label
-  /// given, such as "Largest Distance", and the number, such as "Largest
-  /// Distance 0.213", or "0,213" by the locale, or of a confidence below 0,
-  /// "Confidence -0.843". `value`, a regular expression, matches the number,
-  /// by default any with three decimals; one that matches a value alone,
-  /// such as "0[.,]157", takes either decimal mark.
-  @MainActor
-  func number(
-    labelled label: String, matching value: String = "[-−]?[0-9]+[.,][0-9]{3}"
-  ) -> XCUIElement {
-    staticText(matching: "\(label) \(value)")
   }
 
   /// Drags the slider's thumb to the normalized position given, where it
@@ -171,6 +180,16 @@ extension XCUIElement {
     XCTFail(
       "\(label) kept its value \(unmoved ?? "nil") after three drags", file: file, line: line)
   }
+
+  /// Drags the element by its middle to the point given, and holds it there
+  /// before letting go, as the User drags the panel or its content to where
+  /// it is to stay: let go at once, it would fling on by a distance of its
+  /// own.
+  @MainActor
+  func dragAndHold(to point: XCUICoordinate) {
+    coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+      forDuration: 0.1, thenDragTo: point, withVelocity: .slow, thenHoldForDuration: 0.3)
+  }
 }
 
 extension XCTestCase {
@@ -186,6 +205,24 @@ extension XCTestCase {
     XCTAssertTrue(app.calibrationPanelBar.waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
       app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Pulls the panel up from half the screen to the whole of it, as the User
+  /// does to see more of it, so that a swipe on the screen scrolls the panel:
+  /// it drags the panel's bar to the top of the screen and holds it there.
+  /// A swipe on the bar flicks it up by its own height alone, some 40
+  /// points, and the panel took that for a pull now and then only, on CI's
+  /// runner not even in three swipes.
+  @MainActor
+  func pullUpThePanel(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let bar = app.calibrationPanelBar
+
+    bar.dragAndHold(to: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+
+    XCTAssertLessThan(
+      bar.frame.minY, app.frame.height / 4, "the panel is not pulled up", file: file, line: line)
   }
 
   /// Taps Done on the Calibration panel, and waits until the panel is gone.
@@ -229,12 +266,12 @@ func assertThumbnails(
 }
 
 /// Asserts that the Photo Group in the list shows its tier, its number of
-/// Photos, as many thumbnails, and its largest Distance, such as "Largest
-/// Distance 0.213", and that its texts and its Keeper badges lie whole within
-/// its row. A row laid out wider than the list pushes them past the row's
-/// edges, where they are cut off, though they are there to count all the
-/// same. The thumbnails are left out of that check: those that do not fit
-/// are cut off at the row's edge (`PhotoGroupRow`).
+/// Photos, as "3 photos", as many thumbnails, and a Keeper badge that reads
+/// "Keep" on at least one of them, and that its texts and its Keeper badges
+/// lie whole within its row. A row laid out wider than the list pushes them
+/// past the row's edges, where they are cut off, though they are there to
+/// count all the same. The thumbnails are left out of that check: those that
+/// do not fit are cut off at the row's edge (`PhotoGroupRow`).
 @MainActor
 func assertPhotoGroup(
   _ photoGroup: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
@@ -242,15 +279,18 @@ func assertPhotoGroup(
 ) {
   let texts = [
     ("tier \(tier)", photoGroup.staticTexts[tier]),
-    ("\(photos) Photos", photoGroup.staticTexts["\(photos) Photos"]),
-    ("largest Distance", photoGroup.number(labelled: "Largest Distance")),
+    ("\(photos) photos", photoGroup.staticTexts["\(photos) photos"]),
   ]
   for (name, text) in texts {
     XCTAssertTrue(text.exists, "no \(name)", file: file, line: line)
   }
   assertThumbnails(photos, in: photoGroup, file: file, line: line)
-  let badges = photoGroup.keeperBadges.allElementsBoundByIndex.map { ("Keeper badge", $0) }
-  for (name, element) in texts + badges where element.exists {
+  let badges = photoGroup.keeperBadges.allElementsBoundByIndex
+  XCTAssertFalse(badges.isEmpty, "no Keeper badge", file: file, line: line)
+  for badge in badges {
+    XCTAssertEqual(badge.label, "Keep", file: file, line: line)
+  }
+  for (name, element) in texts + badges.map({ ("Keeper badge", $0) }) where element.exists {
     XCTAssertTrue(
       photoGroup.frame.contains(element.frame),
       "the \(name) at \(element.frame) is cut off by the edge of its row at \(photoGroup.frame)",
@@ -259,37 +299,19 @@ func assertPhotoGroup(
 }
 
 /// Asserts that the Photo of the Photo Group screen's grid shows its
-/// thumbnail, its rank, such as "Rank 1", its score, such as "Score 0.734",
-/// the Keeper badge where it is a Keeper, and the library status given, of
-/// "Favorite" and "Edited".
+/// thumbnail, the Keeper badge, which reads "Keep", where it is a Keeper, and
+/// the library status given, of "Favorite" and "Edited".
 @MainActor
 func assertRankedPhoto(
-  _ photo: XCUIElement, rank: Int, isKeeper: Bool, status: Set<String>,
-  file: StaticString = #filePath, line: UInt = #line
+  _ photo: XCUIElement, isKeeper: Bool, status: Set<String>, file: StaticString = #filePath,
+  line: UInt = #line
 ) {
   assertThumbnails(1, in: photo, file: file, line: line)
-  XCTAssertTrue(
-    photo.staticTexts["Rank \(rank)"].exists, "no rank \(rank)", file: file, line: line)
-  XCTAssertTrue(photo.number(labelled: "Score").exists, "no score", file: file, line: line)
   XCTAssertEqual(
-    photo.keeperBadges.count, isKeeper ? 1 : 0, "Keeper badges", file: file, line: line)
+    photo.keeperBadges.allElementsBoundByIndex.map(\.label), isKeeper ? ["Keep"] : [],
+    "Keeper badges", file: file, line: line)
   for label in ["Favorite", "Edited"] {
     XCTAssertEqual(
       photo.staticTexts[label].exists, status.contains(label), label, file: file, line: line)
   }
-}
-
-/// Asserts that the pair shows the thumbnails of its two Photos, their
-/// Distance, such as "Distance 0.012", and their time gap, such as "Time gap
-/// 90 days", or where none is given, any time gap: a pair of the Photo Group
-/// screen's Photo Group, or a Near Miss of the Calibration panel.
-@MainActor
-func assertPair(
-  _ pair: XCUIElement, timeGap: String? = nil, file: StaticString = #filePath, line: UInt = #line
-) {
-  XCTAssertTrue(pair.number(labelled: "Distance").exists, "no Distance", file: file, line: line)
-  XCTAssertTrue(
-    pair.staticText(matching: "Time gap \(timeGap ?? ".+")").exists,
-    "no time gap \(timeGap ?? "")", file: file, line: line)
-  assertThumbnails(2, in: pair, file: file, line: line)
 }
