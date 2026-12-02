@@ -68,8 +68,7 @@
     /// analyze, and one is only in iCloud while the iPhone is offline, so
     /// that its thumbnail does not come even so. In the app, a Scan of them
     /// takes about four seconds; held once it is done with four, with
-    /// `--hold-after 4`, it could not analyze two of them and fetched one
-    /// from iCloud.
+    /// `--hold-after 4`, it analyzed two of them and could not analyze two.
     public static let failingAndICloud = Fixture(
       name: "failing-and-icloud",
       photos: GeneratedPhoto.distinct(12, idPrefix: "failing-and-icloud").enumerated().map {
@@ -274,43 +273,10 @@
         pace: .seconds(1))
     }()
 
-    /// Four different Photos, an hour apart; ten minutes after the second, a
-    /// series of four shots of one scene, taken half a minute apart, with a
-    /// ball rolling across it; and half a minute after the fourth shot, a
-    /// fifth, taken once the camera had moved, so that everything in it lies
-    /// 5.5 % of its width further across (`GeneratedImage.panned(by:)`).
-    ///
-    /// Any two of the four shots lie farther apart than the Duplicate
-    /// threshold of 0.10 and closer than the Similar threshold of 0.5. The
-    /// fifth shot lies from 0.55 to 0.65 from each of them, just too far
-    /// apart: taken within two minutes of each, it is their neighbour, and so
-    /// the four pairs it forms with them are Near Misses. A Scan groups the
-    /// four shots into one Similar Photo Group and the rest into none; with a
-    /// Similar threshold of 0.7, the five shots into one. In the app, a Scan
-    /// of them takes about three seconds.
-    public static let nearMisses: Fixture = {
-      let photos = GeneratedPhoto.distinct(4, idPrefix: "near-misses")
-      let scene = GeneratedImage(seed: 40)
-      let started = photos[1].photo.creationDate + 600
-      let shots = (1...4).map { number in
-        GeneratedPhoto.taken(
-          id: "near-misses-shot-\(number)", at: started + Double(number - 1) * 30,
-          image: scene.shot(number))
-      }
-      return Fixture(
-        name: "near-misses",
-        photos: photos + shots + [
-          .taken(
-            id: "near-misses-shot-after-the-camera-moved", at: started + 4 * 30,
-            image: scene.shot(5).panned(by: 0.055))
-        ],
-        pace: .seconds(1))
-    }()
-
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
-      copiesFarApartWithAnotherCopy,
-      copiesFarApartWithAFavorite, series, screenshots, favoritesAndEdited, nearMisses,
+      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, series, screenshots,
+      favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {

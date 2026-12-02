@@ -5,7 +5,8 @@ import CoreGraphics
 public struct Thumbnail: Sendable {
   public let image: CGImage
   /// Whether it came only with network access: the iPhone held none, so iOS
-  /// fetched it from iCloud Photos.
+  /// fetched it from iCloud Photos. The Readout lists it, so that a UI test
+  /// checks the PhotoKit adapter; a Scan takes either alike.
   public let fetchedFromICloud: Bool
 
   public init(image: CGImage, fetchedFromICloud: Bool) {

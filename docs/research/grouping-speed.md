@@ -74,4 +74,15 @@ The load average was about 6 before the runs, and 14 after them.
 
 Since then, the test of the section above times `Grouping.keptDistances(of:from:)`, which took the place of `distancesAndClusters`, and the grouping, which finds the Near Misses too, as the app runs them after a Scan: 0.37–0.38 s in three runs alone, 0.43–0.46 s in five runs in parallel with the test of this section, and 0.58 s and 0.73 s within the whole `swift test`.
 
+**Without the Near Misses**, measured on 2026-12-02 (ticket #54), on the same machine and build. Grouping no longer looks for Near Misses, nor computes the Distance of each pair of a Photo Group's Photos for its largest one, and keeps the time-window Distances at most 1.0 apart, the highest Similar threshold, in place of 1.2. Both tests call `Grouping.photoGroups(of:findings:distances:settings:)`, which took the place of the function for both, and the second now moves the Similar threshold to 1.0, so that the 500 loose series, at most about 0.9 apart, form Photo Groups too: 1,000 Duplicates of two and 1,000 Similar Photo Groups of six.
+
+| Test                                   | Run                                        | Time             |
+| -------------------------------------- | ------------------------------------------ | ---------------- |
+| Computing the Distances and grouping   | Three runs, the test alone                 | 0.361–0.372 s    |
+| Computing the Distances and grouping   | Twice within the whole `swift test`        | 0.538 s, 0.476 s |
+| Grouping again after a changed setting | Three runs, the test alone                 | 0.061–0.063 s    |
+| Grouping again after a changed setting | Twice within the whole `swift test`        | 0.069 s, 0.065 s |
+
+The load average was 4 to 6.
+
 **Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.

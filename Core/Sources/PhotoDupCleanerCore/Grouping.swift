@@ -15,10 +15,6 @@ public struct GroupingSettings: Sendable, Hashable {
   /// The values the time window can take, in seconds: from 10 seconds to 10
   /// minutes.
   public static let timeWindows: ClosedRange<TimeInterval> = 10...600
-  /// How far above the Similar threshold a Near Miss lies at most.
-  public static let nearMissBand: Distance = 0.2
-  /// How many Near Misses grouping finds at most: the closest.
-  public static let nearMissLimit = 200
 
   /// How many of the Photos after a Photo in creation order it can join as
   /// Similar, its neighbours: a constant, not a setting.
@@ -60,23 +56,15 @@ public struct GroupingSettings: Sendable, Hashable {
   }
 }
 
-/// What grouping Photos with one set of settings finds: their Photo Groups,
-/// and their Near Misses (`Grouping.photoGroupsAndNearMisses`).
-public struct PhotoGroupsAndNearMisses: Sendable, Hashable {
-  public let photoGroups: [PhotoGroup]
-  public let nearMisses: [PairWithTimeGap]
-}
-
 /// Groups Photos into Photo Groups (spec 0001, Grouping) with the grouping
-/// settings, ranks each one's Photos into its Suggestion with the ranking
-/// settings (`Ranking`), and finds their Near Misses. It does no I/O.
-/// `photoGroupsAndNearMisses(of:findings:distances:settings:)` takes the
-/// findings and the Distances as given, so that tests can give them any they
-/// need. The app runs it off the main actor: `keptDistances(of:from:)`
-/// computes the Distances from the Analyses first, as the app does after a
-/// Scan and at launch, and the Library Model groups the Photos again from
-/// those, and the Analyses it keeps, when a Scan starts and whenever a
-/// setting changes.
+/// settings, and ranks each one's Photos into its Suggestion with the ranking
+/// settings (`Ranking`). It does no I/O.
+/// `photoGroups(of:findings:distances:settings:)` takes the findings and the
+/// Distances as given, so that tests can give them any they need. The app
+/// runs it off the main actor: `keptDistances(of:from:)` computes the
+/// Distances from the Analyses first, as the app does after a Scan and at
+/// launch, and the Library Model groups the Photos again from those, and the
+/// Analyses it keeps, when a Scan starts and whenever a setting changes.
 public enum Grouping {
   /// What the app computes once per Scan, and at launch from the stored
   /// Analyses (spec 0001, Distances): the Distances that the widest settings
@@ -97,10 +85,9 @@ public enum Grouping {
   /// Analyses' Photos at most the highest Duplicate threshold apart, and of
   /// each Photo with its next `neighbourLimit` Photos in creation order taken
   /// within the widest time window of it, at most the highest Similar
-  /// threshold and the Near Miss band above it apart. Its next Photos are
-  /// counted among every Photo given, those without an Analysis too
-  /// (`LineUp`), with screenshots and again without, so that the Distances
-  /// serve screenshots grouped or not.
+  /// threshold apart. Its next Photos are counted among every Photo given,
+  /// those without an Analysis too (`LineUp`), with screenshots and again
+  /// without, so that the Distances serve screenshots grouped or not.
   private static func keptDistances(
     of photos: [Photo], from analyses: [Analysis], findings: [Photo.ID: Analysis.Findings]
   ) -> KeptDistances {
@@ -109,9 +96,7 @@ public enum Grouping {
       PhotoPair.pairs(
         ofNeighboursIn: LineUp(photos, findings: findings, groupsScreenshots: groupsScreenshots),
         within: GroupingSettings.timeWindows.upperBound,
-        atMost: Distance(
-          GroupingSettings.similarThresholds.upperBound.value
-            + GroupingSettings.nearMissBand.value))
+        atMost: GroupingSettings.similarThresholds.upperBound)
     }
     var pairs = PhotoPair.pairs(
       of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
@@ -126,25 +111,9 @@ public enum Grouping {
   /// hands them out, from the Distances of their pairs, grouped with the
   /// grouping settings given, each with its Suggestion, ranked with the
   /// ranking settings given from its Photos and their findings, given by
-  /// Photo; and their Near Misses. The Photos with findings take part, those
-  /// without, which have no Analysis, take none, and neither do screenshots,
-  /// unless the settings group them. What the Photo Groups are, and the Near
-  /// Misses, `photoGroups(in:distances:settings:)` and
-  /// `nearMisses(in:distances:settings:)` say.
-  public static func photoGroupsAndNearMisses(
-    of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
-    settings: Settings
-  ) -> PhotoGroupsAndNearMisses {
-    let lineUp = LineUp(
-      photos, findings: findings, groupsScreenshots: settings.grouping.groupsScreenshots)
-    return PhotoGroupsAndNearMisses(
-      photoGroups: photoGroups(in: lineUp, distances: distances, settings: settings),
-      nearMisses: nearMisses(in: lineUp, distances: distances, settings: settings.grouping))
-  }
-
-  /// The Photo Groups of the Photos lined up, from the Distances of their
-  /// pairs, grouped with the grouping settings given, which lined them up,
-  /// each with its Suggestion, ranked with the ranking settings given.
+  /// Photo. The Photos with findings take part, those without, which have no
+  /// Analysis, take none, and neither do screenshots, unless the settings
+  /// group them.
   ///
   /// A pair joins its two Photos where it lies under the Duplicate
   /// threshold, whenever they were taken; or under the Similar threshold,
@@ -155,17 +124,17 @@ public enum Grouping {
   /// or through others, form a Photo Group, found by union-find: a Duplicate
   /// where every pair that joins them lies under the Duplicate threshold,
   /// and Similar otherwise. A Photo joined to none forms none. A pair of a
-  /// Photo that takes no part joins nothing. The Distance of each pair of a
-  /// Photo Group's Photos, and so its largest Distance, comes from the
-  /// feature prints.
+  /// Photo that takes no part joins nothing.
   ///
   /// The Photo Groups come newest first, by the creation date of each one's
   /// earliest Photo, and of two as old, the one whose earliest Photo the
   /// library hands out later first.
-  private static func photoGroups(
-    in lineUp: LineUp, distances: KeptDistances, settings: Settings
+  public static func photoGroups(
+    of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
+    settings: Settings
   ) -> [PhotoGroup] {
     let grouping = settings.grouping
+    let lineUp = LineUp(photos, findings: findings, groupsScreenshots: grouping.groupsScreenshots)
     let photos = lineUp.photos
     var joined = UnionFind(count: photos.count)
     // The positions of the Photos joined by a pair at or above the Duplicate
@@ -200,42 +169,6 @@ public enum Grouping {
         photos: positions.compactMap { lineUp.analyzedPhoto(at: $0) },
         tier: similarRoots.contains(root) ? .similar : .duplicate,
         rankingSettings: settings.ranking)
-    }
-  }
-
-  /// The Near Misses of the Photos lined up, from the Distances of their
-  /// pairs, with the grouping settings given, which lined them up: the pairs
-  /// of neighbours that lie at least the Similar threshold apart, and so join
-  /// no Photo Group as Similar, and at most `GroupingSettings.nearMissBand`
-  /// above it, so that a Similar threshold looser by that much would join
-  /// them. Which Photos take part, and which are neighbours, is as for
-  /// `photoGroups(in:distances:settings:)`.
-  ///
-  /// They come closest first, at most `GroupingSettings.nearMissLimit` of
-  /// them, and of two as close, the one whose earlier Photo comes first in
-  /// creation order first, and then whose later one does. The Distance of
-  /// each is the one given, which decided that it is a Near Miss.
-  private static func nearMisses(
-    in lineUp: LineUp, distances: KeptDistances, settings: GroupingSettings
-  ) -> [PairWithTimeGap] {
-    let band =
-      settings
-      .similarThreshold...Distance(
-        settings.similarThreshold.value + GroupingSettings.nearMissBand.value)
-    // The positions of each Near Miss's Photos, the earlier first.
-    let nearMisses = distances.pairs.compactMap { pair -> (Int, Int, Distance)? in
-      guard band.contains(pair.distance), let (first, second) = lineUp.positions(of: pair),
-        lineUp.areNeighbours(first, second, within: settings.timeWindow)
-      else { return nil }
-      return (min(first, second), max(first, second), pair.distance)
-    }
-    return nearMisses.sorted { first, second in
-      (first.2, first.0, first.1) < (second.2, second.0, second.1)
-    }
-    .prefix(GroupingSettings.nearMissLimit)
-    .map { earlier, later, distance in
-      PairWithTimeGap(
-        earlier: lineUp.photos[earlier], later: lineUp.photos[later], distance: distance)
     }
   }
 }

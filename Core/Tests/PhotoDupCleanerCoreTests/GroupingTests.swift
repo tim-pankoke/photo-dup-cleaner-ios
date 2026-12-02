@@ -6,13 +6,17 @@ import Testing
 // default settings unless a test says otherwise. Photos taken a day apart lie
 // beyond the time window of each other, so that they join only as Duplicates.
 
-/// The Photo Groups of the Photos, from the Distances given, as
-/// `grouped(_:_:featurePrints:grouping:)` groups them.
+/// The Photo Groups of the Photos, from the Distances given, with the
+/// grouping settings given and the default ranking settings. The Photos
+/// `analyzed` have findings, or, where none are given, every Photo has
+/// (`findings(of:analyzed:)`).
 private func photoGroups(
-  of photos: [Photo], _ distances: [PhotoPair], featurePrints: [Photo.ID: [Float]]? = nil,
+  of photos: [Photo], _ distances: [PhotoPair], analyzed: Set<Photo.ID>? = nil,
   grouping: GroupingSettings = GroupingSettings()
 ) -> [PhotoGroup] {
-  grouped(photos, distances, featurePrints: featurePrints, grouping: grouping).photoGroups
+  Grouping.photoGroups(
+    of: photos, findings: findings(of: photos, analyzed: analyzed),
+    distances: KeptDistances(pairs: distances), settings: Settings(grouping: grouping))
 }
 
 @Test func copiesOfAPhotoTakenAYearApartFormADuplicatePhotoGroup() {
@@ -99,31 +103,31 @@ private func photoGroupsOfTwo(takenSecondsApart seconds: TimeInterval, distance:
   #expect(photoGroups.map(\.tier) == [.duplicate])
 }
 
-@Test func aPhotoWithoutAFeaturePrintTakesNoPartInAnyPhotoGroup() {
+@Test func aPhotoWithoutAnAnalysisTakesNoPartInAnyPhotoGroup() {
   let photoGroups = photoGroups(
     of: photosASecondApart(2), [PhotoPair("photo-0", "photo-1", distance: 0.01)],
-    featurePrints: ["photo-0": [0.6, 0.8]])
+    analyzed: ["photo-0"])
 
   #expect(photoGroups.isEmpty)
 }
 
 /// The Photo Groups of 22 Photos a second apart, of which only "photo-0" and
-/// the one given have a feature print, as where the others could not be
-/// analyzed or a Scan stopped before them, and lie the Distance given apart.
+/// the one given have an Analysis, as where the others could not be analyzed
+/// or a Scan stopped before them, and lie the Distance given apart.
 private func photoGroupsOfTheFirstPhotoAnd(_ other: Photo.ID, distance: Distance) -> [PhotoGroup] {
   photoGroups(
     of: photosASecondApart(22), [PhotoPair("photo-0", other, distance: distance)],
-    featurePrints: ["photo-0": [0.6, 0.8], other: [0.6, 0.8]])
+    analyzed: ["photo-0", other])
 }
 
-@Test func aPhotoAndThe20thPhotoAfterItAreSimilarThoughThePhotosBetweenHaveNoFeaturePrint() {
+@Test func aPhotoAndThe20thPhotoAfterItAreSimilarThoughThePhotosBetweenHaveNoAnalysis() {
   let photoGroups = photoGroupsOfTheFirstPhotoAnd("photo-20", distance: 0.3)
 
   #expect(photoGroups.map(\.id) == [["photo-0", "photo-20"]])
   #expect(photoGroups.map(\.tier) == [.similar])
 }
 
-@Test func aPhotoAndThe21stPhotoAfterItAreNotSimilarThoughThePhotosBetweenHaveNoFeaturePrint() {
+@Test func aPhotoAndThe21stPhotoAfterItAreNotSimilarThoughThePhotosBetweenHaveNoAnalysis() {
   #expect(photoGroupsOfTheFirstPhotoAnd("photo-21", distance: 0.3).isEmpty)
 }
 
@@ -228,75 +232,6 @@ private let twoShotsWithTwentyScreenshotsBetween =
 
   #expect(photoGroups.map(\.id) == [["a", "b", "c"]])
   #expect(photoGroups.map(\.tier) == [.duplicate])
-}
-
-@Test func theLargestDistanceOfAChainIsThatOfItsEndsFromTheirFeaturePrints() {
-  // Three shots along a line, each a quarter from the next, and the ends 1
-  // apart: farther than any Distance grouping is given.
-  let photos = [
-    photo("shot-1", takenSecondsLater: 0), photo("shot-2", takenSecondsLater: 30),
-    photo("shot-3", takenSecondsLater: 60),
-  ]
-
-  let photoGroups = photoGroups(
-    of: photos,
-    [PhotoPair("shot-1", "shot-2", distance: 0.25), PhotoPair("shot-2", "shot-3", distance: 0.25)],
-    featurePrints: ["shot-1": [0, 0], "shot-2": [0.5, 0], "shot-3": [1, 0]])
-
-  #expect(photoGroups.map(\.id) == [["shot-1", "shot-2", "shot-3"]])
-  #expect(photoGroups.map(\.largestDistance) == [1])
-}
-
-@Test func theLargestDistanceOfTwoCopiesIsTheirDistance() {
-  let photos = [photo("photo"), photo("copy", takenDaysLater: 365)]
-
-  let photoGroups = photoGroups(
-    of: photos, [PhotoPair("photo", "copy", distance: 0.0625)],
-    featurePrints: ["photo": [0.5, 0.5], "copy": [0.5, 0.75]])
-
-  #expect(photoGroups.map(\.largestDistance) == [0.0625])
-}
-
-@Test func aPhotoGroupOfTwoHasOnePairOfItsPhotosWithTheirDistanceAndTimeGap() throws {
-  let photos = [photo("photo"), photo("copy", takenDaysLater: 365)]
-
-  let photoGroups = photoGroups(
-    of: photos, [PhotoPair("photo", "copy", distance: 0.01)],
-    featurePrints: ["photo": [0.5, 0.5], "copy": [0.5, 0.75]])
-
-  let pairs = try #require(photoGroups.first).pairsWithTimeGaps
-  #expect(pairs.map { [$0.earlier.id, $0.later.id] } == [["photo", "copy"]])
-  #expect(pairs.map(\.distance) == [0.0625])
-  #expect(pairs.map(\.timeGap) == [365 * 86_400])
-}
-
-@Test func aPhotoGroupOfThreeHasThreePairsEachWithItsDistanceAndTimeGapEarlierPhotoFirst() throws {
-  // Three shots along a line, half a minute apart, each a quarter from the
-  // next, and the ends 1 apart.
-  let photos = [
-    photo("shot-1", takenSecondsLater: 0), photo("shot-2", takenSecondsLater: 30),
-    photo("shot-3", takenSecondsLater: 60),
-  ]
-
-  let photoGroups = photoGroups(
-    of: photos,
-    [PhotoPair("shot-1", "shot-2", distance: 0.25), PhotoPair("shot-2", "shot-3", distance: 0.25)],
-    featurePrints: ["shot-1": [0, 0], "shot-2": [0.5, 0], "shot-3": [1, 0]])
-
-  let pairs = try #require(photoGroups.first).pairsWithTimeGaps
-  #expect(
-    pairs.map { [$0.earlier.id, $0.later.id] } == [
-      ["shot-1", "shot-2"], ["shot-1", "shot-3"], ["shot-2", "shot-3"],
-    ])
-  #expect(pairs.map(\.distance) == [0.25, 1, 0.25])
-  #expect(pairs.map(\.timeGap) == [30, 60, 30])
-}
-
-@Test func twoCopiesTakenAtOnceHaveATimeGapOfNothing() throws {
-  let photoGroups = photoGroups(
-    of: [photo("photo"), photo("copy")], [PhotoPair("photo", "copy", distance: 0.01)])
-
-  #expect(try #require(photoGroups.first).pairsWithTimeGaps.map(\.timeGap) == [0])
 }
 
 @Test func aPairJustUnderTheDefaultDuplicateThresholdOfTenHundredthsFormsAPhotoGroup() {

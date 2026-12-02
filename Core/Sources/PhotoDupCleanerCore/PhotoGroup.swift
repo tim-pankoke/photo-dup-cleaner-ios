@@ -18,8 +18,7 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   /// Its Photos, in creation order.
   public let photos: [Photo]
   public let tier: Tier
-  /// The app's proposal for it: its Photos ranked, with each one's score and
-  /// components, its Keepers, and the confidence of the choice.
+  /// The app's proposal for it: its Photos ranked, and its Keepers.
   public let suggestion: Suggestion
   /// The User's Decision that applies to it, which takes precedence over its
   /// Suggestion: the one made while it held exactly its Photos. Nil where
@@ -41,24 +40,13 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   /// Suggestion applies, until the User decides again or it returns to the
   /// Photos of that Decision.
   public internal(set) var hasChangedSinceItsDecision = false
-  /// The largest Distance between any two of its Photos, from their feature
-  /// prints: of two Photos joined only through others, as the ends of a
-  /// chain of shots are, which may show different things, it can lie far
-  /// beyond the Distances that join them.
-  public let largestDistance: Distance
-  /// The Distance of each pair of its Photos, in the order of
-  /// `pairsWithTimeGaps`.
-  private let pairDistances: [Distance]
 
   /// The Photos given, in creation order, each with the findings of its
-  /// Analysis: from their feature prints come the Distances of their pairs,
-  /// and from the Photos and their findings its Suggestion, ranked with the
-  /// ranking settings given.
+  /// Analysis, from which comes its Suggestion, ranked with the ranking
+  /// settings given.
   init(photos: [AnalyzedPhoto], tier: Tier, rankingSettings: RankingSettings) {
     self.photos = photos.map(\.photo)
     self.tier = tier
-    pairDistances = eachPair(of: photos.map(\.findings.featurePrint)).map { $0.distance(to: $1) }
-    largestDistance = pairDistances.max() ?? 0
     suggestion = Ranking.suggestion(for: photos, settings: rankingSettings)
     keepers = suggestion.keepers
   }
@@ -105,17 +93,6 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     let ranked = suggestion.rankedPhotos
     return ranked.filter { keepers.contains($0.id) } + ranked.filter { !keepers.contains($0.id) }
   }
-
-  /// Every pair of its Photos, each once, with their Distance and time gap:
-  /// each Photo with every later one, in creation order, so that of its
-  /// Photos a, b and c they are (a, b), (a, c) and (b, c). A Photo Group of n
-  /// Photos has n × (n − 1) / 2 of them.
-  /// Their Distances come from their feature prints.
-  public var pairsWithTimeGaps: [PairWithTimeGap] {
-    zip(eachPair(of: photos), pairDistances).map { photos, distance in
-      PairWithTimeGap(earlier: photos.0, later: photos.1, distance: distance)
-    }
-  }
 }
 
 extension Sequence<PhotoGroup> {
@@ -138,15 +115,6 @@ extension Sequence<PhotoGroup> {
       if shared > (most?.shared ?? 0) { most = (photoGroup, shared) }
     }
     return most?.photoGroup
-  }
-}
-
-/// Every pair of two of the elements, each pair once and in the elements'
-/// order: of [a, b, c], (a, b), (a, c) and (b, c). It makes each pair as it
-/// is reached, and keeps none.
-private func eachPair<Element>(of elements: [Element]) -> some Sequence<(Element, Element)> {
-  elements.indices.lazy.flatMap { index in
-    elements[(index + 1)...].lazy.map { (elements[index], $0) }
   }
 }
 

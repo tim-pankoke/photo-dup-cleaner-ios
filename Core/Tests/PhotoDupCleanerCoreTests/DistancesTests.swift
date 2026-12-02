@@ -30,9 +30,8 @@ private let highestDuplicateThreshold = GroupingSettings.duplicateThresholds.upp
       PhotoPair("photo-1", "photo-2", distance: 0.5),
       PhotoPair("photo-2", "photo-3", distance: 0.003_906_25),
     ])
-  let photoGroups = Grouping.photoGroupsAndNearMisses(
-    of: photos, findings: findings(of: analyses), distances: distances, settings: Settings()
-  ).photoGroups
+  let photoGroups = Grouping.photoGroups(
+    of: photos, findings: findings(of: analyses), distances: distances, settings: Settings())
   #expect(photoGroups.map(\.id) == [["photo-2", "photo-3"]])
 }
 
@@ -45,8 +44,8 @@ private func keptPairs(of photos: [Photo], from analyses: [Analysis]) async -> [
 /// Feature prints of `count` numbers, one for each of the Photos "photo-0"
 /// on: the one at `position` along the axis of that number, which lies 2 from
 /// each other, but those of the Photos `near` lie 0.828125 from that of
-/// "photo-0", farther than the highest Duplicate threshold, within 1.2 of it,
-/// and 1.53125 from each other.
+/// "photo-0", farther than the highest Duplicate threshold and closer than
+/// the highest Similar threshold of 1, and 1.53125 from each other.
 private func featurePrints(_ count: Int, near: Set<Int> = []) -> [Photo.ID: [Float]] {
   Dictionary(
     uniqueKeysWithValues: (0..<count).map { position in
@@ -67,7 +66,10 @@ private func analyses(of photos: [Photo], _ featurePrints: [Photo.ID: [Float]]) 
   }
 }
 
-@Test func theAppKeepsTheDistanceOfAPhotoAndThe20thPhotoAfterItAtMost1Point2Apart() async {
+@Test
+func theAppKeepsTheDistanceOfAPhotoAndThe20thPhotoAfterItAtMostTheHighestSimilarThresholdApart()
+  async
+{
   let photos = photosASecondApart(22)
 
   let kept = await keptPairs(
@@ -111,14 +113,18 @@ private func twoPhotos(takenSecondsApart seconds: TimeInterval, distance: Float)
   #expect(await keptPairs(of: photos, from: analyses).isEmpty)
 }
 
-@Test func theAppKeepsTheDistanceOfTwoPhotosTakenAtOnceJustUnder1Point2Apart() async {
-  let (photos, analyses) = twoPhotos(takenSecondsApart: 0, distance: 1.1999)
+@Test func theAppKeepsTheDistanceOfTwoPhotosTakenAtOnceExactlyTheHighestSimilarThresholdOf1Apart()
+  async
+{
+  let (photos, analyses) = twoPhotos(takenSecondsApart: 0, distance: 1)
 
   #expect(await keptPairs(of: photos, from: analyses) == [["photo-0", "photo-1"]])
 }
 
-@Test func theAppKeepsNoDistanceOfTwoPhotosTakenAtOnceJustOver1Point2Apart() async {
-  let (photos, analyses) = twoPhotos(takenSecondsApart: 0, distance: 1.2001)
+@Test func theAppKeepsNoDistanceOfTwoPhotosTakenAtOnceJustOverTheHighestSimilarThresholdOf1Apart()
+  async
+{
+  let (photos, analyses) = twoPhotos(takenSecondsApart: 0, distance: 1.0001)
 
   #expect(await keptPairs(of: photos, from: analyses).isEmpty)
 }

@@ -12,7 +12,7 @@ import Testing
 /// they rank in the order given but for the favorites, those of `favorites`,
 /// which rank first.
 private func copies(_ ids: [Photo.ID], favorites: Set<Photo.ID> = []) throws -> PhotoGroup {
-  let photoGroups = Grouping.photoGroupsAndNearMisses(
+  let photoGroups = Grouping.photoGroups(
     of: ids.enumerated().map { day, id in
       photo(id, takenDaysLater: Double(day), isFavorite: favorites.contains(id))
     },
@@ -21,8 +21,7 @@ private func copies(_ ids: [Photo.ID], favorites: Set<Photo.ID> = []) throws -> 
         analysis(of: id, sharpness: Float(ids.count - place))
       }),
     distances: KeptDistances(pairs: pairs(of: ids).map { PhotoPair($0, $1, distance: 0.01) }),
-    settings: Settings()
-  ).photoGroups
+    settings: Settings())
   try #require(photoGroups.count == 1)
   return try #require(photoGroups.first)
 }

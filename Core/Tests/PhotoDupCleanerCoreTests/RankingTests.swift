@@ -129,13 +129,13 @@ func theKeepersRankAheadOfEveryOtherPhoto(favorites: Int) {
   #expect(suggestion.keepers == ["sharper"])
 }
 
-@Test func eachRankedPhotoHoldsItsRankFrom1ForTheFirst() {
+@Test func thePhotosRankFromTheHighestScoreToTheLowest() {
   let suggestion = suggestion(
     toRank("sharp", sharpness: 1), toRank("sharpest", sharpness: 4),
     toRank("sharper", sharpness: 2))
 
   #expect(suggestion.rankedPhotos.map(\.id) == ["sharpest", "sharper", "sharp"])
-  #expect(suggestion.rankedPhotos.map(\.rank) == [1, 2, 3])
+  #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.5, 0.25])
 }
 
 /// The components of the Photos of the Suggestion, by their identifiers.
@@ -317,47 +317,15 @@ func whereEveryWeightOfTheComponentsThatCountIs0EveryPhotoScores0AndRanksInThePh
   #expect(suggestion.keepers == ["sharp"])
 }
 
-@Test func theConfidenceOfAPhotoGroupOfTwoIsTheFirstScoreMinusTheSecond() {
-  let suggestion = suggestion(toRank("sharp", sharpness: 1), toRank("sharper", sharpness: 4))
-
-  #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.25])
-  #expect(suggestion.confidence == 0.75)
-}
-
-@Test func theConfidenceOfAPhotoGroupOfSeveralIsTheFirstScoreMinusTheSecondNotTheLast() {
-  let suggestion = suggestion(
-    toRank("sharp", sharpness: 1), toRank("sharpest", sharpness: 4),
-    toRank("sharper", sharpness: 3))
-
-  #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.75, 0.25])
-  #expect(suggestion.confidence == 0.25)
-}
-
-@Test func theConfidenceIsBelow0WhereAFavoriteRanksFirstThatScoresLowerThanTheSecond() {
-  let suggestion = suggestion(
-    toRank("sharpest", sharpness: 4), toRank("favorite", isFavorite: true, sharpness: 1))
-
-  #expect(suggestion.rankedPhotos.map(\.id) == ["favorite", "sharpest"])
-  #expect(suggestion.confidence == -0.75)
-}
-
-@Test func photosThatScoreTheSameHaveAConfidenceOf0() {
-  #expect(suggestion(toRank("photo"), toRank("copy")).confidence == 0)
-}
-
-@Test func noPhotosHaveNoRankedPhotosNoKeeperAndAConfidenceOf0() {
+@Test func noPhotosHaveNoRankedPhotosAndNoKeeper() {
   let suggestion = Ranking.suggestion(for: [], settings: RankingSettings())
 
   #expect(suggestion.rankedPhotos.isEmpty)
   #expect(suggestion.keepers.isEmpty)
-  #expect(suggestion.confidence == 0)
 }
 
-@Test func aSinglePhotoIsItsKeeperWithAConfidenceOf0() {
-  let suggestion = suggestion(toRank("photo"))
-
-  #expect(suggestion.keepers == ["photo"])
-  #expect(suggestion.confidence == 0)
+@Test func aSinglePhotoIsItsKeeper() {
+  #expect(suggestion(toRank("photo")).keepers == ["photo"])
 }
 
 @Test func photosEqualOnEveryComponentScore0AndRankInThePhotoGroupsOrder() {

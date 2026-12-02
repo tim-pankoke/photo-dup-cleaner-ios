@@ -51,7 +51,6 @@
     #expect(ranked.first?.id == "favorites-and-edited-shot-3")
     #expect(series.suggestion.keepers == ["favorites-and-edited-shot-3"])
     #expect(ranked.dropFirst().allSatisfy { $0.score > ranked[0].score })
-    #expect(series.suggestion.confidence < 0)
   }
 
   @MainActor @Test func theShotsOfASeriesScoreOnTheComponentsTheyDifferOn() async throws {

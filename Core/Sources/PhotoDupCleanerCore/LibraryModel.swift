@@ -49,15 +49,6 @@ public final class LibraryModel {
   /// analyzer could not analyze it. The next Scan tries them again, and counts
   /// afresh.
   public private(set) var photosNotAnalyzed = 0
-  /// The Photos of those whose thumbnail that Scan had to fetch from iCloud
-  /// Photos, since the iPhone held none: it came only with network access.
-  /// A Scan resumed after a pause counts those the paused one fetched too,
-  /// each Photo once, since the User only switched apps; any other Scan
-  /// counts only what it fetched itself.
-  public var photosFetchedFromICloud: Int {
-    photoIDsFetchedFromICloud.count
-  }
-  private var photoIDsFetchedFromICloud: Set<Photo.ID> = []
   /// How many of `photos` that Scan is done with: those analyzed, and those
   /// it could not analyze. A running Scan's progress is their share.
   public var photosDone: Int {
@@ -98,13 +89,6 @@ public final class LibraryModel {
     didSet { applyTheDecisions() }
   }
 
-  /// The Near Misses of the Photos the model grouped last, found with them
-  /// whenever it groups them (`photoGroups`), with the settings as they were:
-  /// the pairs of neighbours just too far apart to be Similar, which a
-  /// looser Similar threshold would join, closest first
-  /// (`Grouping.photoGroupsAndNearMisses`). None before the first grouping.
-  public private(set) var nearMisses: [PairWithTimeGap] = []
-
   /// The settings grouping and ranking take (spec 0001, Settings): those of
   /// spec 0001, until the model has read those its store keeps, at launch
   /// (`groupThePhotosFromTheStoredAnalyses()`) or with a Scan, or the User
@@ -112,18 +96,18 @@ public final class LibraryModel {
   ///
   /// Each change groups and ranks the Photos grouped last again at once,
   /// without a Scan, from the Distances kept when they were grouped, off the
-  /// main actor, and publishes their Photo Groups and Near Misses once it has
-  /// them; and it saves the settings in the store, each change after the one
-  /// before (`waitUntilTheSettingsApply()`). It groups again one grouping at
-  /// a time: changes that come while one is under way, as while the User
-  /// moves a slider, wait for it, which publishes what it found all the same,
-  /// so that the Photo Groups change while the slider moves; then it groups
-  /// again with the settings as they are. A Decision whose Photo Group a
-  /// change takes Photos from or adds Photos to waits, as after a Scan, and
-  /// applies again once the Photo Group holds its Photos again. A change made
-  /// before the model has read the settings its store keeps takes their
-  /// place. Settings the store cannot save apply all the same, as long as
-  /// the app runs.
+  /// main actor, and publishes their Photo Groups once it has them; and it
+  /// saves the settings in the store, each change after the one before
+  /// (`waitUntilTheSettingsApply()`). It groups again one grouping at a time:
+  /// changes that come while one is under way, as while the User moves a
+  /// slider, wait for it, which publishes what it found all the same, so that
+  /// the Photo Groups change while the slider moves; then it groups again
+  /// with the settings as they are. A Decision whose Photo Group a change
+  /// takes Photos from or adds Photos to waits, as after a Scan, and applies
+  /// again once the Photo Group holds its Photos again. A change made before
+  /// the model has read the settings its store keeps takes their place.
+  /// Settings the store cannot save apply all the same, as long as the app
+  /// runs.
   public var settings: Settings {
     get { appliedSettings }
     set {
@@ -139,8 +123,8 @@ public final class LibraryModel {
   /// Whether the model has read the settings the store keeps, or the User
   /// changed one before it did.
   private var hasReadTheStoredSettings = false
-  /// The settings the Photo Groups and the Near Misses published were grouped
-  /// with: those of spec 0001 before the first grouping.
+  /// The settings the Photo Groups published were grouped with: those of spec
+  /// 0001 before the first grouping.
   private var publishedSettings = Settings()
   /// The grouping again under way, of the Photos grouped last, with the
   /// settings as they were when it started: one at a time.
@@ -275,7 +259,7 @@ public final class LibraryModel {
       isAskingForAccess = false
       guard access.letsAScanRead else { return }
     }
-    await start(resuming: false)
+    await start()
   }
 
   /// Cancels the running Scan. Its state is cancelled at once, it starts no
@@ -296,8 +280,8 @@ public final class LibraryModel {
 
   /// Resumes a paused Scan, as the app does when it returns to the
   /// foreground: it runs a Scan, which continues where the paused one
-  /// stopped and keeps its count of Photos fetched from iCloud, and returns
-  /// once that has stopped. Without a paused Scan, it does nothing.
+  /// stopped, and returns once that has stopped. Without a paused Scan, it
+  /// does nothing.
   ///
   /// It first reads the Access again, as `refreshAccess()` does, since the
   /// User may have changed it in Settings while the app was away. Where that
@@ -307,7 +291,7 @@ public final class LibraryModel {
     guard scanState == .paused else { return }
     refreshAccess()
     guard access.letsAScanRead else { return }
-    await start(resuming: true)
+    await start()
   }
 
   /// Reads the Access again, as the app does when it returns to the
@@ -387,11 +371,11 @@ public final class LibraryModel {
     try? await library.original(of: photo)
   }
 
-  /// Returns once the Photo Groups and the Near Misses the model publishes
-  /// are grouped with the settings as they are, and the store has saved them,
-  /// or could not: at once, unless a change of `settings` is under way. The
-  /// app waits with it in the background, where iOS would otherwise suspend
-  /// it before it has saved them.
+  /// Returns once the Photo Groups the model publishes are grouped with the
+  /// settings as they are, and the store has saved them, or could not: at
+  /// once, unless a change of `settings` is under way. The app waits with it
+  /// in the background, where iOS would otherwise suspend it before it has
+  /// saved them.
   public func waitUntilTheSettingsApply() async {
     while true {
       let (regrouping, savingSettings) = (regrouping, savingSettings)
@@ -413,14 +397,14 @@ public final class LibraryModel {
   }
 
   /// Runs the Scan of `scan()` and `resume()`.
-  private func start(resuming: Bool) async {
+  private func start() async {
     scanState = .running
     let stopped = scanTask
     let task = Task {
-      // A stopped Scan saves what it analyzed, and counts what it fetched,
-      // before this one reads the store.
+      // A stopped Scan saves what it analyzed before this one reads the
+      // store.
       await stopped?.value
-      await run(resuming: resuming)
+      await run()
     }
     scanTask = task
     await task.value
@@ -438,9 +422,8 @@ public final class LibraryModel {
   /// and its Photo Groups as what it read from the library and the store
   /// gives them, where it stopped before it published them, the counts of the
   /// analyses under way that end all the same, and the Photo Groups it groups
-  /// once it has stopped. `resuming`, it keeps the Photos the paused Scan
-  /// fetched from iCloud.
-  private func run(resuming: Bool) async {
+  /// once it has stopped.
+  private func run() async {
     await readTheStoredSettings()
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
@@ -465,7 +448,6 @@ public final class LibraryModel {
     photosAnalyzed = photos.count - toAnalyze.count
     // Those not analyzed are tried again, and so counted afresh.
     photosNotAnalyzed = 0
-    if !resuming { photoIDsFetchedFromICloud = [] }
     publish(regrouped, of: amongThem, groupedWith: settings)
     guard !Task.isCancelled else {
       await publishPhotoGroups(of: photos, from: upToDate)
@@ -518,8 +500,7 @@ public final class LibraryModel {
         underWay -= 1
         analyzeNext()
         if underWay == 0 { group.cancelAll() }
-        if outcome.fetchedFromICloud { photoIDsFetchedFromICloud.insert(outcome.photoID) }
-        switch outcome.ending {
+        switch outcome {
         case .analyzed(let analysis):
           unsaved.append(analysis)
           made.append(analysis)
@@ -570,9 +551,8 @@ public final class LibraryModel {
 
   /// Groups the Photos from their Analyses off the main actor: it computes
   /// the Distances of their pairs that the widest settings can need, keeps
-  /// them, and publishes the Photo Groups and the Near Misses found from
-  /// them. Where `isOutdated` comes true while it computes, it publishes
-  /// nothing.
+  /// them, and publishes the Photo Groups found from them. Where `isOutdated`
+  /// comes true while it computes, it publishes nothing.
   private func publishPhotoGroups(
     of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
@@ -585,13 +565,12 @@ public final class LibraryModel {
     publish(found, of: computed, groupedWith: settings)
   }
 
-  /// Publishes the Photo Groups and the Near Misses found of the Photos
-  /// given, which it keeps as those grouped last, so that any grouping again
-  /// under way, of the Photos it kept before, publishes nothing. Where the
-  /// settings changed while they were found, it groups those Photos again
-  /// with the settings as they are.
+  /// Publishes the Photo Groups found of the Photos given, which it keeps as
+  /// those grouped last, so that any grouping again under way, of the Photos
+  /// it kept before, publishes nothing. Where the settings changed while they
+  /// were found, it groups those Photos again with the settings as they are.
   private func publish(
-    _ found: PhotoGroupsAndNearMisses, of photos: LastGrouping, groupedWith settings: Settings
+    _ found: [PhotoGroup], of photos: LastGrouping, groupedWith settings: Settings
   ) {
     lastGrouping = photos
     groupingsKept += 1
@@ -599,22 +578,20 @@ public final class LibraryModel {
     regroup()
   }
 
-  /// Publishes the Photo Groups and the Near Misses found with the settings
-  /// given.
-  private func publish(_ found: PhotoGroupsAndNearMisses, groupedWith settings: Settings) {
-    grouped = found.photoGroups
-    nearMisses = found.nearMisses
+  /// Publishes the Photo Groups found with the settings given.
+  private func publish(_ found: [PhotoGroup], groupedWith settings: Settings) {
+    grouped = found
     publishedSettings = settings
   }
 
   /// Groups the Photos grouped last again with the settings as they are, off
-  /// the main actor, and publishes their Photo Groups and Near Misses, where
-  /// those published were grouped with other settings. Where a grouping again
-  /// is under way, it waits for that one, which publishes what it found,
-  /// unless a Scan's Photos took the place of its own meanwhile, and then
-  /// groups again where the settings changed since; so that one grouping runs
-  /// at a time, and while the settings change faster than it ends, the
-  /// Photo Groups still change each time it does.
+  /// the main actor, and publishes their Photo Groups, where those published
+  /// were grouped with other settings. Where a grouping again is under way,
+  /// it waits for that one, which publishes what it found, unless a Scan's
+  /// Photos took the place of its own meanwhile, and then groups again where
+  /// the settings changed since; so that one grouping runs at a time, and
+  /// while the settings change faster than it ends, the Photo Groups still
+  /// change each time it does.
   private func regroup() {
     guard regrouping == nil, publishedSettings != settings else { return }
     let (photos, settings, kept) = (lastGrouping, settings, groupingsKept)
@@ -736,15 +713,14 @@ public final class LibraryModel {
     }
 
     /// The Photo Groups of its Photos, grouped again from its Distances with
-    /// the settings given and ranked from its Analyses' findings, and their
-    /// Near Misses, off the caller's actor, since the more pairs it keeps,
-    /// the longer it takes. A Photo whose Distances these are not takes no
-    /// part.
+    /// the settings given and ranked from its Analyses' findings, off the
+    /// caller's actor, since the more pairs it keeps, the longer it takes. A
+    /// Photo whose Distances these are not takes no part.
     @concurrent
-    func grouped(with settings: Settings) async -> PhotoGroupsAndNearMisses {
+    func grouped(with settings: Settings) async -> [PhotoGroup] {
       let asTheyAre = Set(photos.filter(isOf).map(\.id))
       let findings = analyses.filter { asTheyAre.contains($0.key) }.mapValues(\.findings)
-      return Grouping.photoGroupsAndNearMisses(
+      return Grouping.photoGroups(
         of: photos, findings: findings, distances: distances, settings: settings)
     }
   }
@@ -777,23 +753,15 @@ public final class LibraryModel {
   }
 
   /// What analyzing one Photo came to.
-  private struct Outcome: Sendable {
-    enum Ending: Sendable {
-      /// The Photo got its Analysis.
-      case analyzed(Analysis)
-      /// The Photo got no Analysis, since its thumbnail did not come even
-      /// with network access, or the analyzer could not analyze it.
-      case failed
-      /// A stop cancelled the Photo's thumbnail or its analysis under way,
-      /// which ended without one. The Photo did not fail.
-      case cutShort
-    }
-
-    let photoID: Photo.ID
-    let ending: Ending
-    /// Whether its thumbnail came only with network access, whatever came
-    /// of it after.
-    let fetchedFromICloud: Bool
+  private enum Outcome: Sendable {
+    /// The Photo got its Analysis.
+    case analyzed(Analysis)
+    /// The Photo got no Analysis, since its thumbnail did not come even with
+    /// network access, or the analyzer could not analyze it.
+    case failed
+    /// A stop cancelled the Photo's thumbnail or its analysis under way,
+    /// which ended without one. The Photo did not fail.
+    case cutShort
   }
 
   /// Analyzes the Photo's thumbnail: the one on the iPhone, or, where the
@@ -802,19 +770,16 @@ public final class LibraryModel {
   private nonisolated static func analyze(
     _ photo: Photo, library: any PhotoLibrary, analyzer: any PhotoAnalyzer, version: Int
   ) async -> Outcome {
-    let thumbnail = try? await library.thumbnail(of: photo)
-    let fetchedFromICloud = thumbnail?.fetchedFromICloud ?? false
-    guard let thumbnail, let findings = try? await analyzer.analyze(thumbnail.image) else {
+    guard let thumbnail = try? await library.thumbnail(of: photo),
+      let findings = try? await analyzer.analyze(thumbnail.image)
+    else {
       // A stop cancels the thumbnails and analyses under way, which then end
       // without one.
-      return Outcome(
-        photoID: photo.id, ending: Task.isCancelled ? .cutShort : .failed,
-        fetchedFromICloud: fetchedFromICloud)
+      return Task.isCancelled ? .cutShort : .failed
     }
-    let analysis = Analysis(
-      photoID: photo.id, photoModificationDate: photo.modificationDate, version: version,
-      findings: findings, madeAt: .now)
-    return Outcome(
-      photoID: photo.id, ending: .analyzed(analysis), fetchedFromICloud: fetchedFromICloud)
+    return .analyzed(
+      Analysis(
+        photoID: photo.id, photoModificationDate: photo.modificationDate, version: version,
+        findings: findings, madeAt: .now))
   }
 }

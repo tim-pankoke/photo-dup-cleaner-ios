@@ -18,7 +18,7 @@ import UIKit
 ///   fits each into 512 × 512, and never scales a smaller Photo up, so that
 ///   each has the size `PixelSize.thumbnailSize` gives. It follows the
 ///   request's network access and nothing else, so that iOS fetches from
-///   iCloud only what the Scan counts.
+///   iCloud only what the iPhone lacks.
 /// - **Originals**: it loads them with network access allowed, for the
 ///   full-screen view, in their own colors and dynamic range. A Scan never
 ///   asks for one.
