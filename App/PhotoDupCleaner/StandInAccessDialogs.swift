@@ -23,10 +23,10 @@
   }
 
   /// The Stand-ins' alert that asks the User for full Access, with iOS's
-  /// choices and the purpose string of the app's Info.plist, as iOS's shows;
-  /// their picker, which takes the place of iOS's for every view inside; and
-  /// their page of the app in Settings, which every view inside opens with
-  /// `UIApplication.openSettingsURLString`.
+  /// choices, and the display name and the purpose string of the app's
+  /// Info.plist, as iOS's shows; their picker, which takes the place of iOS's
+  /// for every view inside; and their page of the app in Settings, which every
+  /// view inside opens with `UIApplication.openSettingsURLString`.
   ///
   /// Like iOS's, they answer to the library, not to the model: iOS's alert,
   /// picker and Settings talk to PhotoKit, and the model learns what the User
@@ -54,7 +54,7 @@
           }
         )
         .alert(
-          "Stand-in: “Photo Cleaner” Would Like to Access Your Photos",
+          "Stand-in: “\(Bundle.main.displayName)” Would Like to Access Your Photos",
           // The answer ends the request, and with it the alert.
           isPresented: Binding(get: { model.isAskingForAccess }, set: { _ in })
         ) {
@@ -62,9 +62,7 @@
           Button("Allow Full Access") { library.answer(.full) }
           Button("Don’t Allow", role: .cancel) { library.answer(.denied) }
         } message: {
-          Text(
-            Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryUsageDescription") as? String
-              ?? "")
+          Text(Bundle.main.infoPlistText("NSPhotoLibraryUsageDescription"))
         }
         .sheet(isPresented: $picksPhotos) {
           StandInPicker(library: library)
@@ -76,11 +74,10 @@
     }
   }
 
-  /// The Stand-ins' page of the app in Settings, in place of iOS's
-  /// (Settings → Apps → Photo Cleaner), which changes the real library's
-  /// Access: the User chooses the Access of the in-memory library there, as
-  /// in iOS's, between the Accesses it offers, and none under restricted
-  /// Access.
+  /// The Stand-ins' page of the app in Settings, in place of iOS's (under
+  /// Settings → Apps), which changes the real library's Access: the User
+  /// chooses the Access of the in-memory library there, as in iOS's, between
+  /// the Accesses it offers, and none under restricted Access.
   struct StandInSettingsPage: View {
     let library: InMemoryPhotoLibrary
     private let choices: [LibraryAccess]
@@ -114,7 +111,7 @@
                 + "which changes the real library’s Access.")
           }
         }
-        .navigationTitle("Photo Cleaner")
+        .navigationTitle(Bundle.main.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {

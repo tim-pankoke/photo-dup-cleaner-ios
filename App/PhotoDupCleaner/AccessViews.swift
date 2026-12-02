@@ -13,7 +13,7 @@ struct NoAccessView: View {
       Label("No Access to Photos", systemImage: "lock.rectangle.stack")
     } description: {
       Text(
-        "Photo Cleaner cannot scan anything without access to your photos. "
+        "\(Bundle.main.displayName) cannot scan anything without access to your photos. "
           + "You can change this in Settings.")
     } actions: {
       Button("Open Settings") {
