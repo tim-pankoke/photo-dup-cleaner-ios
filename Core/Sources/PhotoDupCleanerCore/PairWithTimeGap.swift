@@ -1,9 +1,9 @@
 import Foundation
 
 /// Two Photos, and how far apart they lie: in what they show, their
-/// Distance, and in time, their time gap. A pair of a Cluster's Photos
-/// (`Cluster.pairsWithTimeGaps`), or a Near Miss
-/// (`Grouping.clustersAndNearMisses`).
+/// Distance, and in time, their time gap. A pair of a Photo Group's Photos
+/// (`PhotoGroup.pairsWithTimeGaps`), or a Near Miss
+/// (`Grouping.photoGroupsAndNearMisses`).
 ///
 /// Unlike a `PhotoPair`, which holds the identifiers of two Photos for the
 /// Distances the app keeps of the library, it holds the Photos themselves,
@@ -23,7 +23,7 @@ public struct PairWithTimeGap: Sendable, Hashable, Identifiable {
   }
 
   /// The identifiers of its two Photos, the earlier first: no other pair of
-  /// its Cluster, and no other Near Miss, holds both.
+  /// its Photo Group, and no other Near Miss, holds both.
   public var id: [Photo.ID] {
     [earlier.id, later.id]
   }

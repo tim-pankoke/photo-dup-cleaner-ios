@@ -20,7 +20,7 @@ import XCTest
 /// library's photos, which are Apple's, and no photo enters the repo that is
 /// not generated or in the public domain (CLAUDE.md, Data and secrets). For
 /// the same reason, a test that scans the library keeps a screenshot of the
-/// Scan's counts alone, never of the Clusters below them. An alert left
+/// Scan's counts alone, never of the Photo Groups below them. An alert left
 /// unanswered, as by a test that fails, would stay on the screen after the
 /// app, into every later test and run on the simulator; so each test answers
 /// it "Don’t Allow" once it is done.
@@ -245,9 +245,9 @@ final class RealLibraryTests: XCTestCase {
   }
 
   /// The app reads the library only, and changes nothing in it (spec 0001,
-  /// user story 66). The User does what the app offers, on the Clusters
+  /// user story 66). The User does what the app offers, on the Photo Groups
   /// screen that the Readout opens on the library with the Seed in it, which
-  /// so holds a Cluster: the Seed's three Photos on either side of 512
+  /// so holds a Photo Group: the Seed's three Photos on either side of 512
   /// pixels, which show one image. That screen reads the library through
   /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
   /// Scan, a Keeper marked, a Photo shown full-screen, and a setting moved
@@ -286,10 +286,10 @@ final class RealLibraryTests: XCTestCase {
     screenshotOfTheCounts(
       "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
 
-    let cluster = app.clusters.firstMatch
-    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
-    assertCluster(cluster, tier: "Duplicate", photos: 3)
-    cluster.tap()
+    let photoGroup = app.photoGroups.firstMatch
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
+    assertPhotoGroup(photoGroup, tier: "Duplicate", photos: 3)
+    photoGroup.tap()
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
     assertThumbnails(3, in: app.grid)
     XCTAssertEqual(app.grid.keeperBadges.count, 1)
@@ -314,7 +314,8 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertFalse(XCUIApplication.iOSAlert.exists, "iOS asks about a change to the library")
     app.buttons["Back to the Readout"].tap()
 
-    // The Readout reads the library again once the Clusters screen closes.
+    // The Readout reads the library again once the Photo Groups screen
+    // closes.
     XCTAssertTrue(app.staticTexts["Asset 1"].waitForExistence(timeout: 120))
     let after = app.readoutRows("Asset")
     XCTAssertEqual(after.map(\.lines), before.map(\.lines))
@@ -379,9 +380,9 @@ final class RealLibraryTests: XCTestCase {
 
   /// Keeps a screenshot of the row of the Scan's counts alone, "n of m Photos
   /// analyzed" and the lines below it, under the name given. Below that row
-  /// the screen lists the Clusters, whose thumbnails would be photos of the
-  /// simulator's library, which are Apple's; the screenshot leaves them out
-  /// whether there are any or not, which the stock photos decide.
+  /// the screen lists the Photo Groups, whose thumbnails would be photos of
+  /// the simulator's library, which are Apple's; the screenshot leaves them
+  /// out whether there are any or not, which the stock photos decide.
   @MainActor
   private func screenshotOfTheCounts(
     _ name: String, in app: XCUIApplication, analyzed: Int, of photos: Int
@@ -458,9 +459,9 @@ extension XCUIApplication {
   /// answers iOS's question "Delete": first "Don’t Allow" to a question left
   /// up, as by a test that failed while iOS asked to hide the Seed's hidden
   /// Photo, which the removal then removes all the same. Where a test failed
-  /// on the Clusters screen that the Readout opened, it first returns to the
-  /// Readout, which then reads the library again before it offers to remove
-  /// the Seed.
+  /// on the Photo Groups screen that the Readout opened, it first returns to
+  /// the Readout, which then reads the library again before it offers to
+  /// remove the Seed.
   @MainActor
   fileprivate func removeTheSeed() {
     let alert = XCUIApplication.iOSAlert
@@ -474,10 +475,10 @@ extension XCUIApplication {
     XCTAssertTrue(remove.waitForNonExistence(timeout: 60))
   }
 
-  /// Closes the Clusters screen that the Readout opened, where it is open,
-  /// with what a test that failed there left over it: the full-screen view,
-  /// which hides it, or the Calibration panel. It tells whether it closed
-  /// the screen.
+  /// Closes the Photo Groups screen that the Readout opened, where it is
+  /// open, with what a test that failed there left over it: the full-screen
+  /// view, which hides it, or the Calibration panel. It tells whether it
+  /// closed the screen.
   @MainActor
   fileprivate func returnToTheReadout() -> Bool {
     var closed = false

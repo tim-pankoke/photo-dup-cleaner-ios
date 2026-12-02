@@ -1,34 +1,35 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// A Cluster in the list of the Clusters screen: its tier, how many Photos it
-/// holds, the mark where it changed since the User's Decision, their
-/// thumbnails in a row, its Keepers first, each with the Keeper badge, and
-/// the rest after them, each in the rank order of its Suggestion, and its
-/// largest Distance. The row is the link to the Cluster screen, so its
+/// A Photo Group in the list of the Photo Groups screen: its tier, how many
+/// Photos it holds, the mark where it changed since the User's Decision,
+/// their thumbnails in a row, its Keepers first, each with the Keeper badge,
+/// and the rest after them, each in the rank order of its Suggestion, and its
+/// largest Distance. The row is the link to the Photo Group screen, so its
 /// thumbnails do not scroll, which would take a tap on them: those that do
-/// not fit are cut off at its edge, and the Cluster screen shows them all.
-struct ClusterRow: View {
-  let cluster: Cluster
+/// not fit are cut off at its edge, and the Photo Group screen shows them
+/// all.
+struct PhotoGroupRow: View {
+  let photoGroup: PhotoGroup
   let model: LibraryModel
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(alignment: .firstTextBaseline) {
-        Text(cluster.tier.name)
+        Text(photoGroup.tier.name)
           .font(.headline)
         Spacer()
-        Text("^[\(cluster.photos.count) Photo](inflect: true)")
+        Text("^[\(photoGroup.photos.count) Photo](inflect: true)")
           .font(.subheadline)
           .foregroundStyle(.secondary)
       }
-      if cluster.hasChangedSinceItsDecision {
+      if photoGroup.hasChangedSinceItsDecision {
         ChangedSinceTheDecisionMark()
       }
       HStack(spacing: 4) {
-        ForEach(cluster.rankedPhotosKeepersFirst) { ranked in
+        ForEach(photoGroup.rankedPhotosKeepersFirst) { ranked in
           KeeperBadgedThumbnail(
-            photo: ranked.photo, isKeeper: cluster.keeps(ranked.id), model: model,
+            photo: ranked.photo, isKeeper: photoGroup.keeps(ranked.id), model: model,
             namesTheKeeper: false
           )
           .frame(width: 72, height: 72)
@@ -39,7 +40,7 @@ struct ClusterRow: View {
       // the whole row past the list's edges, the chevron off it.
       .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       .clipped()
-      Text(largestDistanceOf: cluster)
+      Text(largestDistanceOf: photoGroup)
         .font(.footnote.monospacedDigit())
         .foregroundStyle(.secondary)
     }
@@ -49,10 +50,10 @@ struct ClusterRow: View {
 }
 
 extension Text {
-  /// "Largest Distance 0.213": the Cluster's largest Distance, as the list
-  /// and the Cluster screen show it.
-  init(largestDistanceOf cluster: Cluster) {
-    self.init("Largest Distance \(cluster.largestDistance.value, format: .distance)")
+  /// "Largest Distance 0.213": the Photo Group's largest Distance, as the
+  /// list and the Photo Group screen show it.
+  init(largestDistanceOf photoGroup: PhotoGroup) {
+    self.init("Largest Distance \(photoGroup.largestDistance.value, format: .distance)")
   }
 }
 
@@ -70,7 +71,7 @@ extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
   }
 }
 
-extension Cluster.Tier {
+extension PhotoGroup.Tier {
   /// The tier's name on the screens.
   var name: LocalizedStringKey {
     switch self {
@@ -90,10 +91,10 @@ extension TierFilter {
   }
 }
 
-/// "Changed since your Decision": the mark of a Cluster whose Photos are no
-/// longer those of the User's Decision, so that its Suggestion applies
-/// (`Cluster.hasChangedSinceItsDecision`), in the Clusters list and on the
-/// Cluster screen alike.
+/// "Changed since your Decision": the mark of a Photo Group whose Photos are
+/// no longer those of the User's Decision, so that its Suggestion applies
+/// (`PhotoGroup.hasChangedSinceItsDecision`), in the Photo Groups list and on
+/// the Photo Group screen alike.
 struct ChangedSinceTheDecisionMark: View {
   var body: some View {
     Label("Changed since your Decision", systemImage: "arrow.triangle.2.circlepath")
@@ -103,11 +104,11 @@ struct ChangedSinceTheDecisionMark: View {
 }
 
 /// A Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper badge
-/// at its top left where `isKeeper`, as where its Cluster keeps it
-/// (`Cluster.keeps(_:)`): the Clusters list's and the Cluster screen's alike.
-/// The badge shows the word "Keeper" beside its seal where `namesTheKeeper`,
-/// as the Cluster screen's grid has room for; the list's thumbnails have the
-/// seal alone.
+/// at its top left where `isKeeper`, as where its Photo Group keeps it
+/// (`PhotoGroup.keeps(_:)`): the Photo Groups list's and the Photo Group
+/// screen's alike. The badge shows the word "Keeper" beside its seal where
+/// `namesTheKeeper`, as the Photo Group screen's grid has room for; the
+/// list's thumbnails have the seal alone.
 struct KeeperBadgedThumbnail: View {
   let photo: Photo
   let isKeeper: Bool
@@ -155,7 +156,7 @@ struct KeeperBadge: View {
 /// to fill, the thumbnail is wider or taller than the square, and is cut off
 /// at its edges. The square alone takes a tap, and VoiceOver outlines it
 /// alone: the part cut off reaches over the thumbnail beside it in a grid,
-/// as on the Cluster screen, and would take a tap meant for that one.
+/// as on the Photo Group screen, and would take a tap meant for that one.
 struct PhotoThumbnail: View {
   let photo: Photo
   let model: LibraryModel

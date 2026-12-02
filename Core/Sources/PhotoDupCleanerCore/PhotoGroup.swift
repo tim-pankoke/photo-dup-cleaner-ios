@@ -3,8 +3,8 @@ import Foundation
 /// Two or more Photos that the app judges to show the same thing: Photos
 /// joined by pairs close enough, directly or through others of them
 /// (`Grouping`).
-public struct Cluster: Sendable, Hashable, Identifiable {
-  /// How close together a Cluster's Photos lie: the tiers, closest first.
+public struct PhotoGroup: Sendable, Hashable, Identifiable {
+  /// How close together a Photo Group's Photos lie: the tiers, closest first.
   public enum Tier: Sendable, Hashable, CaseIterable {
     /// Every pair of its Photos that joins them lies under the Duplicate
     /// threshold: they count as the same picture.
@@ -63,8 +63,8 @@ public struct Cluster: Sendable, Hashable, Identifiable {
     keepers = suggestion.keepers
   }
 
-  /// The identifiers of its Photos, in creation order: no other Cluster holds
-  /// any of them.
+  /// The identifiers of its Photos, in creation order: no other Photo Group
+  /// holds any of them.
   public var id: [Photo.ID] {
     photos.map(\.id)
   }
@@ -77,9 +77,9 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   }
 
   /// What a toggle of the Keeper mark of the Photo identified makes, as the
-  /// User toggles it with a tap on the Cluster screen: the User's Decision
-  /// on exactly its Photos, with its `keepers` and the Photo marked, or
-  /// unmarked, so that the first toggle where no Decision applies starts
+  /// User toggles it with a tap on the Photo Group screen: the User's
+  /// Decision on exactly its Photos, with its `keepers` and the Photo marked,
+  /// or unmarked, so that the first toggle where no Decision applies starts
   /// from its Suggestion's. A favorite's mark stays, and so does that of its
   /// last Keeper: the toggle fails with why. Nil where the Photo is none of
   /// its Photos.
@@ -97,9 +97,9 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   }
 
   /// Its Photos as its Suggestion ranks them, but its Keepers ahead of the
-  /// rest, each in rank order, as the Clusters list shows their thumbnails.
-  /// Without a Decision, the Suggestion's Keepers rank first, and so this is
-  /// its rank order.
+  /// rest, each in rank order, as the Photo Groups list shows their
+  /// thumbnails. Without a Decision, the Suggestion's Keepers rank first, and
+  /// so this is its rank order.
   public var rankedPhotosKeepersFirst: [Suggestion.RankedPhoto] {
     let keepers = keepers
     let ranked = suggestion.rankedPhotos
@@ -108,7 +108,7 @@ public struct Cluster: Sendable, Hashable, Identifiable {
 
   /// Every pair of its Photos, each once, with their Distance and time gap:
   /// each Photo with every later one, in creation order, so that of its
-  /// Photos a, b and c they are (a, b), (a, c) and (b, c). A Cluster of n
+  /// Photos a, b and c they are (a, b), (a, c) and (b, c). A Photo Group of n
   /// Photos has n × (n − 1) / 2 of them.
   /// Their Distances come from their feature prints.
   public var pairsWithTimeGaps: [PairWithTimeGap] {
@@ -118,26 +118,26 @@ public struct Cluster: Sendable, Hashable, Identifiable {
   }
 }
 
-extension Sequence<Cluster> {
-  /// Of these Clusters, the one that shares the most Photos with the Photos
-  /// given, and of two that share as many, the first; nil where none shares
-  /// any. No Photo is in two Clusters, so a Cluster of exactly those Photos
-  /// shares the most.
+extension Sequence<PhotoGroup> {
+  /// Of these Photo Groups, the one that shares the most Photos with the
+  /// Photos given, and of two that share as many, the first; nil where none
+  /// shares any. No Photo is in two Photo Groups, so a Photo Group of exactly
+  /// those Photos shares the most.
   ///
-  /// It is the Cluster that the Cluster screen shows, of the Clusters as the
-  /// model groups them now, for the Cluster it opened on, so that the screen
-  /// follows that Cluster through each grouping since: one that finds one of
-  /// its Photos gone, so that the screen shows none that is gone (spec 0001,
-  /// user story 15), one that adds a Photo to it, and one that changes its
-  /// tier.
-  public func sharingTheMostPhotos(with photoIDs: [Photo.ID]) -> Cluster? {
+  /// It is the Photo Group that the Photo Group screen shows, of the
+  /// Photo Groups as the model groups them now, for the Photo Group it opened
+  /// on, so that the screen follows that Photo Group through each grouping
+  /// since: one that finds one of its Photos gone, so that the screen shows
+  /// none that is gone (spec 0001, user story 15), one that adds a Photo to
+  /// it, and one that changes its tier.
+  public func sharingTheMostPhotos(with photoIDs: [Photo.ID]) -> PhotoGroup? {
     let photoIDs = Set(photoIDs)
-    var most: (cluster: Cluster, shared: Int)?
-    for cluster in self {
-      let shared = cluster.photos.count { photoIDs.contains($0.id) }
-      if shared > (most?.shared ?? 0) { most = (cluster, shared) }
+    var most: (photoGroup: PhotoGroup, shared: Int)?
+    for photoGroup in self {
+      let shared = photoGroup.photos.count { photoIDs.contains($0.id) }
+      if shared > (most?.shared ?? 0) { most = (photoGroup, shared) }
     }
-    return most?.cluster
+    return most?.photoGroup
   }
 }
 
@@ -150,20 +150,20 @@ private func eachPair<Element>(of elements: [Element]) -> some Sequence<(Element
   }
 }
 
-/// Which Clusters the Clusters screen lists: those of every tier, or of one
-/// tier alone.
+/// Which Photo Groups the Photo Groups screen lists: those of every tier, or
+/// of one tier alone.
 public enum TierFilter: Sendable, Hashable, CaseIterable {
   case all
-  case only(Cluster.Tier)
+  case only(PhotoGroup.Tier)
 
   /// Every tier first, and then each tier alone, closest first.
   public static var allCases: [TierFilter] {
-    [.all] + Cluster.Tier.allCases.map(TierFilter.only)
+    [.all] + PhotoGroup.Tier.allCases.map(TierFilter.only)
   }
 
-  /// Whether the screen lists the Cluster under this filter.
-  public func lists(_ cluster: Cluster) -> Bool {
+  /// Whether the screen lists the Photo Group under this filter.
+  public func lists(_ photoGroup: PhotoGroup) -> Bool {
     guard case .only(let tier) = self else { return true }
-    return cluster.tier == tier
+    return photoGroup.tier == tier
   }
 }
