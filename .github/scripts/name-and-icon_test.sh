@@ -22,13 +22,14 @@ for configuration in Debug Release; do
     test "$(setting "$settings" ASSETCATALOG_COMPILER_APPICON_NAME)" = AppIcon
 done
 
-# compiles <icon> compiles the Icon Composer document for an iPhone, as the
-# build does, with the compiler's report in $tmp/report.plist and the keys it
-# adds to the app's Info.plist in $tmp/icon.plist.
+# compiles <icon> <iOS> compiles the Icon Composer document for an iPhone with
+# that iOS or later, as the build does, with the compiler's report in
+# $tmp/report.plist and the keys it adds to the app's Info.plist in
+# $tmp/icon.plist.
 compiles() {
   mkdir "$tmp/compiled"
   xcrun actool "$1" --compile "$tmp/compiled" --app-icon AppIcon \
-    --platform iphoneos --target-device iphone --minimum-deployment-target 26.0 \
+    --platform iphoneos --target-device iphone --minimum-deployment-target "$2" \
     --output-partial-info-plist "$tmp/icon.plist" --output-format xml1 \
     --errors --warnings --notices >"$tmp/report.plist" 2>"$tmp/stderr"
 }
@@ -42,7 +43,8 @@ remarks() {
 
 icon=$root/App/PhotoDupCleaner/AppIcon.icon
 check "the icon is an Icon Composer document in the app target's folder" test -f "$icon/icon.json"
-check "which compiles" compiles "$icon"
+check "which compiles for the project's minimum iOS" \
+  compiles "$icon" "$(setting "$settings" IPHONEOS_DEPLOYMENT_TARGET)"
 check "without an error, a warning or a notice" test -z "$(remarks | tee /dev/stderr)"
 check "into the app's icon" grep -qF '<string>AppIcon</string>' "$tmp/icon.plist"
 
