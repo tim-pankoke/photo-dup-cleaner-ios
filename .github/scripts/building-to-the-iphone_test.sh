@@ -24,11 +24,7 @@ rsync -a --exclude '.*' --exclude Local.xcconfig "$root/App" "$root/Core" "$copy
 # app of the copy, built for an iPhone in that configuration, or "none". It
 # prints nothing where xcodebuild reports no app.
 team() {
-  xcodebuild -project "$copy/App/PhotoDupCleaner.xcodeproj" -scheme PhotoDupCleaner \
-    -derivedDataPath "$tmp/DerivedData" -destination 'generic/platform=iOS' -configuration "$1" \
-    -showBuildSettings -json 2>"$tmp/stderr" |
-    jq -r '.[] | select(.target == "PhotoDupCleaner") | .buildSettings.DEVELOPMENT_TEAM // "" |
-      if . == "" then "none" else . end'
+  app_settings "$copy" "$1" | jq -r '.DEVELOPMENT_TEAM // "" | if . == "" then "none" else . end'
 }
 # reports <configuration> <team>: xcodebuild reports that team for the app.
 reports() { [ "$(team "$1")" = "$2" ]; }
