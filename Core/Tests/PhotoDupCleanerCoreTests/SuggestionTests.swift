@@ -4,7 +4,7 @@
   import PhotoDupCleanerCore
   import Testing
 
-  // The Suggestions of the Clusters the Library Model groups (spec 0001,
+  // The Suggestions of the Photo Groups the Library Model groups (spec 0001,
   // Ranking: the Suggestion), on the favorites-and-edited Fixture: its
   // series of three shots, the third edited, and newest first after it its
   // second Photo, with a copy edited and a copy marked a favorite, and its
@@ -24,14 +24,14 @@
     "favorites-and-edited-1",
   ]
 
-  @MainActor @Test func aScanSuggestsTheFavoriteAsTheKeeperOfItsClusterAheadOfTheEditedCopy()
+  @MainActor @Test func aScanSuggestsTheFavoriteAsTheKeeperOfItsPhotoGroupAheadOfTheEditedCopy()
     async throws
   {
     let model = try model(of: Fixture.favoritesAndEdited.photos)
 
     await model.scan()
 
-    let copies = try #require(model.clusters.sharingTheMostPhotos(with: copiesInRankOrder))
+    let copies = try #require(model.photoGroups.sharingTheMostPhotos(with: copiesInRankOrder))
     #expect(Set(copies.id) == Set(copiesInRankOrder))
     #expect(copies.suggestion.rankedPhotos.map(\.id) == copiesInRankOrder)
     #expect(copies.suggestion.keepers == ["favorites-and-edited-favorite"])
@@ -45,7 +45,7 @@
 
     await model.scan()
 
-    let series = try #require(model.clusters.first)
+    let series = try #require(model.photoGroups.first)
     #expect(series.tier == .similar)
     let ranked = series.suggestion.rankedPhotos
     #expect(ranked.first?.id == "favorites-and-edited-shot-3")
@@ -62,7 +62,7 @@
     // The shots differ in what they show, and so in their sharpness and
     // aesthetics, and not in their pixel count; and the Stand-in analyzer
     // finds no face.
-    let series = try #require(model.clusters.first)
+    let series = try #require(model.photoGroups.first)
     #expect(
       series.suggestion.rankedPhotos.allSatisfy {
         Set($0.components.keys) == [.sharpness, .aesthetics]
@@ -78,7 +78,7 @@
 
     // Copies of one image show the same, and only the favorite, saved again
     // at 1600 × 1200, has fewer pixels than the 4032 × 3024 of the others.
-    let copies = try #require(model.clusters.sharingTheMostPhotos(with: copiesInRankOrder))
+    let copies = try #require(model.photoGroups.sharingTheMostPhotos(with: copiesInRankOrder))
     let ranked = copies.suggestion.rankedPhotos
     #expect(Set(copies.id) == Set(copiesInRankOrder))
     #expect(
@@ -90,18 +90,18 @@
   }
 
   @MainActor @Test
-  func aScanKeepsEveryFavoriteOfAClusterThoughOneScoresLowerThanAPhotoItDoesNotKeep()
+  func aScanKeepsEveryFavoriteOfAPhotoGroupThoughOneScoresLowerThanAPhotoItDoesNotKeep()
     async throws
   {
     let model = try model(of: Fixture.favoritesAndEdited.photos)
 
     await model.scan()
 
-    // The oldest Cluster. Copies of one image show the same, so only their
-    // pixel counts differ: the smaller favorite's 2016 × 1512 is a quarter
-    // of the 4032 × 3024 of the others.
-    #expect(model.clusters.count == 3)
-    let copies = try #require(model.clusters.last)
+    // The oldest Photo Group. Copies of one image show the same, so only
+    // their pixel counts differ: the smaller favorite's 2016 × 1512 is a
+    // quarter of the 4032 × 3024 of the others.
+    #expect(model.photoGroups.count == 3)
+    let copies = try #require(model.photoGroups.last)
     #expect(Set(copies.id) == Set(copiesOfTheFirstInRankOrder))
     let ranked = copies.suggestion.rankedPhotos
     #expect(ranked.map(\.id) == copiesOfTheFirstInRankOrder)
@@ -115,7 +115,7 @@
     let (model, library, analyzer, _) = try await scanned(photos)
     let firstShot = "favorites-and-edited-shot-1"
     #expect(
-      try #require(model.clusters.first).suggestion.keepers == ["favorites-and-edited-shot-3"])
+      try #require(model.photoGroups.first).suggestion.keepers == ["favorites-and-edited-shot-3"])
     let analyzed = analyzer.calls
 
     // Marked a favorite in Photos, which leaves its modification date, and
@@ -124,7 +124,7 @@
     await model.scan()
 
     #expect(analyzer.calls == analyzed)
-    let series = try #require(model.clusters.first)
+    let series = try #require(model.photoGroups.first)
     #expect(series.suggestion.keepers == [firstShot])
     #expect(series.suggestion.rankedPhotos.first?.id == firstShot)
   }

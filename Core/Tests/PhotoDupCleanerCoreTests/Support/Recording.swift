@@ -1,8 +1,8 @@
 import Observation
 
 /// Every value that something observable reads as, such as the Library
-/// Model's Clusters: the one it reads as now, and each it reads as after a
-/// change since, read on the main actor once the change is done. So a test
+/// Model's Photo Groups: the one it reads as now, and each it reads as after
+/// a change since, read on the main actor once the change is done. So a test
 /// sees a value that the model publishes and replaces before the test looks
 /// again.
 ///

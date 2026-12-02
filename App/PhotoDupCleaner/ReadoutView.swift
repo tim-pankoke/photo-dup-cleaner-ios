@@ -6,17 +6,18 @@
   import SwiftUI
 
   /// The Readout (GLOSSARY.md), which `--readout` shows in place of the
-  /// Clusters screen. It asks for full Access, adds the Seed to the library
-  /// and hides the Seed's hidden Photo, and lists what the PhotoKit adapter
-  /// hands out (`Readout.read(_:)`): each Photo, its thumbnail and its
-  /// Original, on a tab each, in the order the adapter hands out the Photos,
-  /// and the Photos of the Seed it does not hand out. A fourth tab, Library,
-  /// lists every asset of the library as PhotoKit holds it, read without the
-  /// adapter (`LibraryAsset`). Then it removes the Seed once the User asks.
+  /// Photo Groups screen. It asks for full Access, adds the Seed to the
+  /// library and hides the Seed's hidden Photo, and lists what the PhotoKit
+  /// adapter hands out (`Readout.read(_:)`): each Photo, its thumbnail and
+  /// its Original, on a tab each, in the order the adapter hands out the
+  /// Photos, and the Photos of the Seed it does not hand out. A fourth tab,
+  /// Library, lists every asset of the library as PhotoKit holds it, read
+  /// without the adapter (`LibraryAsset`). Then it removes the Seed once the
+  /// User asks.
   ///
-  /// While the library holds the Seed, it opens the app's Clusters screen,
-  /// the one given, once the User asks, and reads the library again once
-  /// the User closes it, so that its UI test sees that what the User did
+  /// While the library holds the Seed, it opens the app's Photo Groups
+  /// screen, the one given, once the User asks, and reads the library again
+  /// once the User closes it, so that its UI test sees that what the User did
   /// there changed nothing in it (spec 0001, user story 66). Until then it
   /// lists nothing, so that a list it shows is one read after.
   ///
@@ -28,14 +29,14 @@
   /// Each row carries the accessibility identifier of its tab's kind and its
   /// position, such as "Photo 1", "Thumbnail 1", "Original 1" or "Asset 1",
   /// by which `RealLibraryTests` reads it, and shows its lines in one text.
-  struct ReadoutView<Clusters: View>: View {
+  struct ReadoutView<PhotoGroups: View>: View {
     private enum Stage: Equatable {
       case askingForAccess
       case withoutFullAccess
       case addingTheSeed
       case reading
       case read
-      case showingTheClusters
+      case showingThePhotoGroups
       case removingTheSeed
       case failed(String)
 
@@ -51,8 +52,8 @@
       case library = "Library"
     }
 
-    /// The app's Clusters screen, which the Readout opens.
-    private let clusters: Clusters
+    /// The app's Photo Groups screen, which the Readout opens.
+    private let photoGroups: PhotoGroups
     @State private var imageManager = OffMainThreadImageManager()
     @State private var stage = Stage.askingForAccess
     @State private var seed: Seed?
@@ -61,10 +62,10 @@
     @State private var resultsHandedOver = 0
     @State private var requests: [OffMainThreadImageManager.Request] = []
     @State private var tab = Tab.photos
-    @State private var showsTheClusters = false
+    @State private var showsThePhotoGroups = false
 
-    init(@ViewBuilder clusters: () -> Clusters) {
-      self.clusters = clusters()
+    init(@ViewBuilder photoGroups: () -> PhotoGroups) {
+      self.photoGroups = photoGroups()
     }
 
     private var library: PhotoKitLibrary {
@@ -98,11 +99,11 @@
         .navigationBarTitleDisplayMode(.inline)
       }
       .task { await addTheSeedAndRead() }
-      .sheet(isPresented: $showsTheClusters, onDismiss: readAgain) {
-        clusters
+      .sheet(isPresented: $showsThePhotoGroups, onDismiss: readAgain) {
+        photoGroups
           .safeAreaInset(edge: .bottom) {
             Button {
-              showsTheClusters = false
+              showsThePhotoGroups = false
             } label: {
               Text(verbatim: "Back to the Readout")
             }
@@ -120,7 +121,7 @@
       case .withoutFullAccess: Text(verbatim: "The Readout needs full Access to add the Seed.")
       case .addingTheSeed: Text(verbatim: "Adding the Seed…")
       case .reading: Text(verbatim: "Reading the library…")
-      case .showingTheClusters:
+      case .showingThePhotoGroups:
         Text(verbatim: "The Readout reads the library again once the Clusters screen closes.")
       case .removingTheSeed: Text(verbatim: "Removing the Seed…")
       case .failed(let error): Text(verbatim: "Failed: \(error)")
@@ -129,7 +130,7 @@
       }
       if seed != nil, stage == .read {
         Button {
-          showTheClusters()
+          showThePhotoGroups()
         } label: {
           Text(verbatim: "Open the Clusters screen")
         }
@@ -314,16 +315,16 @@
       stage = .read
     }
 
-    /// Opens the Clusters screen, and forgets what the Readout read, which
-    /// it reads again once the screen closes (`readAgain()`).
-    private func showTheClusters() {
+    /// Opens the Photo Groups screen, and forgets what the Readout read,
+    /// which it reads again once the screen closes (`readAgain()`).
+    private func showThePhotoGroups() {
       entries = []
       assets = []
-      stage = .showingTheClusters
-      showsTheClusters = true
+      stage = .showingThePhotoGroups
+      showsThePhotoGroups = true
     }
 
-    /// Reads the library again, as once the Clusters screen has closed.
+    /// Reads the library again, as once the Photo Groups screen has closed.
     private func readAgain() {
       Task { await read() }
     }

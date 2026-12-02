@@ -1,28 +1,28 @@
 import XCTest
 
-// What the UI tests find on the Clusters screen, on the Cluster screen and on
-// the Calibration panel, how they scroll to it, the Scan they start, whether
-// one ran since the launch, how they open and close the Calibration panel and
-// move its sliders, the points on the screen they tap and drag to, and how
-// they leave the app: the Clusters the list shows, which the tests on the
-// Stand-ins count and open, and what it shows of a Scan, which those tests
-// and the tests on the simulator's own library share.
+// What the UI tests find on the Photo Groups screen, on the Photo Group
+// screen and on the Calibration panel, how they scroll to it, the Scan they
+// start, whether one ran since the launch, how they open and close the
+// Calibration panel and move its sliders, the points on the screen they tap
+// and drag to, and how they leave the app: the Photo Groups the list shows,
+// which the tests on the Stand-ins count and open, and what it shows of a
+// Scan, which those tests and the tests on the simulator's own library share.
 
 extension XCUIApplication {
-  /// The Clusters the screen lists, in their order.
+  /// The Photo Groups the screen lists, in their order.
   @MainActor
-  var clusters: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Cluster")
+  var photoGroups: XCUIElementQuery {
+    descendants(matching: .any).matching(identifier: "Photo Group")
   }
 
-  /// The grid of the Cluster screen's Photos.
+  /// The grid of the Photo Group screen's Photos.
   @MainActor
   var grid: XCUIElement {
     descendants(matching: .any).matching(identifier: "Grid").firstMatch
   }
 
-  /// The Photos of the Cluster screen's grid, each with its rank, score and
-  /// components, in rank order.
+  /// The Photos of the Photo Group screen's grid, each with its rank, score
+  /// and components, in rank order.
   @MainActor
   var rankedPhotos: XCUIElementQuery {
     grid.descendants(matching: .any).matching(identifier: "Ranked Photo")
@@ -174,8 +174,8 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
-  /// Taps the Calibration button on the Clusters screen, and waits until the
-  /// panel shows.
+  /// Taps the Calibration button on the Photo Groups screen, and waits until
+  /// the panel shows.
   @MainActor
   func openTheCalibrationPanel(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
@@ -228,40 +228,40 @@ func assertThumbnails(
   XCTAssertEqual(element.thumbnails.count, count, file: file, line: line)
 }
 
-/// Asserts that the Cluster in the list shows its tier, its number of
+/// Asserts that the Photo Group in the list shows its tier, its number of
 /// Photos, as many thumbnails, and its largest Distance, such as "Largest
 /// Distance 0.213", and that its texts and its Keeper badges lie whole within
 /// its row. A row laid out wider than the list pushes them past the row's
 /// edges, where they are cut off, though they are there to count all the
 /// same. The thumbnails are left out of that check: those that do not fit
-/// are cut off at the row's edge (`ClusterRow`).
+/// are cut off at the row's edge (`PhotoGroupRow`).
 @MainActor
-func assertCluster(
-  _ cluster: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
+func assertPhotoGroup(
+  _ photoGroup: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
   line: UInt = #line
 ) {
   let texts = [
-    ("tier \(tier)", cluster.staticTexts[tier]),
-    ("\(photos) Photos", cluster.staticTexts["\(photos) Photos"]),
-    ("largest Distance", cluster.number(labelled: "Largest Distance")),
+    ("tier \(tier)", photoGroup.staticTexts[tier]),
+    ("\(photos) Photos", photoGroup.staticTexts["\(photos) Photos"]),
+    ("largest Distance", photoGroup.number(labelled: "Largest Distance")),
   ]
   for (name, text) in texts {
     XCTAssertTrue(text.exists, "no \(name)", file: file, line: line)
   }
-  assertThumbnails(photos, in: cluster, file: file, line: line)
-  let badges = cluster.keeperBadges.allElementsBoundByIndex.map { ("Keeper badge", $0) }
+  assertThumbnails(photos, in: photoGroup, file: file, line: line)
+  let badges = photoGroup.keeperBadges.allElementsBoundByIndex.map { ("Keeper badge", $0) }
   for (name, element) in texts + badges where element.exists {
     XCTAssertTrue(
-      cluster.frame.contains(element.frame),
-      "the \(name) at \(element.frame) is cut off by the edge of its row at \(cluster.frame)",
+      photoGroup.frame.contains(element.frame),
+      "the \(name) at \(element.frame) is cut off by the edge of its row at \(photoGroup.frame)",
       file: file, line: line)
   }
 }
 
-/// Asserts that the Photo of the Cluster screen's grid shows its thumbnail,
-/// its rank, such as "Rank 1", its score, such as "Score 0.734", the Keeper
-/// badge where it is a Keeper, and the library status given, of "Favorite"
-/// and "Edited".
+/// Asserts that the Photo of the Photo Group screen's grid shows its
+/// thumbnail, its rank, such as "Rank 1", its score, such as "Score 0.734",
+/// the Keeper badge where it is a Keeper, and the library status given, of
+/// "Favorite" and "Edited".
 @MainActor
 func assertRankedPhoto(
   _ photo: XCUIElement, rank: Int, isKeeper: Bool, status: Set<String>,
@@ -281,8 +281,8 @@ func assertRankedPhoto(
 
 /// Asserts that the pair shows the thumbnails of its two Photos, their
 /// Distance, such as "Distance 0.012", and their time gap, such as "Time gap
-/// 90 days", or where none is given, any time gap: a pair of the Cluster
-/// screen's Cluster, or a Near Miss of the Calibration panel.
+/// 90 days", or where none is given, any time gap: a pair of the Photo Group
+/// screen's Photo Group, or a Near Miss of the Calibration panel.
 @MainActor
 func assertPair(
   _ pair: XCUIElement, timeGap: String? = nil, file: StaticString = #filePath, line: UInt = #line

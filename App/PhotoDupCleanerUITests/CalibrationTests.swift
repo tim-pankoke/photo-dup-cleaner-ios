@@ -1,11 +1,11 @@
 import XCTest
 
 // The Calibration panel (spec 0001, Settings and The screens), which the
-// Clusters screen opens: its sliders, each showing its value, and its
+// Photo Groups screen opens: its sliders, each showing its value, and its
 // switches, each change of which groups and ranks again at once, without a
 // Scan; its Near Misses; and its settings, kept across launches. Mostly on
 // the near-misses Fixture: a series of four shots, which forms a Similar
-// Cluster, and a fifth, taken once the camera had moved, which lies from
+// Photo Group, and a fifth, taken once the camera had moved, which lies from
 // 0.55 to 0.65 from each of them: a Near Miss of each under the default
 // Similar threshold of 0.5. What ranks again, and every setting kept across
 // launches, on the favorites-and-edited Fixture: its series of three shots,
@@ -17,7 +17,7 @@ final class CalibrationTests: XCTestCase {
   }
 
   @MainActor
-  func testThePanelOpensFromTheClustersScreenWithEverySettingAtItsDefault() {
+  func testThePanelOpensFromThePhotoGroupsScreenWithEverySettingAtItsDefault() {
     let app = XCUIApplication.onStandIns(fixture: "near-misses")
     app.launch()
     XCTAssertTrue(app.staticTexts["No Clusters Yet"].waitForExistence(timeout: 10))
@@ -27,7 +27,7 @@ final class CalibrationTests: XCTestCase {
     assertSlider("Duplicate threshold", shows: "0[.,]100", in: app)
     assertSlider("Similar threshold", shows: "0[.,]500", in: app)
     assertSlider("Time window", shows: "2 minutes", in: app)
-    screenshot("70-the-calibration-panel-opens-from-the-clusters-screen")
+    screenshot("70-the-calibration-panel-opens-from-the-photo-groups-screen")
 
     pullUpThePanel(in: app)
     for (weight, value) in [
@@ -117,7 +117,7 @@ final class CalibrationTests: XCTestCase {
   }
 
   @MainActor
-  func testALooserSimilarThresholdAddsAPhotoToAClusterAtOnceWithoutAScan() throws {
+  func testALooserSimilarThresholdAddsAPhotoToAPhotoGroupAtOnceWithoutAScan() throws {
     let app = XCUIApplication.onStandIns(fixture: "near-misses")
     app.launch()
     app.scanUntilItIsComplete(photos: 9)
@@ -128,16 +128,16 @@ final class CalibrationTests: XCTestCase {
     similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
 
     XCTAssertGreaterThan(try number(shownBy: similar), 0.7)
-    // The Clusters screen above the panel shows the Cluster gain the shot
-    // after the camera moved.
+    // The Photo Groups screen above the panel shows the Photo Group gain the
+    // shot after the camera moved.
     assertTheSeries(of: 5, in: app)
-    screenshot("76-a-looser-similar-threshold-adds-a-photo-to-the-cluster-at-once")
+    screenshot("76-a-looser-similar-threshold-adds-a-photo-to-the-photo-group-at-once")
 
     closeTheCalibrationPanel(in: app)
 
     assertTheSeries(of: 5, in: app)
     assertNoScanRanSinceTheLast(of: 9, in: app)
-    screenshot("77-the-cluster-holds-the-fifth-shot-without-a-new-scan")
+    screenshot("77-the-photo-group-holds-the-fifth-shot-without-a-new-scan")
   }
 
   /// The screenshots Fixture: four different Photos, a copy of the second,
@@ -148,8 +148,8 @@ final class CalibrationTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "screenshots")
     app.launch()
     app.scanUntilItIsComplete(photos: 8)
-    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
-    XCTAssertEqual(app.clusters.count, 1)
+    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.photoGroups.count, 1)
     openTheCalibrationPanel(in: app)
     pullUpThePanel(in: app)
     let groupScreenshots = app.switches["Group screenshots"]
@@ -161,13 +161,13 @@ final class CalibrationTests: XCTestCase {
     closeTheCalibrationPanel(in: app)
     // Newest first: the two screenshots of one screen, and the second Photo
     // with its copy and the screenshot of it.
-    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
-    XCTAssertEqual(app.clusters.count, 2)
+    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
+    XCTAssertEqual(app.photoGroups.count, 2)
     for (index, photos) in [2, 3].enumerated() {
-      assertCluster(app.clusters.element(boundBy: index), tier: "Duplicate", photos: photos)
+      assertPhotoGroup(app.photoGroups.element(boundBy: index), tier: "Duplicate", photos: photos)
     }
     assertNoScanRanSinceTheLast(of: 8, in: app)
-    screenshot("78-with-screenshots-grouped-they-join-the-clusters-at-once")
+    screenshot("78-with-screenshots-grouped-they-join-the-photo-groups-at-once")
   }
 
   /// The series of the favorites-and-edited Fixture, whose third shot is
@@ -243,7 +243,7 @@ final class CalibrationTests: XCTestCase {
   /// default, and kept across launches (spec 0001, user story 62), on the
   /// favorites-and-edited Fixture. The shots of its series lie from 0.1 to
   /// 0.3 apart: with the Duplicate threshold at its top of 0.5, they form a
-  /// Duplicate Cluster. With edited Photos not preferred and sharpness
+  /// Duplicate Photo Group. With edited Photos not preferred and sharpness
   /// counting for nothing, aesthetics alone ranks them, the edited third
   /// shot first, as `testAWeightMovedRanksAgainAtOnce` shows; preferred, the
   /// edited shot would rank first all the same. So the switch shows on the
@@ -278,14 +278,14 @@ final class CalibrationTests: XCTestCase {
 
     app.launchAgainOnItsStore()
 
-    // At launch, without a Scan, the Clusters are grouped and ranked with
+    // At launch, without a Scan, the Photo Groups are grouped and ranked with
     // the settings kept: the series as a Duplicate.
-    let series = app.clusters.firstMatch
+    let series = app.photoGroups.firstMatch
     XCTAssertTrue(series.waitForExistence(timeout: 10))
-    XCTAssertEqual(app.clusters.count, 3)
-    assertCluster(series, tier: "Duplicate", photos: 3)
+    XCTAssertEqual(app.photoGroups.count, 3)
+    assertPhotoGroup(series, tier: "Duplicate", photos: 3)
     app.assertNoScanRanSinceTheLaunch(of: 13)
-    screenshot("84-at-launch-the-clusters-are-grouped-with-the-settings-kept-without-a-scan")
+    screenshot("84-at-launch-the-photo-groups-are-grouped-with-the-settings-kept-without-a-scan")
     // The weights kept rank the edited shot first on its score.
     openTheShots(of: "Duplicate", in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
@@ -452,8 +452,8 @@ final class CalibrationTests: XCTestCase {
     }
   }
 
-  /// Asserts that the Clusters screen shows the counts of the last Scan, of
-  /// that many Photos, each analyzed, and no Scan running: none ran since.
+  /// Asserts that the Photo Groups screen shows the counts of the last Scan,
+  /// of that many Photos, each analyzed, and no Scan running: none ran since.
   @MainActor
   private func assertNoScanRanSinceTheLast(
     of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
@@ -462,39 +462,40 @@ final class CalibrationTests: XCTestCase {
     XCTAssertFalse(app.staticTexts["Scanning…"].exists, file: file, line: line)
   }
 
-  /// Taps the newest Cluster of the favorites-and-edited Fixture, its series
-  /// of three shots, and waits until the Cluster screen shows all three, as
-  /// a Cluster of the tier named: Similar, unless the Duplicate threshold
-  /// lies above the Distances of its shots.
+  /// Taps the newest Photo Group of the favorites-and-edited Fixture, its
+  /// series of three shots, and waits until the Photo Group screen shows all
+  /// three, as a Photo Group of the tier named: Similar, unless the Duplicate
+  /// threshold lies above the Distances of its shots.
   @MainActor
   private func openTheShots(
     of tier: String = "Similar", in app: XCUIApplication, file: StaticString = #filePath,
     line: UInt = #line
   ) {
-    openTheCluster(at: 0, of: tier, in: app, file: file, line: line)
+    openThePhotoGroup(at: 0, of: tier, in: app, file: file, line: line)
   }
 
-  /// Taps the second Cluster of the favorites-and-edited Fixture, newest
+  /// Taps the second Photo Group of the favorites-and-edited Fixture, newest
   /// first: its second Photo, a copy saved a week later and edited, and a
   /// copy saved a month later, smaller, and marked a favorite. It waits until
-  /// the Cluster screen shows all three, as a Duplicate Cluster.
+  /// the Photo Group screen shows all three, as a Duplicate Photo Group.
   @MainActor
   private func openTheCopiesOfTheSecondPhoto(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    openTheCluster(at: 1, of: "Duplicate", in: app, file: file, line: line)
+    openThePhotoGroup(at: 1, of: "Duplicate", in: app, file: file, line: line)
   }
 
-  /// Taps the Cluster of the favorites-and-edited Fixture at the place
-  /// given in the list, from 0 for the newest, and waits until the Cluster
-  /// screen shows its three Photos, as a Cluster of the tier named.
+  /// Taps the Photo Group of the favorites-and-edited Fixture at the place
+  /// given in the list, from 0 for the newest, and waits until the
+  /// Photo Group screen shows its three Photos, as a Photo Group of the tier
+  /// named.
   @MainActor
-  private func openTheCluster(
+  private func openThePhotoGroup(
     at index: Int, of tier: String, in app: XCUIApplication, file: StaticString, line: UInt
   ) {
-    let cluster = app.clusters.element(boundBy: index)
-    XCTAssertTrue(cluster.waitForExistence(timeout: 10), file: file, line: line)
-    cluster.tap()
+    let photoGroup = app.photoGroups.element(boundBy: index)
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
+    photoGroup.tap()
     XCTAssertTrue(
       app.navigationBars["\(tier) Cluster"].waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
@@ -502,10 +503,10 @@ final class CalibrationTests: XCTestCase {
     XCTAssertEqual(app.rankedPhotos.count, 3, file: file, line: line)
   }
 
-  /// Asserts that the Cluster screen ranks the three shots of the
+  /// Asserts that the Photo Group screen ranks the three shots of the
   /// favorites-and-edited Fixture's series with the edited one at the rank
   /// given, from 1, and keeps the first-ranked alone, as the Suggestion of a
-  /// Cluster without a favorite does.
+  /// Photo Group without a favorite does.
   @MainActor
   private func assertTheShots(
     rankingTheEditedOneAt rank: Int, in app: XCUIApplication, file: StaticString = #filePath,
@@ -518,7 +519,7 @@ final class CalibrationTests: XCTestCase {
     }
   }
 
-  /// The scores the Cluster screen shows of its Photos, in rank order.
+  /// The scores the Photo Group screen shows of its Photos, in rank order.
   @MainActor
   private func scoresOfTheRankedPhotos(in app: XCUIApplication) throws -> [Double] {
     try (0..<app.rankedPhotos.count).map { index in
@@ -581,21 +582,21 @@ final class CalibrationTests: XCTestCase {
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
   }
 
-  /// Asserts that the Clusters screen lists one Cluster, the Similar Cluster
-  /// of the near-misses Fixture's series, of that many Photos: its four
-  /// shots, or with the shot after the camera moved, five, more than fit in
-  /// its row.
+  /// Asserts that the Photo Groups screen lists one Photo Group, the Similar
+  /// Photo Group of the near-misses Fixture's series, of that many Photos:
+  /// its four shots, or with the shot after the camera moved, five, more than
+  /// fit in its row.
   @MainActor
   private func assertTheSeries(
     of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    let cluster = app.clusters.firstMatch
-    XCTAssertTrue(cluster.waitForExistence(timeout: 10), file: file, line: line)
+    let photoGroup = app.photoGroups.firstMatch
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
-      cluster.staticTexts["\(photos) Photos"].waitForExistence(timeout: 10), file: file,
+      photoGroup.staticTexts["\(photos) Photos"].waitForExistence(timeout: 10), file: file,
       line: line)
-    XCTAssertEqual(app.clusters.count, 1, file: file, line: line)
-    assertCluster(cluster, tier: "Similar", photos: photos, file: file, line: line)
+    XCTAssertEqual(app.photoGroups.count, 1, file: file, line: line)
+    assertPhotoGroup(photoGroup, tier: "Similar", photos: photos, file: file, line: line)
   }
 }
 

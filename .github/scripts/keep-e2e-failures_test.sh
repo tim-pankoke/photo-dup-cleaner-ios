@@ -69,17 +69,17 @@ keep() {
 kept_the_bundle() { test "$(cat "$tmp/out/e2e.xcresult/data" 2>/dev/null)" = recording; }
 listed() { grep -qF -- "$1" "$tmp/out/failures.txt"; }
 
-failed 'ClustersScreenTests/testA()' 'AccessScreenTests/testB()'
+failed 'PhotoGroupsScreenTests/testA()' 'AccessScreenTests/testB()'
 check "failures of the Stand-in tests alone keep the bundle" keep
 check "a copy of it, in the folder" kept_the_bundle
-check "each failure is listed" listed 'ClustersScreenTests/testA(): failed in ClustersScreenTests/testA()'
+check "each failure is listed" listed 'PhotoGroupsScreenTests/testA(): failed in PhotoGroupsScreenTests/testA()'
 check "the other too" listed 'AccessScreenTests/testB(): failed in AccessScreenTests/testB()'
 check "and shown in the log" printed 'AccessScreenTests/testB(): failed in'
 
-failed 'ClustersScreenTests/testA()' 'RealLibraryTests/testC()'
+failed 'PhotoGroupsScreenTests/testA()' 'RealLibraryTests/testC()'
 check "a failure of the real library's tests" keep
 check "keeps the bundle out" fails kept_the_bundle
-check "still lists every failure" listed 'ClustersScreenTests/testA(): failed in'
+check "still lists every failure" listed 'PhotoGroupsScreenTests/testA(): failed in'
 check "the real library's too" listed 'RealLibraryTests/testC(): failed in'
 check "and says why" listed "keeping no result bundle: RealLibraryTests may show the simulator's own photos"
 
@@ -88,14 +88,14 @@ keep
 check "so does one of a class not on the list" fails kept_the_bundle
 check "and the reason names each class once" listed 'keeping no result bundle: NewScreenTests, RealLibraryTests may'
 
-failed 'ClustersScreenTests/testA()'
+failed 'PhotoGroupsScreenTests/testA()'
 retried 'RealLibraryTests/testC()'
 keep
 check "so does a test of the real library that failed before its retry passed" fails kept_the_bundle
 check "since its failed attempt's recording is in the bundle" listed "keeping no result bundle: RealLibraryTests may show"
 check "and failures.txt lists it" listed 'RealLibraryTests/testC(): failed an attempt, then passed its retry'
 
-failed 'ClustersScreenTests/testA()'
+failed 'PhotoGroupsScreenTests/testA()'
 retried 'AccessScreenTests/testB()'
 check "a Stand-in test that passed its retry" keep
 check "keeps the bundle" kept_the_bundle
@@ -128,7 +128,7 @@ check "a bundle that cannot be read" keep
 check "is kept out" fails kept_the_bundle
 check "which failures.txt says" listed 'keeping no result bundle: it cannot be read'
 
-failed 'ClustersScreenTests/testA()'
+failed 'PhotoGroupsScreenTests/testA()'
 FAKE_TESTS=''
 keep
 check "so is one whose tests cannot be listed, since a retried test may hide there" fails kept_the_bundle

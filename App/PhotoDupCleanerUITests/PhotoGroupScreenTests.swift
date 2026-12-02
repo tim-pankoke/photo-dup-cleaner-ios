@@ -1,21 +1,21 @@
 import XCTest
 
-final class ClusterScreenTests: XCTestCase {
+final class PhotoGroupScreenTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
   }
 
-  /// The one Cluster of the copies-far-apart Fixture: its second Photo, and
-  /// the copies of it saved again three months and a year later.
+  /// The one Photo Group of the copies-far-apart Fixture: its second Photo,
+  /// and the copies of it saved again three months and a year later.
   @MainActor
-  func testTappingTheClusterOfThreeCopiesShowsItsGridAndItsThreePairs() throws {
+  func testTappingThePhotoGroupOfThreeCopiesShowsItsGridAndItsThreePairs() throws {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
     app.scanUntilItIsComplete(photos: 8)
-    let cluster = app.clusters.firstMatch
-    XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+    let photoGroup = app.photoGroups.firstMatch
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
 
-    cluster.tap()
+    photoGroup.tap()
 
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.number(labelled: "Largest Distance").exists)
@@ -25,20 +25,20 @@ final class ClusterScreenTests: XCTestCase {
     for (index, timeGap) in ["90 days", "365 days", "275 days"].enumerated() {
       assertPair(app.pairs.element(boundBy: index), timeGap: timeGap)
     }
-    screenshot("40-the-cluster-screen-shows-its-grid-and-its-pairs")
+    screenshot("40-the-photo-group-screen-shows-its-grid-and-its-pairs")
   }
 
-  /// The Clusters of the series Fixture, newest first: its series of four
+  /// The Photo Groups of the series Fixture, newest first: its series of four
   /// shots, taken half a minute apart, and its first Photo with its copy,
   /// saved again a month later.
   @MainActor
-  func testTappingEachClusterInTheListOpensItsOwnScreen() {
+  func testTappingEachPhotoGroupInTheListOpensItsOwnScreen() {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
     app.scanUntilItIsComplete(photos: 12)
-    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
 
-    app.clusters.element(boundBy: 1).tap()
+    app.photoGroups.element(boundBy: 1).tap()
 
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
     assertThumbnails(2, in: app.grid)
@@ -46,8 +46,8 @@ final class ClusterScreenTests: XCTestCase {
     assertPair(app.pairs.firstMatch, timeGap: "30 days")
 
     app.navigationBars.buttons["Clusters"].tap()
-    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
-    app.clusters.firstMatch.tap()
+    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
+    app.photoGroups.firstMatch.tap()
 
     XCTAssertTrue(app.navigationBars["Similar Cluster"].waitForExistence(timeout: 10))
     assertThumbnails(4, in: app.grid)
@@ -58,19 +58,19 @@ final class ClusterScreenTests: XCTestCase {
     for (index, timeGap) in timeGaps.enumerated() {
       assertPair(app.pairs.element(boundBy: index), timeGap: timeGap)
     }
-    screenshot("41-a-similar-cluster-shows-the-time-gaps-between-its-shots")
+    screenshot("41-a-similar-photo-group-shows-the-time-gaps-between-its-shots")
   }
 
   /// The Stand-ins hold each Scan of the copies-far-apart Fixture once it is
   /// done with its first seven Photos, which hold its second Photo and the
   /// copy saved three months later, and not the copy saved a year later.
   /// The first launch cancels its Scan there, so that the next one shows the
-  /// Cluster of the two at launch, and its Scan, held where it has only the
-  /// last copy left to analyze, keeps that Cluster in the list while it
-  /// runs. The trip to the background pauses the Scan and ends the hold, and
-  /// the return resumes it, which adds the last copy to the Cluster.
+  /// Photo Group of the two at launch, and its Scan, held where it has only
+  /// the last copy left to analyze, keeps that Photo Group in the list while
+  /// it runs. The trip to the background pauses the Scan and ends the hold,
+  /// and the return resumes it, which adds the last copy to the Photo Group.
   @MainActor
-  func testAClusterOpenedWhileAScanRunsShowsThePhotoTheScanAddsToIt() {
+  func testAPhotoGroupOpenedWhileAScanRunsShowsThePhotoTheScanAddsToIt() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", holdingTheScanAfter: 7)
     app.launch()
     let scan = app.buttons["Scan"]
@@ -81,16 +81,16 @@ final class ClusterScreenTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
     app.terminate()
     app.launchAgainOnItsStore()
-    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
     scan.tap()
     XCTAssertTrue(app.progress(done: "7", of: 8).waitForExistence(timeout: 30))
 
-    app.clusters.firstMatch.tap()
+    app.photoGroups.firstMatch.tap()
 
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
     assertThumbnails(2, in: app.grid)
     scrollToThePairs(1, in: app)
-    screenshot("42-a-cluster-opened-while-a-scan-runs")
+    screenshot("42-a-photo-group-opened-while-a-scan-runs")
 
     sendToTheBackground(app)
     app.activate()
@@ -99,21 +99,22 @@ final class ClusterScreenTests: XCTestCase {
     assertThumbnails(3, in: app.grid)
     scrollToThePairs(3, in: app)
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].exists)
-    screenshot("43-the-cluster-screen-shows-the-photo-the-scan-added-to-its-cluster")
+    screenshot("43-the-photo-group-screen-shows-the-photo-the-scan-added-to-its-photo-group")
   }
 
-  /// The second of the three Clusters of the favorites-and-edited Fixture:
-  /// its second Photo, a copy saved again a week later and edited, and a copy
-  /// saved again a month later, smaller, and marked a favorite. They rank in
-  /// the reverse of that order, though the favorite scores lowest.
+  /// The second of the three Photo Groups of the favorites-and-edited
+  /// Fixture: its second Photo, a copy saved again a week later and edited,
+  /// and a copy saved again a month later, smaller, and marked a favorite.
+  /// They rank in the reverse of that order, though the favorite scores
+  /// lowest.
   @MainActor
   func testTheFavoriteIsTheKeeperRankedAheadOfTheEditedCopy() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
-    XCTAssertTrue(app.clusters.element(boundBy: 1).waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
 
-    app.clusters.element(boundBy: 1).tap()
+    app.photoGroups.element(boundBy: 1).tap()
 
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10))
@@ -140,17 +141,17 @@ final class ClusterScreenTests: XCTestCase {
     screenshot("44-the-favorite-is-the-keeper-ranked-ahead-of-the-edited-copy")
   }
 
-  /// The newest of the three Clusters of the favorites-and-edited Fixture:
-  /// its series of three shots, of which the third is edited, and ranks
-  /// first, though it scores lowest.
+  /// The newest of the three Photo Groups of the favorites-and-edited
+  /// Fixture: its series of three shots, of which the third is edited, and
+  /// ranks first, though it scores lowest.
   @MainActor
   func testTheEditedShotIsTheKeeperOfASeriesAndEachShotShowsItsScoreAndComponents() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
-    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
 
-    app.clusters.firstMatch.tap()
+    app.photoGroups.firstMatch.tap()
 
     XCTAssertTrue(app.navigationBars["Similar Cluster"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10))
@@ -171,19 +172,19 @@ final class ClusterScreenTests: XCTestCase {
       "45-the-edited-shot-is-the-keeper-of-its-series-with-each-shots-score-and-components")
   }
 
-  /// The oldest of the three Clusters of the favorites-and-edited Fixture:
-  /// its first Photo and two copies of it, both marked favorites, the second
-  /// saved again at 2016 × 1512. Both favorites are Keepers, and rank by
-  /// their scores ahead of the first Photo, though it scores higher than the
-  /// smaller one (spec 0001, user story 43).
+  /// The oldest of the three Photo Groups of the favorites-and-edited
+  /// Fixture: its first Photo and two copies of it, both marked favorites,
+  /// the second saved again at 2016 × 1512. Both favorites are Keepers, and
+  /// rank by their scores ahead of the first Photo, though it scores higher
+  /// than the smaller one (spec 0001, user story 43).
   @MainActor
-  func testEveryFavoriteOfAClusterIsAKeeperThoughOneScoresLowerThanAPhotoNotKept() {
+  func testEveryFavoriteOfAPhotoGroupIsAKeeperThoughOneScoresLowerThanAPhotoNotKept() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
-    XCTAssertTrue(app.clusters.element(boundBy: 2).waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photoGroups.element(boundBy: 2).waitForExistence(timeout: 10))
 
-    app.clusters.element(boundBy: 2).tap()
+    app.photoGroups.element(boundBy: 2).tap()
 
     XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10))
@@ -202,12 +203,12 @@ final class ClusterScreenTests: XCTestCase {
     }
     XCTAssertTrue(smallerFavorite.number(labelled: "Score", matching: "0[.,]250").exists)
     XCTAssertTrue(app.number(labelled: "Confidence", matching: "0[.,]750").exists)
-    screenshot("46-every-favorite-of-a-cluster-is-a-keeper")
+    screenshot("46-every-favorite-of-a-photo-group-is-a-keeper")
   }
 
   /// Asserts that the ranked Photo shows its score of each of the
-  /// components given, those that count in its Cluster, such as "Sharpness
-  /// 0.812", and of every other one, that it does not count.
+  /// components given, those that count in its Photo Group, such as
+  /// "Sharpness 0.812", and of every other one, that it does not count.
   @MainActor
   private func assertComponents(
     _ thatCount: Set<String>, of photo: XCUIElement, file: StaticString = #filePath,
@@ -223,9 +224,9 @@ final class ClusterScreenTests: XCTestCase {
     }
   }
 
-  /// Scrolls the Cluster screen down, as the User does to see the pairs
-  /// below its grid, until the last of the `count` pairs of its Cluster can
-  /// be tapped, swiping at most five times; and asserts that the screen
+  /// Scrolls the Photo Group screen down, as the User does to see the pairs
+  /// below its grid, until the last of the `count` pairs of its Photo Group
+  /// can be tapped, swiping at most five times; and asserts that the screen
   /// shows all of them at once.
   @MainActor
   private func scrollToThePairs(
@@ -242,7 +243,7 @@ final class ClusterScreenTests: XCTestCase {
 }
 
 extension XCUIApplication {
-  /// The pairs of the Cluster screen's Photos, in their order.
+  /// The pairs of the Photo Group screen's Photos, in their order.
   @MainActor
   fileprivate var pairs: XCUIElementQuery {
     descendants(matching: .any).matching(identifier: "Pair")

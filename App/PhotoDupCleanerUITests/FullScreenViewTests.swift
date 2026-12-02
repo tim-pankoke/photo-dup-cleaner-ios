@@ -5,19 +5,19 @@ final class FullScreenViewTests: XCTestCase {
     continueAfterFailure = false
   }
 
-  /// The newest Cluster of the series Fixture is its Similar Cluster of four
-  /// shots, each 4032 × 3024, whose thumbnails are 512 × 384. The Stand-ins
-  /// take five seconds for each Original (`Fixture.originalPace`), so the
-  /// full-screen view shows its progress first.
+  /// The newest Photo Group of the series Fixture is its Similar Photo Group
+  /// of four shots, each 4032 × 3024, whose thumbnails are 512 × 384. The
+  /// Stand-ins take five seconds for each Original (`Fixture.originalPace`),
+  /// so the full-screen view shows its progress first.
   @MainActor
-  func testALongPressOnAPhotoShowsItsOriginalFullScreenAndClosingReturnsToTheClusterScreen() {
+  func testALongPressOnAPhotoShowsItsOriginalFullScreenAndClosingReturnsToThePhotoGroupScreen() {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
     app.scanUntilItIsComplete(photos: 12)
-    XCTAssertTrue(app.clusters.firstMatch.waitForExistence(timeout: 10))
-    app.clusters.firstMatch.tap()
-    let clusterScreen = app.navigationBars["Similar Cluster"]
-    XCTAssertTrue(clusterScreen.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
+    app.photoGroups.firstMatch.tap()
+    let photoGroupScreen = app.navigationBars["Similar Cluster"]
+    XCTAssertTrue(photoGroupScreen.waitForExistence(timeout: 10))
     assertThumbnails(4, in: app.grid)
 
     app.grid.thumbnails.element(boundBy: 1).press(forDuration: 1)
@@ -30,7 +30,7 @@ final class FullScreenViewTests: XCTestCase {
     )
     XCTAssertTrue(app.staticTexts["Loading the Original…"].exists)
     XCTAssertFalse(
-      clusterScreen.isHittable, "the full-screen view does not cover the Cluster screen")
+      photoGroupScreen.isHittable, "the full-screen view does not cover the Photo Group screen")
     screenshot("50-a-long-press-shows-the-photo-full-screen-while-its-original-loads")
 
     let original = app.images["Original"]
@@ -42,9 +42,9 @@ final class FullScreenViewTests: XCTestCase {
 
     app.buttons["Close"].tap()
 
-    XCTAssertTrue(clusterScreen.waitForExistence(timeout: 10))
+    XCTAssertTrue(photoGroupScreen.waitForExistence(timeout: 10))
     XCTAssertFalse(original.exists)
     assertThumbnails(4, in: app.grid)
-    screenshot("52-closing-the-full-screen-view-returns-to-the-cluster-screen")
+    screenshot("52-closing-the-full-screen-view-returns-to-the-photo-group-screen")
   }
 }

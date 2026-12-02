@@ -2,13 +2,13 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// The app's first screen: the Scan's status at the top, with the Scan
-/// button, and below it the Clusters, newest first, each with its tier, its
-/// number of Photos, the mark where it changed since the User's Decision,
+/// button, and below it the Photo Groups, newest first, each with its tier,
+/// its number of Photos, the mark where it changed since the User's Decision,
 /// their thumbnails with its Keepers first, and its largest Distance, under a
-/// filter by tier. A tap on a Cluster opens its Cluster screen. Clusters of a
-/// Scan that stopped before it was done with every Photo are marked as
-/// partial, with how many Photos it analyzed out of how many.
-/// Before the first Scan, and until the Clusters of the last one show at
+/// filter by tier. A tap on a Photo Group opens its Photo Group screen.
+/// Photo Groups of a Scan that stopped before it was done with every Photo
+/// are marked as partial, with how many Photos it analyzed out of how many.
+/// Before the first Scan, and until the Photo Groups of the last one show at
 /// launch, an empty state offers the Scan instead, whose first tap asks for
 /// Access. Under limited Access, a line above says so; without Access, the
 /// screen explains why nothing can be scanned.
@@ -16,10 +16,10 @@ import SwiftUI
 /// The Calibration button in the navigation bar opens the Calibration panel
 /// (`CalibrationView`), before the first Scan too.
 ///
-/// Each Cluster's link, which holds its `ClusterRow`, carries the
-/// accessibility identifier "Cluster", by which the UI tests count the
-/// Clusters and open them, whatever else the screen shows of their tiers.
-struct ClustersView: View {
+/// Each Photo Group's link, which holds its `PhotoGroupRow`, carries the
+/// accessibility identifier "Photo Group", by which the UI tests count the
+/// Photo Groups and open them, whatever else the screen shows of their tiers.
+struct PhotoGroupsView: View {
   @Bindable var model: LibraryModel
   @State private var showsCalibration = false
 
@@ -40,7 +40,7 @@ struct ClustersView: View {
                 ScanStatus(model: model)
               }
             }
-            if !model.clusters.isEmpty {
+            if !model.photoGroups.isEmpty {
               Section {
                 Picker("Tier", selection: $model.tierFilter) {
                   ForEach(TierFilter.allCases, id: \.self) { filter in
@@ -49,13 +49,13 @@ struct ClustersView: View {
                   }
                 }
                 .pickerStyle(.segmented)
-                ForEach(model.clustersListed) { cluster in
-                  NavigationLink(value: cluster) {
-                    ClusterRow(cluster: cluster, model: model)
+                ForEach(model.photoGroupsListed) { photoGroup in
+                  NavigationLink(value: photoGroup) {
+                    PhotoGroupRow(photoGroup: photoGroup, model: model)
                   }
-                  .accessibilityIdentifier("Cluster")
+                  .accessibilityIdentifier("Photo Group")
                 }
-                if model.clustersListed.isEmpty {
+                if model.photoGroupsListed.isEmpty {
                   Text("No \(Text(model.tierFilter.name)) Clusters")
                     .foregroundStyle(.secondary)
                 }
@@ -82,8 +82,8 @@ struct ClustersView: View {
               }
             }
           }
-          .navigationDestination(for: Cluster.self) { cluster in
-            ClusterView(opened: cluster.id, model: model)
+          .navigationDestination(for: PhotoGroup.self) { photoGroup in
+            PhotoGroupView(opened: photoGroup.id, model: model)
           }
         }
       }
@@ -104,7 +104,7 @@ struct ClustersView: View {
 
 /// A running Scan's progress and its cancel button; a paused or cancelled
 /// Scan's state and its counts so far; once a Scan is complete, its counts;
-/// before a Scan, nothing, as while the Clusters of the last one show at
+/// before a Scan, nothing, as while the Photo Groups of the last one show at
 /// launch. Below them, the Scan button.
 private struct ScanStatus: View {
   let model: LibraryModel
@@ -186,7 +186,7 @@ private struct ScanCounts: View {
 extension Text {
   /// "n of m Photos analyzed": how many of the library's Photos have an
   /// Analysis, out of how many, as the Scan's counts and the mark of partial
-  /// Clusters show it.
+  /// Photo Groups show it.
   @MainActor
   fileprivate init(photosAnalyzedOf model: LibraryModel) {
     self.init(

@@ -5,7 +5,7 @@ import Testing
 // Ranking on values the tests choose (spec 0001, Ranking: the Suggestion),
 // with the default settings unless a test says otherwise.
 
-/// A Photo of a Cluster to rank, identified as given, with the library
+/// A Photo of a Photo Group to rank, identified as given, with the library
 /// status and the findings given: by default neither a favorite nor edited,
 /// at the size of a Photo from an iPhone's camera, without a face, with an
 /// aesthetics score of 0.5 and a sharpness of 0.25.
@@ -25,8 +25,8 @@ private func toRank(
     ).findings)
 }
 
-/// The Suggestion for a Cluster of the Photos given, in its order, with the
-/// settings given.
+/// The Suggestion for a Photo Group of the Photos given, in its order, with
+/// the settings given.
 private func suggestion(
   _ photos: AnalyzedPhoto..., settings: RankingSettings = RankingSettings()
 ) -> Suggestion {
@@ -62,7 +62,7 @@ private func suggestion(
   #expect(suggestion.keepers == ["favorite"])
 }
 
-@Test func byDefaultAnEditedPhotoIsTheKeeperOfAClusterWithoutAFavorite() {
+@Test func byDefaultAnEditedPhotoIsTheKeeperOfAPhotoGroupWithoutAFavorite() {
   let suggestion = suggestion(
     toRank("sharpest", sharpness: 8), toRank("edited", isEdited: true, sharpness: 1))
 
@@ -92,7 +92,7 @@ private func suggestion(
   #expect(suggestion.keepers == ["favorite"])
 }
 
-@Test func withoutPreferringEditedPhotosTheBestScoreIsTheKeeperOfAClusterWithoutAFavorite() {
+@Test func withoutPreferringEditedPhotosTheBestScoreIsTheKeeperOfAPhotoGroupWithoutAFavorite() {
   var settings = RankingSettings()
   settings.prefersEditedPhotos = false
 
@@ -143,7 +143,7 @@ private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Com
   Dictionary(uniqueKeysWithValues: suggestion.rankedPhotos.map { ($0.id, $0.components) })
 }
 
-@Test func sharpnessIsDividedByTheClustersHighest() {
+@Test func sharpnessIsDividedByThePhotoGroupsHighest() {
   let suggestion = suggestion(
     toRank("sharp", sharpness: 1), toRank("sharper", sharpness: 2),
     toRank("sharpest", sharpness: 4))
@@ -166,7 +166,7 @@ private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Com
     ])
 }
 
-@Test func thePixelCountIsDividedByTheClustersHighest() {
+@Test func thePixelCountIsDividedByThePhotoGroupsHighest() {
   let suggestion = suggestion(
     toRank("camera"), toRank("halved", pixelSize: PixelSize(width: 2016, height: 1512)),
     toRank("turned", pixelSize: PixelSize(width: 3024, height: 4032)))
@@ -304,8 +304,8 @@ private func isClose(_ score: Score, to expected: Double) -> Bool {
   #expect(suggestion.rankedPhotos.allSatisfy { $0.components.keys.contains(.sharpness) })
 }
 
-@Test func whereEveryWeightOfTheComponentsThatCountIs0EveryPhotoScores0AndRanksInTheClustersOrder()
-{
+@Test
+func whereEveryWeightOfTheComponentsThatCountIs0EveryPhotoScores0AndRanksInThePhotoGroupsOrder() {
   var settings = RankingSettings()
   settings.weights.sharpness = 0
 
@@ -317,14 +317,14 @@ private func isClose(_ score: Score, to expected: Double) -> Bool {
   #expect(suggestion.keepers == ["sharp"])
 }
 
-@Test func theConfidenceOfAClusterOfTwoIsTheFirstScoreMinusTheSecond() {
+@Test func theConfidenceOfAPhotoGroupOfTwoIsTheFirstScoreMinusTheSecond() {
   let suggestion = suggestion(toRank("sharp", sharpness: 1), toRank("sharper", sharpness: 4))
 
   #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.25])
   #expect(suggestion.confidence == 0.75)
 }
 
-@Test func theConfidenceOfAClusterOfSeveralIsTheFirstScoreMinusTheSecondNotTheLast() {
+@Test func theConfidenceOfAPhotoGroupOfSeveralIsTheFirstScoreMinusTheSecondNotTheLast() {
   let suggestion = suggestion(
     toRank("sharp", sharpness: 1), toRank("sharpest", sharpness: 4),
     toRank("sharper", sharpness: 3))
@@ -360,7 +360,7 @@ private func isClose(_ score: Score, to expected: Double) -> Bool {
   #expect(suggestion.confidence == 0)
 }
 
-@Test func photosEqualOnEveryComponentScore0AndRankInTheClustersOrder() {
+@Test func photosEqualOnEveryComponentScore0AndRankInThePhotoGroupsOrder() {
   let suggestion = suggestion(toRank("photo"), toRank("copy"), toRank("another copy"))
 
   #expect(suggestion.rankedPhotos.map(\.id) == ["photo", "copy", "another copy"])

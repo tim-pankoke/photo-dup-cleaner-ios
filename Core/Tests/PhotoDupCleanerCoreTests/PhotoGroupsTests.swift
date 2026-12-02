@@ -5,14 +5,14 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// The Cluster of the copies-far-apart Fixture: its second Photo, and the
-  /// copies saved again three months and a year later.
+  /// The Photo Group of the copies-far-apart Fixture: its second Photo, and
+  /// the copies saved again three months and a year later.
   private let copiesFarApart = [
     "copies-far-apart-2", "copies-far-apart-copy-1", "copies-far-apart-copy-2",
   ]
 
-  @MainActor @Test func beforeTheFirstScanTheModelHasNoClusters() throws {
-    #expect(try model(of: Fixture.copiesFarApart.photos).clusters.isEmpty)
+  @MainActor @Test func beforeTheFirstScanTheModelHasNoPhotoGroups() throws {
+    #expect(try model(of: Fixture.copiesFarApart.photos).photoGroups.isEmpty)
   }
 
   @MainActor @Test func beforeTheFirstScanTheScreenShowsItsEmptyState() throws {
@@ -28,35 +28,37 @@
     await scan.value
   }
 
-  @MainActor @Test func aCompleteScanThatFindsNoClusterTakesThePlaceOfTheEmptyState() async throws {
+  @MainActor @Test func aCompleteScanThatFindsNoPhotoGroupTakesThePlaceOfTheEmptyState()
+    async throws
+  {
     let model = try model(of: Fixture.small.photos)
 
     await model.scan()
 
-    #expect(model.clusters.isEmpty)
+    #expect(model.photoGroups.isEmpty)
     #expect(!model.showsEmptyState)
   }
 
-  @MainActor @Test func aScanGroupsCopiesOfAPhotoSavedFarApartInTimeIntoADuplicateCluster()
+  @MainActor @Test func aScanGroupsCopiesOfAPhotoSavedFarApartInTimeIntoADuplicatePhotoGroup()
     async throws
   {
     let model = try model(of: Fixture.copiesFarApart.photos)
 
     await model.scan()
 
-    #expect(model.clusters.map(\.id) == [copiesFarApart])
-    #expect(model.clusters.map(\.tier) == [.duplicate])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
+    #expect(model.photoGroups.map(\.tier) == [.duplicate])
   }
 
   @MainActor @Test
-  func theClusterOfTheCopiesFarApartHasThreePairsTheirTimeGapsTheMonthsBetweenTheCopies()
+  func thePhotoGroupOfTheCopiesFarApartHasThreePairsTheirTimeGapsTheMonthsBetweenTheCopies()
     async throws
   {
     let model = try model(of: Fixture.copiesFarApart.photos)
 
     await model.scan()
 
-    let pairs = try #require(model.clusters.first).pairsWithTimeGaps
+    let pairs = try #require(model.photoGroups.first).pairsWithTimeGaps
     #expect(
       pairs.map { [$0.earlier.id, $0.later.id] } == [
         [copiesFarApart[0], copiesFarApart[1]], [copiesFarApart[0], copiesFarApart[2]],
@@ -68,21 +70,22 @@
     #expect(pairs.allSatisfy { $0.distance < DefaultThreshold.duplicate })
   }
 
-  /// The Clusters of the series Fixture, newest first: its series of four
+  /// The Photo Groups of the series Fixture, newest first: its series of four
   /// shots, and its first Photo with its copy saved a month later.
-  private let seriesClusters = [
+  private let seriesPhotoGroups = [
     ["series-shot-1", "series-shot-2", "series-shot-3", "series-shot-4"],
     ["series-1", "series-copy"],
   ]
 
   @MainActor @Test
-  func aScanGroupsASeriesOfShotsIntoASimilarClusterBesideTheDuplicatesNewestFirst() async throws {
+  func aScanGroupsASeriesOfShotsIntoASimilarPhotoGroupBesideTheDuplicatesNewestFirst() async throws
+  {
     let model = try model(of: Fixture.series.photos)
 
     await model.scan()
 
-    #expect(model.clusters.map(\.id) == seriesClusters)
-    #expect(model.clusters.map(\.tier) == [.similar, .duplicate])
+    #expect(model.photoGroups.map(\.id) == seriesPhotoGroups)
+    #expect(model.photoGroups.map(\.tier) == [.similar, .duplicate])
   }
 
   @MainActor @Test func theLargestDistanceOfTheSeriesLiesBetweenTheThresholds() async throws {
@@ -90,61 +93,61 @@
 
     await model.scan()
 
-    let largest = try #require(model.clusters.first?.largestDistance)
+    let largest = try #require(model.photoGroups.first?.largestDistance)
     #expect(DefaultThreshold.duplicate < largest && largest < DefaultThreshold.similar)
   }
 
-  @MainActor @Test func aScanLeavesTheScreenshotsOutOfEveryCluster() async throws {
+  @MainActor @Test func aScanLeavesTheScreenshotsOutOfEveryPhotoGroup() async throws {
     let model = try model(of: Fixture.screenshots.photos)
 
     await model.scan()
 
-    #expect(model.clusters.map(\.id) == [["screenshots-2", "screenshots-copy"]])
+    #expect(model.photoGroups.map(\.id) == [["screenshots-2", "screenshots-copy"]])
     #expect(model.photosAnalyzed == 8)
   }
 
-  @MainActor @Test func byDefaultTheScreenListsTheClustersOfEveryTier() async throws {
+  @MainActor @Test func byDefaultTheScreenListsThePhotoGroupsOfEveryTier() async throws {
     let model = try model(of: Fixture.series.photos)
 
     await model.scan()
 
     #expect(model.tierFilter == .all)
-    #expect(model.clustersListed.map(\.id) == seriesClusters)
+    #expect(model.photoGroupsListed.map(\.id) == seriesPhotoGroups)
   }
 
   @Test func theFilterByTierOffersEveryTierFirstAndThenEachTierAloneClosestFirst() {
     #expect(TierFilter.allCases == [.all, .only(.duplicate), .only(.similar)])
   }
 
-  @MainActor @Test(arguments: Cluster.Tier.allCases)
-  func theFilterByTierListsTheClustersOfThatTierAlone(tier: Cluster.Tier) async throws {
+  @MainActor @Test(arguments: PhotoGroup.Tier.allCases)
+  func theFilterByTierListsThePhotoGroupsOfThatTierAlone(tier: PhotoGroup.Tier) async throws {
     let model = try model(of: Fixture.series.photos)
     await model.scan()
 
     model.tierFilter = .only(tier)
 
-    #expect(model.clustersListed.map(\.tier) == [tier])
-    #expect(model.clusters.count == 2)
+    #expect(model.photoGroupsListed.map(\.tier) == [tier])
+    #expect(model.photoGroups.count == 2)
   }
 
-  @MainActor @Test func theFilterByTierListsNoClusterWhereNoneIsOfThatTier() async throws {
+  @MainActor @Test func theFilterByTierListsNoPhotoGroupWhereNoneIsOfThatTier() async throws {
     let model = try model(of: Fixture.copiesFarApart.photos)
     await model.scan()
 
     model.tierFilter = .only(.similar)
 
-    #expect(model.clustersListed.isEmpty)
-    #expect(model.clusters.count == 1)
+    #expect(model.photoGroupsListed.isEmpty)
+    #expect(model.photoGroups.count == 1)
   }
 
-  @MainActor @Test func theFilterByTierBackToAllListsEveryClusterAgain() async throws {
+  @MainActor @Test func theFilterByTierBackToAllListsEveryPhotoGroupAgain() async throws {
     let model = try model(of: Fixture.series.photos)
     await model.scan()
     model.tierFilter = .only(.duplicate)
 
     model.tierFilter = .all
 
-    #expect(model.clustersListed.map(\.id) == seriesClusters)
+    #expect(model.photoGroupsListed.map(\.id) == seriesPhotoGroups)
   }
 
   /// A Scan of the series Fixture, stopped as given once it has analyzed
@@ -164,21 +167,21 @@
   }
 
   @MainActor @Test(.waitLimit, arguments: [LibraryModel.ScanState.cancelled, .paused])
-  func aScanStoppedBeforeItIsCompleteGroupsThePhotosItAnalyzedAsPartialClusters(
+  func aScanStoppedBeforeItIsCompleteGroupsThePhotosItAnalyzedAsPartialPhotoGroups(
     stoppedAs state: LibraryModel.ScanState
   ) async throws {
     // The first seven Photos hold the shots of the series, not the copy.
     let model = try await seriesScanStopped(as: state, after: 7)
 
-    #expect(model.clusters.map(\.id) == [seriesClusters[0]])
-    #expect(model.clusters.map(\.tier) == [.similar])
+    #expect(model.photoGroups.map(\.id) == [seriesPhotoGroups[0]])
+    #expect(model.photoGroups.map(\.tier) == [.similar])
     #expect(model.isPartial)
     #expect(model.photosAnalyzed == 7)
     #expect(model.photosInLibrary == 12)
   }
 
   @MainActor @Test(.waitLimit)
-  func aScanCancelledWithOnePhotoLeftToAnalyzeHasPartialClusters() async throws {
+  func aScanCancelledWithOnePhotoLeftToAnalyzeHasPartialPhotoGroups() async throws {
     // The copy of the first Photo was taken after every other Photo but one.
     let model = try await seriesScanStopped(as: .cancelled, after: 11)
 
@@ -186,7 +189,7 @@
     #expect(model.photosDone == 11)
   }
 
-  @MainActor @Test func aCompleteScanHasNoPartialClusters() async throws {
+  @MainActor @Test func aCompleteScanHasNoPartialPhotoGroups() async throws {
     let model = try model(of: Fixture.series.photos)
 
     await model.scan()
@@ -194,12 +197,12 @@
     #expect(!model.isPartial)
   }
 
-  @MainActor @Test func beforeTheFirstScanTheModelHasNoPartialClusters() throws {
+  @MainActor @Test func beforeTheFirstScanTheModelHasNoPartialPhotoGroups() throws {
     #expect(try !model(of: Fixture.series.photos).isPartial)
   }
 
   @MainActor @Test(.waitLimit)
-  func aScanCancelledOnceEveryPhotoHasItsAnalysisHasNoPartialClusters() async throws {
+  func aScanCancelledOnceEveryPhotoHasItsAnalysisHasNoPartialPhotoGroups() async throws {
     let photos = Fixture.series.photos
     // Hands out its Photos at once to the first Scan, and to the second only
     // once it is cancelled.
@@ -216,26 +219,26 @@
     #expect(model.scanState == .cancelled)
     #expect(model.photosDone == model.photosInLibrary)
     #expect(!model.isPartial)
-    #expect(model.clusters.map(\.id) == seriesClusters)
+    #expect(model.photoGroups.map(\.id) == seriesPhotoGroups)
   }
 
-  @MainActor @Test func aScanOfDifferentPhotosFindsNoCluster() async throws {
+  @MainActor @Test func aScanOfDifferentPhotosFindsNoPhotoGroup() async throws {
     let model = try model(of: Fixture.small.photos)
 
     await model.scan()
 
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 12)
-    #expect(model.clusters.isEmpty)
+    #expect(model.photoGroups.isEmpty)
   }
 
-  @MainActor @Test func aScanOfAnEmptyLibraryFindsNoCluster() async throws {
+  @MainActor @Test func aScanOfAnEmptyLibraryFindsNoPhotoGroup() async throws {
     let model = try model(of: [])
 
     await model.scan()
 
     #expect(model.scanState == .complete)
-    #expect(model.clusters.isEmpty)
+    #expect(model.photoGroups.isEmpty)
   }
 
   @MainActor @Test func aSecondScanOfTheUnchangedLibraryGroupsItsPhotosFromTheStoredAnalyses()
@@ -246,37 +249,38 @@
     await model.scan()
 
     #expect(analyzer.calls == 8)
-    #expect(model.clusters.map(\.id) == [copiesFarApart])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
   }
 
-  @MainActor @Test func aScanLeavesACopyDeletedSinceTheLastScanOutOfItsCluster() async throws {
+  @MainActor @Test func aScanLeavesACopyDeletedSinceTheLastScanOutOfItsPhotoGroup() async throws {
     let photos = Fixture.copiesFarApart.photos
     let (model, library, _, _) = try await scanned(photos)
 
     library.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
     await model.scan()
 
-    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
   @MainActor @Test
-  func aClusterOpenedBeforeAScanThatFindsACopyDeletedIsFollowedByItsPhotosStillThere()
+  func aPhotoGroupOpenedBeforeAScanThatFindsACopyDeletedIsFollowedByItsPhotosStillThere()
     async throws
   {
     let photos = Fixture.copiesFarApart.photos
     let (model, library, _, _) = try await scanned(photos)
-    let opened = try #require(model.clusters.first).id
+    let opened = try #require(model.photoGroups.first).id
 
     library.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
     await model.scan()
 
     #expect(
-      model.clusters.sharingTheMostPhotos(with: opened)?.id == [
+      model.photoGroups.sharingTheMostPhotos(with: opened)?.id == [
         "copies-far-apart-2", "copies-far-apart-copy-2",
       ])
   }
 
-  @MainActor @Test func aScanFindsNoClusterWhereOnlyOneOfThePhotosCouldBeAnalyzed() async throws {
+  @MainActor @Test func aScanFindsNoPhotoGroupWhereOnlyOneOfThePhotosCouldBeAnalyzed() async throws
+  {
     let photos = Fixture.copiesFarApart.photos.map { photo in
       photo.photo.id.hasPrefix("copies-far-apart-copy") ? photo.unavailable() : photo
     }
@@ -285,7 +289,7 @@
     await model.scan()
 
     #expect(model.photosNotAnalyzed == 2)
-    #expect(model.clusters.isEmpty)
+    #expect(model.photoGroups.isEmpty)
   }
 
   @MainActor @Test func theModelHandsOutAPhotosThumbnailForTheScreensAsTheLibraryHasIt()
@@ -326,13 +330,15 @@
 
     await model.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(model.clusters.map(\.id) == [copiesFarApart])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
     #expect(model.scanState == .idle)
     #expect(analyzer.calls == 0)
     #expect(library.thumbnailRequests.isEmpty)
   }
 
-  @MainActor @Test func atLaunchTheClustersOfTheLastScanTakeThePlaceOfTheEmptyState() async throws {
+  @MainActor @Test func atLaunchThePhotoGroupsOfTheLastScanTakeThePlaceOfTheEmptyState()
+    async throws
+  {
     let photos = Fixture.copiesFarApart.photos
     let model = try model(of: photos, store: try await storeScanned(photos))
 
@@ -350,7 +356,7 @@
     #expect(model.showsEmptyState)
   }
 
-  @MainActor @Test func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyCluster()
+  @MainActor @Test func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyPhotoGroup()
     async throws
   {
     let photos = Fixture.copiesFarApart.photos
@@ -360,15 +366,15 @@
 
     await model.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
-  @MainActor @Test func atLaunchAnEmptyStoreGroupsNoCluster() async throws {
+  @MainActor @Test func atLaunchAnEmptyStoreGroupsNoPhotoGroup() async throws {
     let model = try model(of: Fixture.copiesFarApart.photos)
 
     await model.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(model.clusters.isEmpty)
+    #expect(model.photoGroups.isEmpty)
   }
 
   @MainActor
@@ -382,13 +388,13 @@
 
     await model.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(model.clusters.isEmpty)
+    #expect(model.photoGroups.isEmpty)
     #expect(model.access == access)
     #expect(library.fullAccessRequests == 0)
   }
 
   @MainActor @Test(.waitLimit)
-  func aGroupingAtLaunchThatEndsAfterAScansLeavesTheScansClusters() async throws {
+  func aGroupingAtLaunchThatEndsAfterAScansLeavesTheScansPhotoGroups() async throws {
     let photos = Fixture.copiesFarApart.photos
     let store = StoreHeldAfterItsFirstReading(try await storeScanned(photos))
     let (model, library) = try modelAndLibrary(of: photos, store: store)
@@ -401,23 +407,23 @@
     store.letGo()
     await launch.value
 
-    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
-  /// The Clusters a Scan leaves that is cancelled before it analyzes a
-  /// Photo: at launch the model shows the Cluster of a Scan of the
+  /// The Photo Groups a Scan leaves that is cancelled before it analyzes a
+  /// Photo: at launch the model shows the Photo Group of a Scan of the
   /// copies-far-apart Fixture, then the library changes to the Photos given,
   /// with the small Fixture's for the Scan to analyze.
   @MainActor
-  private func clustersOfAScanCancelledAfterTheLibraryChanged(to changed: [GeneratedPhoto])
-    async throws -> [Cluster]
+  private func photoGroupsOfAScanCancelledAfterTheLibraryChanged(to changed: [GeneratedPhoto])
+    async throws -> [PhotoGroup]
   {
     let photos = Fixture.copiesFarApart.photos
     let analyzer = WatchedAnalyzer(letThrough: 0)
     let (model, library) = try modelAndLibrary(
       of: photos, analyzer: analyzer, store: try await storeScanned(photos))
     await model.groupThePhotosFromTheStoredAnalyses()
-    try #require(model.clusters.map(\.id) == [copiesFarApart])
+    try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
     library.change(to: changed + Fixture.small.photos)
     let scan = Task { await model.scan() }
@@ -426,33 +432,33 @@
     await scan.value
 
     try #require(model.scanState == .cancelled)
-    return model.clusters
+    return model.photoGroups
   }
 
   @MainActor @Test(.waitLimit)
-  func aScanCancelledBeforeItIsCompleteLeavesAPhotoItFoundGoneOutOfTheClusters() async throws {
+  func aScanCancelledBeforeItIsCompleteLeavesAPhotoItFoundGoneOutOfThePhotoGroups() async throws {
     let gone = "copies-far-apart-copy-1"
 
-    let clusters = try await clustersOfAScanCancelledAfterTheLibraryChanged(
+    let photoGroups = try await photoGroupsOfAScanCancelledAfterTheLibraryChanged(
       to: Fixture.copiesFarApart.photos.filter { $0.photo.id != gone })
 
-    #expect(clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
   @MainActor @Test(.waitLimit)
-  func aScanCancelledBeforeItIsCompleteLeavesAPhotoEditedSinceItsAnalysisOutOfTheClusters()
+  func aScanCancelledBeforeItIsCompleteLeavesAPhotoEditedSinceItsAnalysisOutOfThePhotoGroups()
     async throws
   {
     let edited = "copies-far-apart-copy-1"
 
-    let clusters = try await clustersOfAScanCancelledAfterTheLibraryChanged(
+    let photoGroups = try await photoGroupsOfAScanCancelledAfterTheLibraryChanged(
       to: Fixture.copiesFarApart.photos.map { $0.photo.id == edited ? $0.edited() : $0 })
 
-    #expect(clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
   @MainActor @Test(.waitLimit)
-  func aScanCancelledWhileItReadsTheLibraryLeavesAPhotoItFoundGoneOutOfTheClusters()
+  func aScanCancelledWhileItReadsTheLibraryLeavesAPhotoItFoundGoneOutOfThePhotoGroups()
     async throws
   {
     let photos = Fixture.copiesFarApart.photos
@@ -463,7 +469,7 @@
     let model = LibraryModel(
       library: library, analyzer: StandInAnalyzer(), store: try await storeScanned(photos))
     await model.groupThePhotosFromTheStoredAnalyses()
-    try #require(model.clusters.map(\.id) == [copiesFarApart])
+    try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
     inMemory.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
     let scan = Task { await model.scan() }
@@ -472,7 +478,7 @@
     await scan.value
 
     #expect(model.scanState == .cancelled)
-    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
   }
 
   @MainActor @Test(.waitLimit)
@@ -480,7 +486,7 @@
     async throws
   {
     // Two shots of the series Fixture's scene, a minute apart, which form a
-    // Similar Cluster.
+    // Similar Photo Group.
     let scene = GeneratedImage(seed: 40)
     let taken = GeneratedPhoto.firstDate
     let shots = [
@@ -491,7 +497,7 @@
     let (model, library) = try modelAndLibrary(
       of: shots, analyzer: analyzer, store: try await storeScanned(shots))
     await model.groupThePhotosFromTheStoredAnalyses()
-    try #require(model.clusters.map(\.id) == [["shot-1", "shot-2"]])
+    try #require(model.photoGroups.map(\.id) == [["shot-1", "shot-2"]])
 
     // Twenty Photos taken between the shots, new to the library, so that the
     // second shot is the 21st Photo after the first.
@@ -504,7 +510,7 @@
     let scan = Task { await model.scan() }
     try #require(await eventually { analyzer.calls > 0 })
 
-    #expect(model.clusters.isEmpty)
+    #expect(model.photoGroups.isEmpty)
     model.cancel()
     await scan.value
   }
@@ -524,8 +530,8 @@
   @MainActor
   @Test(
     """
-    A Photo that a stopped Scan analyzed again since its edit takes part in the Clusters as it \
-    looks since, once that Scan has stopped and while the next one runs
+    A Photo that a stopped Scan analyzed again since its edit takes part in the Photo Groups as \
+    it looks since, once that Scan has stopped and while the next one runs
     """,
     .waitLimit, arguments: [LibraryModel.ScanState.paused, .cancelled])
   func aPhotoAStoppedScanAnalyzedAgainTakesPartAsItLooksSinceOnceThatScanHasStopped(
@@ -542,7 +548,7 @@
       of: photos, holdingAfter: photos.count, analyzer: analyzer,
       store: try await storeScanned(photos))
     await model.groupThePhotosFromTheStoredAnalyses()
-    try #require(model.clusters.map(\.id) == [copiesFarApart])
+    try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
     // Cropped so heavily that it shows what no Photo of the Fixture shows.
     library.change(
@@ -553,11 +559,11 @@
     try #require(await eventually { model.photosAnalyzed == photos.count })
     if state == .paused { model.pause() } else { model.cancel() }
     await stopped.value
-    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
     let next = Task { state == .paused ? await model.resume() : await model.scan() }
     try #require(await eventually { analyzer.calls == 2 })
 
-    #expect(model.clusters.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
     analyzer.letGo()
     await next.value
   }

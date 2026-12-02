@@ -25,7 +25,7 @@ public struct GroupingSettings: Sendable, Hashable {
   public static let neighbourLimit = 20
 
   /// The Distance under which a pair of Photos counts as the same picture,
-  /// and joins them in a Duplicate Cluster: one of `duplicateThresholds`.
+  /// and joins them in a Duplicate Photo Group: one of `duplicateThresholds`.
   /// Raised above the Similar threshold, it raises that too.
   @Clamped(GroupingSettings.duplicateThresholds) public var duplicateThreshold: Distance {
     didSet { if similarThreshold < duplicateThreshold { similarThreshold = duplicateThreshold } }
@@ -41,7 +41,7 @@ public struct GroupingSettings: Sendable, Hashable {
   /// still join it as Similar: one of `timeWindows`.
   @Clamped(GroupingSettings.timeWindows) public var timeWindow: TimeInterval
   /// Whether screenshots take part in grouping like every other Photo.
-  /// Where they do not, as by default, they join no Cluster and are no
+  /// Where they do not, as by default, they join no Photo Group and are no
   /// Photo's neighbours.
   public var groupsScreenshots: Bool
 
@@ -60,17 +60,17 @@ public struct GroupingSettings: Sendable, Hashable {
   }
 }
 
-/// What grouping Photos with one set of settings finds: their Clusters, and
-/// their Near Misses (`Grouping.clustersAndNearMisses`).
-public struct ClustersAndNearMisses: Sendable, Hashable {
-  public let clusters: [Cluster]
+/// What grouping Photos with one set of settings finds: their Photo Groups,
+/// and their Near Misses (`Grouping.photoGroupsAndNearMisses`).
+public struct PhotoGroupsAndNearMisses: Sendable, Hashable {
+  public let photoGroups: [PhotoGroup]
   public let nearMisses: [PairWithTimeGap]
 }
 
-/// Groups Photos into Clusters (spec 0001, Grouping) with the grouping
+/// Groups Photos into Photo Groups (spec 0001, Grouping) with the grouping
 /// settings, ranks each one's Photos into its Suggestion with the ranking
 /// settings (`Ranking`), and finds their Near Misses. It does no I/O.
-/// `clustersAndNearMisses(of:findings:distances:settings:)` takes the
+/// `photoGroupsAndNearMisses(of:findings:distances:settings:)` takes the
 /// findings and the Distances as given, so that tests can give them any they
 /// need. The app runs it off the main actor: `keptDistances(of:from:)`
 /// computes the Distances from the Analyses first, as the app does after a
@@ -122,29 +122,29 @@ public enum Grouping {
     return KeptDistances(pairs: pairs)
   }
 
-  /// The Clusters of the Photos, given in creation order as the library hands
-  /// them out, from the Distances of their pairs, grouped with the grouping
-  /// settings given, each with its Suggestion, ranked with the ranking
-  /// settings given from its Photos and their findings, given by Photo; and
-  /// their Near Misses. The Photos with findings take part, those without,
-  /// which have no Analysis, take none, and neither do screenshots, unless
-  /// the settings group them. What the Clusters are, and the Near Misses,
-  /// `clusters(in:distances:settings:)` and
+  /// The Photo Groups of the Photos, given in creation order as the library
+  /// hands them out, from the Distances of their pairs, grouped with the
+  /// grouping settings given, each with its Suggestion, ranked with the
+  /// ranking settings given from its Photos and their findings, given by
+  /// Photo; and their Near Misses. The Photos with findings take part, those
+  /// without, which have no Analysis, take none, and neither do screenshots,
+  /// unless the settings group them. What the Photo Groups are, and the Near
+  /// Misses, `photoGroups(in:distances:settings:)` and
   /// `nearMisses(in:distances:settings:)` say.
-  public static func clustersAndNearMisses(
+  public static func photoGroupsAndNearMisses(
     of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
     settings: Settings
-  ) -> ClustersAndNearMisses {
+  ) -> PhotoGroupsAndNearMisses {
     let lineUp = LineUp(
       photos, findings: findings, groupsScreenshots: settings.grouping.groupsScreenshots)
-    return ClustersAndNearMisses(
-      clusters: clusters(in: lineUp, distances: distances, settings: settings),
+    return PhotoGroupsAndNearMisses(
+      photoGroups: photoGroups(in: lineUp, distances: distances, settings: settings),
       nearMisses: nearMisses(in: lineUp, distances: distances, settings: settings.grouping))
   }
 
-  /// The Clusters of the Photos lined up, from the Distances of their pairs,
-  /// grouped with the grouping settings given, which lined them up, each
-  /// with its Suggestion, ranked with the ranking settings given.
+  /// The Photo Groups of the Photos lined up, from the Distances of their
+  /// pairs, grouped with the grouping settings given, which lined them up,
+  /// each with its Suggestion, ranked with the ranking settings given.
   ///
   /// A pair joins its two Photos where it lies under the Duplicate
   /// threshold, whenever they were taken; or under the Similar threshold,
@@ -152,24 +152,24 @@ public enum Grouping {
   /// after the earlier, and taken within the time window of it. A Photo
   /// without findings counts among those Photos, a screenshot only
   /// where the settings group them (`LineUp`). The Photos joined, directly
-  /// or through others, form a Cluster, found by union-find: a Duplicate
+  /// or through others, form a Photo Group, found by union-find: a Duplicate
   /// where every pair that joins them lies under the Duplicate threshold,
   /// and Similar otherwise. A Photo joined to none forms none. A pair of a
   /// Photo that takes no part joins nothing. The Distance of each pair of a
-  /// Cluster's Photos, and so its largest Distance, comes from the feature
-  /// prints.
+  /// Photo Group's Photos, and so its largest Distance, comes from the
+  /// feature prints.
   ///
-  /// The Clusters come newest first, by the creation date of each one's
+  /// The Photo Groups come newest first, by the creation date of each one's
   /// earliest Photo, and of two as old, the one whose earliest Photo the
   /// library hands out later first.
-  private static func clusters(
+  private static func photoGroups(
     in lineUp: LineUp, distances: KeptDistances, settings: Settings
-  ) -> [Cluster] {
+  ) -> [PhotoGroup] {
     let grouping = settings.grouping
     let photos = lineUp.photos
     var joined = UnionFind(count: photos.count)
     // The positions of the Photos joined by a pair at or above the Duplicate
-    // threshold, which makes their Cluster Similar.
+    // threshold, which makes their Photo Group Similar.
     var similar: [Int] = []
     for pair in distances.pairs {
       guard let (first, second) = lineUp.positions(of: pair) else { continue }
@@ -183,9 +183,9 @@ public enum Grouping {
       }
     }
     let similarRoots = Set(similar.map { joined.root(of: $0) })
-    // Each Cluster as the positions of its Photos, which come in order, by
-    // its root.
-    let clusters = Dictionary(grouping: photos.indices, by: { joined.root(of: $0) })
+    // Each Photo Group as the positions of its Photos, which come in order,
+    // by its root.
+    let photoGroups = Dictionary(grouping: photos.indices, by: { joined.root(of: $0) })
       .filter { $0.value.count > 1 }
       .sorted { first, second in
         let (firstEarliest, secondEarliest) = (photos[first.value[0]], photos[second.value[0]])
@@ -194,8 +194,8 @@ public enum Grouping {
         }
         return first.value[0] > second.value[0]
       }
-    return clusters.map { root, positions in
-      Cluster(
+    return photoGroups.map { root, positions in
+      PhotoGroup(
         // Every Photo joined takes part, and so has its findings.
         photos: positions.compactMap { lineUp.analyzedPhoto(at: $0) },
         tier: similarRoots.contains(root) ? .similar : .duplicate,
@@ -206,10 +206,10 @@ public enum Grouping {
   /// The Near Misses of the Photos lined up, from the Distances of their
   /// pairs, with the grouping settings given, which lined them up: the pairs
   /// of neighbours that lie at least the Similar threshold apart, and so join
-  /// no Cluster as Similar, and at most `GroupingSettings.nearMissBand` above
-  /// it, so that a Similar threshold looser by that much would join them.
-  /// Which Photos take part, and which are neighbours, is as for
-  /// `clusters(in:distances:settings:)`.
+  /// no Photo Group as Similar, and at most `GroupingSettings.nearMissBand`
+  /// above it, so that a Similar threshold looser by that much would join
+  /// them. Which Photos take part, and which are neighbours, is as for
+  /// `photoGroups(in:distances:settings:)`.
   ///
   /// They come closest first, at most `GroupingSettings.nearMissLimit` of
   /// them, and of two as close, the one whose earlier Photo comes first in
@@ -244,11 +244,11 @@ extension Grouping {
   /// The Photos grouping considers, lined up in creation order as the
   /// library hands them out: every Photo given, but screenshots only where
   /// they are grouped. Of these, the Photos with the findings of an
-  /// Analysis take part. Both the Distances the app keeps and the Clusters
-  /// count each Photo's neighbours along it, among every Photo considered,
-  /// those without findings too: so that which Photos are neighbours
-  /// depends on the library and the settings, and not on which Photos a
-  /// Scan has analyzed.
+  /// Analysis take part. Both the Distances the app keeps and the
+  /// Photo Groups count each Photo's neighbours along it, among every Photo
+  /// considered, those without findings too: so that which Photos are
+  /// neighbours depends on the library and the settings, and not on which
+  /// Photos a Scan has analyzed.
   struct LineUp {
     /// The Photos, in creation order.
     let photos: [Photo]

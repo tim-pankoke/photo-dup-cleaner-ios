@@ -39,12 +39,13 @@ import Foundation
 ///   Beside `--stand-ins`, whose analyzer it is already, it changes nothing.
 /// - `--empty-store` erases the store before the app opens it, its Analyses,
 ///   its Decisions and its settings.
-/// - `--readout` shows the Readout in place of the Clusters screen: it adds
-///   the Seed to the real library and lists what the PhotoKit adapter hands
-///   out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as
-///   without it, and the Clusters screen that the Readout opens binds to it.
-///   Only debug builds for the simulator hold the Readout, since it changes
-///   the library; a debug build for the iPhone shows the Clusters screen.
+/// - `--readout` shows the Readout in place of the Photo Groups screen: it
+///   adds the Seed to the real library and lists what the PhotoKit adapter
+///   hands out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built
+///   as without it, and the Photo Groups screen that the Readout opens binds
+///   to it. Only debug builds for the simulator hold the Readout, since it
+///   changes the library; a debug build for the iPhone shows the Photo Groups
+///   screen.
 @MainActor
 public struct Launch {
   /// The model the app's screens bind to.
