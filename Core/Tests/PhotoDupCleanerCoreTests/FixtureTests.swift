@@ -4,7 +4,8 @@
   import Testing
 
   @Test(arguments: [
-    "small", "large", "empty", "limited", "copies-far-apart", "copies-far-apart-with-another-copy",
+    "small", "large", "thousands", "empty", "limited", "copies-far-apart",
+    "copies-far-apart-with-another-copy",
     "copies-far-apart-with-a-favorite", "series", "screenshots", "favorites-and-edited",
     "near-misses",
   ])
@@ -24,6 +25,11 @@
     #expect(Fixture.large.photos.filter(\.isHidden).isEmpty)
   }
 
+  @Test func theThousandsFixtureHoldsEightThousandPhotosToHandOutAndNoHiddenOne() {
+    #expect(Fixture.thousands.photos.filter { !$0.isHidden }.count == 8_000)
+    #expect(Fixture.thousands.photos.filter(\.isHidden).isEmpty)
+  }
+
   @Test func theLimitedFixtureHoldsTwelvePhotosOfWhichTheUserSelectedFiveForLimitedAccess() {
     #expect(Fixture.limited.access == .limited)
     #expect(Fixture.limited.photos.count == 12)
@@ -35,7 +41,7 @@
   }
 
   @Test(arguments: [
-    "small", "large", "empty", "failing-and-icloud", "copies-far-apart",
+    "small", "large", "thousands", "empty", "failing-and-icloud", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
     "screenshots", "favorites-and-edited", "near-misses",
   ])
@@ -488,7 +494,7 @@
   }
 
   @Test(arguments: [
-    "small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart",
+    "small", "large", "thousands", "empty", "failing-and-icloud", "limited", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
     "screenshots", "favorites-and-edited", "near-misses",
   ])

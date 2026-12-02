@@ -2,10 +2,11 @@
   import Foundation
 
   /// A named library of generated Photos for the Stand-ins, which unit tests
-  /// and UI tests share. Each is built so that the default thresholds hold
-  /// for its Photos that the Stand-in analyzer can analyze: copies lie closer
-  /// than the Duplicate threshold of 0.10, the shots of a series between it
-  /// and the Similar threshold of 0.5, different images farther than that.
+  /// and UI tests share. Each, `thousands` aside, is built so that the default
+  /// thresholds hold for its Photos that the Stand-in analyzer can analyze:
+  /// copies lie closer than the Duplicate threshold of 0.10, the shots of a
+  /// series between it and the Similar threshold of 0.5, different images
+  /// farther than that.
   public struct Fixture: Sendable {
     public let name: String
     public let photos: [GeneratedPhoto]
@@ -47,6 +48,15 @@
     public static let large = Fixture(
       name: "large", photos: GeneratedPhoto.distinct(100, idPrefix: "large"),
       pace: .milliseconds(500))
+
+    /// A library of a person's size: eight thousand different Photos, an
+    /// hour apart, for the words on a Scan of thousands. With no pace, a Scan
+    /// analyzes them as fast as the Stand-ins can, and a UI test holds it once
+    /// it is done with three thousand, with `--hold-after 3000`. Among so
+    /// many images drawn from seeds, some lie closer together than the
+    /// thresholds, so that no test goes by the Photo Groups of this Fixture.
+    public static let thousands = Fixture(
+      name: "thousands", photos: GeneratedPhoto.distinct(8_000, idPrefix: "thousands"), pace: .zero)
 
     /// A library without a Photo.
     public static let empty = Fixture(name: "empty", photos: [], pace: .zero)
@@ -298,7 +308,8 @@
     }()
 
     public static let all = [
-      small, large, empty, failingAndICloud, limited, copiesFarApart, copiesFarApartWithAnotherCopy,
+      small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
+      copiesFarApartWithAnotherCopy,
       copiesFarApartWithAFavorite, series, screenshots, favoritesAndEdited, nearMisses,
     ]
 
