@@ -14,7 +14,7 @@ struct PhotoDupCleanerApp: App {
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown Fixture learns it at once.
-      fatalError("Photo Dup Cleaner cannot start: \(error)")
+      fatalError("Photo Cleaner cannot start: \(error)")
     }
   }
 

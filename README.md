@@ -1,10 +1,10 @@
 # photo-dup-cleaner-ios
 
-An iOS app that finds duplicate photos in your photo library and helps you clean them up.
+Photo Cleaner, an iOS app that finds duplicate photos in your photo library and helps you clean them up.
 
 ## What it does
 
-The app scans the photo library on your iPhone and groups its Photos into Clusters of two tiers: Duplicate, copies of one Photo however far apart in time they were saved, such as a Photo saved again from a messenger; and Similar, the shots of a series of one moment, of which one would do. A Scan analyzes each Photo on a small thumbnail with Apple's Vision framework, and keeps what it found, so that the next Scan analyzes only the Photos added or edited since. It can be cancelled at any time, and the next one continues where it stopped.
+Photo Cleaner scans the photo library on your iPhone and groups its Photos into Clusters of two tiers: Duplicate, copies of one Photo however far apart in time they were saved, such as a Photo saved again from a messenger; and Similar, the shots of a series of one moment, of which one would do. A Scan analyzes each Photo on a small thumbnail with Apple's Vision framework, and keeps what it found, so that the next Scan analyzes only the Photos added or edited since. It can be cancelled at any time, and the next one continues where it stopped.
 
 For each Cluster, the app suggests the Photos to keep, its Keepers: every favorite, or, where there is none, the Photo it ranks first. Edited Photos rank ahead of the others, and within each, a score of face quality, sharpness, aesthetics and pixel count decides. A tap on a Photo keeps it or stops keeping it, and the app remembers your choice across launches and Scans. A long press shows a Photo full-screen.
 

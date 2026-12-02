@@ -54,7 +54,7 @@
           }
         )
         .alert(
-          "Stand-in: “Photo Dup Cleaner” Would Like to Access Your Photos",
+          "Stand-in: “Photo Cleaner” Would Like to Access Your Photos",
           // The answer ends the request, and with it the alert.
           isPresented: Binding(get: { model.isAskingForAccess }, set: { _ in })
         ) {
@@ -77,7 +77,7 @@
   }
 
   /// The Stand-ins' page of the app in Settings, in place of iOS's
-  /// (Settings → Apps → Photo Dup Cleaner), which changes the real library's
+  /// (Settings → Apps → Photo Cleaner), which changes the real library's
   /// Access: the User chooses the Access of the in-memory library there, as
   /// in iOS's, between the Accesses it offers, and none under restricted
   /// Access.
@@ -114,7 +114,7 @@
                 + "which changes the real library’s Access.")
           }
         }
-        .navigationTitle("Photo Dup Cleaner")
+        .navigationTitle("Photo Cleaner")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {

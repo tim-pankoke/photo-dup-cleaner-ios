@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Tests what the app declares to iOS about its Access to the photo library
 # (spec 0001, "The photo library protocol"), in Debug and Release: the purpose
-# string that iOS's alert shows, the key that keeps iOS from asking about the
-# selected Photos on its own, and the link to PhotosUI, whose picker the app
-# presents. make check runs it.
+# string that iOS's alert shows (spec 0002, "The name and the icon"), the key
+# that keeps iOS from asking about the selected Photos on its own, and the link
+# to PhotosUI, whose picker the app presents. make check runs it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/lib/testing.sh"
 root=$(cd "$here/../.." && pwd)
 
-purpose='Photo Dup Cleaner looks through the photos on this iPhone to find duplicates. They never leave your device.'
+purpose='Photo Cleaner looks through the photos on this iPhone to find similar ones. They never leave your device.'
 
 # key <plist> <key> prints the value of the key, or nothing.
 key() { plutil -extract "$2" raw -o - "$1" 2>/dev/null || true; }
