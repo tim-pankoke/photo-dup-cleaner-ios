@@ -156,20 +156,29 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
-  /// Swipes up on it until the element given is on the screen, up to ten
+  /// Swipes up on it until the element given is wholly on it, up to ten
   /// times, as the User scrolls down to see it.
   @MainActor
   func scrollDown(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-    for _ in 0..<10 where !element.isHittable { swipeUp() }
-    XCTAssertTrue(element.isHittable, file: file, line: line)
+    for _ in 0..<10 where !showsWhole(element) { swipeUp() }
+    XCTAssertTrue(showsWhole(element), file: file, line: line)
   }
 
-  /// Swipes down on it until the element given is on the screen, up to ten
+  /// Swipes down on it until the element given is wholly on it, up to ten
   /// times, as the User scrolls up to see it.
   @MainActor
   func scrollUp(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-    for _ in 0..<10 where !element.isHittable { swipeDown() }
-    XCTAssertTrue(element.isHittable, file: file, line: line)
+    for _ in 0..<10 where !showsWhole(element) { swipeDown() }
+    XCTAssertTrue(showsWhole(element), file: file, line: line)
+  }
+
+  /// Whether the element given can be tapped and lies wholly within its
+  /// frame: XCTest found the switch at the end of the Calibration panel
+  /// pulled up hittable while it lay past the screen's bottom edge, where a
+  /// tap missed it.
+  @MainActor
+  private func showsWhole(_ element: XCUIElement) -> Bool {
+    element.isHittable && frame.contains(element.frame)
   }
 
   /// The mark that a Photo Group changed since the User's Decision, in its

@@ -321,17 +321,24 @@ final class CalibrationTests: XCTestCase {
   /// to show another value at that end than it shows now. A drag on a slider
   /// of the panel now and then moves the panel in place of the thumb, as
   /// `adjustUntilItsValueChanges(toNormalizedSliderPosition:)` says, so it
-  /// pushes again where the value stayed, and fails after three pushes.
+  /// pushes again where the value stayed, and fails after three pushes. It
+  /// presses the thumb at its middle, which lies half the thumb's width in
+  /// from the slider's edge at either end: pressed at the slider's edge, the
+  /// thumb at an end did not move.
   @MainActor
   private func pushAllTheWay(
     _ slider: XCUIElement, to end: End, in app: XCUIApplication, file: StaticString = #filePath,
     line: UInt = #line
   ) {
+    // Half the width of a slider's thumb on iOS 26, in points.
+    let thumbInset: CGFloat = 18
     let unmoved = slider.value as? String
     for _ in 0..<3 {
-      let thumb = slider.coordinate(
-        withNormalizedOffset: CGVector(dx: slider.normalizedSliderPosition, dy: 0.5))
       let frame = slider.frame
+      let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(
+        CGVector(
+          dx: thumbInset + slider.normalizedSliderPosition * (frame.width - 2 * thumbInset), dy: 0
+        ))
       let past =
         switch end {
         case .bottom: app.point(x: frame.minX - 16, y: frame.midY)
