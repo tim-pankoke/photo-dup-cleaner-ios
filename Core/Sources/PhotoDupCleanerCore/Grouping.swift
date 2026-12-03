@@ -13,7 +13,7 @@ public struct GroupingSettings: Sendable, Hashable {
   /// The Distance under which a Photo is a copy of another, and joins it in
   /// a Photo Group whenever either was taken: the strictest similarity
   /// threshold, so that copies are similar under every one.
-  public static let copyThreshold: Distance = 0.10
+  public static let copyThreshold: Distance = similarityThresholds.lowerBound
   /// The time window: how long after a Photo, in seconds, another can be
   /// taken and join it in a Photo Group as a shot of the same moment, 2
   /// minutes.
@@ -85,33 +85,34 @@ public enum Grouping {
     settings: Settings
   ) -> [PhotoGroup] {
     let grouping = settings.grouping
-    let taking = Taking(photos, findings: findings, groupsScreenshots: grouping.groupsScreenshots)
-    var similar = SimilarPairs(of: taking.photos.count)
+    let takingPart = PhotosTakingPart(
+      photos, findings: findings, groupsScreenshots: grouping.groupsScreenshots)
+    var similar = SimilarPairs(of: takingPart.photos.count)
     var links: [Link] = []
     for pair in distances.pairs {
       // A copy lies under the strictest similarity threshold, and so is
       // similar under every one.
       guard pair.distance < grouping.similarityThreshold,
-        let (first, second) = taking.positions(of: pair)
+        let (first, second) = takingPart.positions(of: pair)
       else { continue }
       similar.insert(first, second)
-      let apart = taking.photos[second].photo.creationDate.timeIntervalSince(
-        taking.photos[first].photo.creationDate)
+      let apart = takingPart.photos[second].photo.creationDate.timeIntervalSince(
+        takingPart.photos[first].photo.creationDate)
       if pair.distance < GroupingSettings.copyThreshold || apart <= GroupingSettings.timeWindow {
         links.append(Link(distance: pair.distance, first: first, second: second))
       }
     }
-    var members = taking.photos.indices.map { [$0] }
-    var groupOf = Array(taking.photos.indices)
+    var members = takingPart.photos.indices.map { [$0] }
+    var photoGroupOf = Array(takingPart.photos.indices)
     for link in links.sorted() {
-      let (one, other) = (groupOf[link.first], groupOf[link.second])
+      let (one, other) = (photoGroupOf[link.first], photoGroupOf[link.second])
       guard one != other,
         members[one].allSatisfy({ photo in
           members[other].allSatisfy { similar.contains(photo, $0) }
         })
       else { continue }
       let (into, from) = members[one].count >= members[other].count ? (one, other) : (other, one)
-      for position in members[from] { groupOf[position] = into }
+      for position in members[from] { photoGroupOf[position] = into }
       members[into] += members[from]
       members[from] = []
     }
@@ -119,7 +120,8 @@ public enum Grouping {
       members
       .filter { $0.count > 1 }
       .map { positions in
-        PhotoGroup(photos: positions.map { taking.photos[$0] }, rankingSettings: settings.ranking)
+        PhotoGroup(
+          photos: positions.map { takingPart.photos[$0] }, rankingSettings: settings.ranking)
       }
       .sorted { Photo.newestFirst($0.photos[0], $1.photos[0]) }
   }
@@ -169,21 +171,21 @@ extension Grouping {
   /// creation order, and of those taken at once by identifier, whatever the
   /// order they were given in: every Photo given with the findings of an
   /// Analysis, but screenshots only where they are grouped.
-  struct Taking {
+  struct PhotosTakingPart {
     /// The Photos that take part, with their findings.
     let photos: [AnalyzedPhoto]
     /// Their positions in `photos`, by their identifiers.
     private let positions: [Photo.ID: Int]
 
     init(_ photos: [Photo], findings: [Photo.ID: Analysis.Findings], groupsScreenshots: Bool) {
-      let taking = photos.compactMap { photo -> AnalyzedPhoto? in
+      let takingPart = photos.compactMap { photo -> AnalyzedPhoto? in
         guard groupsScreenshots || !photo.isScreenshot, let findings = findings[photo.id] else {
           return nil
         }
         return AnalyzedPhoto(photo, findings: findings)
       }
       self.photos = Dictionary(
-        taking.map { ($0.photo.id, $0) }, uniquingKeysWith: { first, _ in first }
+        takingPart.map { ($0.photo.id, $0) }, uniquingKeysWith: { first, _ in first }
       )
       .values.sorted { Photo.inCreationOrder($0.photo, $1.photo) }
       positions = Dictionary(
