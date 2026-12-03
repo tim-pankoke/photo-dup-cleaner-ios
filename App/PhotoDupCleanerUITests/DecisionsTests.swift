@@ -129,7 +129,7 @@ final class DecisionsTests: XCTestCase {
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
-    XCTAssertFalse(photoGroup.staticTexts["Changed since your choice"].exists)
+    XCTAssertFalse(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
@@ -157,12 +157,12 @@ final class DecisionsTests: XCTestCase {
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(4, in: photoGroup)
-    XCTAssertTrue(photoGroup.staticTexts["Changed since your choice"].exists)
+    XCTAssertTrue(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 1)
     screenshot("58-a-photo-group-that-gained-a-copy-is-marked-as-changed-since-the-users-choice")
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 4, tapping: false)
-    XCTAssertTrue(app.staticTexts["Changed since your choice"].exists)
+    XCTAssertTrue(app.changedSinceTheDecision.exists)
     assertKeepers([0], of: 4, in: app)
     screenshot("59-the-photo-group-screen-marks-the-change-and-shows-the-suggestion")
     app.terminate()
@@ -172,7 +172,7 @@ final class DecisionsTests: XCTestCase {
 
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
-    XCTAssertFalse(photoGroup.staticTexts["Changed since your choice"].exists)
+    XCTAssertFalse(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
     screenshot("60-the-decision-returns-once-the-copy-is-gone")
   }

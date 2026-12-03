@@ -27,88 +27,86 @@ final class PlainWordsTests: XCTestCase {
   func testNoScreenShowsATechnicalWordOrNumber() throws {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", holdingTheScanAfter: 4)
     app.launch()
-    try assertPlainWords(showing: "No Similar Photos Yet", in: app)
+    try assertPlainWords(showing: app.noSimilarPhotosYet, in: app)
 
-    app.findSimilarPhotos.tap()
+    app.startAScan()
     XCTAssertTrue(app.photosChecked("4", of: 8).waitForExistence(timeout: 30))
-    try assertPlainWords(showing: "Looking through your photos…", in: app)
+    try assertPlainWords(showing: app.lookingThroughThePhotos, in: app)
     app.buttons["Cancel"].tap()
-    try assertPlainWords(showing: "Cancelled", in: app)
+    try assertPlainWords(showing: app.cancelled, in: app)
 
     app.scanUntilItIsComplete(photos: 8)
-    try assertPlainWords(showing: "8 of 8 photos checked", in: app)
+    try assertPlainWords(showing: app.photosChecked("8", of: 8), in: app)
     app.photoGroups.firstMatch.tap()
     app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
-    try assertPlainWords(showing: "Keep", in: app)
+    try assertPlainWords(showing: app.grid.keeperBadges.firstMatch, in: app)
     screenshot("92-a-photo-group-without-a-technical-word-or-number")
 
     // The User tries to stop keeping the only Keeper, and keeps a second one.
     app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
-    try assertPlainWords(showing: "Keep at Least One Photo", in: app)
+    try assertPlainWords(showing: app.alerts["Keep at Least One Photo"], in: app)
     app.alerts.buttons["OK"].tap()
     app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
     XCTAssertTrue(
       app.rankedPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
 
     app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.press(forDuration: 1)
-    XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
-    try assertPlainWords(showing: "Photo", in: app)
+    try assertPlainWords(showing: app.images["Original"], in: app)
     app.buttons["Close"].tap()
     XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))
-    app.navigationBars.buttons["Similar Photos"].tap()
+    app.backToSimilarPhotos.tap()
 
     openTheCalibrationPanel(in: app)
-    try assertPlainWords(showing: "Similar threshold", except: Self.components, in: app)
+    try assertPlainWords(
+      showing: app.sliders["Similar threshold"], except: [Self.components], in: app)
     pullUpThePanel(in: app)
     app.scrollDown(to: app.switches["Group screenshots"])
     app.swipeUp()
-    try assertPlainWords(showing: "Group screenshots", except: Self.components, in: app)
+    try assertPlainWords(
+      showing: app.switches["Group screenshots"], except: [Self.components], in: app)
     screenshot("93-the-calibration-panel-without-the-near-misses")
     app.terminate()
 
     app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-another-copy")
-    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
-    app.findSimilarPhotos.tap()
+    app.startAScan()
     XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 10))
     app.buttons["Cancel"].tap()
     app.scanUntilItIsComplete(photos: 9)
-    try assertPlainWords(showing: "Changed since your choice", in: app)
+    try assertPlainWords(showing: app.changedSinceTheDecision, in: app)
     app.photoGroups.firstMatch.tap()
     app.assertThePhotoGroupScreenShows(photos: 4, tier: "Duplicate")
-    try assertPlainWords(showing: "Changed since your choice", in: app)
+    try assertPlainWords(showing: app.changedSinceTheDecision, in: app)
   }
 
   @MainActor
   func testNoScreenOfLimitedDeniedOrRestrictedAccessShowsATechnicalWord() throws {
-    for (access, shown) in [
-      ("limited", "Change Selected Photos"), ("denied", "No Access to Photos"),
-      ("restricted", "No Access to Photos"),
-    ] {
+    for access in ["limited", "denied", "restricted"] {
       let app = XCUIApplication.onStandIns(fixture: "limited", access: access)
       app.launch()
-      try assertPlainWords(showing: shown, in: app)
+      try assertPlainWords(
+        showing: access == "limited" ? app.buttons["Change Selected Photos"] : app.noAccessToPhotos,
+        in: app)
       app.terminate()
     }
   }
 
-  /// Waits until a text or a button of the screen reads as given, and asserts
-  /// that nothing the app shows holds one of the technical words, nor a
-  /// component's name, unless `exception` is their expression.
+  /// Waits until the screen shows the element given, and asserts that nothing
+  /// the app shows holds one of the technical words or a component's name,
+  /// unless their expression is among `exceptions`.
   @MainActor
   private func assertPlainWords(
-    showing label: String, except exception: String? = nil, in app: XCUIApplication,
+    showing element: XCUIElement, except exceptions: [String] = [], in app: XCUIApplication,
     file: StaticString = #filePath, line: UInt = #line
   ) throws {
-    let expected = app.descendants(matching: .any).matching(
-      NSPredicate(format: "label == %@", label))
     XCTAssertTrue(
-      expected.firstMatch.waitForExistence(timeout: 10), "no “\(label)”", file: file, line: line)
+      element.waitForExistence(timeout: 30), "\(element) does not show", file: file, line: line)
+    let label = element.label
     let shown = Self.everythingShown(in: try app.snapshot())
-    XCTAssertTrue(shown.contains(label), "\(shown)", file: file, line: line)
-    for words in [Self.technicalWords, Self.components] where words != exception {
+    XCTAssertTrue(shown.contains(label), "no “\(label)” in \(shown)", file: file, line: line)
+    for technical in [Self.technicalWords, Self.components] where !exceptions.contains(technical) {
       XCTAssertEqual(
-        shown.filter { $0.range(of: words, options: .regularExpression) != nil }, [], file: file,
-        line: line)
+        shown.filter { $0.range(of: technical, options: .regularExpression) != nil }, [],
+        file: file, line: line)
     }
   }
 

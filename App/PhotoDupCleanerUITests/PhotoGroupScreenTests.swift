@@ -38,7 +38,7 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     app.assertThePhotoGroupScreenShows(photos: 2, tier: "Duplicate")
 
-    app.navigationBars.buttons["Similar Photos"].tap()
+    app.backToSimilarPhotos.tap()
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
     app.photoGroups.firstMatch.tap()
 
@@ -58,15 +58,14 @@ final class PhotoGroupScreenTests: XCTestCase {
   func testAPhotoGroupOpenedWhileAScanRunsShowsThePhotoTheScanAddsToIt() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", holdingTheScanAfter: 7)
     app.launch()
-    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
-    app.findSimilarPhotos.tap()
+    app.startAScan()
     XCTAssertTrue(app.photosChecked("7", of: 8).waitForExistence(timeout: 30))
     app.buttons["Cancel"].tap()
-    XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
     app.terminate()
     app.launchAgainOnItsStore()
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
-    app.findSimilarPhotos.tap()
+    app.startAScan()
     XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 30))
     XCTAssertTrue(app.photosChecked("7", of: 8).waitForExistence(timeout: 30))
 

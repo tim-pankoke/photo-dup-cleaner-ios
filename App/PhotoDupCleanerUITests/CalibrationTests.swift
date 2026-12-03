@@ -19,7 +19,7 @@ final class CalibrationTests: XCTestCase {
   func testThePanelOpensFromThePhotoGroupsScreenWithEverySettingAtItsDefault() {
     let app = XCUIApplication.onStandIns(fixture: "small")
     app.launch()
-    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noSimilarPhotosYet.waitForExistence(timeout: 10))
 
     openTheCalibrationPanel(in: app)
 
@@ -45,7 +45,7 @@ final class CalibrationTests: XCTestCase {
 
     closeTheCalibrationPanel(in: app)
 
-    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].exists)
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
   }
 
   @MainActor
@@ -150,7 +150,7 @@ final class CalibrationTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 13)
     openTheShots(in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
-    app.navigationBars.buttons["Similar Photos"].tap()
+    app.backToSimilarPhotos.tap()
     openTheCalibrationPanel(in: app)
     pullUpThePanel(in: app)
     let preferEdited = app.switches["Prefer edited photos"]
@@ -184,7 +184,7 @@ final class CalibrationTests: XCTestCase {
     closeTheCalibrationPanel(in: app)
     openTheShots(in: app)
     assertTheShots(rankingTheEditedOneAt: 3, in: app)
-    app.navigationBars.buttons["Similar Photos"].tap()
+    app.backToSimilarPhotos.tap()
     openTheCalibrationPanel(in: app)
     pullUpThePanel(in: app)
     let sharpness = app.sliders["Sharpness"]
@@ -252,7 +252,7 @@ final class CalibrationTests: XCTestCase {
     openTheShots(of: "Duplicate", in: app)
     assertTheShots(rankingTheEditedOneAt: 1, in: app)
     screenshot("85-at-launch-the-weights-kept-rank-the-edited-shot-first")
-    app.navigationBars.buttons["Similar Photos"].tap()
+    app.backToSimilarPhotos.tap()
     // The switch kept ranks the edited copy behind the Photo it copies.
     openTheCopiesOfTheSecondPhoto(in: app)
     let statuses: [Set<String>] = [["Favorite"], [], ["Edited"]]
@@ -261,7 +261,7 @@ final class CalibrationTests: XCTestCase {
         app.rankedPhotos.element(boundBy: index), isKeeper: index == 0, status: status)
     }
     screenshot("86-at-launch-the-switch-kept-ranks-the-edited-copy-behind-the-photo-it-copies")
-    app.navigationBars.buttons["Similar Photos"].tap()
+    app.backToSimilarPhotos.tap()
 
     openTheCalibrationPanel(in: app)
 
@@ -412,7 +412,7 @@ final class CalibrationTests: XCTestCase {
   }
 
   /// Asserts that the Photo Groups screen shows the count of the last Scan,
-  /// of that many Photos, each checked, and no Scan running: none ran since.
+  /// of that many Photos, each analyzed, and no Scan running: none ran since.
   @MainActor
   private func assertNoScanRanSinceTheLast(
     of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line

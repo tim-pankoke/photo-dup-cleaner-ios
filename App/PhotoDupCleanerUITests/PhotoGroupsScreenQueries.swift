@@ -72,25 +72,58 @@ extension XCUIApplication {
     staticTexts["Looking through your photos…"]
   }
 
-  /// Taps Find Similar Photos, and waits until the Scan of the Fixture of
-  /// that many Photos, each of which it can analyze, is complete.
+  /// The headline of a Scan the User cancelled, until the next one starts.
+  @MainActor
+  var cancelled: XCUIElement {
+    staticTexts["Cancelled"]
+  }
+
+  /// The title of the start screen's empty state, before the first Scan.
+  @MainActor
+  var noSimilarPhotosYet: XCUIElement {
+    staticTexts["No Similar Photos Yet"]
+  }
+
+  /// The title of the screen under denied or restricted Access.
+  @MainActor
+  var noAccessToPhotos: XCUIElement {
+    staticTexts["No Access to Photos"]
+  }
+
+  /// The button that leads from the Photo Group screen back to the list.
+  @MainActor
+  var backToSimilarPhotos: XCUIElement {
+    navigationBars.buttons["Similar Photos"]
+  }
+
+  /// Taps Find Similar Photos, once the button shows.
+  @MainActor
+  func startAScan(file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(
+      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
+      line: line)
+    findSimilarPhotos.tap()
+  }
+
+  /// Starts a Scan, and waits until the Scan of the Fixture of that many
+  /// Photos, each of which it can analyze, is complete.
   @MainActor
   func scanUntilItIsComplete(photos: Int, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssertTrue(findSimilarPhotos.waitForExistence(timeout: 10), file: file, line: line)
-    findSimilarPhotos.tap()
-    assertTheScanEnds(checking: photos, of: photos, file: file, line: line)
+    startAScan(file: file, line: line)
+    assertTheScanEnds(analyzing: photos, of: photos, file: file, line: line)
   }
 
   /// Waits until the Scan under way, or one that has just ended, shows that
-  /// it checked that many of the library's Photos, and the button that starts
+  /// it analyzed that many of the library's Photos, and the button that starts
   /// the next: a running Scan shows its count too, and no button, as while
   /// it groups the Photos, done with each of them.
   @MainActor
   func assertTheScanEnds(
-    checking checked: Int, of photos: Int, file: StaticString = #filePath, line: UInt = #line
+    analyzing analyzed: Int, of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      photosChecked("\(checked)", of: photos).waitForExistence(timeout: 60), file: file, line: line)
+      photosChecked("\(analyzed)", of: photos).waitForExistence(timeout: 60), file: file, line: line
+    )
     XCTAssertTrue(findSimilarPhotos.waitForExistence(timeout: 30), file: file, line: line)
   }
 
@@ -137,6 +170,13 @@ extension XCUIElement {
   func scrollUp(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
     for _ in 0..<10 where !element.isHittable { swipeDown() }
     XCTAssertTrue(element.isHittable, file: file, line: line)
+  }
+
+  /// The mark that a Photo Group changed since the User's Decision, in its
+  /// row of the list or on its screen.
+  @MainActor
+  var changedSinceTheDecision: XCUIElement {
+    staticTexts["Changed since your choice"]
   }
 
   /// The thumbnails of Photos it shows, as far as they have loaded.

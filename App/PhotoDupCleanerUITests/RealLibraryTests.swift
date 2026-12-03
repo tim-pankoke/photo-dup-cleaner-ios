@@ -50,10 +50,10 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertGreaterThan(photos, 0)
     alert.answer("Allow Full Access")
 
-    app.assertTheScanEnds(checking: photos, of: photos)
+    app.assertTheScanEnds(analyzing: photos, of: photos)
     XCTAssertFalse(app.notChecked(matching: "[0-9]+ photos?").exists)
     screenshotOfTheCounts(
-      "27-the-smoke-test-scans-the-simulators-own-library", in: app, checked: photos, of: photos)
+      "27-the-smoke-test-scans-the-simulators-own-library", in: app, analyzed: photos, of: photos)
   }
 
   /// Without a launch argument, the app runs as on the iPhone: on the
@@ -75,14 +75,14 @@ final class RealLibraryTests: XCTestCase {
     alert.answer("Allow Full Access")
 
     let visionFails = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
-    let checked = visionFails ? 0 : photos
-    app.assertTheScanEnds(checking: checked, of: photos)
+    let analyzed = visionFails ? 0 : photos
+    app.assertTheScanEnds(analyzing: analyzed, of: photos)
     if visionFails {
       XCTAssertTrue(app.notChecked(matching: "\(photos) photos?").exists)
     } else {
       XCTAssertFalse(app.notChecked(matching: "[0-9]+ photos?").exists)
     }
-    screenshotOfTheCounts("04-without-a-launch-argument", in: app, checked: checked, of: photos)
+    screenshotOfTheCounts("04-without-a-launch-argument", in: app, analyzed: analyzed, of: photos)
   }
 
   /// The adapter reports iOS's answer as the model expects it: the screen of
@@ -96,7 +96,7 @@ final class RealLibraryTests: XCTestCase {
     _ = try photoCount(in: alert)
     alert.answer("Don’t Allow")
 
-    XCTAssertTrue(app.staticTexts["No Access to Photos"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 10))
     XCTAssertFalse(app.findSimilarPhotos.exists)
     screenshot("28-denied-in-ios-alert-the-app-explains-that-it-cannot-find-similar-photos")
   }
@@ -279,7 +279,7 @@ final class RealLibraryTests: XCTestCase {
     // The Readout has full Access already, so the Scan asks for nothing.
     app.scanUntilItIsComplete(photos: photos)
     screenshotOfTheCounts(
-      "84-the-app-scans-the-library-with-the-seed", in: app, checked: photos, of: photos)
+      "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
 
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
@@ -296,7 +296,7 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.buttons["Close"].tap()
     XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))
-    app.navigationBars.buttons["Similar Photos"].tap()
+    app.backToSimilarPhotos.tap()
 
     openTheCalibrationPanel(in: app)
     let similar = app.sliders["Similar threshold"]
@@ -354,10 +354,10 @@ final class RealLibraryTests: XCTestCase {
   @MainActor
   private func firstScanAsksForAccess(in app: XCUIApplication) -> XCUIElement {
     XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].exists)
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
     XCTAssertFalse(XCUIApplication.iOSAlert.exists)
 
-    app.findSimilarPhotos.tap()
+    app.startAScan()
     return alertAskingForAccess()
   }
 
@@ -382,10 +382,10 @@ final class RealLibraryTests: XCTestCase {
   /// out whether there are any or not, which the stock photos decide.
   @MainActor
   private func screenshotOfTheCounts(
-    _ name: String, in app: XCUIApplication, checked: Int, of photos: Int
+    _ name: String, in app: XCUIApplication, analyzed: Int, of photos: Int
   ) {
     let counts = app.cells.containing(
-      NSPredicate(format: "label == %@", "\(checked) of \(photos) photos checked")
+      NSPredicate(format: "label == %@", "\(analyzed) of \(photos) photos checked")
     ).firstMatch
     XCTAssertTrue(counts.exists, "No row shows the Scan's counts")
     screenshot(name, of: counts)

@@ -9,7 +9,6 @@ final class AccessScreenTests: XCTestCase {
     "Stand-in: “Photo Cleaner” Would Like to Access Your Photos"
   private static let limitedAccessNote =
     "Limited access: the app looks through only the photos you selected."
-  private static let noAccessTitle = "No Access to Photos"
   private static let noAccessExplanation =
     "Photo Cleaner cannot find similar photos without access to your photos. "
     + "You can change this in Settings."
@@ -29,12 +28,12 @@ final class AccessScreenTests: XCTestCase {
     app.launch()
 
     XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].exists)
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
     // Time enough for a request at launch to show.
     XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2))
     screenshot("15-not-yet-asked-the-app-asks-for-nothing-at-launch")
 
-    app.findSimilarPhotos.tap()
+    app.startAScan()
     let alert = app.alerts.firstMatch
     XCTAssertTrue(alert.waitForExistence(timeout: 5))
     XCTAssertTrue(alert.staticTexts[Self.standInsAlertTitle].exists)
@@ -43,9 +42,9 @@ final class AccessScreenTests: XCTestCase {
     screenshot("16-the-first-scan-asks-for-full-access-with-the-apps-name-and-purpose-string")
 
     alert.buttons["Allow Full Access"].tap()
-    app.assertTheScanEnds(checking: 12, of: 12)
+    app.assertTheScanEnds(analyzing: 12, of: 12)
     XCTAssertFalse(app.staticTexts[Self.limitedAccessNote].exists)
-    screenshot("17-with-full-access-granted-the-scan-checks-the-library")
+    screenshot("17-with-full-access-granted-the-scan-analyzes-the-library")
   }
 
   @MainActor
@@ -66,11 +65,11 @@ final class AccessScreenTests: XCTestCase {
     app.buttons["Done"].tap()
     XCTAssertTrue(note.waitForExistence(timeout: 5))
 
-    app.findSimilarPhotos.tap()
-    app.assertTheScanEnds(checking: 5, of: 5)
+    app.startAScan()
+    app.assertTheScanEnds(analyzing: 5, of: 5)
     XCTAssertTrue(note.exists)
     XCTAssertTrue(change.exists)
-    screenshot("19-under-limited-access-a-scan-checks-the-selected-photos")
+    screenshot("19-under-limited-access-a-scan-analyzes-the-selected-photos")
 
     change.tap()
     XCTAssertTrue(app.navigationBars["Select Photos"].waitForExistence(timeout: 5))
@@ -83,9 +82,9 @@ final class AccessScreenTests: XCTestCase {
 
     app.buttons["Done"].tap()
     XCTAssertTrue(note.waitForExistence(timeout: 5))
-    app.findSimilarPhotos.tap()
-    app.assertTheScanEnds(checking: 6, of: 6)
-    screenshot("21-the-next-scan-checks-the-photos-now-selected")
+    app.startAScan()
+    app.assertTheScanEnds(analyzing: 6, of: 6)
+    screenshot("21-the-next-scan-analyzes-the-photos-now-selected")
   }
 
   @MainActor
@@ -104,12 +103,12 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertTrue(full.isSelected)
     app.buttons["Done"].tap()
     XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.staticTexts["No Similar Photos Yet"].exists)
-    XCTAssertFalse(app.staticTexts[Self.noAccessTitle].exists)
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
+    XCTAssertFalse(app.noAccessToPhotos.exists)
     screenshot("24-with-full-access-chosen-in-settings-the-app-offers-the-scan")
 
-    app.findSimilarPhotos.tap()
-    app.assertTheScanEnds(checking: 12, of: 12)
+    app.startAScan()
+    app.assertTheScanEnds(analyzing: 12, of: 12)
   }
 
   @MainActor
@@ -124,7 +123,7 @@ final class AccessScreenTests: XCTestCase {
     screenshot("26-restricted-access-opens-the-apps-page-in-settings")
 
     app.buttons["Done"].tap()
-    XCTAssertTrue(app.staticTexts[Self.noAccessTitle].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 5))
     XCTAssertFalse(app.findSimilarPhotos.exists)
   }
 
@@ -136,10 +135,10 @@ final class AccessScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "small", access: access)
     app.launch()
 
-    XCTAssertTrue(app.staticTexts[Self.noAccessTitle].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts[Self.noAccessExplanation].exists)
     XCTAssertFalse(app.findSimilarPhotos.exists)
-    XCTAssertFalse(app.staticTexts["No Similar Photos Yet"].exists)
+    XCTAssertFalse(app.noSimilarPhotosYet.exists)
     screenshot(name)
     return app
   }
