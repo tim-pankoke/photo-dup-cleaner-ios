@@ -18,10 +18,10 @@ final class DecisionsTests: XCTestCase {
     let app = launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked()
     screenshot("53-a-tap-marks-a-photo-as-a-keeper")
     XCTAssertFalse(
-      app.rankedPhotos.element(boundBy: 0).staticTexts["Favorite"].exists,
+      app.gridPhotos.element(boundBy: 0).staticTexts["Favorite"].exists,
       "the first-ranked Photo is a favorite")
 
-    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
 
     assertKeepers([1], of: 3, in: app)
     XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
@@ -47,8 +47,8 @@ final class DecisionsTests: XCTestCase {
     XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
     screenshot("89-a-tap-near-the-edge-of-a-photo-unmarks-that-photo-and-not-the-one-beside-it")
     XCTAssertFalse(
-      app.rankedPhotos.element(boundBy: 0).frame.intersects(
-        app.rankedPhotos.element(boundBy: 1).frame),
+      app.gridPhotos.element(boundBy: 0).frame.intersects(
+        app.gridPhotos.element(boundBy: 1).frame),
       "the frames of the first two Photos, as VoiceOver outlines them, overlap")
   }
 
@@ -64,7 +64,7 @@ final class DecisionsTests: XCTestCase {
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
-    XCTAssertFalse(app.staticTexts["Scanning…"].exists)
+    XCTAssertFalse(app.lookingThroughThePhotos.exists)
     screenshot("54-after-a-relaunch-the-photo-groups-list-shows-the-keepers-of-the-decision")
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
@@ -76,11 +76,11 @@ final class DecisionsTests: XCTestCase {
   func testTappingTheLastKeeperOfAPhotoGroupLeavesItMarkedAndTheScreenSaysWhy() {
     let app = launchAndOpenThePhotoGroupOfTheCopies()
 
-    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
 
     assertTheAlert(
-      "A Cluster Keeps at Least One Photo",
-      says: "This Photo is the Cluster's last Keeper. Mark another Photo as a Keeper first.",
+      "Keep at Least One Photo",
+      says: "This is the only photo here marked Keep. Mark another one first.",
       screenshot: "56-the-last-keeper-of-a-photo-group-stays-and-the-screen-says-why", in: app)
     assertKeepers([0], of: 3, in: app)
   }
@@ -95,15 +95,15 @@ final class DecisionsTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 13)
     XCTAssertTrue(app.photoGroups.element(boundBy: 2).waitForExistence(timeout: 10))
     app.photoGroups.element(boundBy: 2).tap()
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
     assertKeepers([0, 1], of: 3, in: app)
 
-    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
 
     assertTheAlert(
-      "Favorites Stay Keepers",
+      "Favorites Are Always Kept",
       says:
-        "This Photo is a favorite, and a Cluster keeps every favorite. To stop keeping it, unfavorite it in Photos first.",
+        "This photo is a favorite. To stop keeping it, remove it from your favorites in Photos first.",
       screenshot: "57-a-favorite-stays-a-keeper-and-the-screen-says-why", in: app)
     assertKeepers([0, 1], of: 3, in: app)
   }
@@ -118,7 +118,7 @@ final class DecisionsTests: XCTestCase {
     let app = launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked()
     // The Decision keeps the second-ranked Photo alone, and not the copied
     // one, which ranks first.
-    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
     assertKeepers([1], of: 3, in: app)
     app.terminate()
 
@@ -129,11 +129,11 @@ final class DecisionsTests: XCTestCase {
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
-    XCTAssertFalse(photoGroup.staticTexts["Changed since your Decision"].exists)
+    XCTAssertFalse(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
-    XCTAssertTrue(app.rankedPhotos.element(boundBy: 0).staticTexts["Favorite"].exists)
+    XCTAssertTrue(app.gridPhotos.element(boundBy: 0).staticTexts["Favorite"].exists)
     assertKeepers([0, 1], of: 3, in: app)
     screenshot("61-a-decision-keeps-a-photo-marked-a-favorite-since-beside-its-own-keepers")
   }
@@ -157,12 +157,12 @@ final class DecisionsTests: XCTestCase {
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(4, in: photoGroup)
-    XCTAssertTrue(photoGroup.staticTexts["Changed since your Decision"].exists)
+    XCTAssertTrue(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 1)
-    screenshot("58-a-photo-group-that-gained-a-copy-is-marked-as-changed-since-the-decision")
+    screenshot("58-a-photo-group-that-gained-a-copy-is-marked-as-changed-since-the-users-choice")
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 4, tapping: false)
-    XCTAssertTrue(app.staticTexts["Changed since your Decision"].exists)
+    XCTAssertTrue(app.changedSinceTheDecision.exists)
     assertKeepers([0], of: 4, in: app)
     screenshot("59-the-photo-group-screen-marks-the-change-and-shows-the-suggestion")
     app.terminate()
@@ -172,7 +172,7 @@ final class DecisionsTests: XCTestCase {
 
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)
-    XCTAssertFalse(photoGroup.staticTexts["Changed since your Decision"].exists)
+    XCTAssertFalse(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
     screenshot("60-the-decision-returns-once-the-copy-is-gone")
   }
@@ -201,7 +201,7 @@ final class DecisionsTests: XCTestCase {
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = launchAndOpenThePhotoGroupOfTheCopies(file: file, line: line)
-    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
     assertKeepers([0, 1], of: 3, in: app, file: file, line: line)
     return app
   }
@@ -213,7 +213,7 @@ final class DecisionsTests: XCTestCase {
   /// or the thumbnail scaled to fill it.
   @MainActor
   private func tap(photo index: Int, insideItsEdge edge: Edge, in app: XCUIApplication) {
-    let thumbnail = app.rankedPhotos.element(boundBy: index).thumbnails.firstMatch.frame
+    let thumbnail = app.gridPhotos.element(boundBy: index).thumbnails.firstMatch.frame
     let halfSide = min(thumbnail.width, thumbnail.height) / 2
     let x =
       switch edge {
@@ -242,9 +242,7 @@ final class DecisionsTests: XCTestCase {
         app.photoGroups.firstMatch.waitForExistence(timeout: 10), file: file, line: line)
       app.photoGroups.firstMatch.tap()
     }
-    XCTAssertTrue(
-      app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10), file: file, line: line)
-    assertThumbnails(photos, in: app.grid, file: file, line: line)
+    app.assertThePhotoGroupScreenShows(photos: photos, tier: "Duplicate", file: file, line: line)
   }
 
   /// Asserts that the app's alert titled as given shows, and says the
@@ -276,11 +274,11 @@ final class DecisionsTests: XCTestCase {
     line: UInt = #line
   ) {
     XCTAssertTrue(
-      app.rankedPhotos.element(boundBy: count - 1).waitForExistence(timeout: 10), file: file,
+      app.gridPhotos.element(boundBy: count - 1).waitForExistence(timeout: 10), file: file,
       line: line)
-    XCTAssertEqual(app.rankedPhotos.count, count, file: file, line: line)
+    XCTAssertEqual(app.gridPhotos.count, count, file: file, line: line)
     for index in 0..<count {
-      let badges = app.rankedPhotos.element(boundBy: index).keeperBadges
+      let badges = app.gridPhotos.element(boundBy: index).keeperBadges
       let expected = keepers.contains(index) ? 1 : 0
       let counted = XCTNSPredicateExpectation(
         predicate: NSPredicate(format: "count == %d", expected), object: badges)

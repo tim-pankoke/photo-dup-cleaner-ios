@@ -1,17 +1,19 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The app's first screen: the Scan's status at the top, with the Scan
-/// button, and below it the Photo Groups, newest first, each with its tier,
-/// its number of Photos, the mark where it changed since the User's Decision,
-/// their thumbnails with its Keepers first, and its largest Distance, under a
-/// filter by tier. A tap on a Photo Group opens its Photo Group screen.
-/// Photo Groups of a Scan that stopped before it was done with every Photo
-/// are marked as partial, with how many Photos it analyzed out of how many.
-/// Before the first Scan, and until the Photo Groups of the last one show at
-/// launch, an empty state offers the Scan instead, whose first tap asks for
+/// The app's first screen, titled "Similar Photos": the Scan's status at the
+/// top, with the button that starts one, and below it the Photo Groups,
+/// newest first, each with its tier, its number of Photos, the mark where it
+/// changed since the User's Decision, and their thumbnails with its Keepers
+/// first, under a filter by tier, which says "None of this kind" where it
+/// leaves none, since the Scan did find Photo Groups. A tap on a Photo Group
+/// opens its Photo Group screen. Photo Groups of a Scan that stopped before
+/// it was done with every Photo are marked as partial, with how many Photos
+/// it analyzed out of how many. Before the first Scan, and until the Photo
+/// Groups of the last one show at launch, an empty state says what the app
+/// does, by its name, and offers the Scan instead, whose first tap asks for
 /// Access. Under limited Access, a line above says so; without Access, the
-/// screen explains why nothing can be scanned.
+/// screen explains that the app cannot find similar photos.
 ///
 /// The Calibration button in the navigation bar opens the Calibration panel
 /// (`CalibrationView`), before the first Scan too.
@@ -56,13 +58,13 @@ struct PhotoGroupsView: View {
                   .accessibilityIdentifier("Photo Group")
                 }
                 if model.photoGroupsListed.isEmpty {
-                  Text("No \(Text(model.tierFilter.name)) Clusters")
+                  Text("None of this kind")
                     .foregroundStyle(.secondary)
                 }
               } header: {
                 if model.isPartial {
                   Label {
-                    Text("Partial: \(Text(photosAnalyzedOf: model))")
+                    Text("Partial: \(Text(photosCheckedOf: model))")
                   } icon: {
                     Image(systemName: "circle.lefthalf.filled")
                   }
@@ -74,11 +76,13 @@ struct PhotoGroupsView: View {
           .overlay {
             if model.showsEmptyState {
               ContentUnavailableView {
-                Label("No Clusters Yet", systemImage: "square.stack.3d.up")
+                Label("No Similar Photos Yet", systemImage: "square.stack.3d.up")
               } description: {
-                Text("Scan your library to find the Photos that show the same thing.")
+                Text(
+                  "\(Bundle.main.displayName) looks through your library for photos that show the same thing, and suggests which of them to keep."
+                )
               } actions: {
-                ScanButton(model: model)
+                FindSimilarPhotosButton(model: model)
               }
             }
           }
@@ -87,7 +91,7 @@ struct PhotoGroupsView: View {
           }
         }
       }
-      .navigationTitle("Clusters")
+      .navigationTitle("Similar Photos")
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           Button("Calibration", systemImage: "slider.horizontal.3") {
@@ -102,10 +106,10 @@ struct PhotoGroupsView: View {
   }
 }
 
-/// A running Scan's progress and its cancel button; a paused or cancelled
-/// Scan's state and its counts so far; once a Scan is complete, its counts;
-/// before a Scan, nothing, as while the Photo Groups of the last one show at
-/// launch. Below them, the Scan button.
+/// A running Scan's progress and counts, and its cancel button; a paused or
+/// cancelled Scan's state and its counts so far; once a Scan is complete, its
+/// counts; before a Scan, nothing, as while the Photo Groups of the last one
+/// show at launch. Below them, the button that starts the next Scan.
 private struct ScanStatus: View {
   let model: LibraryModel
 
@@ -113,15 +117,13 @@ private struct ScanStatus: View {
     switch model.scanState {
     case .running:
       VStack(alignment: .leading, spacing: 8) {
-        Text("Scanning…")
+        Text("Looking through your photos…")
           .font(.headline)
         if let progress = model.progress {
-          // The bar and the text count the same Photos: those it is done
-          // with, analyzed or not.
+          // The bar counts the Photos the Scan is done with: those the texts
+          // below it count as checked, and those that could not be.
           ProgressView(value: progress)
-          Text("\(model.photosDone) of \(model.photosInLibrary)")
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.secondary)
+          ScanCounts(model: model)
         } else {
           ProgressView()
         }
@@ -131,15 +133,15 @@ private struct ScanStatus: View {
         model.cancel()
       }
     case .paused:
-      StoppedScan(title: "Scan Paused", model: model)
+      StoppedScan(title: "Paused", model: model)
     case .cancelled:
-      StoppedScan(title: "Scan Cancelled", model: model)
+      StoppedScan(title: "Cancelled", model: model)
     case .complete:
       ScanCounts(model: model)
     case .idle:
       EmptyView()
     }
-    ScanButton(model: model)
+    FindSimilarPhotosButton(model: model)
   }
 }
 
@@ -157,50 +159,45 @@ private struct StoppedScan: View {
   }
 }
 
-/// "n of m Photos analyzed", and below it, where there are any, how many
-/// Photos the Scan could not analyze and how many it fetched from iCloud.
+/// "3,000 of 8,000 photos checked", and below it, where there are any, how
+/// many Photos the Scan could not analyze.
 private struct ScanCounts: View {
   let model: LibraryModel
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(photosAnalyzedOf: model)
-      Group {
-        if model.photosNotAnalyzed > 0 {
-          Label(
-            "^[\(model.photosNotAnalyzed) Photo](inflect: true) could not be analyzed",
-            systemImage: "exclamationmark.triangle")
-        }
-        if model.photosFetchedFromICloud > 0 {
-          Label(
-            "^[\(model.photosFetchedFromICloud) Photo](inflect: true) fetched from iCloud",
-            systemImage: "icloud.and.arrow.down")
-        }
+      Text(photosCheckedOf: model)
+        .monospacedDigit()
+      if model.photosNotAnalyzed > 0 {
+        Label(
+          "^[\(model.photosNotAnalyzed) photo](inflect: true) could not be checked",
+          systemImage: "exclamationmark.triangle"
+        )
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
       }
-      .font(.subheadline)
-      .foregroundStyle(.secondary)
     }
   }
 }
 
 extension Text {
-  /// "n of m Photos analyzed": how many of the library's Photos have an
-  /// Analysis, out of how many, as the Scan's counts and the mark of partial
-  /// Photo Groups show it.
+  /// "3,000 of 8,000 photos checked": how many of the library's Photos have
+  /// an Analysis, out of how many, as the Scan's counts and the mark of
+  /// partial Photo Groups show it.
   @MainActor
-  fileprivate init(photosAnalyzedOf model: LibraryModel) {
+  fileprivate init(photosCheckedOf model: LibraryModel) {
     self.init(
-      "\(model.photosAnalyzed) of ^[\(model.photosInLibrary) Photo](inflect: true) analyzed")
+      "\(model.photosAnalyzed) of ^[\(model.photosInLibrary) photo](inflect: true) checked")
   }
 }
 
-/// The Scan button, while the model can start a Scan.
-private struct ScanButton: View {
+/// The button that starts a Scan, while the model can start one.
+private struct FindSimilarPhotosButton: View {
   let model: LibraryModel
 
   var body: some View {
     if model.canStartScan {
-      Button("Scan") {
+      Button("Find Similar Photos") {
         Task { await model.scan() }
       }
       .buttonStyle(.borderedProminent)

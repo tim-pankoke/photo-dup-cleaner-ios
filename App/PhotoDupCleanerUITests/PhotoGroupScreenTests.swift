@@ -8,7 +8,7 @@ final class PhotoGroupScreenTests: XCTestCase {
   /// The one Photo Group of the copies-far-apart Fixture: its second Photo,
   /// and the copies of it saved again three months and a year later.
   @MainActor
-  func testTappingThePhotoGroupOfThreeCopiesShowsItsGridAndItsThreePairs() throws {
+  func testTappingThePhotoGroupOfThreeCopiesShowsItsThreePhotosAndWhichToKeep() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
     app.scanUntilItIsComplete(photos: 8)
@@ -17,20 +17,16 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     photoGroup.tap()
 
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.number(labelled: "Largest Distance").exists)
-    assertThumbnails(3, in: app.grid)
-    // Each Photo with every later one, the earlier first.
-    scrollToThePairs(3, in: app)
-    for (index, timeGap) in ["90 days", "365 days", "275 days"].enumerated() {
-      assertPair(app.pairs.element(boundBy: index), timeGap: timeGap)
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
+    for index in 0..<3 {
+      assertGridPhoto(
+        app.gridPhotos.element(boundBy: index), isKeeper: index == 0, status: [])
     }
-    screenshot("40-the-photo-group-screen-shows-its-grid-and-its-pairs")
+    screenshot("40-the-photo-group-screen-shows-its-photos-and-which-to-keep")
   }
 
   /// The Photo Groups of the series Fixture, newest first: its series of four
-  /// shots, taken half a minute apart, and its first Photo with its copy,
-  /// saved again a month later.
+  /// shots, and its first Photo with its copy.
   @MainActor
   func testTappingEachPhotoGroupInTheListOpensItsOwnScreen() {
     let app = XCUIApplication.onStandIns(fixture: "series")
@@ -40,25 +36,14 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     app.photoGroups.element(boundBy: 1).tap()
 
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    assertThumbnails(2, in: app.grid)
-    scrollToThePairs(1, in: app)
-    assertPair(app.pairs.firstMatch, timeGap: "30 days")
+    app.assertThePhotoGroupScreenShows(photos: 2, tier: "Duplicate")
 
-    app.navigationBars.buttons["Clusters"].tap()
+    app.backToSimilarPhotos.tap()
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
     app.photoGroups.firstMatch.tap()
 
-    XCTAssertTrue(app.navigationBars["Similar Cluster"].waitForExistence(timeout: 10))
-    assertThumbnails(4, in: app.grid)
-    // The first shot with each later one, and the second with the third, of
-    // the six pairs of four shots.
-    scrollToThePairs(6, in: app)
-    let timeGaps = ["30 seconds", "1 minute", "1 minute, 30 seconds", "30 seconds"]
-    for (index, timeGap) in timeGaps.enumerated() {
-      assertPair(app.pairs.element(boundBy: index), timeGap: timeGap)
-    }
-    screenshot("41-a-similar-photo-group-shows-the-time-gaps-between-its-shots")
+    app.assertThePhotoGroupScreenShows(photos: 4, tier: "Similar")
+    screenshot("41-a-similar-photo-group-shows-its-shots")
   }
 
   /// The Stand-ins hold each Scan of the copies-far-apart Fixture once it is
@@ -73,40 +58,35 @@ final class PhotoGroupScreenTests: XCTestCase {
   func testAPhotoGroupOpenedWhileAScanRunsShowsThePhotoTheScanAddsToIt() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", holdingTheScanAfter: 7)
     app.launch()
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-    XCTAssertTrue(app.progress(done: "7", of: 8).waitForExistence(timeout: 30))
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("7", of: 8).waitForExistence(timeout: 30))
     app.buttons["Cancel"].tap()
-    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
     app.terminate()
     app.launchAgainOnItsStore()
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
-    scan.tap()
-    XCTAssertTrue(app.progress(done: "7", of: 8).waitForExistence(timeout: 30))
+    app.startAScan()
+    XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 30))
+    XCTAssertTrue(app.photosChecked("7", of: 8).waitForExistence(timeout: 30))
 
     app.photoGroups.firstMatch.tap()
 
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    assertThumbnails(2, in: app.grid)
-    scrollToThePairs(1, in: app)
+    app.assertThePhotoGroupScreenShows(photos: 2, tier: "Duplicate")
     screenshot("42-a-photo-group-opened-while-a-scan-runs")
 
     sendToTheBackground(app)
     app.activate()
 
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-    assertThumbnails(3, in: app.grid)
-    scrollToThePairs(3, in: app)
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].exists)
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
     screenshot("43-the-photo-group-screen-shows-the-photo-the-scan-added-to-its-photo-group")
   }
 
   /// The second of the three Photo Groups of the favorites-and-edited
   /// Fixture: its second Photo, a copy saved again a week later and edited,
   /// and a copy saved again a month later, smaller, and marked a favorite.
-  /// They rank in the reverse of that order, though the favorite scores
-  /// lowest.
+  /// They rank in the reverse of that order, though the favorite is the
+  /// smallest.
   @MainActor
   func testTheFavoriteIsTheKeeperRankedAheadOfTheEditedCopy() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
@@ -116,36 +96,18 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     app.photoGroups.element(boundBy: 1).tap()
 
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10))
-    XCTAssertEqual(app.rankedPhotos.count, 3)
-    let (favorite, edited, copied) = (
-      app.rankedPhotos.element(boundBy: 0), app.rankedPhotos.element(boundBy: 1),
-      app.rankedPhotos.element(boundBy: 2)
-    )
-    assertRankedPhoto(favorite, rank: 1, isKeeper: true, status: ["Favorite"])
-    assertRankedPhoto(edited, rank: 2, isKeeper: false, status: ["Edited"])
-    assertRankedPhoto(copied, rank: 3, isKeeper: false, status: [])
-    // The copies show the same picture, so only their pixel counts differ:
-    // 1600 × 1200 of the favorite's, of 4032 × 3024.
-    XCTAssertTrue(favorite.number(labelled: "Pixel count", matching: "0[.,]157").exists)
-    for photo in [edited, copied] {
-      XCTAssertTrue(photo.number(labelled: "Pixel count", matching: "1[.,]000").exists)
-    }
-    for photo in [favorite, edited, copied] {
-      assertComponents(["Pixel count"], of: photo)
-    }
-    // The favorite ranks first, though it scores lower than the second.
-    XCTAssertTrue(app.number(labelled: "Confidence", matching: "[-−]0[.,]843").exists)
-    XCTAssertTrue(app.number(labelled: "Largest Distance").exists)
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
+    assertGridPhoto(app.gridPhotos.element(boundBy: 0), isKeeper: true, status: ["Favorite"])
+    assertGridPhoto(app.gridPhotos.element(boundBy: 1), isKeeper: false, status: ["Edited"])
+    assertGridPhoto(app.gridPhotos.element(boundBy: 2), isKeeper: false, status: [])
     screenshot("44-the-favorite-is-the-keeper-ranked-ahead-of-the-edited-copy")
   }
 
   /// The newest of the three Photo Groups of the favorites-and-edited
   /// Fixture: its series of three shots, of which the third is edited, and
-  /// ranks first, though it scores lowest.
+  /// ranks first.
   @MainActor
-  func testTheEditedShotIsTheKeeperOfASeriesAndEachShotShowsItsScoreAndComponents() {
+  func testTheEditedShotIsTheKeeperOfASeries() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
@@ -153,32 +115,21 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     app.photoGroups.firstMatch.tap()
 
-    XCTAssertTrue(app.navigationBars["Similar Cluster"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10))
-    XCTAssertEqual(app.rankedPhotos.count, 3)
-    assertRankedPhoto(
-      app.rankedPhotos.element(boundBy: 0), rank: 1, isKeeper: true, status: ["Edited"])
-    for (index, rank) in [(1, 2), (2, 3)] {
-      assertRankedPhoto(
-        app.rankedPhotos.element(boundBy: index), rank: rank, isKeeper: false, status: [])
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Similar")
+    assertGridPhoto(app.gridPhotos.element(boundBy: 0), isKeeper: true, status: ["Edited"])
+    for index in 1...2 {
+      assertGridPhoto(app.gridPhotos.element(boundBy: index), isKeeper: false, status: [])
     }
-    // The shots differ in what they show, and so in their sharpness and
-    // aesthetics; the Stand-in analyzer finds no face.
-    for index in 0..<3 {
-      assertComponents(["Sharpness", "Aesthetics"], of: app.rankedPhotos.element(boundBy: index))
-    }
-    XCTAssertTrue(app.number(labelled: "Confidence").exists)
-    screenshot(
-      "45-the-edited-shot-is-the-keeper-of-its-series-with-each-shots-score-and-components")
+    screenshot("45-the-edited-shot-is-the-keeper-of-its-series")
   }
 
   /// The oldest of the three Photo Groups of the favorites-and-edited
   /// Fixture: its first Photo and two copies of it, both marked favorites,
   /// the second saved again at 2016 × 1512. Both favorites are Keepers, and
-  /// rank by their scores ahead of the first Photo, though it scores higher
-  /// than the smaller one (spec 0001, user story 43).
+  /// rank ahead of the first Photo, though it is larger than the smaller one
+  /// (spec 0001, user story 43).
   @MainActor
-  func testEveryFavoriteOfAPhotoGroupIsAKeeperThoughOneScoresLowerThanAPhotoNotKept() {
+  func testEveryFavoriteOfAPhotoGroupIsAKeeperThoughOneIsSmallerThanAPhotoNotKept() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
@@ -186,66 +137,12 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     app.photoGroups.element(boundBy: 2).tap()
 
-    XCTAssertTrue(app.navigationBars["Duplicate Cluster"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.rankedPhotos.element(boundBy: 2).waitForExistence(timeout: 10))
-    XCTAssertEqual(app.rankedPhotos.count, 3)
-    let (favorite, smallerFavorite, first) = (
-      app.rankedPhotos.element(boundBy: 0), app.rankedPhotos.element(boundBy: 1),
-      app.rankedPhotos.element(boundBy: 2)
-    )
-    assertRankedPhoto(favorite, rank: 1, isKeeper: true, status: ["Favorite"])
-    assertRankedPhoto(smallerFavorite, rank: 2, isKeeper: true, status: ["Favorite"])
-    assertRankedPhoto(first, rank: 3, isKeeper: false, status: [])
-    // The copies show the same picture, so only their pixel counts differ:
-    // the smaller favorite's is a quarter of the others'.
-    for photo in [favorite, first] {
-      XCTAssertTrue(photo.number(labelled: "Score", matching: "1[.,]000").exists)
+    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
+    for index in 0...1 {
+      assertGridPhoto(
+        app.gridPhotos.element(boundBy: index), isKeeper: true, status: ["Favorite"])
     }
-    XCTAssertTrue(smallerFavorite.number(labelled: "Score", matching: "0[.,]250").exists)
-    XCTAssertTrue(app.number(labelled: "Confidence", matching: "0[.,]750").exists)
+    assertGridPhoto(app.gridPhotos.element(boundBy: 2), isKeeper: false, status: [])
     screenshot("46-every-favorite-of-a-photo-group-is-a-keeper")
-  }
-
-  /// Asserts that the ranked Photo shows its score of each of the
-  /// components given, those that count in its Photo Group, such as
-  /// "Sharpness 0.812", and of every other one, that it does not count.
-  @MainActor
-  private func assertComponents(
-    _ thatCount: Set<String>, of photo: XCUIElement, file: StaticString = #filePath,
-    line: UInt = #line
-  ) {
-    for component in ["Face quality", "Sharpness", "Aesthetics", "Pixel count"] {
-      XCTAssertEqual(
-        photo.number(labelled: component).exists, thatCount.contains(component),
-        "\(component) counted", file: file, line: line)
-      XCTAssertEqual(
-        photo.staticTexts["\(component) not counted"].exists, !thatCount.contains(component),
-        "\(component) not counted", file: file, line: line)
-    }
-  }
-
-  /// Scrolls the Photo Group screen down, as the User does to see the pairs
-  /// below its grid, until the last of the `count` pairs of its Photo Group
-  /// can be tapped, swiping at most five times; and asserts that the screen
-  /// shows all of them at once.
-  @MainActor
-  private func scrollToThePairs(
-    _ count: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let last = app.pairs.element(boundBy: count - 1)
-    for _ in 0..<5 where !(last.exists && last.isHittable) {
-      app.swipeUp()
-    }
-    XCTAssertTrue(
-      last.waitForExistence(timeout: 10), "fewer than \(count) pairs", file: file, line: line)
-    XCTAssertEqual(app.pairs.count, count, file: file, line: line)
-  }
-}
-
-extension XCUIApplication {
-  /// The pairs of the Photo Group screen's Photos, in their order.
-  @MainActor
-  fileprivate var pairs: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Pair")
   }
 }

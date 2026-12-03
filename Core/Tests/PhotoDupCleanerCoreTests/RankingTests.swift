@@ -129,29 +129,24 @@ func theKeepersRankAheadOfEveryOtherPhoto(favorites: Int) {
   #expect(suggestion.keepers == ["sharper"])
 }
 
-@Test func eachRankedPhotoHoldsItsRankFrom1ForTheFirst() {
+@Test func thePhotosRankFromTheHighestScoreToTheLowest() {
   let suggestion = suggestion(
     toRank("sharp", sharpness: 1), toRank("sharpest", sharpness: 4),
     toRank("sharper", sharpness: 2))
 
   #expect(suggestion.rankedPhotos.map(\.id) == ["sharpest", "sharper", "sharp"])
-  #expect(suggestion.rankedPhotos.map(\.rank) == [1, 2, 3])
+  #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.5, 0.25])
 }
 
-/// The components of the Photos of the Suggestion, by their identifiers.
-private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Component: Score]] {
-  Dictionary(uniqueKeysWithValues: suggestion.rankedPhotos.map { ($0.id, $0.components) })
-}
+// Where Photos differ on one component alone, no other counts, and each Photo
+// scores what it has of that component.
 
 @Test func sharpnessIsDividedByThePhotoGroupsHighest() {
   let suggestion = suggestion(
     toRank("sharp", sharpness: 1), toRank("sharper", sharpness: 2),
     toRank("sharpest", sharpness: 4))
 
-  #expect(
-    components(of: suggestion) == [
-      "sharp": [.sharpness: 0.25], "sharper": [.sharpness: 0.5], "sharpest": [.sharpness: 1],
-    ])
+  #expect(scores(of: suggestion) == ["sharp": 0.25, "sharper": 0.5, "sharpest": 1])
 }
 
 @Test func theAestheticsScoreIsMappedFromMinus1Through1To0Through1() {
@@ -159,11 +154,7 @@ private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Com
     toRank("worst", aestheticsScore: -1), toRank("poor", aestheticsScore: -0.5),
     toRank("middling", aestheticsScore: 0), toRank("best", aestheticsScore: 1))
 
-  #expect(
-    components(of: suggestion) == [
-      "worst": [.aesthetics: 0], "poor": [.aesthetics: 0.25], "middling": [.aesthetics: 0.5],
-      "best": [.aesthetics: 1],
-    ])
+  #expect(scores(of: suggestion) == ["worst": 0, "poor": 0.25, "middling": 0.5, "best": 1])
 }
 
 @Test func thePixelCountIsDividedByThePhotoGroupsHighest() {
@@ -171,20 +162,14 @@ private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Com
     toRank("camera"), toRank("halved", pixelSize: PixelSize(width: 2016, height: 1512)),
     toRank("turned", pixelSize: PixelSize(width: 3024, height: 4032)))
 
-  #expect(
-    components(of: suggestion) == [
-      "camera": [.pixelCount: 1], "halved": [.pixelCount: 0.25], "turned": [.pixelCount: 1],
-    ])
+  #expect(scores(of: suggestion) == ["camera": 1, "halved": 0.25, "turned": 1])
 }
 
 @Test func faceQualityCountsAsVisionGivesItWhereEveryPhotoHasAFace() {
   let suggestion = suggestion(
-    toRank("blinking", faceCaptureQuality: 0.25), toRank("smiling", faceCaptureQuality: 0.75))
+    toRank("blinking", faceCaptureQuality: 0.25), toRank("smiling", faceCaptureQuality: 0.5))
 
-  #expect(
-    components(of: suggestion) == [
-      "blinking": [.faceQuality: 0.25], "smiling": [.faceQuality: 0.75],
-    ])
+  #expect(scores(of: suggestion) == ["blinking": 0.25, "smiling": 0.5])
   #expect(suggestion.rankedPhotos.map(\.id) == ["smiling", "blinking"])
 }
 
@@ -193,19 +178,18 @@ private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Com
     toRank("blinking", faceCaptureQuality: 0.25, sharpness: 2),
     toRank("smiling", faceCaptureQuality: 0.75, sharpness: 1), toRank("no face", sharpness: 1))
 
-  #expect(
-    components(of: suggestion) == [
-      "blinking": [.sharpness: 1], "smiling": [.sharpness: 0.5], "no face": [.sharpness: 0.5],
-    ])
+  // Their sharpness alone.
+  #expect(scores(of: suggestion) == ["blinking": 1, "smiling": 0.5, "no face": 0.5])
   #expect(suggestion.rankedPhotos.first?.id == "blinking")
 }
 
 @Test func aFaceOfCaptureQuality0IsAFace() {
   let suggestion = suggestion(
-    toRank("eyes shut", faceCaptureQuality: 0), toRank("smiling", faceCaptureQuality: 0.75))
+    toRank("eyes shut", faceCaptureQuality: 0), toRank("smiling", faceCaptureQuality: 0.5))
 
-  #expect(
-    components(of: suggestion) == ["eyes shut": [.faceQuality: 0], "smiling": [.faceQuality: 0.75]])
+  // Where one of the two had no face, no component would count, and each
+  // would score 0.
+  #expect(scores(of: suggestion) == ["eyes shut": 0, "smiling": 0.5])
 }
 
 @Test func aComponentOnWhichEveryPhotoIsEqualAddsNothing() {
@@ -213,9 +197,8 @@ private func components(of suggestion: Suggestion) -> [Photo.ID: [Suggestion.Com
     toRank("sharp", aestheticsScore: 0.5, faceCaptureQuality: 0.5, sharpness: 1),
     toRank("sharper", aestheticsScore: 0.5, faceCaptureQuality: 0.5, sharpness: 2))
 
-  #expect(
-    components(of: suggestion) == ["sharp": [.sharpness: 0.5], "sharper": [.sharpness: 1]])
-  #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.5])
+  // Their sharpness alone.
+  #expect(scores(of: suggestion) == ["sharp": 0.5, "sharper": 1])
 }
 
 @Test func theDefaultWeightsAreThoseOfTheSpec() {
@@ -241,14 +224,7 @@ private func worseAndBetter(withFaces faces: Bool = true) -> [AnalyzedPhoto] {
 
 /// The score of the Photo identified, of those of the Suggestion.
 private func score(of id: Photo.ID, in suggestion: Suggestion) throws -> Score {
-  try #require(suggestion.rankedPhotos.first { $0.id == id }).score
-}
-
-/// Whether the score lies within rounding of the value expected: within
-/// 1e-12 of it, since a sum of weighted components rounds in its last
-/// digits.
-private func isClose(_ score: Score, to expected: Double) -> Bool {
-  abs(score.value - expected) < 1e-12
+  try #require(scores(of: suggestion)[id])
 }
 
 @Test func theScoreIsTheWeightedSumOfTheComponentsDividedByTheSumOfTheirWeights() throws {
@@ -289,7 +265,7 @@ private func isClose(_ score: Score, to expected: Double) -> Bool {
   #expect(isClose(try score(of: "better", in: underEven), to: 1))
 }
 
-@Test func aComponentOfWeight0CountsForNothing() throws {
+@Test func aComponentOfWeight0CountsForNothing() {
   var settings = RankingSettings()
   settings.weights.sharpness = 0
 
@@ -299,9 +275,7 @@ private func isClose(_ score: Score, to expected: Double) -> Bool {
 
   #expect(suggestion.rankedPhotos.map(\.id) == ["prettier", "sharper"])
   // Aesthetics alone: 0.25 · 0.5 / 0.25 and 0.25 · 0.75 / 0.25.
-  #expect(try score(of: "sharper", in: suggestion) == 0.5)
-  #expect(try score(of: "prettier", in: suggestion) == 0.75)
-  #expect(suggestion.rankedPhotos.allSatisfy { $0.components.keys.contains(.sharpness) })
+  #expect(scores(of: suggestion) == ["sharper": 0.5, "prettier": 0.75])
 }
 
 @Test
@@ -317,53 +291,21 @@ func whereEveryWeightOfTheComponentsThatCountIs0EveryPhotoScores0AndRanksInThePh
   #expect(suggestion.keepers == ["sharp"])
 }
 
-@Test func theConfidenceOfAPhotoGroupOfTwoIsTheFirstScoreMinusTheSecond() {
-  let suggestion = suggestion(toRank("sharp", sharpness: 1), toRank("sharper", sharpness: 4))
-
-  #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.25])
-  #expect(suggestion.confidence == 0.75)
-}
-
-@Test func theConfidenceOfAPhotoGroupOfSeveralIsTheFirstScoreMinusTheSecondNotTheLast() {
-  let suggestion = suggestion(
-    toRank("sharp", sharpness: 1), toRank("sharpest", sharpness: 4),
-    toRank("sharper", sharpness: 3))
-
-  #expect(suggestion.rankedPhotos.map(\.score) == [1, 0.75, 0.25])
-  #expect(suggestion.confidence == 0.25)
-}
-
-@Test func theConfidenceIsBelow0WhereAFavoriteRanksFirstThatScoresLowerThanTheSecond() {
-  let suggestion = suggestion(
-    toRank("sharpest", sharpness: 4), toRank("favorite", isFavorite: true, sharpness: 1))
-
-  #expect(suggestion.rankedPhotos.map(\.id) == ["favorite", "sharpest"])
-  #expect(suggestion.confidence == -0.75)
-}
-
-@Test func photosThatScoreTheSameHaveAConfidenceOf0() {
-  #expect(suggestion(toRank("photo"), toRank("copy")).confidence == 0)
-}
-
-@Test func noPhotosHaveNoRankedPhotosNoKeeperAndAConfidenceOf0() {
+@Test func noPhotosHaveNoRankedPhotosAndNoKeeper() {
   let suggestion = Ranking.suggestion(for: [], settings: RankingSettings())
 
   #expect(suggestion.rankedPhotos.isEmpty)
   #expect(suggestion.keepers.isEmpty)
-  #expect(suggestion.confidence == 0)
 }
 
-@Test func aSinglePhotoIsItsKeeperWithAConfidenceOf0() {
-  let suggestion = suggestion(toRank("photo"))
-
-  #expect(suggestion.keepers == ["photo"])
-  #expect(suggestion.confidence == 0)
+@Test func aSinglePhotoIsItsKeeper() {
+  #expect(suggestion(toRank("photo")).keepers == ["photo"])
 }
 
 @Test func photosEqualOnEveryComponentScore0AndRankInThePhotoGroupsOrder() {
   let suggestion = suggestion(toRank("photo"), toRank("copy"), toRank("another copy"))
 
   #expect(suggestion.rankedPhotos.map(\.id) == ["photo", "copy", "another copy"])
-  #expect(suggestion.rankedPhotos.allSatisfy { $0.components.isEmpty && $0.score == 0 })
+  #expect(suggestion.rankedPhotos.map(\.score) == [0, 0, 0])
   #expect(suggestion.keepers == ["photo"])
 }

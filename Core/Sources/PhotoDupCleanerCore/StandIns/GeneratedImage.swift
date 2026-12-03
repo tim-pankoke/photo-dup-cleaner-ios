@@ -4,14 +4,13 @@
   /// An image drawn in code, never taken from a real photo (CLAUDE.md, Data
   /// and secrets): a gradient with shapes on it, whose colors and places a
   /// seed decides, with a ball rolling across them from one shot of a series
-  /// to the next, and all of it shifted across once the camera moved; or a
-  /// single gray level all over. It is drawn in proportion to the size it is
-  /// rendered at, so that a thumbnail shows what a larger rendering shows.
+  /// to the next; or a single gray level all over. It is drawn in proportion
+  /// to the size it is rendered at, so that a thumbnail shows what a larger
+  /// rendering shows.
   public struct GeneratedImage: Sendable, Hashable {
     private enum Kind: Sendable, Hashable {
-      /// Where `shot` is nil, without the ball. Everything in it lies `pan`
-      /// of its width further across.
-      case shapes(seed: UInt64, shot: Int?, pan: CGFloat)
+      /// Where `shot` is nil, without the ball.
+      case shapes(seed: UInt64, shot: Int?)
       case flat(gray: CGFloat)
     }
 
@@ -19,7 +18,7 @@
 
     /// Shapes on a gradient, whose colors and places the seed decides.
     public init(seed: UInt64) {
-      kind = .shapes(seed: seed, shot: nil, pan: 0)
+      kind = .shapes(seed: seed, shot: nil)
     }
 
     /// The shots of a series can number from 1 to 5.
@@ -35,23 +34,10 @@
     /// no shots.
     public func shot(_ number: Int) -> GeneratedImage {
       precondition(Self.shots.contains(number), "No shot \(number) of a series")
-      guard case .shapes(let seed, _, let pan) = kind else {
+      guard case .shapes(let seed, _) = kind else {
         preconditionFailure("No shots of an image of one gray level")
       }
-      return GeneratedImage(.shapes(seed: seed, shot: number, pan: pan))
-    }
-
-    /// The same image, as shot once the camera moved: everything in it, the
-    /// gradient, the shapes and the ball, lies the share of its width given
-    /// further across. Under the Stand-in analyzer, a shot of a series moved
-    /// by 0.055 lies from 0.55 to 0.65 from the other shots, just too far
-    /// apart for the default Similar threshold of 0.5 (`Fixture.nearMisses`).
-    /// An image of one gray level does not move.
-    public func panned(by share: CGFloat) -> GeneratedImage {
-      guard case .shapes(let seed, let shot, _) = kind else {
-        preconditionFailure("An image of one gray level does not move")
-      }
-      return GeneratedImage(.shapes(seed: seed, shot: shot, pan: share))
+      return GeneratedImage(.shapes(seed: seed, shot: number))
     }
 
     private init(_ kind: Kind) {
@@ -67,8 +53,8 @@
 
     public func render(_ size: PixelSize) -> CGImage {
       switch kind {
-      case .shapes(let seed, let shot, let pan):
-        shapes(seed: seed, shot: shot, pan: pan, size: size)
+      case .shapes(let seed, let shot):
+        shapes(seed: seed, shot: shot, size: size)
       case .flat(let gray):
         Bitmap.image(width: size.width, height: size.height) { context in
           context.setFillColor(CGColor(gray: gray, alpha: 1))
@@ -77,7 +63,7 @@
       }
     }
 
-    private func shapes(seed: UInt64, shot: Int?, pan: CGFloat, size: PixelSize) -> CGImage {
+    private func shapes(seed: UInt64, shot: Int?, size: PixelSize) -> CGImage {
       var random = SeededRandomNumbers(seed: seed)
       let width = CGFloat(size.width)
       let height = CGFloat(size.height)
@@ -86,7 +72,6 @@
       }
 
       return Bitmap.image(width: size.width, height: size.height) { context in
-        context.translateBy(x: pan * width, y: 0)
         let background = CGGradient(
           colorsSpace: CGColorSpaceCreateDeviceRGB(),
           colors: [random.color(), random.color()] as CFArray, locations: [0, 1])

@@ -70,15 +70,6 @@ public struct Suggestion: Sendable, Hashable {
   /// the Keeper badge.
   public let keepers: Set<Photo.ID>
 
-  /// How close the choice was: the score of the first-ranked Photo minus
-  /// that of the second. Below 0 where the favorites, or the edited Photos,
-  /// rank a Photo first that scores lower than the second; 0 for fewer than
-  /// two Photos.
-  public var confidence: Confidence {
-    guard rankedPhotos.count > 1 else { return 0 }
-    return Confidence(of: rankedPhotos[0].score, over: rankedPhotos[1].score)
-  }
-
   /// What a Photo's score is made of: a component, of which the Photo has a
   /// score of its own from 0 to 1, the higher, the better. It counts in a
   /// Photo Group unless its Photos are all equal on it, and face quality only
@@ -94,19 +85,17 @@ public struct Suggestion: Sendable, Hashable {
     case pixelCount
   }
 
-  /// A Photo of the Photo Group, with its place in the ranking. Whether it is
-  /// a Keeper is the Suggestion's `keepers`, or its Photo Group's `keeps(_:)`
-  /// where a Decision applies, and not the Photo's to say.
+  /// A Photo of the Photo Group, with the score that ranks it among those of
+  /// the same precedence, which no screen shows (spec 0002, user story 8).
+  /// Whether it is a Keeper is the Suggestion's `keepers`, or its
+  /// Photo Group's `keeps(_:)` where a Decision applies, and not the Photo's
+  /// to say.
   public struct RankedPhoto: Sendable, Hashable, Identifiable {
     public let photo: Photo
-    /// Its place in rank order, from 1 for the first-ranked.
-    public let rank: Int
     /// The weighted sum of its scores of the components that count in its
     /// Photo Group, divided by the sum of their weights. 0 where no component
     /// counts, or every weight of those that count is 0.
     public let score: Score
-    /// Its score of each component that counts in its Photo Group.
-    public let components: [Component: Score]
 
     public var id: Photo.ID {
       photo.id
@@ -137,14 +126,12 @@ public enum Ranking {
     let components = componentsThatCount(in: photos)
     let weightThatCounts = components.keys.map { settings.weights[$0] }.reduce(0, +)
     let scored = photos.indices.map { index in
-      let values = components.mapValues { $0[index] }
-      let weighted = values.map { settings.weights[$0.key] * $0.value }.reduce(0, +)
-      return (
-        photo: photos[index].photo, components: values,
-        score: weightThatCounts > 0 ? weighted / weightThatCounts : 0
-      )
+      let weighted = components.map { settings.weights[$0.key] * $0.value[index] }.reduce(0, +)
+      return Suggestion.RankedPhoto(
+        photo: photos[index].photo,
+        score: Score(weightThatCounts > 0 ? weighted / weightThatCounts : 0))
     }
-    let ranked = scored.indices.sorted { first, second in
+    let rankedPhotos = scored.indices.sorted { first, second in
       let (firstPrecedence, secondPrecedence) = (
         precedence(of: scored[first].photo, settings: settings),
         precedence(of: scored[second].photo, settings: settings)
@@ -154,12 +141,7 @@ public enum Ranking {
         return scored[first].score > scored[second].score
       }
       return first < second
-    }
-    let rankedPhotos = ranked.enumerated().map { place, index in
-      Suggestion.RankedPhoto(
-        photo: scored[index].photo, rank: place + 1, score: Score(scored[index].score),
-        components: scored[index].components.mapValues { Score($0) })
-    }
+    }.map { scored[$0] }
     let favorites = Set(photos.map(\.photo).filter(\.isFavorite).map(\.id))
     return Suggestion(
       rankedPhotos: rankedPhotos,

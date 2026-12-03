@@ -122,7 +122,7 @@
       case .addingTheSeed: Text(verbatim: "Adding the Seed…")
       case .reading: Text(verbatim: "Reading the library…")
       case .showingThePhotoGroups:
-        Text(verbatim: "The Readout reads the library again once the Clusters screen closes.")
+        Text(verbatim: "The Readout reads the library again once the Similar Photos screen closes.")
       case .removingTheSeed: Text(verbatim: "Removing the Seed…")
       case .failed(let error): Text(verbatim: "Failed: \(error)")
       case .read where seed == nil: Text(verbatim: "The Seed is removed.")
@@ -132,7 +132,7 @@
         Button {
           showThePhotoGroups()
         } label: {
-          Text(verbatim: "Open the Clusters screen")
+          Text(verbatim: "Open the Similar Photos screen")
         }
         .buttonStyle(.bordered)
       }

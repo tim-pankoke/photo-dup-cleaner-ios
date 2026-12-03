@@ -51,22 +51,30 @@
     #expect(ranked.first?.id == "favorites-and-edited-shot-3")
     #expect(series.suggestion.keepers == ["favorites-and-edited-shot-3"])
     #expect(ranked.dropFirst().allSatisfy { $0.score > ranked[0].score })
-    #expect(series.suggestion.confidence < 0)
   }
 
-  @MainActor @Test func theShotsOfASeriesScoreOnTheComponentsTheyDifferOn() async throws {
+  /// The shots differ in what they show, and so in their sharpness and
+  /// aesthetics, and not in their pixel count; and the Stand-in analyzer
+  /// finds no face. So where one component alone has a weight, their scores
+  /// differ on either of the first two, and are 0 on any other.
+  @MainActor @Test(arguments: Suggestion.Component.allCases)
+  func theShotsOfASeriesScoreOnTheComponentsTheyDifferOn(component: Suggestion.Component)
+    async throws
+  {
     let model = try model(of: Fixture.favoritesAndEdited.photos)
+    var weights = RankingSettings.Weights(
+      faceQuality: 0, sharpness: 0, aesthetics: 0, pixelCount: 0)
+    weights[component] = 1
+    model.settings.ranking.weights = weights
 
     await model.scan()
 
-    // The shots differ in what they show, and so in their sharpness and
-    // aesthetics, and not in their pixel count; and the Stand-in analyzer
-    // finds no face.
-    let series = try #require(model.photoGroups.first)
-    #expect(
-      series.suggestion.rankedPhotos.allSatisfy {
-        Set($0.components.keys) == [.sharpness, .aesthetics]
-      })
+    let scores = try #require(model.photoGroups.first).suggestion.rankedPhotos.map(\.score)
+    #expect(scores.count == 3)
+    switch component {
+    case .sharpness, .aesthetics: #expect(Set(scores).count == 3)
+    case .faceQuality, .pixelCount: #expect(scores == [0, 0, 0])
+    }
   }
 
   @MainActor @Test func theCopiesOfAPhotoScoreOnTheirPixelCountAloneAndTheFavoriteLowest()
@@ -81,12 +89,8 @@
     let copies = try #require(model.photoGroups.sharingTheMostPhotos(with: copiesInRankOrder))
     let ranked = copies.suggestion.rankedPhotos
     #expect(Set(copies.id) == Set(copiesInRankOrder))
-    #expect(
-      ranked.map(\.components) == [
-        [.pixelCount: Score(1_920_000 / 12_192_768)], [.pixelCount: 1], [.pixelCount: 1],
-      ])
-    #expect(ranked[0].score < ranked[1].score)
-    #expect(ranked[1].score == ranked[2].score)
+    #expect(isClose(ranked[0].score, to: 1_920_000 / 12_192_768))
+    #expect(ranked.dropFirst().map(\.score) == [1, 1])
   }
 
   @MainActor @Test

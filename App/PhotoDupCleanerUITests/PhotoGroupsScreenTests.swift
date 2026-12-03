@@ -2,10 +2,9 @@ import XCTest
 
 final class PhotoGroupsScreenTests: XCTestCase {
   /// How many Photos of the large Fixture its Scan is done with where the
-  /// Stand-ins hold it (`holdTheScan(after:)`): it stays running at
-  /// "20 of 100", however slow the runner, until the test cancels it or
-  /// sends the app to the background. Every Photo of the Fixture can be
-  /// analyzed, so these are its Photos analyzed too.
+  /// Stand-ins hold it (`holdTheScan(after:)`): it stays running at "20 of
+  /// 100 photos checked", however slow the runner, until the test cancels it
+  /// or sends the app to the background.
   private static let heldAfter = 20
 
   override func setUp() {
@@ -22,88 +21,101 @@ final class PhotoGroupsScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "small", holdingTheScanAfter: 6)
     app.launch()
 
-    XCTAssertTrue(app.staticTexts["No Clusters Yet"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.buttons["Scan"].exists)
+    XCTAssertTrue(app.navigationBars["Similar Photos"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
+    XCTAssertTrue(
+      app.staticTexts[
+        "Photo Cleaner looks through your library for photos that show the same thing, and suggests which of them to keep."
+      ].exists)
+    XCTAssertTrue(app.findSimilarPhotos.exists)
     screenshot("01-before-the-first-scan")
 
-    app.buttons["Scan"].tap()
-    XCTAssertTrue(app.progress(done: "6", of: 12).waitForExistence(timeout: 30))
-    XCTAssertFalse(app.buttons["Scan"].exists)
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("6", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
+    XCTAssertFalse(app.findSimilarPhotos.exists)
     screenshot("02-a-scan-in-progress")
 
     sendToTheBackground(app)
     app.activate()
 
-    XCTAssertTrue(app.staticTexts["12 of 12 Photos analyzed"].waitForExistence(timeout: 30))
-    XCTAssertTrue(app.buttons["Scan"].exists)
-    // Every Photo of the small Fixture is on the iPhone and can be analyzed.
-    XCTAssertFalse(app.notAnalyzed(matching: "[0-9]+ Photos?").exists)
-    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
+    app.assertTheScanEnds(analyzing: 12, of: 12)
+    XCTAssertFalse(app.lookingThroughThePhotos.exists)
+    // Every Photo of the small Fixture can be analyzed.
+    XCTAssertFalse(app.notChecked(matching: "[0-9]+ photos?").exists)
     screenshot("03-after-the-scan")
   }
 
+  /// A library of a person's size, whose counts group their digits as the
+  /// locale does: the test launches the app in that of the United States, as
+  /// the simulator's own may write "3.000 of 8.000". The Stand-ins hold the
+  /// Scan there.
   @MainActor
-  func testAScanShowsHowManyPhotosItCouldNotAnalyzeAndHowManyItFetchedFromICloud() {
-    let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud")
+  func testARunningScanOfThousandsShowsHowManyPhotosAreCheckedOfHowMany() {
+    let app = XCUIApplication.onStandIns(fixture: "thousands", holdingTheScanAfter: 3_000)
+    app.launchArguments += ["-AppleLocale", "en_US"]
     app.launch()
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
 
-    scan.tap()
-
-    XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
-    XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
-    XCTAssertTrue(app.fetchedFromICloud(matching: "2 Photos").exists)
-    screenshot("12-a-scan-with-photos-not-analyzed-and-fetched-from-icloud")
-
-    // The next Scan tries the two that failed again, and fetches nothing,
-    // since the two from iCloud have their Analyses. So the line of those
-    // fetched goes once it runs, and stays away.
-    scan.tap()
+    app.startAScan()
 
     XCTAssertTrue(
-      app.fetchedFromICloud(matching: "[0-9]+ Photos?").waitForNonExistence(timeout: 10))
-    XCTAssertTrue(app.photosAnalyzed("10", of: 12).waitForExistence(timeout: 30))
-    XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
-    XCTAssertFalse(app.fetchedFromICloud(matching: "[0-9]+ Photos?").exists)
-    screenshot("13-the-next-scan-tries-the-photos-not-analyzed-again")
+      app.staticTexts["3,000 of 8,000 photos checked"].waitForExistence(timeout: 90))
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
+    XCTAssertFalse(app.notChecked(matching: ".*").exists)
+    screenshot("91-a-running-scan-of-thousands-of-photos")
+  }
+
+  /// Of the failing-and-icloud Fixture, two Photos come from iCloud, and the
+  /// screen says nothing of it: they count as the others do.
+  @MainActor
+  func testACompleteScanShowsHowManyPhotosCouldNotBeChecked() {
+    let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud")
+    app.launch()
+
+    app.startAScan()
+
+    app.assertTheScanEnds(analyzing: 10, of: 12)
+    XCTAssertTrue(app.notChecked(matching: "2 photos").exists)
+    XCTAssertFalse(app.staticText(matching: ".*iCloud.*").exists)
+    screenshot("12-a-complete-scan-with-photos-that-could-not-be-checked")
+
+    // The next Scan tries the two that failed again: held before it looks at
+    // a Photo, it counts neither as one that could not be checked.
+    app.terminate()
+    app.holdTheScan(after: 0)
+    app.launchAgainOnItsStore()
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("10", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
+    XCTAssertFalse(app.notChecked(matching: ".*").exists)
+    screenshot("13-the-next-scan-tries-the-photos-that-could-not-be-checked-again")
   }
 
   /// The Stand-ins hold the Scan once it is done with the Fixture's first
-  /// four Photos, of which it could not analyze two and fetched one from
-  /// iCloud: its bar and its text count the two not analyzed as done, at
-  /// "4 of 12". The counts of Photos not analyzed and fetched from iCloud
-  /// come once the Scan has stopped.
+  /// four Photos, of which it could not analyze two: its texts say "2 of 12
+  /// photos checked" and "2 photos could not be checked", and its bar counts
+  /// both.
   @MainActor
-  func testARunningScanShowsItsProgressOnlyAndItsTextCountsWhatItsBarCounts() throws {
+  func testARunningScanShowsWhatCouldNotBeCheckedAndItsTextsCountWhatItsBarCounts() throws {
     let app = XCUIApplication.onStandIns(fixture: "failing-and-icloud", holdingTheScanAfter: 4)
     app.launch()
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
 
-    scan.tap()
+    app.startAScan()
 
-    XCTAssertTrue(app.progress(done: "4", of: 12).waitForExistence(timeout: 30))
-    let screen = try app.atOneInstant()
-    screenshot("14-a-running-scan-counts-the-photos-it-could-not-analyze-as-done")
-    XCTAssertTrue(screen.labels.contains("Scanning…"))
-    XCTAssertTrue(screen.labels.contains("Cancel"))
-    let text = try XCTUnwrap(screen.labels.first { $0.hasSuffix(" of 12") })
-    let done = try XCTUnwrap(leadingNumber(of: text))
-    // The bar's value is a percentage, "17%" or "17 %" by the locale.
-    let bar = try XCTUnwrap(screen.bar.flatMap(leadingNumber(of:)))
-    XCTAssertEqual(Double(bar), Double(done) / 12 * 100, accuracy: 1)
-    XCTAssertFalse(
-      screen.labels.contains {
-        $0.hasSuffix("could not be analyzed") || $0.hasSuffix("fetched from iCloud")
-      })
+    XCTAssertTrue(app.photosChecked("2", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.notChecked(matching: "2 photos").waitForExistence(timeout: 30))
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
+    XCTAssertTrue(app.buttons["Cancel"].exists)
+    // The bar's value is a percentage, "33%" or "33 %" by the locale.
+    let bar = try XCTUnwrap(app.progressIndicators.firstMatch.value as? String)
+    XCTAssertEqual(Double(try XCTUnwrap(leadingNumber(of: bar))), 4 / 12 * 100, accuracy: 1)
+    screenshot("14-a-running-scan-shows-how-many-photos-could-not-be-checked")
 
     app.buttons["Cancel"].tap()
 
-    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.photosAnalyzed("2", of: 12).exists)
-    XCTAssertTrue(app.notAnalyzed(matching: "2 Photos").exists)
-    XCTAssertTrue(app.fetchedFromICloud(matching: "1 Photo").exists)
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photosChecked("2", of: 12).exists)
+    XCTAssertTrue(app.notChecked(matching: "2 photos").exists)
   }
 
   @MainActor
@@ -111,25 +123,23 @@ final class PhotoGroupsScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
     startAHeldScan(in: app)
-    let scan = app.buttons["Scan"]
     let cancel = app.buttons["Cancel"]
     XCTAssertTrue(cancel.exists)
     screenshot("05-a-running-scan-with-its-cancel-button")
     cancel.tap()
 
-    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.photosAnalyzed("\(Self.heldAfter)", of: 100).exists)
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photosChecked("\(Self.heldAfter)", of: 100).exists)
     XCTAssertFalse(cancel.exists)
-    XCTAssertTrue(scan.exists)
+    XCTAssertTrue(app.findSimilarPhotos.exists)
     screenshot("06-a-cancelled-scan-with-its-partial-count")
 
     // The hold ended with the cancel, so this Scan runs at the Fixture's pace.
-    scan.tap()
-    let progress = app.progress(done: "[0-9]+", of: 100)
-    XCTAssertTrue(progress.waitForExistence(timeout: 10))
-    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: progress.label)), Self.heldAfter)
-    XCTAssertTrue(app.photosAnalyzed("100", of: 100).waitForExistence(timeout: 30))
-    XCTAssertFalse(app.staticTexts["Scan Cancelled"].exists)
+    app.startAScan()
+    XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 10))
+    XCTAssertGreaterThanOrEqual(try photosChecked(in: app), Self.heldAfter)
+    app.assertTheScanEnds(analyzing: 100, of: 100)
+    XCTAssertFalse(app.cancelled.exists)
     screenshot("07-the-next-scan-completes-the-library")
   }
 
@@ -145,13 +155,11 @@ final class PhotoGroupsScreenTests: XCTestCase {
     // The hold ended with the pause, so the resumed Scan runs at the
     // Fixture's pace.
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-    let continued = app.progress(done: "[0-9]+", of: 100)
-    XCTAssertTrue(continued.waitForExistence(timeout: 10))
-    XCTAssertGreaterThanOrEqual(try XCTUnwrap(leadingNumber(of: continued.label)), Self.heldAfter)
-    XCTAssertTrue(app.staticTexts["Scanning…"].exists)
+    XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 10))
+    XCTAssertGreaterThanOrEqual(try photosChecked(in: app), Self.heldAfter)
     XCTAssertTrue(app.buttons["Cancel"].exists)
     screenshot("08-a-scan-continued-after-the-app-returned")
-    XCTAssertTrue(app.photosAnalyzed("100", of: 100).waitForExistence(timeout: 30))
+    app.assertTheScanEnds(analyzing: 100, of: 100)
     screenshot("09-the-continued-scan-completes-the-library")
   }
 
@@ -175,14 +183,11 @@ final class PhotoGroupsScreenTests: XCTestCase {
     app.launchAgainOnItsStore()
 
     // The paused Scan lived in memory, so the app starts idle.
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
+    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
     screenshot("10-the-app-launched-again-after-ios-terminated-it-in-the-background")
-    scan.tap()
-    let continued = app.progress(done: "[0-9]+", of: 100)
-    XCTAssertTrue(continued.waitForExistence(timeout: 30))
-    XCTAssertEqual(try XCTUnwrap(leadingNumber(of: continued.label)), Self.heldAfter)
+    app.startAScan()
+    XCTAssertEqual(try photosChecked(in: app), Self.heldAfter)
     screenshot("11-the-next-scan-continues-from-what-the-paused-one-saved")
   }
 
@@ -196,10 +201,12 @@ final class PhotoGroupsScreenTests: XCTestCase {
     assertTheDuplicatePhotoGroupOfTheCopiesFarApart(in: app)
     screenshot("30-copies-far-apart-in-time-form-a-duplicate-photo-group")
 
-    // Copies far apart in time form no Similar Photo Group.
+    // Copies far apart in time form no Similar Photo Group. The text says so
+    // of the filter alone, since the Scan did find a Photo Group.
     app.segmentedControls.buttons["Similar"].tap()
 
-    XCTAssertTrue(app.staticTexts["No Similar Clusters"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["None of this kind"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticText(matching: "No .*").exists)
     XCTAssertFalse(app.photoGroups.firstMatch.exists)
     screenshot("37-the-filter-shows-no-similar-photo-group-where-there-is-none")
   }
@@ -215,7 +222,7 @@ final class PhotoGroupsScreenTests: XCTestCase {
 
     assertTheDuplicatePhotoGroupOfTheCopiesFarApart(in: app)
     app.assertNoScanRanSinceTheLaunch(of: 8)
-    XCTAssertFalse(app.staticTexts["No Clusters Yet"].exists)
+    XCTAssertFalse(app.noSimilarPhotosYet.exists)
     screenshot("31-at-launch-the-photo-groups-of-the-last-scan-show-without-a-scan")
   }
 
@@ -317,16 +324,14 @@ final class PhotoGroupsScreenTests: XCTestCase {
   func testACancelledScanShowsThePhotoGroupsOfThePhotosItAnalyzedMarkedAsPartial() {
     let app = XCUIApplication.onStandIns(fixture: "series", holdingTheScanAfter: 7)
     app.launch()
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-    XCTAssertTrue(app.progress(done: "7", of: 12).waitForExistence(timeout: 30))
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("7", of: 12).waitForExistence(timeout: 30))
 
     app.buttons["Cancel"].tap()
 
-    XCTAssertTrue(app.staticTexts["Scan Cancelled"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.photosAnalyzed("7", of: 12).exists)
-    XCTAssertTrue(app.staticTexts["Partial: 7 of 12 Photos analyzed"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.photosChecked("7", of: 12).exists)
+    XCTAssertTrue(app.staticTexts["Partial: 7 of 12 photos checked"].waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 1)
     assertPhotoGroup(app.photoGroups.element(boundBy: 0), tier: "Similar", photos: 4)
     screenshot("36-a-cancelled-scan-shows-its-photo-groups-marked-as-partial")
@@ -349,36 +354,30 @@ final class PhotoGroupsScreenTests: XCTestCase {
     assertPhotoGroup(photoGroup, tier: "Duplicate", photos: 3)
   }
 
-  /// Taps Scan on the large Fixture, and waits until the Scan, which the
-  /// Stand-ins hold, is done with the first `heldAfter` Photos.
+  /// Taps Find Similar Photos on the large Fixture, and waits until the Scan,
+  /// which the Stand-ins hold, is done with the first `heldAfter` Photos.
   @MainActor
   private func startAHeldScan(in app: XCUIApplication) {
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    scan.tap()
-    XCTAssertTrue(app.progress(done: "\(Self.heldAfter)", of: 100).waitForExistence(timeout: 30))
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("\(Self.heldAfter)", of: 100).waitForExistence(timeout: 30))
   }
 
-  /// The number a label starts with, such as 42 of "42 of 100".
+  /// How many Photos of the large Fixture its Scan shows as checked so far,
+  /// once it shows its count: a running Scan shows none until it has read the
+  /// store and the library, and grouped the Photos again.
+  @MainActor
+  private func photosChecked(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) throws -> Int {
+    let count = app.photosChecked("[0-9]+", of: 100)
+    XCTAssertTrue(
+      count.waitForExistence(timeout: 30), "the Scan shows no count", file: file, line: line)
+    return try XCTUnwrap(leadingNumber(of: count.label), file: file, line: line)
+  }
+
+  /// The number a label starts with, such as 42 of "42 of 100 photos
+  /// checked".
   private func leadingNumber(of label: String) -> Int? {
     Int(label.prefix { $0.isNumber })
-  }
-}
-
-extension XCUIApplication {
-  /// What the screen shows at one instant: the labels of its texts and
-  /// buttons, and the value of its bar, if it has one. Two queries of the
-  /// screen can each find a later state of a running Scan; this one
-  /// snapshot cannot.
-  @MainActor
-  fileprivate func atOneInstant() throws -> (labels: [String], bar: String?) {
-    func withDescendants(_ element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
-      [element] + element.children.flatMap(withDescendants)
-    }
-    let elements = withDescendants(try snapshot())
-    return (
-      elements.filter { [.staticText, .button].contains($0.elementType) }.map(\.label),
-      elements.first { $0.elementType == .progressIndicator }?.value as? String
-    )
   }
 }

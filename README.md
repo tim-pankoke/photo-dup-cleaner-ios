@@ -8,7 +8,7 @@ Photo Cleaner scans the photo library on your iPhone and groups its Photos into 
 
 For each Photo Group, the app suggests the Photos to keep, its Keepers: every favorite, or, where there is none, the Photo it ranks first. Edited Photos rank ahead of the others, and within each, a score of face quality, sharpness, aesthetics and pixel count decides. A tap on a Photo keeps it or stops keeping it, and the app remembers your choice across launches and Scans. A long press shows a Photo full-screen.
 
-The Calibration panel holds every setting: the Distances below which Photos count as Duplicate or Similar, the time window of a series, and the weights of the score. The Photo Groups change at once as a slider moves, and the panel lists the Near Misses, the pairs of Photos just too far apart to be Similar, so that you see what a looser threshold would add before you loosen it.
+The Calibration panel holds every setting: the Distances below which Photos count as Duplicate or Similar, the time window of a series, and the weights of the score. The Photo Groups change at once as a slider moves.
 
 Everything runs on the iPhone. The app opens no network connection of its own: only iOS may fetch a Photo from iCloud Photos when the app asks for one. It reads the library and changes nothing in it, so trying it is safe. Deleting the Photos you do not keep comes with the next spec; `docs/specs/` holds what each spec decided.
 

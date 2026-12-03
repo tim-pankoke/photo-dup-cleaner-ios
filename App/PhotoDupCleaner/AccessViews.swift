@@ -2,9 +2,9 @@ import PhotoDupCleanerCore
 import SwiftUI
 import UIKit
 
-/// The screen under denied or restricted Access: why nothing can be scanned,
-/// and the button that opens the app's page in Settings, where the User can
-/// change it. It offers no Scan.
+/// The screen under denied or restricted Access: that the app cannot find
+/// similar photos without it, and the button that opens the app's page in
+/// Settings, where the User can change it. It offers no Scan.
 struct NoAccessView: View {
   @Environment(\.openURL) private var openURL
 
@@ -13,7 +13,7 @@ struct NoAccessView: View {
       Label("No Access to Photos", systemImage: "lock.rectangle.stack")
     } description: {
       Text(
-        "\(Bundle.main.displayName) cannot scan anything without access to your photos. "
+        "\(Bundle.main.displayName) cannot find similar photos without access to your photos. "
           + "You can change this in Settings.")
     } actions: {
       Button("Open Settings") {
@@ -35,7 +35,7 @@ struct LimitedAccessNote: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Label(
-        "Limited access: only the Photos you selected are scanned.",
+        "Limited access: \(Bundle.main.displayName) looks through only the photos you selected.",
         systemImage: "photo.badge.checkmark")
       Button("Change Selected Photos") {
         changeSelectedPhotos()

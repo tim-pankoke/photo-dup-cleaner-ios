@@ -4,9 +4,9 @@
   import Testing
 
   @Test(arguments: [
-    "small", "large", "empty", "limited", "copies-far-apart", "copies-far-apart-with-another-copy",
-    "copies-far-apart-with-a-favorite", "series", "screenshots", "favorites-and-edited",
-    "near-misses",
+    "small", "large", "thousands", "empty", "limited", "copies-far-apart",
+    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
+    "screenshots", "favorites-and-edited",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -24,6 +24,11 @@
     #expect(Fixture.large.photos.filter(\.isHidden).isEmpty)
   }
 
+  @Test func theThousandsFixtureHoldsEightThousandPhotosToHandOutAndNoHiddenOne() {
+    #expect(Fixture.thousands.photos.filter { !$0.isHidden }.count == 8_000)
+    #expect(Fixture.thousands.photos.filter(\.isHidden).isEmpty)
+  }
+
   @Test func theLimitedFixtureHoldsTwelvePhotosOfWhichTheUserSelectedFiveForLimitedAccess() {
     #expect(Fixture.limited.access == .limited)
     #expect(Fixture.limited.photos.count == 12)
@@ -35,9 +40,9 @@
   }
 
   @Test(arguments: [
-    "small", "large", "empty", "failing-and-icloud", "copies-far-apart",
+    "small", "large", "thousands", "empty", "failing-and-icloud", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "screenshots", "favorites-and-edited", "near-misses",
+    "screenshots", "favorites-and-edited",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -56,9 +61,7 @@
   }
 
   @MainActor @Test
-  func aScanOfTheFailingAndICloudFixtureAnalyzesTenAndCountsTwoNotAnalyzedAndTwoFromICloud()
-    async throws
-  {
+  func aScanOfTheFailingAndICloudFixtureAnalyzesTenAndCountsTwoNotAnalyzed() async throws {
     let model = try model(of: Fixture.failingAndICloud.photos)
 
     await model.scan()
@@ -67,7 +70,6 @@
     #expect(model.photosInLibrary == 12)
     #expect(model.photosAnalyzed == 10)
     #expect(model.photosNotAnalyzed == 2)
-    #expect(model.photosFetchedFromICloud == 2)
   }
 
   @MainActor @Test(.waitLimit)
@@ -251,6 +253,20 @@
       distances.allSatisfy { DefaultThreshold.duplicate < $0 && $0 < DefaultThreshold.similar })
   }
 
+  /// The Distances that the doc comment of `Fixture.series` gives, on which
+  /// the unit tests and the UI tests of the Similar threshold rely.
+  @Test func theShotsOfTheSeriesFixtureLieAsFarApartAsItsDocCommentSays()
+    async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.series)
+    let second = try #require(prints["series-shot-2"])
+    let others = shotsOfTheSeries.filter { $0 != "series-shot-2" }.compactMap { prints[$0] }
+
+    #expect(others.count == 3)
+    #expect(others.allSatisfy { (0.22...0.25).contains($0.distance(to: second)) })
+    #expect(pairs(of: others).allSatisfy { (0.17...0.2).contains($0.distance(to: $1)) })
+  }
+
   @Test func theCopyOfTheSeriesFixtureLiesCloserToTheFirstPhotoThanTheDuplicateThreshold()
     async throws
   {
@@ -415,82 +431,14 @@
     #expect(try #require(closest) > DefaultThreshold.similar)
   }
 
-  /// The shots of the near-misses Fixture's series, and the shot after the
-  /// camera moved.
-  private let shotsOfTheNearMissesSeries = [
-    "near-misses-shot-1", "near-misses-shot-2", "near-misses-shot-3", "near-misses-shot-4",
-  ]
-  private let shotAfterTheCameraMoved = "near-misses-shot-after-the-camera-moved"
-
-  @Test func theNearMissesFixtureHoldsFourDifferentPhotosAndASeriesOfFourShotsAndAFifth() throws {
-    let photos = Dictionary(
-      uniqueKeysWithValues: Fixture.nearMisses.photos.map { ($0.photo.id, $0.photo) })
-
-    #expect(photos.count == 9)
-    #expect(Fixture.nearMisses.photos.allSatisfy { !$0.isHidden && !$0.photo.isScreenshot })
-    let shots = try (shotsOfTheNearMissesSeries + [shotAfterTheCameraMoved]).map {
-      try #require(photos[$0])
-    }
-    #expect(
-      zip(shots, shots.dropFirst()).map { $1.creationDate.timeIntervalSince($0.creationDate) } == [
-        30, 30, 30, 30,
-      ])
-    // Ten minutes after the second Photo, and fifty before the third.
-    let (second, third) = try (#require(photos["near-misses-2"]), #require(photos["near-misses-3"]))
-    #expect(shots[0].creationDate.timeIntervalSince(second.creationDate) == 600)
-    #expect(third.creationDate.timeIntervalSince(shots[0].creationDate) == 3_000)
-  }
-
-  @Test func theFourShotsOfTheNearMissesFixtureLieBetweenTheDuplicateAndTheSimilarThreshold()
-    async
-  {
-    let prints = await featurePrintsByPhoto(of: Fixture.nearMisses)
-    let shots = shotsOfTheNearMissesSeries.compactMap { prints[$0] }
-
-    let distances = pairs(of: shots).map { $0.distance(to: $1) }
-
-    #expect(distances.count == 6)
-    #expect(
-      distances.allSatisfy { DefaultThreshold.duplicate < $0 && $0 < DefaultThreshold.similar })
-  }
-
-  /// Each lies more than 0.05 inside the band, so that a slider moved to 0.7
-  /// joins them, and the Stand-in analyzer's rendering on the simulator,
-  /// which differs from the Mac's by a hair, keeps them apart at 0.5.
-  @Test func theShotAfterTheCameraMovedLiesWellWithinTheBandOfTheNearMissesFromEachOtherShot()
-    async throws
-  {
-    let prints = await featurePrintsByPhoto(of: Fixture.nearMisses)
-    let moved = try #require(prints[shotAfterTheCameraMoved])
-
-    let distances = shotsOfTheNearMissesSeries.compactMap { prints[$0]?.distance(to: moved) }
-
-    #expect(distances.count == 4)
-    #expect(distances.allSatisfy { 0.55 < $0 && $0 < 0.65 })
-  }
-
-  @Test func everyOtherPairOfTheNearMissesFixtureLiesFartherApartThanTheSimilarThreshold()
-    async throws
-  {
-    let prints = await featurePrintsByPhoto(of: Fixture.nearMisses)
-    let close = Set(shotsOfTheNearMissesSeries + [shotAfterTheCameraMoved])
-
-    let closest = pairs(of: Array(prints))
-      .filter { first, second in !(close.contains(first.key) && close.contains(second.key)) }
-      .map { first, second in first.value.distance(to: second.value) }.min()
-
-    #expect(prints.count == 9)
-    #expect(try #require(closest) > DefaultThreshold.similar)
-  }
-
   @Test func theEmptyFixtureHoldsNoPhoto() {
     #expect(Fixture.empty.photos.isEmpty)
   }
 
   @Test(arguments: [
-    "small", "large", "empty", "failing-and-icloud", "limited", "copies-far-apart",
+    "small", "large", "thousands", "empty", "failing-and-icloud", "limited", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "screenshots", "favorites-and-edited", "near-misses",
+    "screenshots", "favorites-and-edited",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

@@ -7,10 +7,10 @@ import XCTest
 final class AccessScreenTests: XCTestCase {
   private static let standInsAlertTitle =
     "Stand-in: “Photo Cleaner” Would Like to Access Your Photos"
-  private static let limitedAccessNote = "Limited access: only the Photos you selected are scanned."
-  private static let noAccessTitle = "No Access to Photos"
+  private static let limitedAccessNote =
+    "Limited access: Photo Cleaner looks through only the photos you selected."
   private static let noAccessExplanation =
-    "Photo Cleaner cannot scan anything without access to your photos. "
+    "Photo Cleaner cannot find similar photos without access to your photos. "
     + "You can change this in Settings."
   private static let standInsSettingsPage =
     "The Stand-ins’ page of the app in Settings, in place of iOS’s, "
@@ -27,14 +27,13 @@ final class AccessScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "small", access: "not-yet-asked")
     app.launch()
 
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
+    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
     // Time enough for a request at launch to show.
     XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2))
     screenshot("15-not-yet-asked-the-app-asks-for-nothing-at-launch")
 
-    scan.tap()
+    app.startAScan()
     let alert = app.alerts.firstMatch
     XCTAssertTrue(alert.waitForExistence(timeout: 5))
     XCTAssertTrue(alert.staticTexts[Self.standInsAlertTitle].exists)
@@ -43,13 +42,13 @@ final class AccessScreenTests: XCTestCase {
     screenshot("16-the-first-scan-asks-for-full-access-with-the-apps-name-and-purpose-string")
 
     alert.buttons["Allow Full Access"].tap()
-    XCTAssertTrue(app.staticTexts["12 of 12 Photos analyzed"].waitForExistence(timeout: 30))
+    app.assertTheScanEnds(analyzing: 12, of: 12)
     XCTAssertFalse(app.staticTexts[Self.limitedAccessNote].exists)
     screenshot("17-with-full-access-granted-the-scan-analyzes-the-library")
   }
 
   @MainActor
-  func testLimitedAccessSaysOnlyTheSelectedPhotosAreScannedAndThePickerChangesWhich() {
+  func testLimitedAccessSaysTheAppLooksThroughOnlyTheSelectedPhotosAndThePickerChangesWhich() {
     let app = XCUIApplication.onStandIns(fixture: "limited")
     app.launch()
 
@@ -57,7 +56,7 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertTrue(note.waitForExistence(timeout: 10))
     let change = app.buttons["Change Selected Photos"]
     XCTAssertTrue(change.exists)
-    screenshot("18-limited-access-says-only-the-selected-photos-are-scanned")
+    screenshot("18-limited-access-says-the-app-looks-through-only-the-selected-photos")
 
     // The button presents the picker before the first Scan too, over the
     // empty state.
@@ -66,8 +65,8 @@ final class AccessScreenTests: XCTestCase {
     app.buttons["Done"].tap()
     XCTAssertTrue(note.waitForExistence(timeout: 5))
 
-    app.buttons["Scan"].tap()
-    XCTAssertTrue(app.staticTexts["5 of 5 Photos analyzed"].waitForExistence(timeout: 30))
+    app.startAScan()
+    app.assertTheScanEnds(analyzing: 5, of: 5)
     XCTAssertTrue(note.exists)
     XCTAssertTrue(change.exists)
     screenshot("19-under-limited-access-a-scan-analyzes-the-selected-photos")
@@ -83,15 +82,15 @@ final class AccessScreenTests: XCTestCase {
 
     app.buttons["Done"].tap()
     XCTAssertTrue(note.waitForExistence(timeout: 5))
-    app.buttons["Scan"].tap()
-    XCTAssertTrue(app.staticTexts["6 of 6 Photos analyzed"].waitForExistence(timeout: 30))
+    app.startAScan()
+    app.assertTheScanEnds(analyzing: 6, of: 6)
     screenshot("21-the-next-scan-analyzes-the-photos-now-selected")
   }
 
   @MainActor
-  func testDeniedAccessExplainsThatNothingCanBeScannedAndOpensTheAppsPageInSettings() {
+  func testDeniedAccessSaysThatTheAppCannotFindSimilarPhotosAndOpensItsPageInSettings() {
     let app = launchWithoutAccess(
-      "denied", screenshot: "22-denied-access-explains-why-nothing-is-scanned")
+      "denied", screenshot: "22-denied-access-says-that-the-app-cannot-find-similar-photos")
 
     openTheAppsPageInSettings(in: app)
     XCTAssertTrue(app.buttons["None"].isSelected)
@@ -103,20 +102,19 @@ final class AccessScreenTests: XCTestCase {
     full.tap()
     XCTAssertTrue(full.isSelected)
     app.buttons["Done"].tap()
-    let scan = app.buttons["Scan"]
-    XCTAssertTrue(scan.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.staticTexts["No Clusters Yet"].exists)
-    XCTAssertFalse(app.staticTexts[Self.noAccessTitle].exists)
+    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.noSimilarPhotosYet.exists)
+    XCTAssertFalse(app.noAccessToPhotos.exists)
     screenshot("24-with-full-access-chosen-in-settings-the-app-offers-the-scan")
 
-    scan.tap()
-    XCTAssertTrue(app.staticTexts["12 of 12 Photos analyzed"].waitForExistence(timeout: 30))
+    app.startAScan()
+    app.assertTheScanEnds(analyzing: 12, of: 12)
   }
 
   @MainActor
-  func testRestrictedAccessExplainsThatNothingCanBeScannedAndOpensTheAppsPageInSettings() {
+  func testRestrictedAccessSaysThatTheAppCannotFindSimilarPhotosAndOpensItsPageInSettings() {
     let app = launchWithoutAccess(
-      "restricted", screenshot: "25-restricted-access-explains-why-nothing-is-scanned")
+      "restricted", screenshot: "25-restricted-access-says-that-the-app-cannot-find-similar-photos")
 
     openTheAppsPageInSettings(in: app)
     XCTAssertTrue(app.staticTexts[Self.restrictedInSettings].exists)
@@ -125,22 +123,22 @@ final class AccessScreenTests: XCTestCase {
     screenshot("26-restricted-access-opens-the-apps-page-in-settings")
 
     app.buttons["Done"].tap()
-    XCTAssertTrue(app.staticTexts[Self.noAccessTitle].waitForExistence(timeout: 5))
-    XCTAssertFalse(app.buttons["Scan"].exists)
+    XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.findSimilarPhotos.exists)
   }
 
   /// Launches the app with the Access named, denied or restricted, and checks
-  /// that its screen explains that nothing can be scanned and offers no Scan,
-  /// keeping a screenshot of it.
+  /// that its screen says that it cannot find similar photos and offers no
+  /// Scan, keeping a screenshot of it.
   @MainActor
   private func launchWithoutAccess(_ access: String, screenshot name: String) -> XCUIApplication {
     let app = XCUIApplication.onStandIns(fixture: "small", access: access)
     app.launch()
 
-    XCTAssertTrue(app.staticTexts[Self.noAccessTitle].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts[Self.noAccessExplanation].exists)
-    XCTAssertFalse(app.buttons["Scan"].exists)
-    XCTAssertFalse(app.staticTexts["No Clusters Yet"].exists)
+    XCTAssertFalse(app.findSimilarPhotos.exists)
+    XCTAssertFalse(app.noSimilarPhotosYet.exists)
     screenshot(name)
     return app
   }

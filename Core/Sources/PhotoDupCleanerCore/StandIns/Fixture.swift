@@ -2,10 +2,11 @@
   import Foundation
 
   /// A named library of generated Photos for the Stand-ins, which unit tests
-  /// and UI tests share. Each is built so that the default thresholds hold
-  /// for its Photos that the Stand-in analyzer can analyze: copies lie closer
-  /// than the Duplicate threshold of 0.10, the shots of a series between it
-  /// and the Similar threshold of 0.5, different images farther than that.
+  /// and UI tests share. Each, `thousands` aside, is built so that the default
+  /// thresholds hold for its Photos that the Stand-in analyzer can analyze:
+  /// copies lie closer than the Duplicate threshold of 0.10, the shots of a
+  /// series between it and the Similar threshold of 0.5, different images
+  /// farther than that.
   public struct Fixture: Sendable {
     public let name: String
     public let photos: [GeneratedPhoto]
@@ -48,6 +49,15 @@
       name: "large", photos: GeneratedPhoto.distinct(100, idPrefix: "large"),
       pace: .milliseconds(500))
 
+    /// A library of a person's size: eight thousand different Photos, an
+    /// hour apart, for the words on a Scan of thousands. With no pace, a Scan
+    /// analyzes them as fast as the Stand-ins can, and a UI test holds it once
+    /// it is done with three thousand, with `--hold-after 3000`. Among so
+    /// many images drawn from seeds, some lie closer together than the
+    /// thresholds, so that no test goes by the Photo Groups of this Fixture.
+    public static let thousands = Fixture(
+      name: "thousands", photos: GeneratedPhoto.distinct(8_000, idPrefix: "thousands"), pace: .zero)
+
     /// A library without a Photo.
     public static let empty = Fixture(name: "empty", photos: [], pace: .zero)
 
@@ -58,8 +68,7 @@
     /// analyze, and one is only in iCloud while the iPhone is offline, so
     /// that its thumbnail does not come even so. In the app, a Scan of them
     /// takes about four seconds; held once it is done with four, with
-    /// `--hold-after 4`, it could not analyze two of them and fetched one
-    /// from iCloud.
+    /// `--hold-after 4`, it analyzed two of them and could not analyze two.
     public static let failingAndICloud = Fixture(
       name: "failing-and-icloud",
       photos: GeneratedPhoto.distinct(12, idPrefix: "failing-and-icloud").enumerated().map {
@@ -148,9 +157,13 @@
     /// shot of the same scene a year after the first shot; and a copy of the
     /// first Photo, saved again a month later at 1600 × 1200. Any two shots
     /// lie farther apart than the Duplicate threshold of 0.10 and closer than
-    /// the Similar threshold of 0.5. A Scan groups the four shots into one
-    /// Similar Photo Group and the first Photo and its copy into one
-    /// Duplicate Photo Group, the shot a year later and the rest into none.
+    /// the Similar threshold of 0.5. Of the four shots of the series, the
+    /// second lies from 0.22 to 0.25 from each other one, and the other three
+    /// from 0.17 to 0.2 from one another: a Similar threshold of 0.21 joins
+    /// those three alone, and one of 0.17 or less none of the four. A Scan
+    /// groups the four shots into one Similar Photo Group and the first Photo
+    /// and its copy into one Duplicate Photo Group, the shot a year later and
+    /// the rest into none.
     /// In the app, a Scan of them takes about three seconds; held after the
     /// first seven Photos, with `--hold-after 7`, it has analyzed the shots
     /// of the series and not the copy.
@@ -264,42 +277,10 @@
         pace: .seconds(1))
     }()
 
-    /// Four different Photos, an hour apart; ten minutes after the second, a
-    /// series of four shots of one scene, taken half a minute apart, with a
-    /// ball rolling across it; and half a minute after the fourth shot, a
-    /// fifth, taken once the camera had moved, so that everything in it lies
-    /// 5.5 % of its width further across (`GeneratedImage.panned(by:)`).
-    ///
-    /// Any two of the four shots lie farther apart than the Duplicate
-    /// threshold of 0.10 and closer than the Similar threshold of 0.5. The
-    /// fifth shot lies from 0.55 to 0.65 from each of them, just too far
-    /// apart: taken within two minutes of each, it is their neighbour, and so
-    /// the four pairs it forms with them are Near Misses. A Scan groups the
-    /// four shots into one Similar Photo Group and the rest into none; with a
-    /// Similar threshold of 0.7, the five shots into one. In the app, a Scan
-    /// of them takes about three seconds.
-    public static let nearMisses: Fixture = {
-      let photos = GeneratedPhoto.distinct(4, idPrefix: "near-misses")
-      let scene = GeneratedImage(seed: 40)
-      let started = photos[1].photo.creationDate + 600
-      let shots = (1...4).map { number in
-        GeneratedPhoto.taken(
-          id: "near-misses-shot-\(number)", at: started + Double(number - 1) * 30,
-          image: scene.shot(number))
-      }
-      return Fixture(
-        name: "near-misses",
-        photos: photos + shots + [
-          .taken(
-            id: "near-misses-shot-after-the-camera-moved", at: started + 4 * 30,
-            image: scene.shot(5).panned(by: 0.055))
-        ],
-        pace: .seconds(1))
-    }()
-
     public static let all = [
-      small, large, empty, failingAndICloud, limited, copiesFarApart, copiesFarApartWithAnotherCopy,
-      copiesFarApartWithAFavorite, series, screenshots, favoritesAndEdited, nearMisses,
+      small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
+      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, series, screenshots,
+      favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {

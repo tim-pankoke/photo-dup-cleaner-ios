@@ -71,11 +71,8 @@
 
     let elapsed = await ContinuousClock().measure {
       distances = await Grouping.keptDistances(of: photos, from: analyses)
-      photoGroups =
-        Grouping.photoGroupsAndNearMisses(
-          of: photos, findings: findings(of: analyses), distances: distances,
-          settings: Settings()
-        ).photoGroups
+      photoGroups = Grouping.photoGroups(
+        of: photos, findings: findings(of: analyses), distances: distances, settings: Settings())
     }
 
     #expect(elapsed < .seconds(10))
@@ -92,29 +89,23 @@
   /// It times what the Library Model runs off the main actor when the User
   /// moves a slider, from the Distances it kept after a Scan, and the
   /// measured times are in `docs/research/grouping-speed.md`. The Similar
-  /// threshold moved to 0.6 leaves the Photo Groups as they were, and makes
-  /// the closest pairs of the loose series, from about 0.7 apart, Near
-  /// Misses: more than the 200 listed.
-  @Test func groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond()
-    async throws
-  {
+  /// threshold moved to 1, its highest, joins the shots of each loose series
+  /// too, at most about 0.9 apart.
+  @Test func groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond() async {
     let (photos, analyses) = libraryWithCopiesAndSeries()
     let distances = await Grouping.keptDistances(of: photos, from: analyses)
     var settings = Settings()
-    settings.grouping.similarThreshold = 0.6
-    var grouped: PhotoGroupsAndNearMisses?
+    settings.grouping.similarThreshold = 1
+    var photoGroups: [PhotoGroup] = []
 
     let elapsed = ContinuousClock().measure {
-      grouped = Grouping.photoGroupsAndNearMisses(
+      photoGroups = Grouping.photoGroups(
         of: photos, findings: findings(of: analyses), distances: distances, settings: settings)
     }
 
-    let found = try #require(grouped)
     #expect(elapsed < .seconds(1))
-    let tiers = Dictionary(grouping: found.photoGroups, by: \.tier)
+    let tiers = Dictionary(grouping: photoGroups, by: \.tier)
     #expect(tiers[.duplicate]?.count == 1_000)
-    #expect(tiers[.similar]?.count == 500)
-    #expect(found.nearMisses.count == GroupingSettings.nearMissLimit)
-    #expect(found.nearMisses.allSatisfy { 0.6 <= $0.distance && $0.distance <= 0.8 })
+    #expect(tiers[.similar]?.count == 2 * 500)
   }
 #endif

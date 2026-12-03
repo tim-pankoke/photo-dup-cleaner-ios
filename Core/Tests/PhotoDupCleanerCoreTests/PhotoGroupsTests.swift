@@ -50,26 +50,6 @@
     #expect(model.photoGroups.map(\.tier) == [.duplicate])
   }
 
-  @MainActor @Test
-  func thePhotoGroupOfTheCopiesFarApartHasThreePairsTheirTimeGapsTheMonthsBetweenTheCopies()
-    async throws
-  {
-    let model = try model(of: Fixture.copiesFarApart.photos)
-
-    await model.scan()
-
-    let pairs = try #require(model.photoGroups.first).pairsWithTimeGaps
-    #expect(
-      pairs.map { [$0.earlier.id, $0.later.id] } == [
-        [copiesFarApart[0], copiesFarApart[1]], [copiesFarApart[0], copiesFarApart[2]],
-        [copiesFarApart[1], copiesFarApart[2]],
-      ])
-    // Saved again three months and a year after the Photo they copy.
-    let day: TimeInterval = 86_400
-    #expect(pairs.map(\.timeGap) == [90 * day, 365 * day, 275 * day])
-    #expect(pairs.allSatisfy { $0.distance < DefaultThreshold.duplicate })
-  }
-
   /// The Photo Groups of the series Fixture, newest first: its series of four
   /// shots, and its first Photo with its copy saved a month later.
   private let seriesPhotoGroups = [
@@ -86,15 +66,6 @@
 
     #expect(model.photoGroups.map(\.id) == seriesPhotoGroups)
     #expect(model.photoGroups.map(\.tier) == [.similar, .duplicate])
-  }
-
-  @MainActor @Test func theLargestDistanceOfTheSeriesLiesBetweenTheThresholds() async throws {
-    let model = try model(of: Fixture.series.photos)
-
-    await model.scan()
-
-    let largest = try #require(model.photoGroups.first?.largestDistance)
-    #expect(DefaultThreshold.duplicate < largest && largest < DefaultThreshold.similar)
   }
 
   @MainActor @Test func aScanLeavesTheScreenshotsOutOfEveryPhotoGroup() async throws {
