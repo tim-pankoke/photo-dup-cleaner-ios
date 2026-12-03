@@ -319,30 +319,29 @@ func assertThumbnails(
 }
 
 /// Asserts that the Photo Group in the list shows its number of Photos, as
-/// "3 photos", as many thumbnails, and a Keeper badge that reads
-/// "Keep" on at least one of them, and that its texts and its Keeper badges
-/// lie whole within its row. A row laid out wider than the list pushes them
-/// past the row's edges, where they are cut off, though they are there to
-/// count all the same. The thumbnails are left out of that check: those that
-/// do not fit are cut off at the row's edge (`PhotoGroupRow`).
+/// "3 photos", as many thumbnails, and a Keeper badge that reads "Keep" on
+/// at least one of them, and that its number of Photos and its Keeper
+/// badges lie whole within its row. A row laid out wider than the list
+/// pushes them past the row's edges, where they are cut off, though they are
+/// there to count all the same. The thumbnails are left out of that check:
+/// those that do not fit are cut off at the row's edge (`PhotoGroupRow`).
 @MainActor
 func assertPhotoGroup(
   _ photoGroup: XCUIElement, photos: Int, file: StaticString = #filePath, line: UInt = #line
 ) {
-  let texts = [("\(photos) photos", photoGroup.staticTexts["\(photos) photos"])]
-  for (name, text) in texts {
-    XCTAssertTrue(text.exists, "no \(name)", file: file, line: line)
-  }
+  let number = photoGroup.staticTexts["\(photos) photos"]
+  XCTAssertTrue(number.exists, "no \(photos) photos", file: file, line: line)
   assertThumbnails(photos, in: photoGroup, file: file, line: line)
   let badges = photoGroup.keeperBadges.allElementsBoundByIndex
   XCTAssertFalse(badges.isEmpty, "no Keeper badge", file: file, line: line)
   for badge in badges {
     XCTAssertEqual(badge.label, "Keep", file: file, line: line)
   }
-  for (name, element) in texts + badges.map({ ("Keeper badge", $0) }) where element.exists {
+  for element in [number] + badges where element.exists {
     XCTAssertTrue(
       photoGroup.frame.contains(element.frame),
-      "the \(name) at \(element.frame) is cut off by the edge of its row at \(photoGroup.frame)",
+      "\"\(element.label)\" at \(element.frame) is cut off by the edge of its row at "
+        + "\(photoGroup.frame)",
       file: file, line: line)
   }
 }
