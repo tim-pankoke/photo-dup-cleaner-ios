@@ -253,9 +253,9 @@
       distances.allSatisfy { DefaultThreshold.duplicate < $0 && $0 < DefaultThreshold.similar })
   }
 
-  /// So that a Similar threshold of 0.21 joins the first, third and fourth
-  /// shots, and not the second.
-  @Test func theSecondShotOfTheSeriesFixtureLiesFartherFromTheOthersThanTheyFromOneAnother()
+  /// The Distances that the doc comment of `Fixture.series` gives, on which
+  /// the unit tests and the UI tests of the Similar threshold rely.
+  @Test func theShotsOfTheSeriesFixtureLieAsFarApartAsItsDocCommentSays()
     async throws
   {
     let prints = await featurePrintsByPhoto(of: Fixture.series)
@@ -263,8 +263,8 @@
     let others = shotsOfTheSeries.filter { $0 != "series-shot-2" }.compactMap { prints[$0] }
 
     #expect(others.count == 3)
-    #expect(others.allSatisfy { $0.distance(to: second) > 0.22 })
-    #expect(pairs(of: others).allSatisfy { $0.distance(to: $1) < 0.2 })
+    #expect(others.allSatisfy { (0.22...0.25).contains($0.distance(to: second)) })
+    #expect(pairs(of: others).allSatisfy { (0.17...0.2).contains($0.distance(to: $1)) })
   }
 
   @Test func theCopyOfTheSeriesFixtureLiesCloserToTheFirstPhotoThanTheDuplicateThreshold()

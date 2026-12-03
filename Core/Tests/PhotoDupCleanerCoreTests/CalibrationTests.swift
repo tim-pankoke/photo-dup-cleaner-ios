@@ -7,9 +7,8 @@
   // Calibration on the Library Model (spec 0001, Settings): its settings,
   // each change of which groups and ranks its Photos again at once, without
   // a Scan, and its settings kept in its store. Mostly on the series Fixture:
-  // a series of four shots, of which the second lies over 0.22 from each
-  // other and the other three under 0.2 from one another, and a Photo with
-  // its copy.
+  // a series of four shots, at the Distances that the doc comment of
+  // `Fixture.series` gives, and a Photo with its copy.
 
   /// The four shots of the series Fixture's series, in creation order.
   private let shots = ["series-shot-1", "series-shot-2", "series-shot-3", "series-shot-4"]
@@ -44,8 +43,7 @@
   {
     let (model, _, _, _) = try await scanned(Fixture.series.photos)
 
-    // The shots lie from 0.1 to 0.3 apart.
-    model.settings.grouping.similarThreshold = 0.1
+    model.settings.grouping.similarThreshold = 0.17
     await model.waitUntilTheSettingsApply()
 
     #expect(model.photoGroups.map(\.id) == [copies])
@@ -245,15 +243,15 @@
 
   /// The settings that the UI test of the settings kept across launches
   /// moves on the Calibration panel, each to an end of its range away from
-  /// its default, on the favorites-and-edited Fixture. Its series of three
-  /// shots lie from 0.1 to 0.3 apart, as those of the series Fixture:
-  /// with the Duplicate threshold at its top, they are a Duplicate
-  /// Photo Group. With edited Photos not preferred and sharpness counting for
-  /// nothing, aesthetics alone ranks them, and the edited third shot first:
-  /// neither a face nor the pixel count, equal on every shot, counts. The
-  /// Fixture's second Photo and its edited copy score the same, and so, with
-  /// edited Photos not preferred, rank in creation order behind the favorite
-  /// copy: the edited copy, saved a week later, last.
+  /// its default, on the favorites-and-edited Fixture. The three shots of its
+  /// series lie closer together than 0.5: with the Duplicate threshold at
+  /// that, its top, they are a Duplicate Photo Group. With edited Photos not
+  /// preferred and sharpness counting for nothing, aesthetics alone ranks
+  /// them, and the edited third shot first: neither a face nor the pixel
+  /// count, equal on every shot, counts. The Fixture's second Photo and its
+  /// edited copy score the same, and so, with edited Photos not preferred,
+  /// rank in creation order behind the favorite copy: the edited copy, saved
+  /// a week later, last.
   @MainActor @Test func theKeptSettingsGroupAndRankThePhotoGroupsAtLaunch() async throws {
     let (model, _, _, store) = try await scanned(Fixture.favoritesAndEdited.photos)
     model.settings = Settings(

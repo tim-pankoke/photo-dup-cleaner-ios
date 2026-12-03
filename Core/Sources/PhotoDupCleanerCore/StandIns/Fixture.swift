@@ -157,9 +157,13 @@
     /// shot of the same scene a year after the first shot; and a copy of the
     /// first Photo, saved again a month later at 1600 × 1200. Any two shots
     /// lie farther apart than the Duplicate threshold of 0.10 and closer than
-    /// the Similar threshold of 0.5. A Scan groups the four shots into one
-    /// Similar Photo Group and the first Photo and its copy into one
-    /// Duplicate Photo Group, the shot a year later and the rest into none.
+    /// the Similar threshold of 0.5. Of the four shots of the series, the
+    /// second lies from 0.22 to 0.25 from each other one, and the other three
+    /// from 0.17 to 0.2 from one another: a Similar threshold of 0.21 joins
+    /// those three alone, and one of 0.17 or less none of the four. A Scan
+    /// groups the four shots into one Similar Photo Group and the first Photo
+    /// and its copy into one Duplicate Photo Group, the shot a year later and
+    /// the rest into none.
     /// In the app, a Scan of them takes about three seconds; held after the
     /// first seven Photos, with `--hold-after 7`, it has analyzed the shots
     /// of the series and not the copy.

@@ -4,11 +4,12 @@ import XCTest
 // Photo Groups screen opens: its sliders, each showing its value, and its
 // switches, each change of which groups and ranks again at once, without a
 // Scan; and its settings, kept across launches. The thresholds on the series
-// Fixture: a series of four shots, which lie from 0.1 to 0.3 apart and form a
-// Similar Photo Group, and a Photo with its copy. What ranks again, and every
-// setting kept across launches, on the favorites-and-edited Fixture: its
-// series of three shots, of which the third is edited, and its second Photo,
-// with a copy edited and a copy marked a favorite.
+// Fixture: a series of four shots, which form a Similar Photo Group, at the
+// Distances that the doc comment of `Fixture.series` gives, and a Photo with
+// its copy. What ranks again, and every setting kept across launches, on the
+// favorites-and-edited Fixture: its series of three shots, of which the third
+// is edited, and its second Photo, with a copy edited and a copy marked a
+// favorite.
 final class CalibrationTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -75,9 +76,8 @@ final class CalibrationTests: XCTestCase {
     screenshot("74-the-similar-threshold-lowered-past-the-duplicate-lowers-it-too")
   }
 
-  /// The shots of the series lie from 0.17 to 0.25 apart, its Photo and the
-  /// copy of it at 0: the Similar threshold lowered under the shots takes the
-  /// series apart and leaves the copies, and raised, it forms the series
+  /// The Similar threshold lowered under every Distance of the series takes
+  /// the series apart and leaves the copies, and raised, it forms the series
   /// again.
   @MainActor
   func testTheSimilarThresholdTakesASeriesApartAndFormsItAgainAtOnceWithoutAScan() throws {
@@ -92,6 +92,7 @@ final class CalibrationTests: XCTestCase {
 
     let lowered = try number(shownBy: similar)
     XCTAssertGreaterThan(lowered, 0)
+    // Under every Distance of the series (`Fixture.series`).
     XCTAssertLessThan(lowered, 0.17)
     // The Photo Groups screen above the panel shows the copies alone.
     XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForNonExistence(timeout: 10))
@@ -202,8 +203,8 @@ final class CalibrationTests: XCTestCase {
 
   /// Every setting moved on the panel to an end of its range away from its
   /// default, and kept across launches (spec 0001, user story 62), on the
-  /// favorites-and-edited Fixture. The shots of its series lie from 0.1 to
-  /// 0.3 apart: with the Duplicate threshold at its top of 0.5, they form a
+  /// favorites-and-edited Fixture. The shots of its series lie closer together
+  /// than 0.5: with the Duplicate threshold at that, its top, they form a
   /// Duplicate Photo Group. With edited Photos not preferred and sharpness
   /// counting for nothing, aesthetics alone ranks them, the edited third
   /// shot first, as `testAWeightMovedRanksAgainAtOnce` shows; preferred, the
