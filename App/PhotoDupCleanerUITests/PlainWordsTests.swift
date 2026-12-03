@@ -1,9 +1,10 @@
 import XCTest
 
 // The words on the app's screens (spec 0002, user stories 7 to 9): no screen
-// shows a technical word or number, such as Cluster, Distance, score,
-// confidence or analysis. Each test walks through screens as the User would,
-// and reads every text, button and value the app shows on each.
+// shows a technical word, such as Cluster, Distance, score, confidence or
+// analysis, or a technical number, such as 0.213. Each test walks through
+// screens as the User would, and reads every text, button and value the app
+// shows on each.
 final class PlainWordsTests: XCTestCase {
   /// What no screen shows, as a regular expression that finds a word that
   /// starts with one of these, whatever its case.
@@ -13,6 +14,15 @@ final class PlainWordsTests: XCTestCase {
   /// The components of the score, which only the sliders of their weights on
   /// the Calibration panel name.
   private static let components = "(?i)\\b(face quality|sharpness|aesthetics|pixel count)"
+
+  /// A number with decimals, as a Distance, a score or a threshold is, by
+  /// either decimal mark, which only the sliders on the Calibration panel
+  /// show. It would find "3,000" too, but the Fixtures of these tests hold few
+  /// Photos.
+  private static let numbersWithDecimals = "[0-9][.,][0-9]"
+
+  /// What the Calibration panel alone shows, until the Settings replace it.
+  private static let onTheCalibrationPanel = [components, numbersWithDecimals]
 
   override func setUp() {
     continueAfterFailure = false
@@ -58,12 +68,12 @@ final class PlainWordsTests: XCTestCase {
 
     openTheCalibrationPanel(in: app)
     try assertPlainWords(
-      showing: app.sliders["Similar threshold"], except: [Self.components], in: app)
+      showing: app.sliders["Similar threshold"], except: Self.onTheCalibrationPanel, in: app)
     pullUpThePanel(in: app)
     app.scrollDown(to: app.switches["Group screenshots"])
     app.swipeUp()
     try assertPlainWords(
-      showing: app.switches["Group screenshots"], except: [Self.components], in: app)
+      showing: app.switches["Group screenshots"], except: Self.onTheCalibrationPanel, in: app)
     screenshot("93-the-calibration-panel-without-the-near-misses")
     app.terminate()
 
@@ -79,7 +89,7 @@ final class PlainWordsTests: XCTestCase {
   }
 
   @MainActor
-  func testNoScreenOfLimitedDeniedOrRestrictedAccessShowsATechnicalWord() throws {
+  func testNoScreenOfLimitedDeniedOrRestrictedAccessShowsATechnicalWordOrNumber() throws {
     for access in ["limited", "denied", "restricted"] {
       let app = XCUIApplication.onStandIns(fixture: "limited", access: access)
       app.launch()
@@ -91,8 +101,8 @@ final class PlainWordsTests: XCTestCase {
   }
 
   /// Waits until the screen shows the element given, and asserts that nothing
-  /// the app shows holds one of the technical words or a component's name,
-  /// unless their expression is among `exceptions`.
+  /// the app shows holds one of the technical words, a component's name or a
+  /// number with decimals, unless their expression is among `exceptions`.
   @MainActor
   private func assertPlainWords(
     showing element: XCUIElement, except exceptions: [String] = [], in app: XCUIApplication,
@@ -103,7 +113,8 @@ final class PlainWordsTests: XCTestCase {
     let label = element.label
     let shown = Self.everythingShown(in: try app.snapshot())
     XCTAssertTrue(shown.contains(label), "no “\(label)” in \(shown)", file: file, line: line)
-    for technical in [Self.technicalWords, Self.components] where !exceptions.contains(technical) {
+    for technical in [Self.technicalWords, Self.components, Self.numbersWithDecimals]
+    where !exceptions.contains(technical) {
       XCTAssertEqual(
         shown.filter { $0.range(of: technical, options: .regularExpression) != nil }, [],
         file: file, line: line)
