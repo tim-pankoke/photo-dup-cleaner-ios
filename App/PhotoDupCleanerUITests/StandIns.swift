@@ -1,6 +1,12 @@
 import XCTest
 
 extension XCUIApplication {
+  /// The purpose string of the app's Info.plist, which iOS's alert for Access
+  /// shows, and so does the Stand-ins'.
+  static let purposeString =
+    "Photo Cleaner looks through the photos on this iPhone to find similar ones. "
+    + "They never leave your device."
+
   /// The app as every UI test launches it: with its log kept off its
   /// standard error. Xcode has the app copy its log there
   /// (`OS_ACTIVITY_DT_MODE`), which xcodebuild reads into the result bundle,

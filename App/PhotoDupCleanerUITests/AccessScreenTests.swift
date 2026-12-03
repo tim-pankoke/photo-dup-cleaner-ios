@@ -5,16 +5,12 @@ import XCTest
 /// the selected Photos and the app's page in Settings are the Stand-ins' own,
 /// which the app presents in place of iOS's.
 final class AccessScreenTests: XCTestCase {
-  /// The purpose string of the app's Info.plist, which iOS's alert shows,
-  /// and so does the Stand-ins'.
-  private static let purposeString =
-    "Photo Dup Cleaner looks through the photos on this iPhone to find duplicates. "
-    + "They never leave your device."
-
+  private static let standInsAlertTitle =
+    "Stand-in: “Photo Cleaner” Would Like to Access Your Photos"
   private static let limitedAccessNote = "Limited access: only the Photos you selected are scanned."
   private static let noAccessTitle = "No Access to Photos"
   private static let noAccessExplanation =
-    "Photo Dup Cleaner cannot scan anything without access to your photos. "
+    "Photo Cleaner cannot scan anything without access to your photos. "
     + "You can change this in Settings."
   private static let standInsSettingsPage =
     "The Stand-ins’ page of the app in Settings, in place of iOS’s, "
@@ -41,9 +37,10 @@ final class AccessScreenTests: XCTestCase {
     scan.tap()
     let alert = app.alerts.firstMatch
     XCTAssertTrue(alert.waitForExistence(timeout: 5))
-    XCTAssertTrue(alert.staticTexts[Self.purposeString].exists)
+    XCTAssertTrue(alert.staticTexts[Self.standInsAlertTitle].exists)
+    XCTAssertTrue(alert.staticTexts[XCUIApplication.purposeString].exists)
     XCTAssertTrue(alert.buttons["Allow Full Access"].exists)
-    screenshot("16-the-first-scan-asks-for-full-access-with-the-purpose-string")
+    screenshot("16-the-first-scan-asks-for-full-access-with-the-apps-name-and-purpose-string")
 
     alert.buttons["Allow Full Access"].tap()
     XCTAssertTrue(app.staticTexts["12 of 12 Photos analyzed"].waitForExistence(timeout: 30))
@@ -156,7 +153,7 @@ final class AccessScreenTests: XCTestCase {
   @MainActor
   private func openTheAppsPageInSettings(in app: XCUIApplication) {
     app.buttons["Open Settings"].tap()
-    XCTAssertTrue(app.navigationBars["Photo Dup Cleaner"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.navigationBars["Photo Cleaner"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts[Self.standInsSettingsPage].exists)
   }
 }
