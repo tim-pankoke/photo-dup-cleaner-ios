@@ -53,7 +53,7 @@ private struct PhotoGroupDetails: View {
           columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 16
         ) {
           ForEach(photoGroup.suggestion.rankedPhotos) { ranked in
-            RankedPhotoCell(
+            PhotoCell(
               photo: ranked.photo, isKeeper: photoGroup.keeps(ranked.id), model: model
             ) {
               Task { refusal = await model.toggleKeeper(ranked.id, in: photoGroup.id) }
@@ -109,7 +109,7 @@ extension KeeperMarkRefusal {
 /// badge where its Photo Group keeps it; and whether it is a favorite or
 /// edited, which the ranking puts first. A tap on its thumbnail runs `onTap`,
 /// and a long press shows the Photo full-screen.
-private struct RankedPhotoCell: View {
+private struct PhotoCell: View {
   let photo: Photo
   let isKeeper: Bool
   let model: LibraryModel
@@ -134,6 +134,6 @@ private struct RankedPhotoCell: View {
       }
     }
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("Ranked Photo")
+    .accessibilityIdentifier("Grid Photo")
   }
 }

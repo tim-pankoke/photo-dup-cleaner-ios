@@ -287,12 +287,12 @@ final class RealLibraryTests: XCTestCase {
     photoGroup.tap()
     app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
     XCTAssertEqual(app.grid.keeperBadges.count, 1)
-    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
     XCTAssertTrue(
-      app.rankedPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
+      app.gridPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
     XCTAssertEqual(app.grid.keeperBadges.count, 2)
 
-    app.rankedPhotos.element(boundBy: 2).thumbnails.firstMatch.press(forDuration: 1)
+    app.gridPhotos.element(boundBy: 2).thumbnails.firstMatch.press(forDuration: 1)
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.buttons["Close"].tap()
     XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))

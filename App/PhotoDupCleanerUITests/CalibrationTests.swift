@@ -257,8 +257,8 @@ final class CalibrationTests: XCTestCase {
     openTheCopiesOfTheSecondPhoto(in: app)
     let statuses: [Set<String>] = [["Favorite"], [], ["Edited"]]
     for (index, status) in statuses.enumerated() {
-      assertRankedPhoto(
-        app.rankedPhotos.element(boundBy: index), isKeeper: index == 0, status: status)
+      assertGridPhoto(
+        app.gridPhotos.element(boundBy: index), isKeeper: index == 0, status: status)
     }
     screenshot("86-at-launch-the-switch-kept-ranks-the-edited-copy-behind-the-photo-it-copies")
     app.backToSimilarPhotos.tap()
@@ -468,8 +468,8 @@ final class CalibrationTests: XCTestCase {
     line: UInt = #line
   ) {
     for index in 0..<3 {
-      assertRankedPhoto(
-        app.rankedPhotos.element(boundBy: index), isKeeper: index == 0,
+      assertGridPhoto(
+        app.gridPhotos.element(boundBy: index), isKeeper: index == 0,
         status: index + 1 == rank ? ["Edited"] : [], file: file, line: line)
     }
   }

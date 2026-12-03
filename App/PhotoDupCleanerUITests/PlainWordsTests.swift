@@ -43,14 +43,14 @@ final class PlainWordsTests: XCTestCase {
     screenshot("92-a-photo-group-without-a-technical-word-or-number")
 
     // The User tries to stop keeping the only Keeper, and keeps a second one.
-    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
     try assertPlainWords(showing: app.alerts["Keep at Least One Photo"], in: app)
     app.alerts.buttons["OK"].tap()
-    app.rankedPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
     XCTAssertTrue(
-      app.rankedPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
+      app.gridPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
 
-    app.rankedPhotos.element(boundBy: 0).thumbnails.firstMatch.press(forDuration: 1)
+    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.press(forDuration: 1)
     try assertPlainWords(showing: app.images["Original"], in: app)
     app.buttons["Close"].tap()
     XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))

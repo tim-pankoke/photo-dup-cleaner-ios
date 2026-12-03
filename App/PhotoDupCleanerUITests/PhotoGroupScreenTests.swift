@@ -19,8 +19,8 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
     for index in 0..<3 {
-      assertRankedPhoto(
-        app.rankedPhotos.element(boundBy: index), isKeeper: index == 0, status: [])
+      assertGridPhoto(
+        app.gridPhotos.element(boundBy: index), isKeeper: index == 0, status: [])
     }
     screenshot("40-the-photo-group-screen-shows-its-photos-and-which-to-keep")
   }
@@ -97,9 +97,9 @@ final class PhotoGroupScreenTests: XCTestCase {
     app.photoGroups.element(boundBy: 1).tap()
 
     app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
-    assertRankedPhoto(app.rankedPhotos.element(boundBy: 0), isKeeper: true, status: ["Favorite"])
-    assertRankedPhoto(app.rankedPhotos.element(boundBy: 1), isKeeper: false, status: ["Edited"])
-    assertRankedPhoto(app.rankedPhotos.element(boundBy: 2), isKeeper: false, status: [])
+    assertGridPhoto(app.gridPhotos.element(boundBy: 0), isKeeper: true, status: ["Favorite"])
+    assertGridPhoto(app.gridPhotos.element(boundBy: 1), isKeeper: false, status: ["Edited"])
+    assertGridPhoto(app.gridPhotos.element(boundBy: 2), isKeeper: false, status: [])
     screenshot("44-the-favorite-is-the-keeper-ranked-ahead-of-the-edited-copy")
   }
 
@@ -116,9 +116,9 @@ final class PhotoGroupScreenTests: XCTestCase {
     app.photoGroups.firstMatch.tap()
 
     app.assertThePhotoGroupScreenShows(photos: 3, tier: "Similar")
-    assertRankedPhoto(app.rankedPhotos.element(boundBy: 0), isKeeper: true, status: ["Edited"])
+    assertGridPhoto(app.gridPhotos.element(boundBy: 0), isKeeper: true, status: ["Edited"])
     for index in 1...2 {
-      assertRankedPhoto(app.rankedPhotos.element(boundBy: index), isKeeper: false, status: [])
+      assertGridPhoto(app.gridPhotos.element(boundBy: index), isKeeper: false, status: [])
     }
     screenshot("45-the-edited-shot-is-the-keeper-of-its-series")
   }
@@ -139,10 +139,10 @@ final class PhotoGroupScreenTests: XCTestCase {
 
     app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
     for index in 0...1 {
-      assertRankedPhoto(
-        app.rankedPhotos.element(boundBy: index), isKeeper: true, status: ["Favorite"])
+      assertGridPhoto(
+        app.gridPhotos.element(boundBy: index), isKeeper: true, status: ["Favorite"])
     }
-    assertRankedPhoto(app.rankedPhotos.element(boundBy: 2), isKeeper: false, status: [])
+    assertGridPhoto(app.gridPhotos.element(boundBy: 2), isKeeper: false, status: [])
     screenshot("46-every-favorite-of-a-photo-group-is-a-keeper")
   }
 }

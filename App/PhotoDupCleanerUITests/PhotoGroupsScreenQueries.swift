@@ -24,8 +24,8 @@ extension XCUIApplication {
 
   /// The Photos of the Photo Group screen's grid, in rank order.
   @MainActor
-  var rankedPhotos: XCUIElementQuery {
-    grid.descendants(matching: .any).matching(identifier: "Ranked Photo")
+  var gridPhotos: XCUIElementQuery {
+    grid.descendants(matching: .any).matching(identifier: "Grid Photo")
   }
 
   /// Waits until the Photo Group screen shows that many Photos: in its title,
@@ -40,7 +40,7 @@ extension XCUIApplication {
       "no Photo Group screen of \(photos) photos", file: file, line: line)
     XCTAssertTrue(staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
     assertThumbnails(photos, in: grid, file: file, line: line)
-    XCTAssertEqual(rankedPhotos.count, photos, file: file, line: line)
+    XCTAssertEqual(gridPhotos.count, photos, file: file, line: line)
   }
 
   /// The count of a Scan, running or not, "n of m photos checked", where
@@ -342,7 +342,7 @@ func assertPhotoGroup(
 /// thumbnail, the Keeper badge, which reads "Keep", where it is a Keeper, and
 /// the library status given, of "Favorite" and "Edited".
 @MainActor
-func assertRankedPhoto(
+func assertGridPhoto(
   _ photo: XCUIElement, isKeeper: Bool, status: Set<String>, file: StaticString = #filePath,
   line: UInt = #line
 ) {
