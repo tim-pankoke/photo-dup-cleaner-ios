@@ -52,7 +52,8 @@
     /// as the shots of a series show the view turning from one scene to
     /// another. Under the Stand-in analyzer, its Distance to the image grows
     /// with the opacity, smoothly, so that the shots of such a series each lie
-    /// close to the one before, and far from the first (`Fixture.chain`).
+    /// close to the one before, and far from the first
+    /// (`Fixture.seriesWithAChain`).
     public func fading(into other: GeneratedImage, by opacity: CGFloat) -> GeneratedImage {
       GeneratedImage(.fading(self, into: other, by: opacity))
     }

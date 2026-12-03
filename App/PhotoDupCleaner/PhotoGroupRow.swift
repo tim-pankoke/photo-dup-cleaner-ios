@@ -2,12 +2,12 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// A Photo Group in the list of the Photo Groups screen: how many Photos it
-/// holds, the mark where it changed since the User's Decision,
-/// and their thumbnails in a row, its Keepers first, each with the Keeper
-/// badge, and the rest after them, each in the rank order of its Suggestion.
-/// The row is the link to the Photo Group screen, so its thumbnails do not
-/// scroll, which would take a tap on them: those that do not fit are cut off
-/// at its edge, and the Photo Group screen shows them all.
+/// holds, the mark where it changed since the User's Decision, and their
+/// thumbnails in a row, its Keepers first, each with the Keeper badge, and
+/// the rest after them, each in the rank order of its Suggestion. The row is
+/// the link to the Photo Group screen, so its thumbnails do not scroll, which
+/// would take a tap on them: those that do not fit are cut off at its edge,
+/// and the Photo Group screen shows them all.
 struct PhotoGroupRow: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel

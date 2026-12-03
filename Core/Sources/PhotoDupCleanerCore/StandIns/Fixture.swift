@@ -119,10 +119,10 @@
     /// second Photo, saved again two years after it at 800 × 600: the library
     /// once the User saved that copy too, or, after it, once they deleted the
     /// copy again. A Scan groups the second Photo and its three copies into
-    /// one Photo Group, and the rest into none. Launched on the
-    /// store of a Scan of either Fixture, the app finds each Photo the two
-    /// share with its Analysis. In the app, a Scan of them takes about three
-    /// seconds, and on the store of the copies-far-apart Fixture, one.
+    /// one Photo Group, and the rest into none. Launched on the store of a
+    /// Scan of either Fixture, the app finds each Photo the two share with
+    /// its Analysis. In the app, a Scan of them takes about three seconds,
+    /// and on the store of the copies-far-apart Fixture, one.
     public static let copiesFarApartWithAnotherCopy: Fixture = {
       let photos = copiesFarApart.photos
       let copied = photos[1]
@@ -141,10 +141,10 @@
     /// favorite in Photos, which leaves its modification date, and so its
     /// Analysis, as they are. A Scan groups the second Photo and its copies
     /// into one Photo Group, whose Keeper is the favorite, and the rest into
-    /// none. Launched on the store of a Scan of the
-    /// copies-far-apart Fixture, the app finds every Photo with its Analysis.
-    /// In the app, a Scan of them takes about two seconds, and on the store
-    /// of the copies-far-apart Fixture, none.
+    /// none. Launched on the store of a Scan of the copies-far-apart Fixture,
+    /// the app finds every Photo with its Analysis. In the app, a Scan of
+    /// them takes about two seconds, and on the store of the copies-far-apart
+    /// Fixture, none.
     public static let copiesFarApartWithAFavorite = Fixture(
       name: "copies-far-apart-with-a-favorite",
       photos: copiesFarApart.photos.enumerated().map { index, photo in
