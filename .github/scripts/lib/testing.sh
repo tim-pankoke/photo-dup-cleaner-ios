@@ -72,6 +72,20 @@ downloads() {
   ' <<<"$1"
 }
 
+# app_settings <dir> <configuration> prints the app target's build settings, as
+# JSON, that xcodebuild reports for the Xcode project in <dir>/App, built for an
+# iPhone in that configuration, or nothing where it reports no app.
+app_settings() {
+  xcodebuild -project "$1/App/PhotoDupCleaner.xcodeproj" -scheme PhotoDupCleaner \
+    -derivedDataPath "$tmp/DerivedData" -destination 'generic/platform=iOS' -configuration "$2" \
+    -showBuildSettings -json 2>"$tmp/stderr" |
+    jq '.[] | select(.target == "PhotoDupCleaner") | .buildSettings'
+}
+
+# setting <settings> <name> prints the value of one of the build settings, as
+# `app_settings` prints them, or nothing.
+setting() { jq -r --arg name "$2" '.[$name] // ""' <<<"$1"; }
+
 # finish fails the test when any check failed.
 finish() {
   if [ "$failures" -gt 0 ]; then

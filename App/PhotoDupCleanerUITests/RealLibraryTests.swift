@@ -361,13 +361,17 @@ final class RealLibraryTests: XCTestCase {
     return alertAskingForAccess()
   }
 
-  /// iOS's alert that asks for Access, once it has come. The first on a
-  /// simulator just booted can take longer than 10 seconds, as it took 11 on
-  /// CI's runner.
+  /// iOS's alert that asks for Access, once it has come, with the app's name
+  /// and its purpose string. The first on a simulator just booted can take
+  /// longer than 10 seconds, as it took 11 on CI's runner.
   @MainActor
   private func alertAskingForAccess() -> XCUIElement {
     let alert = XCUIApplication.iOSAlert
     XCTAssertTrue(alert.waitForExistence(timeout: 60), "iOS did not ask for Access")
+    XCTAssertTrue(
+      alert.staticText(matching: ".*“Photo Cleaner”.*").waitForExistence(timeout: 5))
+    XCTAssertTrue(
+      alert.staticTexts[XCUIApplication.purposeString].waitForExistence(timeout: 5))
     return alert
   }
 

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photo Dup Cleaner looks through the photos on this iPhone to find duplicates. They never leave your device.</string>
+	<string>Photo Cleaner looks through the photos on this iPhone to find similar ones. They never leave your device.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 </dict>

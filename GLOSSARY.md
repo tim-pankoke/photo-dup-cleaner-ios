@@ -1,4 +1,4 @@
-# Photo Dup Cleaner
+# Photo Cleaner
 
 An iOS app that finds very similar photos in a person's photo library and helps the User keep the best and delete the rest. This is the language of its code, tests, issues and screens.
 

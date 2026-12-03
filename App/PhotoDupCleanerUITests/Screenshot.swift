@@ -13,23 +13,57 @@ extension XCTestCase {
   /// (`RealLibraryTests`).
   @MainActor
   func screenshot(_ name: String, of element: XCUIElement? = nil) {
+    keep(name) {
+      XCTAttachment(screenshot: element?.screenshot() ?? XCUIScreen.main.screenshot())
+    }
+  }
+
+  /// Keeps a screenshot of the element given, as `screenshot(_:of:)` does,
+  /// without that many points at its left and right edges, where its
+  /// neighbors reach into it.
+  @MainActor
+  func screenshot(_ name: String, of element: XCUIElement, withoutItsSides margin: CGFloat) {
+    keep(name) {
+      XCTAttachment(image: element.screenshot().image.withoutItsSides(margin))
+    }
+  }
+
+  /// Takes the screenshot and keeps it under the name given, unless iOS shows
+  /// an alert.
+  @MainActor
+  private func keep(_ name: String, _ takeScreenshot: () -> XCTAttachment) {
     guard !XCUIApplication.iOSAlert.exists else {
       XCTFail("No screenshot “\(name)”: iOS shows an alert, which may show the library’s photos")
       return
     }
-    let attachment = XCTAttachment(
-      screenshot: element?.screenshot() ?? XCUIScreen.main.screenshot())
+    let attachment = takeScreenshot()
     attachment.name = name
     attachment.lifetime = .keepAlways
     add(attachment)
   }
 }
 
+extension UIImage {
+  /// The image without that many points at its left and right edges.
+  fileprivate func withoutItsSides(_ margin: CGFloat) -> UIImage {
+    let rest = CGSize(width: size.width - 2 * margin, height: size.height)
+    return UIGraphicsImageRenderer(size: rest, format: imageRendererFormat).image { _ in
+      draw(at: CGPoint(x: -margin, y: 0))
+    }
+  }
+}
+
 extension XCUIApplication {
+  /// Springboard, which shows the Home Screen, and iOS's alerts above the app.
+  @MainActor
+  static var springboard: XCUIApplication {
+    XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  }
+
   /// iOS's alert above the app, such as the one that asks for Access to the
-  /// photo library, which Springboard shows.
+  /// photo library.
   @MainActor
   static var iOSAlert: XCUIElement {
-    XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+    springboard.alerts.firstMatch
   }
 }
