@@ -3,16 +3,18 @@ import SwiftUI
 
 /// The Settings screen, which the Similar Photos screen opens (spec 0002,
 /// Settings): "How similar", a slider from stricter to looser that shows no
-/// number, the similarity threshold, and the switch that includes
+/// number, the similarity threshold, and reads as how far along it lies,
+/// such as "40%" (`GroupingSettings.similarityThresholdPosition`), where
+/// SwiftUI would read the similarity threshold; and the switch that includes
 /// screenshots; under Advanced, what ranks a Photo Group's Photos into its
 /// Suggestion, the weight of each component, each as a slider that shows
-/// its value, and the switch for edited photos; and "Reset to Defaults", which asks first, and
-/// then resets every setting, those under Advanced too
-/// (`LibraryModel.resetTheSettings()`). Every change groups and ranks again
-/// at once, without a Scan (`LibraryModel.settings`). The Settings open over
-/// half the screen, where the Similar Photos screen above them can still be
-/// used, so that the User sees the list change while the slider moves;
-/// pulled up, they take the whole screen.
+/// its value, and the switch for edited Photos; and "Reset to Defaults",
+/// which asks first, and then resets every setting, those under Advanced
+/// too (`LibraryModel.resetTheSettings()`). Every change groups and ranks
+/// again at once, without a Scan (`LibraryModel.settings`). The Settings
+/// open over half the screen, where the Similar Photos screen above them
+/// can still be used, so that the User sees the list change while the
+/// slider moves; pulled up, they take the whole screen.
 struct SettingsView: View {
   @Bindable var model: LibraryModel
   @Environment(\.dismiss) private var dismiss
@@ -36,7 +38,10 @@ struct SettingsView: View {
             } maximumValueLabel: {
               Text("Looser")
             }
-            .accessibilityValue(Text(howFarAlong, format: .percent.precision(.fractionLength(0))))
+            .accessibilityValue(
+              Text(
+                model.settings.grouping.similarityThresholdPosition,
+                format: .percent.precision(.fractionLength(0))))
           }
         } footer: {
           Text(
@@ -78,7 +83,7 @@ struct SettingsView: View {
   }
 
   /// Advanced: the weight of each component of a Photo's score, and the
-  /// switch for edited photos, which rank a Photo Group's Photos into its
+  /// switch for edited Photos, which rank a Photo Group's Photos into its
   /// Suggestion.
   private var advanced: some View {
     Form {
@@ -120,15 +125,6 @@ struct SettingsView: View {
     Binding(
       get: { model.settings.grouping.similarityThreshold.value },
       set: { model.settings.grouping.similarityThreshold = Distance($0) })
-  }
-
-  /// How far "How similar" lies along its way from stricter to looser, from
-  /// 0 to 1, which it reads as in place of the similarity threshold, as iOS
-  /// reads a slider that shows no number of its own.
-  private var howFarAlong: Double {
-    let range = rangeOfValues(GroupingSettings.similarityThresholds)
-    return Double(
-      (howSimilar.wrappedValue - range.lowerBound) / (range.upperBound - range.lowerBound))
   }
 
   /// The numbers of the Distances of the range given.
