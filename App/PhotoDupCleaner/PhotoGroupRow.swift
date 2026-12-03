@@ -1,27 +1,21 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// A Photo Group in the list of the Photo Groups screen: its tier, how many
-/// Photos it holds, the mark where it changed since the User's Decision,
-/// and their thumbnails in a row, its Keepers first, each with the Keeper
-/// badge, and the rest after them, each in the rank order of its Suggestion.
-/// The row is the link to the Photo Group screen, so its thumbnails do not
-/// scroll, which would take a tap on them: those that do not fit are cut off
-/// at its edge, and the Photo Group screen shows them all.
+/// A Photo Group in the list of the Photo Groups screen: how many Photos it
+/// holds, the mark where it changed since the User's Decision, and their
+/// thumbnails in a row, its Keepers first, each with the Keeper badge, and
+/// the rest after them, each in the rank order of its Suggestion. The row is
+/// the link to the Photo Group screen, so its thumbnails do not scroll, which
+/// would take a tap on them: those that do not fit are cut off at its edge,
+/// and the Photo Group screen shows them all.
 struct PhotoGroupRow: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .firstTextBaseline) {
-        Text(photoGroup.tier.name)
-          .font(.headline)
-        Spacer()
-        Text(numberOfPhotosIn: photoGroup)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-      }
+      Text(numberOfPhotosIn: photoGroup)
+        .font(.headline)
       if photoGroup.hasChangedSinceItsDecision {
         ChangedSinceTheDecisionMark()
       }
@@ -50,26 +44,6 @@ extension Text {
   /// title of the Photo Group screen show it.
   init(numberOfPhotosIn photoGroup: PhotoGroup) {
     self.init("^[\(photoGroup.photos.count) photo](inflect: true)")
-  }
-}
-
-extension PhotoGroup.Tier {
-  /// The tier's name on the screens.
-  var name: LocalizedStringKey {
-    switch self {
-    case .duplicate: "Duplicate"
-    case .similar: "Similar"
-    }
-  }
-}
-
-extension TierFilter {
-  /// The filter's name on the screens: that of its tier, or "All".
-  var name: LocalizedStringKey {
-    switch self {
-    case .all: "All"
-    case .only(let tier): tier.name
-    }
   }
 }
 

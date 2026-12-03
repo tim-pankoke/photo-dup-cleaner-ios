@@ -23,12 +23,12 @@ struct PhotoGroupView: View {
   }
 }
 
-/// A Photo Group on its screen: its number of Photos in the title, its tier,
-/// the mark where it changed since the User's Decision, and a grid of its
-/// Photos in the rank order of its Suggestion, each with its Keeper badge
-/// where the Photo Group keeps it. A tap on the thumbnail of a Photo in the
-/// grid toggles its Keeper mark, and where the mark stays, an alert says why;
-/// a long press shows it full-screen (`FullScreenPhotoView`).
+/// A Photo Group on its screen: its number of Photos in the title, the mark
+/// where it changed since the User's Decision, and a grid of its Photos,
+/// newest first, each with its Keeper badge where the Photo Group keeps it. A
+/// tap on the thumbnail of a Photo in the grid toggles its Keeper mark, and
+/// where the mark stays, an alert says why; a long press shows it full-screen
+/// (`FullScreenPhotoView`).
 private struct PhotoGroupDetails: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
@@ -52,19 +52,14 @@ private struct PhotoGroupDetails: View {
         LazyVGrid(
           columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 16
         ) {
-          ForEach(photoGroup.suggestion.rankedPhotos) { ranked in
-            PhotoCell(
-              photo: ranked.photo, isKeeper: photoGroup.keeps(ranked.id), model: model
-            ) {
-              Task { refusal = await model.toggleKeeper(ranked.id, in: photoGroup.id) }
+          ForEach(photoGroup.photos) { photo in
+            PhotoCell(photo: photo, isKeeper: photoGroup.keeps(photo.id), model: model) {
+              Task { refusal = await model.toggleKeeper(photo.id, in: photoGroup.id) }
             }
           }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("Grid")
-      } header: {
-        Text(photoGroup.tier.name)
-          .textCase(nil)
       } footer: {
         Text(
           "Tap a photo to keep it, or to stop keeping it. Touch and hold a photo to see it full-screen."
@@ -107,8 +102,8 @@ extension KeeperMarkRefusal {
 
 /// A Photo of the Photo Group screen's grid: its thumbnail, with the Keeper
 /// badge where its Photo Group keeps it; and whether it is a favorite or
-/// edited, which the ranking puts first. A tap on its thumbnail runs `onTap`,
-/// and a long press shows the Photo full-screen.
+/// edited, which the Suggestion ranks first. A tap on its thumbnail runs
+/// `onTap`, and a long press shows the Photo full-screen.
 private struct PhotoCell: View {
   let photo: Photo
   let isKeeper: Bool

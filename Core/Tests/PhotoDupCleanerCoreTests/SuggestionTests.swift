@@ -45,8 +45,9 @@
 
     await model.scan()
 
-    let series = try #require(model.photoGroups.first)
-    #expect(series.tier == .similar)
+    // The oldest Photo Group.
+    let series = try #require(model.photoGroups.last)
+    #expect(Set(series.id) == Set((1...3).map { "favorites-and-edited-shot-\($0)" }))
     let ranked = series.suggestion.rankedPhotos
     #expect(ranked.first?.id == "favorites-and-edited-shot-3")
     #expect(series.suggestion.keepers == ["favorites-and-edited-shot-3"])
@@ -69,7 +70,8 @@
 
     await model.scan()
 
-    let scores = try #require(model.photoGroups.first).suggestion.rankedPhotos.map(\.score)
+    // The oldest Photo Group.
+    let scores = try #require(model.photoGroups.last).suggestion.rankedPhotos.map(\.score)
     #expect(scores.count == 3)
     switch component {
     case .sharpness, .aesthetics: #expect(Set(scores).count == 3)
@@ -101,11 +103,11 @@
 
     await model.scan()
 
-    // The oldest Photo Group. Copies of one image show the same, so only
-    // their pixel counts differ: the smaller favorite's 2016 × 1512 is a
-    // quarter of the 4032 × 3024 of the others.
-    #expect(model.photoGroups.count == 3)
-    let copies = try #require(model.photoGroups.last)
+    // The second of three Photo Groups, newest first. Copies of one image
+    // show the same, so only their pixel counts differ: the smaller
+    // favorite's 2016 × 1512 is a quarter of the 4032 × 3024 of the others.
+    try #require(model.photoGroups.count == 3)
+    let copies = model.photoGroups[1]
     #expect(Set(copies.id) == Set(copiesOfTheFirstInRankOrder))
     let ranked = copies.suggestion.rankedPhotos
     #expect(ranked.map(\.id) == copiesOfTheFirstInRankOrder)
@@ -119,7 +121,7 @@
     let (model, library, analyzer, _) = try await scanned(photos)
     let firstShot = "favorites-and-edited-shot-1"
     #expect(
-      try #require(model.photoGroups.first).suggestion.keepers == ["favorites-and-edited-shot-3"])
+      try #require(model.photoGroups.last).suggestion.keepers == ["favorites-and-edited-shot-3"])
     let analyzed = analyzer.calls
 
     // Marked a favorite in Photos, which leaves its modification date, and
@@ -128,7 +130,7 @@
     await model.scan()
 
     #expect(analyzer.calls == analyzed)
-    let series = try #require(model.photoGroups.first)
+    let series = try #require(model.photoGroups.last)
     #expect(series.suggestion.keepers == [firstShot])
     #expect(series.suggestion.rankedPhotos.first?.id == firstShot)
   }

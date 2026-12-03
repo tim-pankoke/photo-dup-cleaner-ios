@@ -6,9 +6,10 @@
 
   /// Images of different kinds, drawn in code, never taken from a real photo
   /// (CLAUDE.md, Data and secrets), for the tests of the Vision analyzer.
-  /// Vision sees any two `GeneratedImage`s as close together, closer than the
-  /// default Similar threshold, since each is shapes on a gradient; these it
-  /// sees as different (`docs/research/vision-photokit-swiftdata-in-tests.md`).
+  /// Vision sees two `GeneratedImage`s as close together, from 0.16 apart,
+  /// under the default similarity threshold of 0.18, since each is shapes on
+  /// a gradient; these it sees as different
+  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   /// Each is drawn in proportion to the size it is rendered at.
   enum Drawing: CaseIterable, Sendable {
     /// Red and blue stripes across.

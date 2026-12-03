@@ -3,24 +3,23 @@ import SwiftUI
 
 /// The app's first screen, titled "Similar Photos": the Scan's status at the
 /// top, with the button that starts one, and below it the Photo Groups,
-/// newest first, each with its tier, its number of Photos, the mark where it
-/// changed since the User's Decision, and their thumbnails with its Keepers
-/// first, under a filter by tier, which says "None of this kind" where it
-/// leaves none, since the Scan did find Photo Groups. A tap on a Photo Group
-/// opens its Photo Group screen. Photo Groups of a Scan that stopped before
-/// it was done with every Photo are marked as partial, with how many Photos
-/// it analyzed out of how many. Before the first Scan, and until the Photo
-/// Groups of the last one show at launch, an empty state says what the app
-/// does, by its name, and offers the Scan instead, whose first tap asks for
-/// Access. Under limited Access, a line above says so; without Access, the
-/// screen explains that the app cannot find similar photos.
+/// newest first by their newest Photo, each with its number of Photos, the
+/// mark where it changed since the User's Decision, and their thumbnails with
+/// its Keepers first. A tap on a Photo Group opens its Photo Group screen.
+/// Photo Groups of a Scan that stopped before it was done with every Photo
+/// are marked as partial, with how many Photos it analyzed out of how many.
+/// Before the first Scan, and until the Photo Groups of the last one show at
+/// launch, an empty state says what the app does, by its name, and offers the
+/// Scan instead, whose first tap asks for Access. Under limited Access, a
+/// line above says so; without Access, the screen explains that the app
+/// cannot find similar photos.
 ///
 /// The Calibration button in the navigation bar opens the Calibration panel
 /// (`CalibrationView`), before the first Scan too.
 ///
 /// Each Photo Group's link, which holds its `PhotoGroupRow`, carries the
 /// accessibility identifier "Photo Group", by which the UI tests count the
-/// Photo Groups and open them, whatever else the screen shows of their tiers.
+/// Photo Groups and open them.
 struct PhotoGroupsView: View {
   @Bindable var model: LibraryModel
   @State private var showsCalibration = false
@@ -44,22 +43,11 @@ struct PhotoGroupsView: View {
             }
             if !model.photoGroups.isEmpty {
               Section {
-                Picker("Tier", selection: $model.tierFilter) {
-                  ForEach(TierFilter.allCases, id: \.self) { filter in
-                    Text(filter.name)
-                      .tag(filter)
-                  }
-                }
-                .pickerStyle(.segmented)
-                ForEach(model.photoGroupsListed) { photoGroup in
+                ForEach(model.photoGroups) { photoGroup in
                   NavigationLink(value: photoGroup) {
                     PhotoGroupRow(photoGroup: photoGroup, model: model)
                   }
                   .accessibilityIdentifier("Photo Group")
-                }
-                if model.photoGroupsListed.isEmpty {
-                  Text("None of this kind")
-                    .foregroundStyle(.secondary)
                 }
               } header: {
                 if model.isPartial {

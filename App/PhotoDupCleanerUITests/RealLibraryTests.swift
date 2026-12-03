@@ -283,13 +283,15 @@ final class RealLibraryTests: XCTestCase {
 
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
-    assertPhotoGroup(photoGroup, tier: "Duplicate", photos: 3)
+    assertPhotoGroup(photoGroup, photos: 3)
     photoGroup.tap()
-    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
+    app.assertThePhotoGroupScreenShows(photos: 3)
     XCTAssertEqual(app.grid.keeperBadges.count, 1)
-    app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
-    XCTAssertTrue(
-      app.gridPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
+    // The newest of the Photos the Suggestion does not keep.
+    let notKept = try XCTUnwrap(
+      app.gridPhotos.allElementsBoundByIndex.first { $0.keeperBadges.count == 0 })
+    notKept.thumbnails.firstMatch.tap()
+    XCTAssertTrue(notKept.keeperBadges.firstMatch.waitForExistence(timeout: 10))
     XCTAssertEqual(app.grid.keeperBadges.count, 2)
 
     app.gridPhotos.element(boundBy: 2).thumbnails.firstMatch.press(forDuration: 1)
@@ -299,10 +301,10 @@ final class RealLibraryTests: XCTestCase {
     app.backToSimilarPhotos.tap()
 
     openTheCalibrationPanel(in: app)
-    let similar = app.sliders["Similar threshold"]
-    let unmoved = similar.value as? String
-    similar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
-    XCTAssertNotEqual(similar.value as? String, unmoved)
+    let similarityThreshold = app.similarityThreshold
+    let unmoved = similarityThreshold.value as? String
+    similarityThreshold.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
+    XCTAssertNotEqual(similarityThreshold.value as? String, unmoved)
     closeTheCalibrationPanel(in: app)
 
     XCTAssertFalse(XCUIApplication.iOSAlert.exists, "iOS asks about a change to the library")

@@ -165,14 +165,17 @@ import Testing
   #expect(try await store.decisions() == [decision])
 }
 
+/// The ranking settings of `calibrated`, which differ from the defaults in
+/// every value.
+private let calibratedRanking = RankingSettings(
+  weights: RankingSettings.Weights(
+    faceQuality: 0.1, sharpness: 0.2, aesthetics: 0.3, pixelCount: 0.4),
+  prefersEditedPhotos: false)
+
 /// Settings that differ from the defaults in every value.
 private let calibrated = Settings(
-  grouping: GroupingSettings(
-    duplicateThreshold: 0.15, similarThreshold: 0.65, timeWindow: 300, groupsScreenshots: true),
-  ranking: RankingSettings(
-    weights: RankingSettings.Weights(
-      faceQuality: 0.1, sharpness: 0.2, aesthetics: 0.3, pixelCount: 0.4),
-    prefersEditedPhotos: false))
+  grouping: GroupingSettings(similarityThreshold: 0.25, groupsScreenshots: true),
+  ranking: calibratedRanking)
 
 @Test func theSettingsComeBackFromTheStoreWithEveryValue() async throws {
   let store = try SwiftDataStore()
@@ -222,7 +225,10 @@ private let calibrated = Settings(
   #expect(try await store.settings() == calibrated)
 }
 
-@Test func aStoreOfSpec0001OpensWithItsAnalysesItsDecisionsAndItsSettings() async throws {
+/// A store as the app wrote it once spec 0001 was complete, with two
+/// Analyses, a Decision, and settings that differ from the defaults of spec
+/// 0001 in every value, with the Similar threshold given.
+private func storeOfSpec0001(withTheSimilarThreshold similarThreshold: Float) throws -> URL {
   let directory = temporaryDirectory()
   let (modified, made) = (
     Date(timeIntervalSince1970: 1_780_308_000), Date(timeIntervalSince1970: 1_780_400_000.5)
@@ -241,11 +247,14 @@ private let calibrated = Settings(
     ],
     decisions: [.init(photos: #"["a","b"]"#, keepers: ["b"])],
     settings: .init(
-      key: "settings", duplicateThreshold: 0.15, similarThreshold: 0.65, timeWindow: 300,
-      groupsScreenshots: true, faceQualityWeight: 0.1, sharpnessWeight: 0.2, aestheticsWeight: 0.3,
-      pixelCountWeight: 0.4, prefersEditedPhotos: false))
+      key: "settings", duplicateThreshold: 0.15, similarThreshold: similarThreshold,
+      timeWindow: 300, groupsScreenshots: true, faceQualityWeight: 0.1, sharpnessWeight: 0.2,
+      aestheticsWeight: 0.3, pixelCountWeight: 0.4, prefersEditedPhotos: false))
+  return directory
+}
 
-  let store = try SwiftDataStore(directory: directory)
+@Test func aStoreOfSpec0001OpensWithItsAnalysesAndItsDecisions() async throws {
+  let store = try SwiftDataStore(directory: try storeOfSpec0001(withTheSimilarThreshold: 0.65))
 
   #expect(
     try await store.analyses() == [
@@ -253,5 +262,28 @@ private let calibrated = Settings(
       analysis(of: "b", faceCaptureQuality: 0.73),
     ])
   #expect(try await store.decisions() == [Decision(photoIDs: ["a", "b"], keepers: ["b"])])
-  #expect(try await store.settings() == calibrated)
+}
+
+/// Whatever the Similar threshold of spec 0001 was, under the new default or
+/// over it, the similarity threshold starts at its default; the Duplicate
+/// threshold and the time window are gone.
+@Test(arguments: [0.65, 0.15] as [Float])
+func aStoreOfSpec0001KeepsItsWeightsAndSwitchesAndStartsTheSimilarityThresholdAt0Point18(
+  similarThreshold: Float
+) async throws {
+  let store = try SwiftDataStore(
+    directory: try storeOfSpec0001(withTheSimilarThreshold: similarThreshold))
+
+  #expect(
+    try await store.settings()
+      == Settings(
+        grouping: GroupingSettings(similarityThreshold: 0.18, groupsScreenshots: true),
+        ranking: calibratedRanking))
+}
+
+@Test func aStoreOfSpec0001KeepsTheSimilarityThresholdChangedSinceTheUpdate() async throws {
+  let directory = try storeOfSpec0001(withTheSimilarThreshold: 0.65)
+  try await SwiftDataStore(directory: directory).save(calibrated)
+
+  #expect(try await SwiftDataStore(directory: directory).settings() == calibrated)
 }

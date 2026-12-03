@@ -6,7 +6,7 @@
   @Test(arguments: [
     "small", "large", "thousands", "empty", "limited", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "screenshots", "favorites-and-edited",
+    "series-with-a-chain", "screenshots", "favorites-and-edited",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -42,7 +42,7 @@
   @Test(arguments: [
     "small", "large", "thousands", "empty", "failing-and-icloud", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "screenshots", "favorites-and-edited",
+    "series-with-a-chain", "screenshots", "favorites-and-edited",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -106,7 +106,7 @@
   }
 
   @Test(arguments: [("small", 12), ("large", 100), ("failing-and-icloud", 10), ("limited", 12)])
-  func aFixturesPhotosThatCanBeAnalyzedLieFartherApartThanTheSimilarThreshold(
+  func aFixturesPhotosThatCanBeAnalyzedLieFartherApartThanTheLoosestSimilarityThreshold(
     name: String, analyzable: Int
   ) async throws {
     let prints = await featurePrints(of: try #require(Fixture.named(name)))
@@ -114,7 +114,7 @@
     let closest = pairs(of: prints).map { $0.distance(to: $1) }.min()
 
     #expect(prints.count == analyzable)
-    #expect(try #require(closest) > DefaultThreshold.similar)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test func theCopiesFarApartFixtureHoldsSixDifferentPhotosAndTwoCopiesOfTheSecond() {
@@ -134,17 +134,19 @@
     #expect(copies.allSatisfy { $0.pixelSize.width < copied.pixelSize.width })
   }
 
-  @Test func theCopiesOfTheCopiesFarApartFixtureLieCloserThanTheDuplicateThreshold() async throws {
+  @Test func theCopiesOfTheCopiesFarApartFixtureLieCloserThanTheCopyThreshold() async throws {
     let prints = await featurePrints(of: Fixture.copiesFarApart)
     let (copied, copies) = (prints[1], prints[6...])
 
-    #expect(copies.allSatisfy { copied.distance(to: $0) < DefaultThreshold.duplicate })
+    #expect(copies.allSatisfy { copied.distance(to: $0) < DefaultThreshold.copy })
     #expect(
       try #require(copies.first).distance(to: try #require(copies.last))
-        < DefaultThreshold.duplicate)
+        < DefaultThreshold.copy)
   }
 
-  @Test func theDifferentPhotosOfTheCopiesFarApartFixtureLieFartherApartThanTheSimilarThreshold()
+  @Test
+  func
+    theDifferentPhotosOfTheCopiesFarApartFixtureLieFartherApartThanTheLoosestSimilarityThreshold()
     async throws
   {
     let prints = await featurePrints(of: Fixture.copiesFarApart)
@@ -152,7 +154,7 @@
     let closest = pairs(of: Array(prints[..<6])).map { $0.distance(to: $1) }.min()
 
     #expect(prints.count == 8)
-    #expect(try #require(closest) > DefaultThreshold.similar)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test
@@ -173,18 +175,18 @@
   }
 
   @Test
-  func theThirdCopyOfTheCopiesFarApartWithAnotherCopyFixtureLiesCloserThanTheDuplicateThreshold()
+  func theThirdCopyOfTheCopiesFarApartWithAnotherCopyFixtureLiesCloserThanTheCopyThreshold()
     async throws
   {
     let prints = await featurePrints(of: Fixture.copiesFarApartWithAnotherCopy)
     let (copied, copies, added) = (prints[1], prints[6..<8], try #require(prints.last))
 
     #expect(prints.count == 9)
-    #expect(copied.distance(to: added) < DefaultThreshold.duplicate)
-    #expect(copies.allSatisfy { $0.distance(to: added) < DefaultThreshold.duplicate })
+    #expect(copied.distance(to: added) < DefaultThreshold.copy)
+    #expect(copies.allSatisfy { $0.distance(to: added) < DefaultThreshold.copy })
     #expect(
       prints[..<6].indices.allSatisfy {
-        $0 == 1 || prints[$0].distance(to: added) > DefaultThreshold.similar
+        $0 == 1 || prints[$0].distance(to: added) > DefaultThreshold.loosestSimilarity
       })
   }
 
@@ -240,7 +242,8 @@
     #expect(copy.creationDate.timeIntervalSince(copied.creationDate) == 30 * 86_400)
   }
 
-  @Test func theShotsOfTheSeriesFixtureLieBetweenTheDuplicateAndTheSimilarThresholdOfEachOther()
+  @Test
+  func theShotsOfTheSeriesFixtureLieBetweenTheCopyAndTheDefaultSimilarityThresholdOfEachOther()
     async
   {
     let prints = await featurePrintsByPhoto(of: Fixture.series)
@@ -250,11 +253,11 @@
 
     #expect(distances.count == 10)
     #expect(
-      distances.allSatisfy { DefaultThreshold.duplicate < $0 && $0 < DefaultThreshold.similar })
+      distances.allSatisfy { DefaultThreshold.copy < $0 && $0 < DefaultThreshold.similarity })
   }
 
   /// The Distances that the doc comment of `Fixture.series` gives, on which
-  /// the unit tests and the UI tests of the Similar threshold rely.
+  /// the unit tests and the UI tests of the similarity threshold rely.
   @Test func theShotsOfTheSeriesFixtureLieAsFarApartAsItsDocCommentSays()
     async throws
   {
@@ -263,11 +266,11 @@
     let others = shotsOfTheSeries.filter { $0 != "series-shot-2" }.compactMap { prints[$0] }
 
     #expect(others.count == 3)
-    #expect(others.allSatisfy { (0.22...0.25).contains($0.distance(to: second)) })
-    #expect(pairs(of: others).allSatisfy { (0.17...0.2).contains($0.distance(to: $1)) })
+    #expect(others.allSatisfy { (0.14...0.17).contains($0.distance(to: second)) })
+    #expect(pairs(of: others).allSatisfy { (0.105...0.13).contains($0.distance(to: $1)) })
   }
 
-  @Test func theCopyOfTheSeriesFixtureLiesCloserToTheFirstPhotoThanTheDuplicateThreshold()
+  @Test func theCopyOfTheSeriesFixtureLiesCloserToTheFirstPhotoThanTheCopyThreshold()
     async throws
   {
     let prints = await featurePrintsByPhoto(of: Fixture.series)
@@ -275,10 +278,10 @@
     let distance = prints["series-1"].flatMap { copied in prints["series-copy"].map(copied.distance)
     }
 
-    #expect(try #require(distance) < DefaultThreshold.duplicate)
+    #expect(try #require(distance) < DefaultThreshold.copy)
   }
 
-  @Test func everyOtherPairOfTheSeriesFixtureLiesFartherApartThanTheSimilarThreshold()
+  @Test func everyOtherPairOfTheSeriesFixtureLiesFartherApartThanTheLoosestSimilarityThreshold()
     async throws
   {
     let prints = await featurePrintsByPhoto(of: Fixture.series)
@@ -290,7 +293,58 @@
       }
       .map { first, second in first.value.distance(to: second.value) }.min()
 
-    #expect(try #require(closest) > DefaultThreshold.similar)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
+  }
+
+  /// The shots of the series-with-a-chain Fixture, in creation order.
+  private let shotsOfTheChain = (1...5).map { "series-with-a-chain-shot-\($0)" }
+
+  @Test func theSeriesWithAChainFixtureHoldsThreeDifferentPhotosAndASeriesOfFiveShots() throws {
+    let photos = Dictionary(
+      uniqueKeysWithValues: Fixture.seriesWithAChain.photos.map { ($0.photo.id, $0.photo) })
+
+    #expect(photos.count == 8)
+    #expect(Fixture.seriesWithAChain.photos.allSatisfy { !$0.isHidden && !$0.photo.isScreenshot })
+    let shots = try shotsOfTheChain.map { try #require(photos[$0]) }
+    #expect(
+      zip(shots, shots.dropFirst()).map { $1.creationDate.timeIntervalSince($0.creationDate) } == [
+        20, 20, 20, 20,
+      ])
+    let second = try #require(photos["series-with-a-chain-2"])
+    #expect(shots[0].creationDate.timeIntervalSince(second.creationDate) == 600)
+  }
+
+  /// The Distances that the doc comment of `Fixture.seriesWithAChain` gives,
+  /// on which the unit tests and the UI tests of the chain rely.
+  @Test func theShotsOfTheSeriesWithAChainFixtureLieAsFarApartAsItsDocCommentSays() async throws {
+    let prints = await featurePrintsByPhoto(of: Fixture.seriesWithAChain)
+    let shots = shotsOfTheChain.compactMap { prints[$0] }
+    try #require(shots.count == 5)
+    func distance(_ first: Int, _ second: Int) -> Distance {
+      shots[first - 1].distance(to: shots[second - 1])
+    }
+
+    #expect((1...4).allSatisfy { distance($0, $0 + 1) < 0.17 })
+    #expect([(1, 2), (1, 3), (2, 3)].allSatisfy { distance($0, $1) < 0.15 })
+    #expect([(1, 4), (2, 4)].allSatisfy { distance($0, $1) > DefaultThreshold.similarity })
+    #expect(distance(1, 4) > DefaultThreshold.loosestSimilarity)
+    #expect(
+      [(1, 5), (2, 5), (3, 5)].allSatisfy { distance($0, $1) > DefaultThreshold.similarity })
+  }
+
+  @Test
+  func everyOtherPairOfTheSeriesWithAChainFixtureLiesFartherApartThanTheLoosestSimilarityThreshold()
+    async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.seriesWithAChain)
+    let shots = Set(shotsOfTheChain)
+
+    let closest = pairs(of: Array(prints))
+      .filter { first, second in !(shots.contains(first.key) && shots.contains(second.key)) }
+      .map { first, second in first.value.distance(to: second.value) }.min()
+
+    #expect(prints.count == 8)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test func theScreenshotsFixtureHoldsFourDifferentPhotosACopyAndThreeScreenshots() {
@@ -304,7 +358,7 @@
     #expect(photos.filter(\.isScreenshot).allSatisfy { $0.pixelSize.height > $0.pixelSize.width })
   }
 
-  @Test func theScreenshotsOfTheScreenshotsFixtureLieCloserToWhatTheyShowThanTheDuplicateThreshold()
+  @Test func theScreenshotsOfTheScreenshotsFixtureLieCloserToWhatTheyShowThanTheCopyThreshold()
     async
   {
     let prints = await featurePrintsByPhoto(of: Fixture.screenshots)
@@ -319,7 +373,7 @@
     }
 
     #expect(distances.count == 3)
-    #expect(distances.allSatisfy { $0 < DefaultThreshold.duplicate })
+    #expect(distances.allSatisfy { $0 < DefaultThreshold.copy })
   }
 
   /// The Photos of the favorites-and-edited Fixture by their identifiers.
@@ -390,7 +444,7 @@
   }
 
   @Test(arguments: [copiesOfTheFirst, copiesOfTheSecond])
-  func theCopiesOfTheFavoritesAndEditedFixtureLieCloserThanTheDuplicateThreshold(
+  func theCopiesOfTheFavoritesAndEditedFixtureLieCloserThanTheCopyThreshold(
     _ photoAndCopies: [Photo.ID]
   ) async {
     let prints = await featurePrintsByPhoto(of: Fixture.favoritesAndEdited)
@@ -399,10 +453,11 @@
     let distances = pairs(of: copies).map { $0.distance(to: $1) }
 
     #expect(distances.count == 3)
-    #expect(distances.allSatisfy { $0 < DefaultThreshold.duplicate })
+    #expect(distances.allSatisfy { $0 < DefaultThreshold.copy })
   }
 
-  @Test func theShotsOfTheFavoritesAndEditedFixtureLieBetweenTheDuplicateAndTheSimilarThreshold()
+  @Test
+  func theShotsOfTheFavoritesAndEditedFixtureLieBetweenTheCopyAndTheDefaultSimilarityThreshold()
     async
   {
     let prints = await featurePrintsByPhoto(of: Fixture.favoritesAndEdited)
@@ -412,10 +467,12 @@
 
     #expect(distances.count == 3)
     #expect(
-      distances.allSatisfy { DefaultThreshold.duplicate < $0 && $0 < DefaultThreshold.similar })
+      distances.allSatisfy { DefaultThreshold.copy < $0 && $0 < DefaultThreshold.similarity })
   }
 
-  @Test func everyOtherPairOfTheFavoritesAndEditedFixtureLiesFartherApartThanTheSimilarThreshold()
+  @Test
+  func
+    everyOtherPairOfTheFavoritesAndEditedFixtureLiesFartherApartThanTheLoosestSimilarityThreshold()
     async throws
   {
     let prints = await featurePrintsByPhoto(of: Fixture.favoritesAndEdited)
@@ -428,7 +485,7 @@
       .map { first, second in first.value.distance(to: second.value) }.min()
 
     #expect(prints.count == 13)
-    #expect(try #require(closest) > DefaultThreshold.similar)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test func theEmptyFixtureHoldsNoPhoto() {
@@ -438,7 +495,7 @@
   @Test(arguments: [
     "small", "large", "thousands", "empty", "failing-and-icloud", "limited", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "screenshots", "favorites-and-edited",
+    "series-with-a-chain", "screenshots", "favorites-and-edited",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

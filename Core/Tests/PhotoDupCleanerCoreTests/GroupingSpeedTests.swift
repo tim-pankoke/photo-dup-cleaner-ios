@@ -13,16 +13,15 @@
   ///   0.06 from the Photo it copies, and far from it in creation order.
   /// - **Series**: the 3,000 Photos after the first 1,000 come in 500 series
   ///   of six shots of one scene each, next to each other in creation order,
-  ///   each about 0.2 to 0.4 from the others of its series: under the
-  ///   highest Duplicate threshold, so that the app keeps their 7,500 pairs
-  ///   among those of every Photo, and over the default one. Each forms a
-  ///   Similar Photo Group, joined by the shots within two minutes of each
+  ///   each about 0.11 to 0.15 from the others of its series: over the copy
+  ///   threshold and under the default similarity threshold, so that each
+  ///   forms a Photo Group, joined by the shots within two minutes of each
   ///   other.
   /// - **Loose series**: the next 3,000 Photos come in 500 series of six
-  ///   shots of one scene each, about 0.65 to 0.9 from the others of its series:
-  ///   over the highest Duplicate threshold, so that the app keeps their 7,500
-  ///   pairs among those of the next Photos taken within ten minutes, and
-  ///   over the default Similar threshold, so that they form no Photo Group.
+  ///   shots of one scene each, about 0.21 to 0.26 from the others of its
+  ///   series: under the loosest similarity threshold, so that the app keeps
+  ///   their 7,500 pairs among those of every Photo, and over the default
+  ///   one, so that they form no Photo Group by default.
   ///
   /// Any other two lie about 2 apart, as two unit vectors of random
   /// directions do.
@@ -42,11 +41,11 @@
     let series = zip(
       scenes.flatMap { Array(repeating: $0, count: 6) },
       randomFeaturePrints(3_000, numbers: 768, in: -1..<1, seed: 4)
-    ).map { stepped($0, toward: $1, by: 0.35..<0.48) }
+    ).map { stepped($0, toward: $1, by: 0.245..<0.28) }
     let looseSeries = zip(
       looseScenes.flatMap { Array(repeating: $0, count: 6) },
       randomFeaturePrints(3_000, numbers: 768, in: -1..<1, seed: 5)
-    ).map { stepped($0, toward: $1, by: 0.75..<0.9) }
+    ).map { stepped($0, toward: $1, by: 0.345..<0.385) }
     let copies = zip(copied, randomFeaturePrints(1_000, numbers: 768, in: -1..<1, seed: 3))
       .map { stepped($0, toward: $1, by: 0.05..<0.25) }
     let photos = (0..<8_000).map { photo("photo-\($0 + 1)", takenDaysLater: Double($0) / 1_440) }
@@ -60,6 +59,11 @@
     vDSP.divide(numbers, sqrt(vDSP.sumOfSquares(numbers)))
   }
 
+  /// The sizes of the Photo Groups, and how many of each size.
+  private func sizes(of photoGroups: [PhotoGroup]) -> [Int: Int] {
+    Dictionary(grouping: photoGroups, by: \.photos.count).mapValues(\.count)
+  }
+
   /// It times what the app runs after a Scan, and the measured times are in
   /// `docs/research/grouping-speed.md`.
   @Test func computingTheDistancesOfEightThousandAnalysesAndGroupingThemTakesUnderTenSeconds()
@@ -70,7 +74,7 @@
     var photoGroups: [PhotoGroup] = []
 
     let elapsed = await ContinuousClock().measure {
-      distances = await Grouping.keptDistances(of: photos, from: analyses)
+      distances = await Grouping.keptDistances(of: analyses)
       photoGroups = Grouping.photoGroups(
         of: photos, findings: findings(of: analyses), distances: distances, settings: Settings())
     }
@@ -79,23 +83,20 @@
     // The pairs of the copies and of both kinds of series, and no other.
     let pairsOfSeries = 500 * 15
     #expect(distances.pairs.count == 1_000 + 2 * pairsOfSeries)
-    let tiers = Dictionary(grouping: photoGroups, by: \.tier)
-    #expect(tiers[.duplicate]?.count == 1_000)
-    #expect(tiers[.duplicate, default: []].allSatisfy { $0.photos.count == 2 })
-    #expect(tiers[.similar]?.count == 500)
-    #expect(tiers[.similar, default: []].allSatisfy { $0.photos.count == 6 })
+    // The copies in pairs, and the series in sixes.
+    #expect(sizes(of: photoGroups) == [2: 1_000, 6: 500])
   }
 
   /// It times what the Library Model runs off the main actor when the User
   /// moves a slider, from the Distances it kept after a Scan, and the
-  /// measured times are in `docs/research/grouping-speed.md`. The Similar
-  /// threshold moved to 1, its highest, joins the shots of each loose series
-  /// too, at most about 0.9 apart.
+  /// measured times are in `docs/research/grouping-speed.md`. The similarity
+  /// threshold moved to its loosest, 0.30, joins the shots of each loose
+  /// series too, the most work a setting can give grouping.
   @Test func groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond() async {
     let (photos, analyses) = libraryWithCopiesAndSeries()
-    let distances = await Grouping.keptDistances(of: photos, from: analyses)
+    let distances = await Grouping.keptDistances(of: analyses)
     var settings = Settings()
-    settings.grouping.similarThreshold = 1
+    settings.grouping.similarityThreshold = DefaultThreshold.loosestSimilarity
     var photoGroups: [PhotoGroup] = []
 
     let elapsed = ContinuousClock().measure {
@@ -104,8 +105,6 @@
     }
 
     #expect(elapsed < .seconds(1))
-    let tiers = Dictionary(grouping: photoGroups, by: \.tier)
-    #expect(tiers[.duplicate]?.count == 1_000)
-    #expect(tiers[.similar]?.count == 2 * 500)
+    #expect(sizes(of: photoGroups) == [2: 1_000, 6: 2 * 500])
   }
 #endif

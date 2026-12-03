@@ -32,22 +32,39 @@
     #expect(print.distance(to: copy) == 0)
   }
 
-  @Test func anImageAndItsResizedCopyAreCloserThanTheDuplicateThreshold() async throws {
+  @Test func anImageAndItsResizedCopyAreCloserThanTheCopyThreshold() async throws {
     let image = GeneratedImage(seed: 1).render(thumbnailSize)
     let print = try await findings(image).featurePrint
     let copy = try await findings(resized(image, width: 256, height: 192)).featurePrint
 
-    #expect(print.distance(to: copy) < DefaultThreshold.duplicate)
+    #expect(print.distance(to: copy) < DefaultThreshold.copy)
   }
 
   @Test(arguments: [(1, 2), (3, 4), (5, 6)] as [(UInt64, UInt64)])
-  func twoDifferentImagesAreFartherApartThanTheSimilarThreshold(seed: UInt64, other: UInt64)
-    async throws
-  {
+  func twoDifferentImagesAreFartherApartThanTheLoosestSimilarityThreshold(
+    seed: UInt64, other: UInt64
+  ) async throws {
     let print = try await findings(seed: seed).featurePrint
     let different = try await findings(seed: other).featurePrint
 
-    #expect(print.distance(to: different) > DefaultThreshold.similar)
+    #expect(print.distance(to: different) > DefaultThreshold.loosestSimilarity)
+  }
+
+  @Test func anImageFadingIntoAnotherLiesTheFartherFromItTheMoreOpaqueTheOther() async throws {
+    let (image, other) = (GeneratedImage(seed: 64), GeneratedImage(seed: 65))
+    let print = try await findings(image.render(thumbnailSize)).featurePrint
+    var distances: [Distance] = []
+
+    for opacity in [0, 0.25, 0.5, 0.75, 1] as [CGFloat] {
+      let faded = try await findings(image.fading(into: other, by: opacity).render(thumbnailSize))
+      distances.append(print.distance(to: faded.featurePrint))
+    }
+
+    #expect(distances.first == 0)
+    #expect(distances == distances.sorted())
+    #expect(Set(distances).count == distances.count)
+    let fadedAllTheWay = try await findings(other.render(thumbnailSize)).featurePrint
+    #expect(try #require(distances.last) == print.distance(to: fadedAllTheWay))
   }
 
   @Test func theStandInSeesOnlyShadesOfGray() async throws {

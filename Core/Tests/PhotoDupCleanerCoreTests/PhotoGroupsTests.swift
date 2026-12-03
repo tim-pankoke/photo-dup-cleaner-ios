@@ -5,11 +5,15 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// The Photo Group of the copies-far-apart Fixture: its second Photo, and
-  /// the copies saved again three months and a year later.
+  /// The Photo Group of the copies-far-apart Fixture, newest first: the
+  /// copies saved again a year and three months later, and its second Photo.
   private let copiesFarApart = [
-    "copies-far-apart-2", "copies-far-apart-copy-1", "copies-far-apart-copy-2",
+    "copies-far-apart-copy-2", "copies-far-apart-copy-1", "copies-far-apart-2",
   ]
+
+  /// The Photo Group of the copies-far-apart Fixture without its first copy,
+  /// newest first.
+  private let copiesFarApartLessTheFirstCopy = ["copies-far-apart-copy-2", "copies-far-apart-2"]
 
   @MainActor @Test func beforeTheFirstScanTheModelHasNoPhotoGroups() throws {
     #expect(try model(of: Fixture.copiesFarApart.photos).photoGroups.isEmpty)
@@ -39,7 +43,7 @@
     #expect(!model.showsEmptyState)
   }
 
-  @MainActor @Test func aScanGroupsCopiesOfAPhotoSavedFarApartInTimeIntoADuplicatePhotoGroup()
+  @MainActor @Test func aScanGroupsCopiesOfAPhotoSavedFarApartInTimeIntoOnePhotoGroupNewestFirst()
     async throws
   {
     let model = try model(of: Fixture.copiesFarApart.photos)
@@ -47,25 +51,41 @@
     await model.scan()
 
     #expect(model.photoGroups.map(\.id) == [copiesFarApart])
-    #expect(model.photoGroups.map(\.tier) == [.duplicate])
   }
 
-  /// The Photo Groups of the series Fixture, newest first: its series of four
-  /// shots, and its first Photo with its copy saved a month later.
+  /// The Photo Groups of the series Fixture, newest first, and the Photos of
+  /// each newest first: its first Photo with its copy saved a month later,
+  /// and its series of four shots.
   private let seriesPhotoGroups = [
-    ["series-shot-1", "series-shot-2", "series-shot-3", "series-shot-4"],
-    ["series-1", "series-copy"],
+    ["series-copy", "series-1"],
+    ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
   ]
 
   @MainActor @Test
-  func aScanGroupsASeriesOfShotsIntoASimilarPhotoGroupBesideTheDuplicatesNewestFirst() async throws
-  {
+  func aScanGroupsASeriesOfShotsAndACopyIntoPhotoGroupsNewestFirst() async throws {
     let model = try model(of: Fixture.series.photos)
 
     await model.scan()
 
     #expect(model.photoGroups.map(\.id) == seriesPhotoGroups)
-    #expect(model.photoGroups.map(\.tier) == [.similar, .duplicate])
+  }
+
+  @MainActor @Test
+  func aScanSplitsASeriesWhoseShotsDriftFromOneSceneToAnotherIntoPhotoGroupsOfSimilarShots()
+    async throws
+  {
+    let model = try model(of: Fixture.seriesWithAChain.photos)
+
+    await model.scan()
+
+    #expect(
+      model.photoGroups.map(\.id) == [
+        ["series-with-a-chain-shot-5", "series-with-a-chain-shot-4"],
+        [
+          "series-with-a-chain-shot-3", "series-with-a-chain-shot-2",
+          "series-with-a-chain-shot-1",
+        ],
+      ])
   }
 
   @MainActor @Test func aScanLeavesTheScreenshotsOutOfEveryPhotoGroup() async throws {
@@ -73,52 +93,8 @@
 
     await model.scan()
 
-    #expect(model.photoGroups.map(\.id) == [["screenshots-2", "screenshots-copy"]])
+    #expect(model.photoGroups.map(\.id) == [["screenshots-copy", "screenshots-2"]])
     #expect(model.photosAnalyzed == 8)
-  }
-
-  @MainActor @Test func byDefaultTheScreenListsThePhotoGroupsOfEveryTier() async throws {
-    let model = try model(of: Fixture.series.photos)
-
-    await model.scan()
-
-    #expect(model.tierFilter == .all)
-    #expect(model.photoGroupsListed.map(\.id) == seriesPhotoGroups)
-  }
-
-  @Test func theFilterByTierOffersEveryTierFirstAndThenEachTierAloneClosestFirst() {
-    #expect(TierFilter.allCases == [.all, .only(.duplicate), .only(.similar)])
-  }
-
-  @MainActor @Test(arguments: PhotoGroup.Tier.allCases)
-  func theFilterByTierListsThePhotoGroupsOfThatTierAlone(tier: PhotoGroup.Tier) async throws {
-    let model = try model(of: Fixture.series.photos)
-    await model.scan()
-
-    model.tierFilter = .only(tier)
-
-    #expect(model.photoGroupsListed.map(\.tier) == [tier])
-    #expect(model.photoGroups.count == 2)
-  }
-
-  @MainActor @Test func theFilterByTierListsNoPhotoGroupWhereNoneIsOfThatTier() async throws {
-    let model = try model(of: Fixture.copiesFarApart.photos)
-    await model.scan()
-
-    model.tierFilter = .only(.similar)
-
-    #expect(model.photoGroupsListed.isEmpty)
-    #expect(model.photoGroups.count == 1)
-  }
-
-  @MainActor @Test func theFilterByTierBackToAllListsEveryPhotoGroupAgain() async throws {
-    let model = try model(of: Fixture.series.photos)
-    await model.scan()
-    model.tierFilter = .only(.duplicate)
-
-    model.tierFilter = .all
-
-    #expect(model.photoGroupsListed.map(\.id) == seriesPhotoGroups)
   }
 
   /// A Scan of the series Fixture, stopped as given once it has analyzed
@@ -144,8 +120,7 @@
     // The first seven Photos hold the shots of the series, not the copy.
     let model = try await seriesScanStopped(as: state, after: 7)
 
-    #expect(model.photoGroups.map(\.id) == [seriesPhotoGroups[0]])
-    #expect(model.photoGroups.map(\.tier) == [.similar])
+    #expect(model.photoGroups.map(\.id) == [seriesPhotoGroups[1]])
     #expect(model.isPartial)
     #expect(model.photosAnalyzed == 7)
     #expect(model.photosInLibrary == 12)
@@ -230,7 +205,7 @@
     library.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
     await model.scan()
 
-    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
   }
 
   @MainActor @Test
@@ -245,9 +220,7 @@
     await model.scan()
 
     #expect(
-      model.photoGroups.sharingTheMostPhotos(with: opened)?.id == [
-        "copies-far-apart-2", "copies-far-apart-copy-2",
-      ])
+      model.photoGroups.sharingTheMostPhotos(with: opened)?.id == copiesFarApartLessTheFirstCopy)
   }
 
   @MainActor @Test func aScanFindsNoPhotoGroupWhereOnlyOneOfThePhotosCouldBeAnalyzed() async throws
@@ -337,7 +310,7 @@
 
     await model.groupThePhotosFromTheStoredAnalyses()
 
-    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
   }
 
   @MainActor @Test func atLaunchAnEmptyStoreGroupsNoPhotoGroup() async throws {
@@ -378,7 +351,7 @@
     store.letGo()
     await launch.value
 
-    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
   }
 
   /// The Photo Groups a Scan leaves that is cancelled before it analyzes a
@@ -413,7 +386,7 @@
     let photoGroups = try await photoGroupsOfAScanCancelledAfterTheLibraryChanged(
       to: Fixture.copiesFarApart.photos.filter { $0.photo.id != gone })
 
-    #expect(photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
   }
 
   @MainActor @Test(.waitLimit)
@@ -425,7 +398,7 @@
     let photoGroups = try await photoGroupsOfAScanCancelledAfterTheLibraryChanged(
       to: Fixture.copiesFarApart.photos.map { $0.photo.id == edited ? $0.edited() : $0 })
 
-    #expect(photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
   }
 
   @MainActor @Test(.waitLimit)
@@ -449,15 +422,15 @@
     await scan.value
 
     #expect(model.scanState == .cancelled)
-    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
   }
 
   @MainActor @Test(.waitLimit)
-  func whileAScanRunsThePhotosItHasYetToAnalyzeCountAmongTheNext20PhotosOfAnother()
+  func whileAScanRunsPhotosNewToTheLibraryTakenBetweenTheShotsOfAPhotoGroupLeaveItAsItWas()
     async throws
   {
     // Two shots of the series Fixture's scene, a minute apart, which form a
-    // Similar Photo Group.
+    // Photo Group.
     let scene = GeneratedImage(seed: 40)
     let taken = GeneratedPhoto.firstDate
     let shots = [
@@ -468,10 +441,11 @@
     let (model, library) = try modelAndLibrary(
       of: shots, analyzer: analyzer, store: try await storeScanned(shots))
     await model.groupThePhotosFromTheStoredAnalyses()
-    try #require(model.photoGroups.map(\.id) == [["shot-1", "shot-2"]])
+    try #require(model.photoGroups.map(\.id) == [["shot-2", "shot-1"]])
 
     // Twenty Photos taken between the shots, new to the library, so that the
-    // second shot is the 21st Photo after the first.
+    // second shot is the 21st Photo after the first, which spec 0001's limit
+    // of 20 neighbours kept apart.
     let between = (1...20).map { second in
       GeneratedPhoto.taken(
         id: "between-\(second)", at: taken + Double(second),
@@ -481,7 +455,7 @@
     let scan = Task { await model.scan() }
     try #require(await eventually { analyzer.calls > 0 })
 
-    #expect(model.photoGroups.isEmpty)
+    #expect(model.photoGroups.map(\.id) == [["shot-2", "shot-1"]])
     model.cancel()
     await scan.value
   }
@@ -530,11 +504,11 @@
     try #require(await eventually { model.photosAnalyzed == photos.count })
     if state == .paused { model.pause() } else { model.cancel() }
     await stopped.value
-    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
     let next = Task { state == .paused ? await model.resume() : await model.scan() }
     try #require(await eventually { analyzer.calls == 2 })
 
-    #expect(model.photoGroups.map(\.id) == [["copies-far-apart-2", "copies-far-apart-copy-2"]])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
     analyzer.letGo()
     await next.value
   }

@@ -10,10 +10,11 @@
   /// - **The feature print** is that grayscale version less its mean gray,
   ///   normalized to a unit vector (spec 0001, The Stand-ins). Its Distances
   ///   are squared Euclidean, as Vision's are, and lie from 0 to 4. Different
-  ///   generated images lie farther apart than the default Similar threshold
-  ///   of 0.5, a resized copy within the default Duplicate threshold of 0.10
-  ///   of its image. Without the mean taken off, every number would be
-  ///   positive, and different images would lie closer than 0.5.
+  ///   generated images lie farther apart than the loosest similarity
+  ///   threshold of 0.30, a resized copy within the copy threshold of 0.10 of
+  ///   its image. Without the mean taken off, every number would be positive,
+  ///   and different images would lie closer together than some shots of one
+  ///   series.
   /// - **The aesthetics score** grows with the contrast: from -1 for an image
   ///   of one gray level to 1 for one half black and half white.
   /// - **A utility image** is one of which more than half is a single gray

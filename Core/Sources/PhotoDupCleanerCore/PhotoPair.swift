@@ -31,36 +31,6 @@ public struct PhotoPair: Sendable, Hashable {
 }
 
 extension PhotoPair {
-  /// The pairs of each Photo of the line-up that takes part with each of its
-  /// neighbours taken within `window` seconds of it that takes part
-  /// (`Grouping.LineUp.areNeighbours`), whose Distance is at most
-  /// `distanceLimit`, each pair once, its first Photo the earlier. Every
-  /// feature print holds as many numbers.
-  ///
-  /// It computes the Distances from the feature prints' numbers, never with
-  /// Vision, with Accelerate (`FeaturePrint.distance(to:)`).
-  static func pairs(
-    ofNeighboursIn lineUp: Grouping.LineUp, within window: TimeInterval,
-    atMost distanceLimit: Distance
-  ) -> [PhotoPair] {
-    let (photos, findings) = (lineUp.photos, lineUp.findings)
-    var pairs: [PhotoPair] = []
-    for earlier in photos.indices {
-      guard let earlierPrint = findings[earlier]?.featurePrint else { continue }
-      for later in (earlier + 1)..<photos.count {
-        guard lineUp.areNeighbours(earlier, later, within: window) else { break }
-        guard let laterPrint = findings[later]?.featurePrint else { continue }
-        let distance = earlierPrint.distance(to: laterPrint)
-        if distance <= distanceLimit {
-          pairs.append(PhotoPair(photos[earlier].id, photos[later].id, distance: distance))
-        }
-      }
-    }
-    return pairs
-  }
-}
-
-extension PhotoPair {
   /// How many Photos `pairs(of:atMost:)` takes at a time, on each side of a
   /// block of pairs: their feature prints, 1.5 MB of Vision's, and the
   /// block's dot products, 1 MB. Beyond the feature prints themselves and the

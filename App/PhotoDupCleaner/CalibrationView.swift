@@ -1,14 +1,14 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The Calibration panel, which the Photo Groups screen opens: every setting
-/// (`LibraryModel.settings`) — the Duplicate and Similar thresholds and the
-/// time window, and the weight of each component of the score, each as a
-/// slider that shows its value, and the switches for edited Photos and
-/// screenshots. Every change groups and ranks again at once. The panel opens
-/// over half the screen, where the Photo Groups screen above it can still be
-/// used, so that the User sees the Photo Groups change while a slider moves;
-/// pulled up, it takes the whole screen.
+/// The Calibration panel, which the Photo Groups screen opens until the
+/// Settings screen takes its place: every setting (`LibraryModel.settings`)
+/// — the similarity threshold, and the weight of each component of the
+/// score, each as a slider that shows its value, and the switches for edited
+/// Photos and screenshots. Every change groups and ranks again at once. The
+/// panel opens over half the screen, where the Photo Groups screen above it
+/// can still be used, so that the User sees the Photo Groups change while a
+/// slider moves; pulled up, it takes the whole screen.
 struct CalibrationView: View {
   @Bindable var model: LibraryModel
   @Environment(\.dismiss) private var dismiss
@@ -19,22 +19,14 @@ struct CalibrationView: View {
       Form {
         Section {
           SettingSlider(
-            "Duplicate threshold", value: threshold(\.duplicateThreshold),
-            in: rangeOfValues(GroupingSettings.duplicateThresholds), step: 0.005
+            "Similarity threshold", value: similarityThreshold,
+            in: rangeOfValues(GroupingSettings.similarityThresholds), step: 0.01
           ) { Text($0, format: .distance) }
-          SettingSlider(
-            "Similar threshold", value: threshold(\.similarThreshold),
-            in: rangeOfValues(GroupingSettings.similarThresholds), step: 0.01
-          ) { Text($0, format: .distance) }
-          SettingSlider(
-            "Time window", value: $model.settings.grouping.timeWindow,
-            in: GroupingSettings.timeWindows, step: 10
-          ) { Text(Duration.seconds($0), format: .timeWindow) }
         } header: {
           Text("Grouping")
         } footer: {
           Text(
-            "Two photos under the Duplicate threshold count as the same picture, whenever they were taken; under the Similar threshold, as two shots of a series, if taken within the time window of each other. The Duplicate threshold never lies above the Similar threshold: moving either one past the other moves both."
+            "Photos under the similarity threshold of each other are similar. Similar photos taken within 2 minutes of each other, or copies under 0.10 whenever they were taken, form a group in which every photo is similar to every other."
           )
         }
         Section {
@@ -72,11 +64,11 @@ struct CalibrationView: View {
     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
   }
 
-  /// The threshold the key path names, as the number its slider moves.
-  private func threshold(_ keyPath: WritableKeyPath<GroupingSettings, Distance>) -> Binding<Float> {
+  /// The similarity threshold, as the number its slider moves.
+  private var similarityThreshold: Binding<Float> {
     Binding(
-      get: { model.settings.grouping[keyPath: keyPath].value },
-      set: { model.settings.grouping[keyPath: keyPath] = Distance($0) })
+      get: { model.settings.grouping.similarityThreshold.value },
+      set: { model.settings.grouping.similarityThreshold = Distance($0) })
   }
 
   /// The numbers of the Distances of the range given.
@@ -137,19 +129,10 @@ extension Suggestion.Component {
 }
 
 extension FormatStyle where Self == FloatingPointFormatStyle<Float> {
-  /// How the Calibration panel shows a threshold, a Distance: with three
-  /// decimals, as 0.105, as the slider of the Duplicate threshold moves it in
-  /// steps of 0.005.
+  /// How the Calibration panel shows the similarity threshold, a Distance:
+  /// with two decimals, as 0.18, as its slider moves it in steps of 0.01.
   fileprivate static var distance: Self {
-    .number.precision(.fractionLength(3))
-  }
-}
-
-extension FormatStyle where Self == Duration.UnitsFormatStyle {
-  /// How the Calibration panel shows the time window: in minutes and seconds,
-  /// as "1 minute, 30 seconds".
-  fileprivate static var timeWindow: Self {
-    .units(allowed: [.minutes, .seconds], width: .wide)
+    .number.precision(.fractionLength(2))
   }
 }
 

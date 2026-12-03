@@ -7,10 +7,10 @@ import Testing
 // Model's tests toggle in Photo Groups with a Decision too, and see it apply
 // and saved (DecisionsTests.swift).
 
-/// The one Duplicate Photo Group of copies of a Photo, identified as given
-/// and taken a day apart, each one less sharp than the one before, so that
-/// they rank in the order given but for the favorites, those of `favorites`,
-/// which rank first.
+/// The one Photo Group of copies of a Photo, identified as given and taken a
+/// day apart, each one less sharp than the one before, so that they rank in
+/// the order given but for the favorites, those of `favorites`, which rank
+/// first.
 private func copies(_ ids: [Photo.ID], favorites: Set<Photo.ID> = []) throws -> PhotoGroup {
   let photoGroups = Grouping.photoGroups(
     of: ids.enumerated().map { day, id in

@@ -1,23 +1,12 @@
 import Foundation
 
-/// Two or more Photos that the app judges to show the same thing: Photos
-/// joined by pairs close enough, directly or through others of them
-/// (`Grouping`).
+/// Two or more Photos that the app judges to show the same thing: each is
+/// similar to every other, and each was taken within the time window of
+/// another of them or is a copy of one (`Grouping`).
 public struct PhotoGroup: Sendable, Hashable, Identifiable {
-  /// How close together a Photo Group's Photos lie: the tiers, closest first.
-  public enum Tier: Sendable, Hashable, CaseIterable {
-    /// Every pair of its Photos that joins them lies under the Duplicate
-    /// threshold: they count as the same picture.
-    case duplicate
-    /// At least one pair of its Photos that joins them lies at or above the
-    /// Duplicate threshold: two Photos taken close together in time, under
-    /// the Similar threshold, as the shots of a series of one moment are.
-    case similar
-  }
-
-  /// Its Photos, in creation order.
+  /// Its Photos, newest first; of those taken at once, the one of the lesser
+  /// identifier first.
   public let photos: [Photo]
-  public let tier: Tier
   /// The app's proposal for it: its Photos ranked, and its Keepers.
   public let suggestion: Suggestion
   /// The User's Decision that applies to it, which takes precedence over its
@@ -41,18 +30,19 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   /// Photos of that Decision.
   public internal(set) var hasChangedSinceItsDecision = false
 
-  /// The Photos given, in creation order, each with the findings of its
-  /// Analysis, from which comes its Suggestion, ranked with the ranking
-  /// settings given.
-  init(photos: [AnalyzedPhoto], tier: Tier, rankingSettings: RankingSettings) {
-    self.photos = photos.map(\.photo)
-    self.tier = tier
-    suggestion = Ranking.suggestion(for: photos, settings: rankingSettings)
+  /// The Photos given, each with the findings of its Analysis, from which
+  /// comes its Suggestion, ranked with the ranking settings given. They are
+  /// ranked in creation order, so that of two that score the same, the
+  /// earlier ranks first, as in spec 0001.
+  init(photos: [AnalyzedPhoto], rankingSettings: RankingSettings) {
+    let inCreationOrder = photos.sorted { Photo.inCreationOrder($0.photo, $1.photo) }
+    self.photos = inCreationOrder.map(\.photo).sorted(by: Photo.newestFirst)
+    suggestion = Ranking.suggestion(for: inCreationOrder, settings: rankingSettings)
     keepers = suggestion.keepers
   }
 
-  /// The identifiers of its Photos, in creation order: no other Photo Group
-  /// holds any of them.
+  /// The identifiers of its Photos, newest first: no other Photo Group holds
+  /// any of them.
   public var id: [Photo.ID] {
     photos.map(\.id)
   }
@@ -106,7 +96,7 @@ extension Sequence<PhotoGroup> {
   /// on, so that the screen follows that Photo Group through each grouping
   /// since: one that finds one of its Photos gone, so that the screen shows
   /// none that is gone (spec 0001, user story 15), one that adds a Photo to
-  /// it, and one that changes its tier.
+  /// it, and one that takes Photos from it.
   public func sharingTheMostPhotos(with photoIDs: [Photo.ID]) -> PhotoGroup? {
     let photoIDs = Set(photoIDs)
     var most: (photoGroup: PhotoGroup, shared: Int)?
@@ -115,23 +105,5 @@ extension Sequence<PhotoGroup> {
       if shared > (most?.shared ?? 0) { most = (photoGroup, shared) }
     }
     return most?.photoGroup
-  }
-}
-
-/// Which Photo Groups the Photo Groups screen lists: those of every tier, or
-/// of one tier alone.
-public enum TierFilter: Sendable, Hashable, CaseIterable {
-  case all
-  case only(PhotoGroup.Tier)
-
-  /// Every tier first, and then each tier alone, closest first.
-  public static var allCases: [TierFilter] {
-    [.all] + PhotoGroup.Tier.allCases.map(TierFilter.only)
-  }
-
-  /// Whether the screen lists the Photo Group under this filter.
-  public func lists(_ photoGroup: PhotoGroup) -> Bool {
-    guard case .only(let tier) = self else { return true }
-    return photoGroup.tier == tier
   }
 }
