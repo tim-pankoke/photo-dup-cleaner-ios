@@ -1,6 +1,6 @@
 # Grouping speed
 
-How long the app takes from the Analyses of a library the size of the User's, 8,000 Photos, to its Clusters, as spec 0001 requires (Testing Decisions, Speed). Each measurement is run, not estimated, and names its machine and build. The tests hold the limits; this file keeps the times they measured.
+How long the app takes from the Analyses of a library the size of the User's, 8,000 Photos, to its Clusters, as spec 0001 requires (Testing Decisions, Speed), and since spec 0002 to its Photo Groups, under the same limits (Grouping, Distances kept). Each measurement is run, not estimated, and names its machine and build. The tests hold the limits; this file keeps the times they measured. The sections before the last speak in the terms of spec 0001: Clusters, the Duplicate and Similar tiers and their thresholds.
 
 ## Computing the Distances and grouping: Duplicates
 
@@ -85,4 +85,22 @@ Since then, the test of the section above times `Grouping.keptDistances(of:from:
 
 The load average was 4 to 6.
 
-**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); and a library whose Photos each lie within 0.5 of many others far from them in creation order, not only of the neighbours of their series, where the pass Photo by Photo would run for most blocks.
+## Photo Groups whose Photos are each similar to every other
+
+Measured on 2026-12-03 (ticket #55, spec 0002), by the same two tests on the same machine, MacBook Pro (MacBookPro18,2), Apple M1 Max, macOS 27.2.1, Xcode 27.2 with Swift 6.4.2, in the debug build. Grouping has no tiers, no time-window pass and no neighbour limit any more:
+
+- **After a Scan**, `Grouping.keptDistances(of:)` keeps the Distance of every pair of the library at most 0.30 apart, the loosest similarity threshold, whenever its Photos were taken, from the matrix products in blocks of 512 Photos alone. The pass Photo by Photo of each Photo's next 20 is gone.
+- **Grouping**, `Grouping.photoGroups(of:findings:distances:settings:)`, keeps the pairs under the similarity threshold, sorts the links among them closest first, those under 0.10 whenever taken and the rest taken at most 120 seconds apart, and merges two Photo Groups only where every Photo of one is similar to every Photo of the other, which it looks up in a set of the similar pairs.
+
+The library is the one of the sections above, its Distances moved to the thresholds of spec 0002: the 1,000 copies, each 0.0025 to 0.06 from the Photo it copies; 500 series of six shots at about 0.11 to 0.15 within each, under the default similarity threshold of 0.18; and 500 loose series of six shots at about 0.21 to 0.26 within each, over it and under the loosest. The app keeps the same 16,000 pairs as before. The first test groups with the defaults: 1,000 Photo Groups of two and 500 of six. The second moves the similarity threshold to 0.30, which joins the loose series too, the most work a setting can give it: 1,000 Photo Groups of two and 1,000 of six.
+
+| Test                                   | Run                                 | Time             |
+| -------------------------------------- | ----------------------------------- | ---------------- |
+| Computing the Distances and grouping   | Three runs, the test alone          | 0.359–0.366 s    |
+| Computing the Distances and grouping   | Twice within the whole `swift test` | 0.446 s, 0.544 s |
+| Grouping again after a changed setting | Three runs, the test alone          | 0.104 s          |
+| Grouping again after a changed setting | Twice within the whole `swift test` | 0.132 s, 0.102 s |
+
+The load average was about 7 to 8, while the UI tests of another worktree ran. The first test takes as long as before: the time-window pass it no longer runs was a small part of it. The second takes about 0.04 s more than the 0.06 s of the section above, for sorting the 16,000 links and looking up the pairs across each merge, far under its limit of 1 second.
+
+**Not yet measured**: the time on the iPhone, which only the User can run (`docs/setup.md`); and a library whose Photos each lie within 0.30 of many others far from them in creation order, not only of the shots of their series, where the pass Photo by Photo of the matrix products would run for most blocks, and grouping would merge large Photo Groups.
