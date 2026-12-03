@@ -1,7 +1,6 @@
 /// How well a Photo does against the other Photos of its Photo Group, from 0
-/// to 1, the higher, the better: on the components that count in the
-/// Photo Group together, its score, and on each of them alone, its score of
-/// that component (`Ranking`).
+/// to 1, the higher, the better, on the components that count in the
+/// Photo Group together (`Ranking`).
 public struct Score: Sendable, Hashable, Comparable, ExpressibleByFloatLiteral,
   ExpressibleByIntegerLiteral
 {

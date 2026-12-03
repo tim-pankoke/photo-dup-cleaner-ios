@@ -85,8 +85,8 @@ public struct Suggestion: Sendable, Hashable {
     case pixelCount
   }
 
-  /// A Photo of the Photo Group, with what ranks it among the others. No
-  /// screen shows its score or its components (spec 0002, user story 8).
+  /// A Photo of the Photo Group, with the score that ranks it among those of
+  /// the same precedence, which no screen shows (spec 0002, user story 8).
   /// Whether it is a Keeper is the Suggestion's `keepers`, or its
   /// Photo Group's `keeps(_:)` where a Decision applies, and not the Photo's
   /// to say.
@@ -96,8 +96,6 @@ public struct Suggestion: Sendable, Hashable {
     /// Photo Group, divided by the sum of their weights. 0 where no component
     /// counts, or every weight of those that count is 0.
     public let score: Score
-    /// Its score of each component that counts in its Photo Group.
-    public let components: [Component: Score]
 
     public var id: Photo.ID {
       photo.id
@@ -128,12 +126,10 @@ public enum Ranking {
     let components = componentsThatCount(in: photos)
     let weightThatCounts = components.keys.map { settings.weights[$0] }.reduce(0, +)
     let scored = photos.indices.map { index in
-      let values = components.mapValues { $0[index] }
-      let weighted = values.map { settings.weights[$0.key] * $0.value }.reduce(0, +)
+      let weighted = components.map { settings.weights[$0.key] * $0.value[index] }.reduce(0, +)
       return Suggestion.RankedPhoto(
         photo: photos[index].photo,
-        score: Score(weightThatCounts > 0 ? weighted / weightThatCounts : 0),
-        components: values.mapValues { Score($0) })
+        score: Score(weightThatCounts > 0 ? weighted / weightThatCounts : 0))
     }
     let rankedPhotos = scored.indices.sorted { first, second in
       let (firstPrecedence, secondPrecedence) = (

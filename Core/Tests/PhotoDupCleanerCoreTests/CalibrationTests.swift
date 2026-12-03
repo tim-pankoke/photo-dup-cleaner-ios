@@ -140,11 +140,11 @@
     await model.waitUntilTheSettingsApply()
 
     // Each Photo's score is its pixel count's share of the largest.
-    let scores = try #require(model.photoGroups.first).suggestion.rankedPhotos.map(\.score.value)
+    let scores = try #require(model.photoGroups.first).suggestion.rankedPhotos.map(\.score)
     let largest = 4032.0 * 3024
     let expected = [1, 1600 * 1200 / largest, 400 * 300 / largest]
     #expect(scores.count == 3)
-    #expect(zip(scores, expected).allSatisfy { abs($0 - $1) < 1e-9 })
+    #expect(zip(scores, expected).allSatisfy { isClose($0, to: $1) })
   }
 
   @MainActor @Test func theDuplicateThresholdRaisedAboveTheSimilarRaisesItAndBothApply()
