@@ -57,7 +57,7 @@
     await model.waitUntilTheSettingsApply()
     try #require(model.photoGroups != photoGroups)
 
-    model.settings.grouping.similarityThreshold = GroupingSettings.similarityThresholds.upperBound
+    model.settings.grouping.similarityThreshold = DefaultThreshold.loosestSimilarity
     await model.waitUntilTheSettingsApply()
 
     #expect(model.photoGroups == photoGroups)
@@ -213,7 +213,7 @@
     let (model, _, _, store) = try await scanned(Fixture.favoritesAndEdited.photos)
     model.settings = Settings(
       grouping: GroupingSettings(
-        similarityThreshold: GroupingSettings.similarityThresholds.upperBound,
+        similarityThreshold: DefaultThreshold.loosestSimilarity,
         groupsScreenshots: true),
       ranking: RankingSettings(
         weights: RankingSettings.Weights(

@@ -3,10 +3,6 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// The loosest similarity threshold, 0.30: different images lie farther
-  /// apart than it, so that no setting groups them.
-  private let loosestSimilarityThreshold = GroupingSettings.similarityThresholds.upperBound
-
   @Test(arguments: [
     "small", "large", "thousands", "empty", "limited", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
@@ -118,7 +114,7 @@
     let closest = pairs(of: prints).map { $0.distance(to: $1) }.min()
 
     #expect(prints.count == analyzable)
-    #expect(try #require(closest) > loosestSimilarityThreshold)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test func theCopiesFarApartFixtureHoldsSixDifferentPhotosAndTwoCopiesOfTheSecond() {
@@ -158,7 +154,7 @@
     let closest = pairs(of: Array(prints[..<6])).map { $0.distance(to: $1) }.min()
 
     #expect(prints.count == 8)
-    #expect(try #require(closest) > loosestSimilarityThreshold)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test
@@ -190,7 +186,7 @@
     #expect(copies.allSatisfy { $0.distance(to: added) < DefaultThreshold.copy })
     #expect(
       prints[..<6].indices.allSatisfy {
-        $0 == 1 || prints[$0].distance(to: added) > loosestSimilarityThreshold
+        $0 == 1 || prints[$0].distance(to: added) > DefaultThreshold.loosestSimilarity
       })
   }
 
@@ -297,7 +293,7 @@
       }
       .map { first, second in first.value.distance(to: second.value) }.min()
 
-    #expect(try #require(closest) > loosestSimilarityThreshold)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   /// The shots of the series-with-a-chain Fixture, in creation order.
@@ -331,7 +327,7 @@
     #expect((1...4).allSatisfy { distance($0, $0 + 1) < 0.17 })
     #expect([(1, 2), (1, 3), (2, 3)].allSatisfy { distance($0, $1) < 0.15 })
     #expect([(1, 4), (2, 4)].allSatisfy { distance($0, $1) > DefaultThreshold.similarity })
-    #expect(distance(1, 4) > loosestSimilarityThreshold)
+    #expect(distance(1, 4) > DefaultThreshold.loosestSimilarity)
     #expect(
       [(1, 5), (2, 5), (3, 5)].allSatisfy { distance($0, $1) > DefaultThreshold.similarity })
   }
@@ -348,7 +344,7 @@
       .map { first, second in first.value.distance(to: second.value) }.min()
 
     #expect(prints.count == 8)
-    #expect(try #require(closest) > loosestSimilarityThreshold)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test func theScreenshotsFixtureHoldsFourDifferentPhotosACopyAndThreeScreenshots() {
@@ -489,7 +485,7 @@
       .map { first, second in first.value.distance(to: second.value) }.min()
 
     #expect(prints.count == 13)
-    #expect(try #require(closest) > loosestSimilarityThreshold)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test func theEmptyFixtureHoldsNoPhoto() {

@@ -47,7 +47,7 @@
     let print = try await findings(seed: seed).featurePrint
     let different = try await findings(seed: other).featurePrint
 
-    #expect(print.distance(to: different) > GroupingSettings.similarityThresholds.upperBound)
+    #expect(print.distance(to: different) > DefaultThreshold.loosestSimilarity)
   }
 
   @Test func anImageFadingIntoAnotherLiesTheFartherFromItTheMoreOpaqueTheOther() async throws {

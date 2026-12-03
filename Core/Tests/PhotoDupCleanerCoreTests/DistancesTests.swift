@@ -12,10 +12,6 @@ private func analyses(of featurePrints: [[Float]]) -> [Analysis] {
   featurePrints.enumerated().map { analysis(of: "photo-\($0 + 1)", featurePrint: $1) }
 }
 
-/// The loosest similarity threshold, which every pair the app keeps lies
-/// within.
-private let loosestSimilarityThreshold = GroupingSettings.similarityThresholds.upperBound
-
 @Test func theAppKeepsThePairsAtMostTheLoosestSimilarityThresholdApartAndGroupsThem() async {
   // From the first, the second lies 0.140625 + 0.140625 = 0.28125 away, and
   // the third 0.28125 + 0.25² = 0.34375; the second and the third 0.25² apart.
@@ -57,12 +53,13 @@ private func keptPairsOfTwoAnalyses(apart distance: Float) async -> [Set<Photo.I
 }
 
 @Test func noAnalysesHaveNoPair() {
-  #expect(PhotoPair.pairs(of: [], atMost: loosestSimilarityThreshold).isEmpty)
+  #expect(PhotoPair.pairs(of: [], atMost: DefaultThreshold.loosestSimilarity).isEmpty)
 }
 
 @Test func oneAnalysisHasNoPair() {
   #expect(
-    PhotoPair.pairs(of: analyses(of: [[0.6, 0.8]]), atMost: loosestSimilarityThreshold).isEmpty)
+    PhotoPair.pairs(of: analyses(of: [[0.6, 0.8]]), atMost: DefaultThreshold.loosestSimilarity)
+      .isEmpty)
 }
 
 #if DEBUG
@@ -70,7 +67,7 @@ private func keptPairsOfTwoAnalyses(apart distance: Float) async -> [Set<Photo.I
     let print = randomFeaturePrints(1, numbers: 768, in: 0..<0.07)[0]
 
     let pairs = PhotoPair.pairs(
-      of: analyses(of: [print, print]), atMost: loosestSimilarityThreshold)
+      of: analyses(of: [print, print]), atMost: DefaultThreshold.loosestSimilarity)
 
     let distance = try #require(pairs.first?.distance)
     #expect(pairs.count == 1)

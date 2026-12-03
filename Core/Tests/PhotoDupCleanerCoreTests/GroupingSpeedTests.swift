@@ -96,7 +96,7 @@
     let (photos, analyses) = libraryWithCopiesAndSeries()
     let distances = await Grouping.keptDistances(of: analyses)
     var settings = Settings()
-    settings.grouping.similarityThreshold = GroupingSettings.similarityThresholds.upperBound
+    settings.grouping.similarityThreshold = DefaultThreshold.loosestSimilarity
     var photoGroups: [PhotoGroup] = []
 
     let elapsed = ContinuousClock().measure {
