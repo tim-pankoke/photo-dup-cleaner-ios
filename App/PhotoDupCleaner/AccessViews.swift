@@ -26,9 +26,9 @@ struct NoAccessView: View {
   }
 }
 
-/// The line above the Clusters under limited Access: that a Scan reads only
-/// the Photos the User selected, with the button that presents the picker in
-/// which they change which.
+/// The line above the Photo Groups under limited Access: that a Scan reads
+/// only the Photos the User selected, with the button that presents the
+/// picker in which they change which.
 struct LimitedAccessNote: View {
   @Environment(\.changeSelectedPhotos) private var changeSelectedPhotos
 

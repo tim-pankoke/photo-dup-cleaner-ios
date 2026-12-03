@@ -1,20 +1,20 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The Cluster screen, which a tap on a Cluster in the list opens. It shows
-/// the Cluster as the model groups it now, with the Decision that applies to
-/// it: of the model's Clusters, the one that shares the most Photos with the
-/// Cluster it opened on (`sharingTheMostPhotos(with:)`), so that it follows
-/// that Cluster through a Scan, and shows no Photo that is gone. Where none
-/// shares any, it says that the Cluster is gone.
-struct ClusterView: View {
-  /// The identifiers of the Photos of the Cluster it opened on.
-  let opened: Cluster.ID
+/// The Photo Group screen, which a tap on a Photo Group in the list opens. It
+/// shows the Photo Group as the model groups it now, with the Decision that
+/// applies to it: of the model's Photo Groups, the one that shares the most
+/// Photos with the Photo Group it opened on (`sharingTheMostPhotos(with:)`),
+/// so that it follows that Photo Group through a Scan, and shows no Photo
+/// that is gone. Where none shares any, it says that the Photo Group is gone.
+struct PhotoGroupView: View {
+  /// The identifiers of the Photos of the Photo Group it opened on.
+  let opened: PhotoGroup.ID
   let model: LibraryModel
 
   var body: some View {
-    if let cluster = model.clusters.sharingTheMostPhotos(with: opened) {
-      ClusterDetails(cluster: cluster, model: model)
+    if let photoGroup = model.photoGroups.sharingTheMostPhotos(with: opened) {
+      PhotoGroupDetails(photoGroup: photoGroup, model: model)
     } else {
       ContentUnavailableView(
         "No Longer a Cluster", systemImage: "square.stack.3d.up.slash",
@@ -23,28 +23,28 @@ struct ClusterView: View {
   }
 }
 
-/// A Cluster on its screen: its tier in the title; the mark where it changed
-/// since the User's Decision; its confidence and its largest Distance; a
-/// grid of its Photos in the rank order of its Suggestion, each with its
-/// Keeper badge where the Cluster keeps it, its rank, its score and its
-/// components; and below them every pair of its Photos, with both
+/// A Photo Group on its screen: its tier in the title; the mark where it
+/// changed since the User's Decision; its confidence and its largest
+/// Distance; a grid of its Photos in the rank order of its Suggestion, each
+/// with its Keeper badge where the Photo Group keeps it, its rank, its score
+/// and its components; and below them every pair of its Photos, with both
 /// thumbnails, the pair's Distance and its time gap. A tap on the thumbnail
 /// of a Photo in the grid toggles its Keeper mark, and where the mark stays,
 /// an alert says why; a long press shows it full-screen
 /// (`FullScreenPhotoView`).
-private struct ClusterDetails: View {
-  let cluster: Cluster
+private struct PhotoGroupDetails: View {
+  let photoGroup: PhotoGroup
   let model: LibraryModel
   /// Why the mark of the Photo the User tapped last stayed, while the alert
   /// says so.
   @State private var refusal: KeeperMarkRefusal?
 
   var body: some View {
-    let pairs = cluster.pairsWithTimeGaps
-    let suggestion = cluster.suggestion
+    let pairs = photoGroup.pairsWithTimeGaps
+    let suggestion = photoGroup.suggestion
     List {
       Section {
-        if cluster.hasChangedSinceItsDecision {
+        if photoGroup.hasChangedSinceItsDecision {
           VStack(alignment: .leading, spacing: 4) {
             ChangedSinceTheDecisionMark()
             Text(
@@ -56,22 +56,22 @@ private struct ClusterDetails: View {
         }
         VStack(alignment: .leading, spacing: 4) {
           Text("Confidence \(suggestion.confidence.value, format: .score)")
-          Text(largestDistanceOf: cluster)
+          Text(largestDistanceOf: photoGroup)
         }
         .font(.subheadline.monospacedDigit())
         LazyVGrid(
           columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 16
         ) {
           ForEach(suggestion.rankedPhotos) { ranked in
-            RankedPhotoCell(ranked: ranked, isKeeper: cluster.keeps(ranked.id), model: model) {
-              Task { refusal = await model.toggleKeeper(ranked.id, in: cluster.id) }
+            RankedPhotoCell(ranked: ranked, isKeeper: photoGroup.keeps(ranked.id), model: model) {
+              Task { refusal = await model.toggleKeeper(ranked.id, in: photoGroup.id) }
             }
           }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("Grid")
       } header: {
-        Text("^[\(cluster.photos.count) Photo](inflect: true)")
+        Text("^[\(photoGroup.photos.count) Photo](inflect: true)")
       } footer: {
         Text(
           "Tap a Photo to keep it, or to stop keeping it; a long press shows it full-screen. The confidence is the first score less the second. – marks a component that does not count in this Cluster: face quality unless every Photo has a face, and any component on which its Photos are all equal."
@@ -85,7 +85,7 @@ private struct ClusterDetails: View {
         Text("^[\(pairs.count) Pair](inflect: true)")
       }
     }
-    .navigationTitle(Text("\(Text(cluster.tier.name)) Cluster"))
+    .navigationTitle(Text("\(Text(photoGroup.tier.name)) Cluster"))
     .navigationBarTitleDisplayMode(.inline)
     .alert(
       refusal?.title ?? "", isPresented: isRefused, presenting: refusal,
@@ -119,12 +119,12 @@ extension KeeperMarkRefusal {
   }
 }
 
-/// A Photo of the Cluster screen's grid: its thumbnail, with the Keeper badge
-/// where its Cluster keeps it; its rank and its score; whether it is a
-/// favorite or edited, which the ranking puts first; and its value of each
-/// component of the score, or – where the component does not count in its
-/// Cluster. A tap on its thumbnail runs `onTap`, and a long press shows the
-/// Photo full-screen.
+/// A Photo of the Photo Group screen's grid: its thumbnail, with the Keeper
+/// badge where its Photo Group keeps it; its rank and its score; whether it
+/// is a favorite or edited, which the ranking puts first; and its value of
+/// each component of the score, or – where the component does not count in
+/// its Photo Group. A tap on its thumbnail runs `onTap`, and a long press
+/// shows the Photo full-screen.
 private struct RankedPhotoCell: View {
   let ranked: Suggestion.RankedPhoto
   let isKeeper: Bool
@@ -190,8 +190,8 @@ extension Suggestion.Component {
 extension FormatStyle where Self == FloatingPointFormatStyle<Double> {
   /// How the screens show a Score, of a Photo or of one of its components,
   /// and a Confidence: their values with three decimals, as 0.734, as they
-  /// show a Distance. Two Photos close enough to form a Cluster can score a
-  /// few thousandths apart, and the confidence is that gap.
+  /// show a Distance. Two Photos close enough to form a Photo Group can score
+  /// a few thousandths apart, and the confidence is that gap.
   static var score: Self {
     .number.precision(.fractionLength(3))
   }

@@ -2,9 +2,9 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// Two Photos and how far apart they lie: both thumbnails, the earlier
-/// first, and the pair's Distance and time gap. The Cluster screen lists
-/// each pair of its Cluster's Photos so, and the Calibration panel each Near
-/// Miss. It carries the accessibility identifier given, by which the UI
+/// first, and the pair's Distance and time gap. The Photo Group screen lists
+/// each pair of its Photo Group's Photos so, and the Calibration panel each
+/// Near Miss. It carries the accessibility identifier given, by which the UI
 /// tests find it.
 struct PairRow: View {
   let pair: PairWithTimeGap

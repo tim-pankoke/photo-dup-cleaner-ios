@@ -45,7 +45,7 @@ name_them() { bash "$here/retried-tests.sh" "$tmp/e2e.xcresult" >"$tmp/stdout" 2
 says_nothing() { test ! -s "$tmp/stdout"; }
 
 unset GITHUB_ACTIONS
-tests "$(passed 'ClustersScreenTests/testA()')" "$(retried 'CalibrationTests/testB()')" \
+tests "$(passed 'PhotoGroupsScreenTests/testA()')" "$(retried 'CalibrationTests/testB()')" \
   "$(failed 'AccessScreenTests/testC()')" \
   "$(retried 'RealLibraryTests/testD()' $'XCTAssertTrue failed - the count\nis 7, not 100%' 'a second failure')"
 check "a run with tests that passed only on their retry" name_them
@@ -63,12 +63,12 @@ check "where each is a warning on the run, with its failure" printed '::warning 
 check "escaping a % as GitHub reads it" printed 'the count is 7, not 100%25'
 unset GITHUB_ACTIONS
 
-tests "$(retried 'ClustersScreenTests/testE()' "$(printf 'x%.0s' {1..400})")"
+tests "$(retried 'PhotoGroupsScreenTests/testE()' "$(printf 'x%.0s' {1..400})")"
 name_them
 check "a long failure is cut short" printed "$(printf 'x%.0s' {1..300})…"
 check "after 300 characters" fails printed "$(printf 'x%.0s' {1..301})"
 
-tests "$(passed 'ClustersScreenTests/testA()')" "$(failed 'AccessScreenTests/testC()')"
+tests "$(passed 'PhotoGroupsScreenTests/testA()')" "$(failed 'AccessScreenTests/testC()')"
 check "a run whose tests needed no retry" name_them
 check "prints nothing" says_nothing
 

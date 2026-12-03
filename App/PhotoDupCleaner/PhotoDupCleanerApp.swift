@@ -24,20 +24,20 @@ struct PhotoDupCleanerApp: App {
       // for the iPhone holds none (CLAUDE.md, Conventions).
       #if DEBUG && targetEnvironment(simulator)
         if launch.showsTheReadout {
-          ReadoutView { clustersScreen }
+          ReadoutView { photoGroupsScreen }
         } else {
-          clustersScreen
+          photoGroupsScreen
         }
       #else
-        clustersScreen
+        photoGroupsScreen
       #endif
     }
   }
 
-  /// The Clusters screen, bound to the model and to the app's life.
-  private var clustersScreen: some View {
-    ClustersView(model: launch.model)
-      // The Clusters of the last Scan, from the Analyses the store keeps.
+  /// The Photo Groups screen, bound to the model and to the app's life.
+  private var photoGroupsScreen: some View {
+    PhotoGroupsView(model: launch.model)
+      // The Photo Groups of the last Scan, from the Analyses the store keeps.
       .task { await launch.model.groupThePhotosFromTheStoredAnalyses() }
       .modifier(ScanFollowsTheApp(model: launch.model))
       .modifier(AccessFollowsSettings(model: launch.model))

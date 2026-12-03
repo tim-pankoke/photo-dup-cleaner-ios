@@ -25,7 +25,7 @@
   }
 
   /// The full-screen view is the only place that loads an Original (spec
-  /// 0001, Further Notes): a Scan analyzes thumbnails, the Clusters at
+  /// 0001, Further Notes): a Scan analyzes thumbnails, the Photo Groups at
   /// launch come from the stored Analyses, and the screens show thumbnails,
   /// and none of them asks the library for one. The Photos are on the
   /// iPhone, only in iCloud, and nowhere; the library is the same from the

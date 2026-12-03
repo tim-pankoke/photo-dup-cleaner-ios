@@ -57,7 +57,7 @@ mkdir "$tmp/export"
 for file in first-home first-detail retry-home other-scan; do echo "image of $file" >"$tmp/export/$file.png"; done
 echo video >"$tmp/export/recording.mp4"
 jq -n --arg uuid "$uuid" '[
-  {testIdentifier: "ClustersScreenTests/testA()", attachments: [
+  {testIdentifier: "PhotoGroupsScreenTests/testA()", attachments: [
     {exportedFileName: "first-home.png", suggestedHumanReadableName: "01-home_0_\($uuid).png", repetitionNumber: 1},
     {exportedFileName: "first-detail.png", suggestedHumanReadableName: "02-detail_0_\($uuid).png", repetitionNumber: 1},
     {exportedFileName: "recording.mp4", suggestedHumanReadableName: "Screen Recording.mp4", repetitionNumber: 1},

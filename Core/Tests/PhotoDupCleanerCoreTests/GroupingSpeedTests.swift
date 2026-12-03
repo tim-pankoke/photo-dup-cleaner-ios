@@ -16,12 +16,13 @@
   ///   each about 0.2 to 0.4 from the others of its series: under the
   ///   highest Duplicate threshold, so that the app keeps their 7,500 pairs
   ///   among those of every Photo, and over the default one. Each forms a
-  ///   Similar Cluster, joined by the shots within two minutes of each other.
+  ///   Similar Photo Group, joined by the shots within two minutes of each
+  ///   other.
   /// - **Loose series**: the next 3,000 Photos come in 500 series of six
   ///   shots of one scene each, about 0.65 to 0.9 from the others of its series:
   ///   over the highest Duplicate threshold, so that the app keeps their 7,500
   ///   pairs among those of the next Photos taken within ten minutes, and
-  ///   over the default Similar threshold, so that they form no Cluster.
+  ///   over the default Similar threshold, so that they form no Photo Group.
   ///
   /// Any other two lie about 2 apart, as two unit vectors of random
   /// directions do.
@@ -66,22 +67,22 @@
   {
     let (photos, analyses) = libraryWithCopiesAndSeries()
     var distances = KeptDistances()
-    var clusters: [Cluster] = []
+    var photoGroups: [PhotoGroup] = []
 
     let elapsed = await ContinuousClock().measure {
       distances = await Grouping.keptDistances(of: photos, from: analyses)
-      clusters =
-        Grouping.clustersAndNearMisses(
+      photoGroups =
+        Grouping.photoGroupsAndNearMisses(
           of: photos, findings: findings(of: analyses), distances: distances,
           settings: Settings()
-        ).clusters
+        ).photoGroups
     }
 
     #expect(elapsed < .seconds(10))
     // The pairs of the copies and of both kinds of series, and no other.
     let pairsOfSeries = 500 * 15
     #expect(distances.pairs.count == 1_000 + 2 * pairsOfSeries)
-    let tiers = Dictionary(grouping: clusters, by: \.tier)
+    let tiers = Dictionary(grouping: photoGroups, by: \.tier)
     #expect(tiers[.duplicate]?.count == 1_000)
     #expect(tiers[.duplicate, default: []].allSatisfy { $0.photos.count == 2 })
     #expect(tiers[.similar]?.count == 500)
@@ -91,9 +92,9 @@
   /// It times what the Library Model runs off the main actor when the User
   /// moves a slider, from the Distances it kept after a Scan, and the
   /// measured times are in `docs/research/grouping-speed.md`. The Similar
-  /// threshold moved to 0.6 leaves the Clusters as they were, and makes the
-  /// closest pairs of the loose series, from about 0.7 apart, Near Misses:
-  /// more than the 200 listed.
+  /// threshold moved to 0.6 leaves the Photo Groups as they were, and makes
+  /// the closest pairs of the loose series, from about 0.7 apart, Near
+  /// Misses: more than the 200 listed.
   @Test func groupingEightThousandAnalysesAgainAfterAChangedSettingTakesUnderASecond()
     async throws
   {
@@ -101,16 +102,16 @@
     let distances = await Grouping.keptDistances(of: photos, from: analyses)
     var settings = Settings()
     settings.grouping.similarThreshold = 0.6
-    var grouped: ClustersAndNearMisses?
+    var grouped: PhotoGroupsAndNearMisses?
 
     let elapsed = ContinuousClock().measure {
-      grouped = Grouping.clustersAndNearMisses(
+      grouped = Grouping.photoGroupsAndNearMisses(
         of: photos, findings: findings(of: analyses), distances: distances, settings: settings)
     }
 
     let found = try #require(grouped)
     #expect(elapsed < .seconds(1))
-    let tiers = Dictionary(grouping: found.clusters, by: \.tier)
+    let tiers = Dictionary(grouping: found.photoGroups, by: \.tier)
     #expect(tiers[.duplicate]?.count == 1_000)
     #expect(tiers[.similar]?.count == 500)
     #expect(found.nearMisses.count == GroupingSettings.nearMissLimit)

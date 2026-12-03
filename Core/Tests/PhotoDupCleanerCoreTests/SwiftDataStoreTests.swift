@@ -221,3 +221,37 @@ private let calibrated = Settings(
   #expect(try await store.decisions() == [decision])
   #expect(try await store.settings() == calibrated)
 }
+
+@Test func aStoreOfSpec0001OpensWithItsAnalysesItsDecisionsAndItsSettings() async throws {
+  let directory = temporaryDirectory()
+  let (modified, made) = (
+    Date(timeIntervalSince1970: 1_780_308_000), Date(timeIntervalSince1970: 1_780_400_000.5)
+  )
+  try StoreOfSpec0001.write(
+    to: directory,
+    analyses: [
+      .init(
+        photoID: "a", photoModificationDate: modified, version: 1, featurePrint: [0.28, 0.96],
+        aestheticsScore: -0.5, isUtility: false, faceCaptureQuality: nil, sharpness: 0.0042,
+        madeAt: made),
+      .init(
+        photoID: "b", photoModificationDate: modified, version: 1, featurePrint: [0.6, 0.8],
+        aestheticsScore: 0.25, isUtility: false, faceCaptureQuality: 0.73, sharpness: 0.001,
+        madeAt: made),
+    ],
+    decisions: [.init(photos: #"["a","b"]"#, keepers: ["b"])],
+    settings: .init(
+      key: "settings", duplicateThreshold: 0.15, similarThreshold: 0.65, timeWindow: 300,
+      groupsScreenshots: true, faceQualityWeight: 0.1, sharpnessWeight: 0.2, aestheticsWeight: 0.3,
+      pixelCountWeight: 0.4, prefersEditedPhotos: false))
+
+  let store = try SwiftDataStore(directory: directory)
+
+  #expect(
+    try await store.analyses() == [
+      analysis(of: "a", featurePrint: [0.28, 0.96], aestheticsScore: -0.5, sharpness: 0.0042),
+      analysis(of: "b", faceCaptureQuality: 0.73),
+    ])
+  #expect(try await store.decisions() == [Decision(photoIDs: ["a", "b"], keepers: ["b"])])
+  #expect(try await store.settings() == calibrated)
+}
