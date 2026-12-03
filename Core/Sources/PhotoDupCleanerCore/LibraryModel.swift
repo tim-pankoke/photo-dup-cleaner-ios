@@ -311,8 +311,9 @@ public final class LibraryModel {
       unless: { Task.isCancelled || scanState != .idle })
   }
 
-  /// Toggles the Keeper mark of the Photo in the Photo Group, as the User
-  /// does with a tap on it on the Photo Group screen, and saves the User's
+  /// Toggles the Keep mark of the Photo in the Photo Group, as the User does
+  /// with its checkmark on the Photo Group screen or in the full-screen view,
+  /// and saves the User's
   /// Decision that the toggle makes (`PhotoGroup.decisionToggling(_:)`): it
   /// returns once the store has saved it, or could not, and the Decision
   /// applies at once. The first toggle in a Photo Group without a Decision

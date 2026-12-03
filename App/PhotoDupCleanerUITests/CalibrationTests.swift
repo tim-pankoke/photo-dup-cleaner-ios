@@ -419,7 +419,7 @@ final class CalibrationTests: XCTestCase {
       assertThumbnails(1, in: shot, file: file, line: line)
       XCTAssertFalse(shot.staticTexts["Edited"].exists, file: file, line: line)
     }
-    XCTAssertEqual(app.grid.keeperBadges.count, 1, "Keepers", file: file, line: line)
+    XCTAssertEqual(app.grid.keepMarks.count, 1, "Keepers", file: file, line: line)
   }
 
   /// Asserts that the slider named shows a value, the whole of which the

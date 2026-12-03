@@ -1,13 +1,14 @@
 import XCTest
 
 // What the UI tests find on the Photo Groups screen, on the Photo Group
-// screen and on the Calibration panel, how they scroll to it, the Scan they
-// start, whether one ran since the launch, how they open, pull up and close
+// screen, in the full-screen view and on the Calibration panel, how they
+// scroll to it, the Scan they start, whether one ran since the launch, how
+// they open and close the full-screen view, how they open, pull up and close
 // the Calibration panel and move its sliders, the points on the screen they
-// tap and drag to, and how they leave the app: the Photo Groups the list
-// shows, which the tests on the Stand-ins count and open, and what it shows
-// of a Scan, which those tests and the tests on the simulator's own library
-// share.
+// tap and drag to, the alerts that say why a Photo stays, and how they leave
+// the app: the Photo Groups the list shows, which the tests on the
+// Stand-ins count and open, and what it shows of a Scan, which those tests
+// and the tests on the simulator's own library share.
 
 extension XCUIApplication {
   /// The Photo Groups the screen lists, in their order.
@@ -151,6 +152,79 @@ extension XCUIApplication {
     navigationBars["Calibration"]
   }
 
+  /// The dots below the Photo in the full-screen view, which show which of its
+  /// Photo Group's Photos it shows, and read as "page 2 of 3".
+  @MainActor
+  var pageIndicator: XCUIElement {
+    pageIndicators.firstMatch
+  }
+
+  /// The bar below the Photo in the full-screen view, which holds its Keep
+  /// button (`keepCheckmark`) and the heart of a favorite. The Photo Group
+  /// screen, which the full-screen view covers, stays among the elements
+  /// XCTest finds, with a Keep checkmark on each Photo, so a query for the
+  /// full-screen view's looks in this bar alone.
+  @MainActor
+  var belowThePhoto: XCUIElement {
+    descendants(matching: .any).matching(identifier: "Below the Photo").firstMatch
+  }
+
+  /// The Original that the full-screen view shows, once it has loaded: of
+  /// the Originals of the pages a swipe leads to, the one on the screen.
+  @MainActor
+  var shownOriginal: XCUIElement? {
+    images.matching(identifier: "Original").allElementsBoundByIndex.first {
+      $0.isHittable && frame.contains($0.frame)
+    }
+  }
+
+  /// Opens the Photo at the position given, newest first from 0, of the Photo
+  /// Group screen's grid full-screen, with a tap on its thumbnail.
+  @MainActor
+  func openFullScreen(photo index: Int, file: StaticString = #filePath, line: UInt = #line) {
+    let thumbnail = gridPhotos.element(boundBy: index).thumbnails.firstMatch
+    XCTAssertTrue(thumbnail.waitForExistence(timeout: 10), file: file, line: line)
+    thumbnail.tap()
+  }
+
+  /// Asserts that the full-screen view shows the Photo at the position given,
+  /// newest first from 0, of a Photo Group of `count` Photos: its dots say
+  /// which, its title says when the Photo was taken, as `taken` gives it, as
+  /// the full-screen view writes it: "Jun 1, 2026 at 11:00 AM" in the United
+  /// States, beneath it its resolution, and its Original shows, once it has
+  /// loaded, which takes the Stand-ins five seconds (`Fixture.originalPace`).
+  @MainActor
+  func assertFullScreenShows(
+    photo index: Int, of count: Int, taken: Date, resolution: String,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let page = "page \(index + 1) of \(count)"
+    let turned = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", page), object: pageIndicator)
+    _ = XCTWaiter.wait(for: [turned], timeout: 10)
+    XCTAssertEqual(pageIndicator.value as? String, page, file: file, line: line)
+    let title = navigationBars[taken.formatted(date: .abbreviated, time: .shortened)]
+    XCTAssertTrue(
+      title.waitForExistence(timeout: 10), "no title of when the Photo was taken", file: file,
+      line: line)
+    XCTAssertTrue(
+      title.staticTexts[resolution].exists, "no resolution \(resolution)", file: file, line: line)
+    let loaded = XCTNSPredicateExpectation(
+      predicate: NSPredicate { app, _ in (app as? XCUIApplication)?.shownOriginal != nil },
+      object: self)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [loaded], timeout: 30), .completed, "no Original shows", file: file,
+      line: line)
+  }
+
+  /// Closes the full-screen view, and waits until the Photo Group screen of
+  /// `photos` Photos shows again.
+  @MainActor
+  func closeTheFullScreenView(photos: Int, file: StaticString = #filePath, line: UInt = #line) {
+    buttons["Close"].tap()
+    assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
+  }
+
   /// The point on the screen at the distances given from its top left
   /// corner, in points, as an element's frame gives them.
   @MainActor
@@ -198,11 +272,23 @@ extension XCUIElement {
     images.matching(identifier: "Thumbnail")
   }
 
-  /// The Keeper badges it shows, one on the thumbnail of each Keeper, each of
-  /// which reads "Keep".
+  /// The Keep marks it shows of the Photos that stay, each of which reads
+  /// "Keep" and is selected: in a row of the list, the checkmark on the
+  /// thumbnail of each Keeper; on the Photo Group screen, the Keep checkmark
+  /// of each Keeper; in the full-screen view, its Keep button while the
+  /// Photo it shows stays.
   @MainActor
-  var keeperBadges: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Keeper")
+  var keepMarks: XCUIElementQuery {
+    descendants(matching: .any).matching(
+      NSPredicate(format: "identifier == 'Keep' AND selected == YES"))
+  }
+
+  /// The Keep checkmark of the Photo of the Photo Group screen's grid, which
+  /// shows whether the Photo stays and toggles it; or the full-screen view's
+  /// Keep button, which does the same for the Photo it shows.
+  @MainActor
+  var keepCheckmark: XCUIElement {
+    buttons.matching(identifier: "Keep").firstMatch
   }
 
   /// The first text inside the element whose whole label the regular
@@ -319,25 +405,38 @@ func assertThumbnails(
 }
 
 /// Asserts that the Photo Group in the list shows its number of Photos, as
-/// "3 photos", as many thumbnails, and a Keeper badge that reads "Keep" on
-/// at least one of them, and that its number of Photos and its Keeper
-/// badges lie whole within its row. A row laid out wider than the list
-/// pushes them past the row's edges, where they are cut off, though they are
-/// there to count all the same. The thumbnails are left out of that check:
-/// those that do not fit are cut off at the row's edge (`PhotoGroupRow`).
+/// "3 photos", as many thumbnails, and a Keep mark that reads "Keep" on at
+/// least one of them, and that its number of Photos and its Keep marks lie
+/// whole within its row. A row laid out wider than the list pushes them past
+/// the row's edges, where they are cut off, though they are there to count
+/// all the same. The thumbnails are left out of that check: those that do not
+/// fit are cut off at the row's edge (`PhotoGroupRow`).
+///
+/// Where `newest` is given, it asserts as well that the row shows the day
+/// that Photo was taken, its newest, as the list writes a day: "Jun 1,
+/// 2026" in the United States.
 @MainActor
 func assertPhotoGroup(
-  _ photoGroup: XCUIElement, photos: Int, file: StaticString = #filePath, line: UInt = #line
+  _ photoGroup: XCUIElement, photos: Int, newest: Date? = nil, file: StaticString = #filePath,
+  line: UInt = #line
 ) {
   let number = photoGroup.staticTexts["\(photos) photos"]
   XCTAssertTrue(number.exists, "no \(photos) photos", file: file, line: line)
   assertThumbnails(photos, in: photoGroup, file: file, line: line)
-  let badges = photoGroup.keeperBadges.allElementsBoundByIndex
-  XCTAssertFalse(badges.isEmpty, "no Keeper badge", file: file, line: line)
-  for badge in badges {
-    XCTAssertEqual(badge.label, "Keep", file: file, line: line)
+  let marks = photoGroup.keepMarks.allElementsBoundByIndex
+  XCTAssertFalse(marks.isEmpty, "no Keep mark", file: file, line: line)
+  for mark in marks {
+    XCTAssertEqual(mark.label, "Keep", file: file, line: line)
   }
-  for element in [number] + badges where element.exists {
+  var shown = [number] + marks
+  if let newest {
+    let date = photoGroup.staticTexts["Date"]
+    XCTAssertEqual(
+      date.label, newest.formatted(date: .abbreviated, time: .omitted), "its date", file: file,
+      line: line)
+    shown.append(date)
+  }
+  for element in shown where element.exists {
     XCTAssertTrue(
       photoGroup.frame.contains(element.frame),
       "\"\(element.label)\" at \(element.frame) is cut off by the edge of its row at "
@@ -347,19 +446,110 @@ func assertPhotoGroup(
 }
 
 /// Asserts that the Photo of the Photo Group screen's grid shows its
-/// thumbnail, the Keeper badge, which reads "Keep", where it is a Keeper, and
-/// the library status given, of "Favorite" and "Edited".
+/// thumbnail, its Keep checkmark, selected where it is a Keeper, the heart of
+/// a favorite where `status` holds "Favorite", and "Edited" where it holds
+/// that. Where `taken` is given, it asserts as well that the Photo shows when
+/// it was taken, as the grid writes it: "Jun 1, 2026 at 11:00 AM" in the
+/// United States; and where `resolution` is given, that it shows that, such
+/// as "4032 × 3024".
 @MainActor
 func assertGridPhoto(
-  _ photo: XCUIElement, isKeeper: Bool, status: Set<String>, file: StaticString = #filePath,
-  line: UInt = #line
+  _ photo: XCUIElement, isKeeper: Bool, status: Set<String>, taken: Date? = nil,
+  resolution: String? = nil, file: StaticString = #filePath, line: UInt = #line
 ) {
   assertThumbnails(1, in: photo, file: file, line: line)
+  XCTAssertTrue(photo.keepCheckmark.exists, "no Keep checkmark", file: file, line: line)
   XCTAssertEqual(
-    photo.keeperBadges.allElementsBoundByIndex.map(\.label), isKeeper ? ["Keep"] : [],
-    "Keeper badges", file: file, line: line)
-  for label in ["Favorite", "Edited"] {
+    photo.keepMarks.allElementsBoundByIndex.map(\.label), isKeeper ? ["Keep"] : [],
+    "Keep marks", file: file, line: line)
+  XCTAssertEqual(
+    photo.images["Favorite"].exists, status.contains("Favorite"), "the heart of a favorite",
+    file: file, line: line)
+  XCTAssertEqual(
+    photo.staticTexts["Edited"].exists, status.contains("Edited"), "Edited", file: file,
+    line: line)
+  if let taken {
     XCTAssertEqual(
-      photo.staticTexts[label].exists, status.contains(label), label, file: file, line: line)
+      photo.staticTexts["Date"].label, taken.formatted(date: .abbreviated, time: .shortened),
+      "when it was taken", file: file, line: line)
+  }
+  if let resolution {
+    XCTAssertEqual(
+      photo.staticTexts["Resolution"].label, resolution, "its resolution", file: file, line: line)
+  }
+}
+
+/// Asserts that the Photo Group screen's grid shows `count` Photos, and the
+/// Keep mark on those at the positions given, newest first from 0, and on no
+/// other. A tap on a Keep checkmark toggles it in a task of its own, so it
+/// waits until each Photo shows as many marks as it should, by their count
+/// (`keepMarks`).
+@MainActor
+func assertKeepers(
+  _ keepers: Set<Int>, of count: Int, in app: XCUIApplication, file: StaticString = #filePath,
+  line: UInt = #line
+) {
+  XCTAssertTrue(
+    app.gridPhotos.element(boundBy: count - 1).waitForExistence(timeout: 10), file: file,
+    line: line)
+  XCTAssertEqual(app.gridPhotos.count, count, file: file, line: line)
+  for index in 0..<count {
+    let marks = app.gridPhotos.element(boundBy: index).keepMarks
+    let expected = keepers.contains(index) ? 1 : 0
+    let counted = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "count == %d", expected), object: marks)
+    _ = XCTWaiter.wait(for: [counted], timeout: 10)
+    XCTAssertEqual(
+      marks.count, expected, "Keep marks of Photo \(index + 1)", file: file, line: line)
+  }
+}
+
+extension XCTestCase {
+  /// Asserts that the app's alert titled as given shows, and says the
+  /// message given, keeps a screenshot of it under the name given, and
+  /// asserts that it is gone once the User taps OK: the alert that says why
+  /// a Photo stays, on the Photo Group screen and in the full-screen view
+  /// alike.
+  @MainActor
+  func assertTheAlert(
+    _ title: String, says message: String, screenshot name: String, in app: XCUIApplication,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let alert = app.alerts[title]
+    XCTAssertTrue(
+      alert.waitForExistence(timeout: 10), "no alert “\(title)”", file: file, line: line)
+    XCTAssertTrue(
+      alert.staticTexts[message].exists, "the alert says otherwise", file: file, line: line)
+    screenshot(name)
+    alert.buttons["OK"].tap()
+    XCTAssertTrue(alert.waitForNonExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Asserts that the alert that says why a favorite stays shows, keeps a
+  /// screenshot of it under the name given, and closes it.
+  @MainActor
+  func assertTheFavoriteStays(
+    screenshot name: String, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    assertTheAlert(
+      "Favorites Are Always Kept",
+      says:
+        "This photo is a favorite. To stop keeping it, remove it from your favorites in Photos first.",
+      screenshot: name, in: app, file: file, line: line)
+  }
+
+  /// Asserts that the alert that says why the last Keeper of a Photo Group
+  /// stays shows, keeps a screenshot of it under the name given, and closes
+  /// it.
+  @MainActor
+  func assertTheLastKeeperStays(
+    screenshot name: String, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    assertTheAlert(
+      "Keep at Least One Photo",
+      says: "This is the only photo here marked Keep. Mark another one first.",
+      screenshot: name, in: app, file: file, line: line)
   }
 }

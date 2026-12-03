@@ -49,22 +49,21 @@ final class PlainWordsTests: XCTestCase {
     try assertPlainWords(showing: app.photosChecked("8", of: 8), in: app)
     app.photoGroups.firstMatch.tap()
     app.assertThePhotoGroupScreenShows(photos: 3)
-    try assertPlainWords(showing: app.grid.keeperBadges.firstMatch, in: app)
+    try assertPlainWords(showing: app.grid.keepMarks.firstMatch, in: app)
     screenshot("92-a-photo-group-without-a-technical-word-or-number")
 
     // The User tries to stop keeping the only Keeper, the second Photo, the
     // oldest, last of the three, and keeps a second one.
-    app.gridPhotos.element(boundBy: 2).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 2).keepCheckmark.tap()
     try assertPlainWords(showing: app.alerts["Keep at Least One Photo"], in: app)
     app.alerts.buttons["OK"].tap()
-    app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: 1).keepCheckmark.tap()
     XCTAssertTrue(
-      app.gridPhotos.element(boundBy: 1).keeperBadges.firstMatch.waitForExistence(timeout: 10))
+      app.gridPhotos.element(boundBy: 1).keepMarks.firstMatch.waitForExistence(timeout: 10))
 
-    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.press(forDuration: 1)
+    app.openFullScreen(photo: 0)
     try assertPlainWords(showing: app.images["Original"], in: app)
-    app.buttons["Close"].tap()
-    XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))
+    app.closeTheFullScreenView(photos: 3)
     app.backToSimilarPhotos.tap()
 
     openTheCalibrationPanel(in: app)

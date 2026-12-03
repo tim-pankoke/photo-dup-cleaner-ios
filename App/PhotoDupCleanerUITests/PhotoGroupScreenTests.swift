@@ -92,10 +92,12 @@ final class PhotoGroupScreenTests: XCTestCase {
   /// The newest of the three Photo Groups of the favorites-and-edited
   /// Fixture, newest first: a copy of its second Photo saved again a month
   /// later, smaller, and marked a favorite, a copy saved again a week later
-  /// and edited, and the second Photo. The favorite is the Keeper, though it
-  /// is the smallest.
+  /// and edited, and the second Photo, taken on 1 June 2026 at 11:00 UTC.
+  /// The favorite is the Keeper, though it is the smallest, and is marked
+  /// Keep at once. Each Photo shows large, half as wide as the screen or
+  /// more, with when it was taken and its resolution.
   @MainActor
-  func testTheFavoriteIsTheKeeperThoughItIsTheSmallestCopy() {
+  func testAPhotoGroupsScreenShowsItsPhotosLargeWithTheirDatesResolutionsAndAHeartOnTheFavorite() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
@@ -104,10 +106,23 @@ final class PhotoGroupScreenTests: XCTestCase {
     app.photoGroups.firstMatch.tap()
 
     app.assertThePhotoGroupScreenShows(photos: 3)
-    assertGridPhoto(app.gridPhotos.element(boundBy: 0), isKeeper: true, status: ["Favorite"])
-    assertGridPhoto(app.gridPhotos.element(boundBy: 1), isKeeper: false, status: ["Edited"])
-    assertGridPhoto(app.gridPhotos.element(boundBy: 2), isKeeper: false, status: [])
-    screenshot("44-the-favorite-is-the-keeper-though-it-is-the-smallest-copy")
+    assertGridPhoto(
+      app.gridPhotos.element(boundBy: 0), isKeeper: true, status: ["Favorite"],
+      taken: Date(timeIntervalSince1970: 1_782_903_600), resolution: "1600 × 1200")
+    assertGridPhoto(
+      app.gridPhotos.element(boundBy: 1), isKeeper: false, status: ["Edited"],
+      taken: Date(timeIntervalSince1970: 1_780_916_400), resolution: "4032 × 3024")
+    assertGridPhoto(
+      app.gridPhotos.element(boundBy: 2), isKeeper: false, status: [],
+      taken: Date(timeIntervalSince1970: 1_780_311_600), resolution: "4032 × 3024")
+    for index in 0..<3 {
+      let thumbnail = app.gridPhotos.element(boundBy: index).thumbnails.firstMatch.frame
+      XCTAssertGreaterThanOrEqual(
+        min(thumbnail.width, thumbnail.height), app.frame.width * 0.4,
+        "Photo \(index + 1) is not large")
+    }
+    screenshot(
+      "44-a-groups-screen-shows-its-photos-large-with-dates-resolutions-and-the-favorites-heart")
   }
 
   /// The oldest of the three Photo Groups of the favorites-and-edited

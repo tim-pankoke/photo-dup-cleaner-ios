@@ -19,8 +19,7 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
         ?? suggestion.keepers
     }
   }
-  /// The Photos it keeps, which the screens mark with the Keeper badge
-  /// (`keeps(_:)`): where a Decision applies, the Keepers the User chose, and
+  /// The Photos it keeps, which the screens mark Keep (`keeps(_:)`): where a Decision applies, the Keepers the User chose, and
   /// every favorite besides, also one marked since; otherwise its
   /// Suggestion's.
   public private(set) var keepers: Set<Photo.ID>
@@ -47,6 +46,12 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     photos.map(\.id)
   }
 
+  /// Its date, as the Photo Groups list shows it: when its newest Photo was
+  /// taken, or saved again as a copy, by which the list orders it.
+  public var date: Date {
+    photos[0].creationDate
+  }
+
   /// Whether it keeps the Photo identified: whether the Photo is one of its
   /// `keepers`, which are its Suggestion's unless a Decision applies. False
   /// for a Photo that is none of its Photos.
@@ -54,8 +59,9 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     keepers.contains(photoID)
   }
 
-  /// What a toggle of the Keeper mark of the Photo identified makes, as the
-  /// User toggles it with a tap on the Photo Group screen: the User's
+  /// What a toggle of the Keep mark of the Photo identified makes, as the
+  /// User toggles it with its checkmark on the Photo Group screen or in the
+  /// full-screen view: the User's
   /// Decision on exactly its Photos, with its `keepers` and the Photo marked,
   /// or unmarked, so that the first toggle where no Decision applies starts
   /// from its Suggestion's. A favorite's mark stays, and so does that of its
