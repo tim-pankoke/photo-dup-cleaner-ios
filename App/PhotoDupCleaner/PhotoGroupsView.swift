@@ -5,14 +5,15 @@ import SwiftUI
 /// top, with the button that starts one, and below it the Photo Groups,
 /// newest first, each with its tier, its number of Photos, the mark where it
 /// changed since the User's Decision, and their thumbnails with its Keepers
-/// first, under a filter by tier. A tap on a Photo Group opens its
-/// Photo Group screen. Photo Groups of a Scan that stopped before it was done
-/// with every Photo are marked as partial, with how many Photos it analyzed
-/// out of how many. Before the first Scan, and until the Photo Groups of the
-/// last one show at launch, an empty state says what the app does and offers
-/// the Scan instead, whose first tap asks for Access. Under limited Access, a
-/// line above says so; without Access, the screen explains that the app
-/// cannot find similar photos.
+/// first, under a filter by tier, which says "None of this kind" where it
+/// leaves none, since the Scan did find Photo Groups. A tap on a Photo Group
+/// opens its Photo Group screen. Photo Groups of a Scan that stopped before
+/// it was done with every Photo are marked as partial, with how many Photos
+/// it analyzed out of how many. Before the first Scan, and until the Photo
+/// Groups of the last one show at launch, an empty state says what the app
+/// does, by its name, and offers the Scan instead, whose first tap asks for
+/// Access. Under limited Access, a line above says so; without Access, the
+/// screen explains that the app cannot find similar photos.
 ///
 /// The Calibration button in the navigation bar opens the Calibration panel
 /// (`CalibrationView`), before the first Scan too.
@@ -57,7 +58,7 @@ struct PhotoGroupsView: View {
                   .accessibilityIdentifier("Photo Group")
                 }
                 if model.photoGroupsListed.isEmpty {
-                  Text("No \(Text(model.tierFilter.name)) Photos")
+                  Text("None of this kind")
                     .foregroundStyle(.secondary)
                 }
               } header: {
@@ -78,7 +79,7 @@ struct PhotoGroupsView: View {
                 Label("No Similar Photos Yet", systemImage: "square.stack.3d.up")
               } description: {
                 Text(
-                  "The app looks through your library for photos that show the same thing, and suggests which of them to keep."
+                  "\(Bundle.main.displayName) looks through your library for photos that show the same thing, and suggests which of them to keep."
                 )
               } actions: {
                 FindSimilarPhotosButton(model: model)

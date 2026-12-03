@@ -23,6 +23,10 @@ final class PhotoGroupsScreenTests: XCTestCase {
 
     XCTAssertTrue(app.navigationBars["Similar Photos"].waitForExistence(timeout: 10))
     XCTAssertTrue(app.noSimilarPhotosYet.exists)
+    XCTAssertTrue(
+      app.staticTexts[
+        "Photo Cleaner looks through your library for photos that show the same thing, and suggests which of them to keep."
+      ].exists)
     XCTAssertTrue(app.findSimilarPhotos.exists)
     screenshot("01-before-the-first-scan")
 
@@ -197,10 +201,12 @@ final class PhotoGroupsScreenTests: XCTestCase {
     assertTheDuplicatePhotoGroupOfTheCopiesFarApart(in: app)
     screenshot("30-copies-far-apart-in-time-form-a-duplicate-photo-group")
 
-    // Copies far apart in time form no Similar Photo Group.
+    // Copies far apart in time form no Similar Photo Group. The text says so
+    // of the filter alone, since the Scan did find a Photo Group.
     app.segmentedControls.buttons["Similar"].tap()
 
-    XCTAssertTrue(app.staticTexts["No Similar Photos"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["None of this kind"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticText(matching: "No .*").exists)
     XCTAssertFalse(app.photoGroups.firstMatch.exists)
     screenshot("37-the-filter-shows-no-similar-photo-group-where-there-is-none")
   }

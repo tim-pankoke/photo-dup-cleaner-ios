@@ -8,7 +8,7 @@ final class AccessScreenTests: XCTestCase {
   private static let standInsAlertTitle =
     "Stand-in: “Photo Cleaner” Would Like to Access Your Photos"
   private static let limitedAccessNote =
-    "Limited access: the app looks through only the photos you selected."
+    "Limited access: Photo Cleaner looks through only the photos you selected."
   private static let noAccessExplanation =
     "Photo Cleaner cannot find similar photos without access to your photos. "
     + "You can change this in Settings."

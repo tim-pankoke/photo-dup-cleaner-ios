@@ -35,7 +35,7 @@ struct LimitedAccessNote: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Label(
-        "Limited access: the app looks through only the photos you selected.",
+        "Limited access: \(Bundle.main.displayName) looks through only the photos you selected.",
         systemImage: "photo.badge.checkmark")
       Button("Change Selected Photos") {
         changeSelectedPhotos()
