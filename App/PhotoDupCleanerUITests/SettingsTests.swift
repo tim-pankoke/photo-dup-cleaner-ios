@@ -4,7 +4,7 @@ import XCTest
 // opens: "How similar", a slider from stricter to looser that shows no
 // number, and the switch that includes screenshots, each change of which
 // changes the list at once, without a Scan; under Advanced, the weights and
-// the switch for edited photos, each change of which changes the Suggestions
+// the switch for edited Photos, each change of which changes the Suggestions
 // at once; "Reset to Defaults", which asks first; and every setting, kept
 // across launches, and so a reset. "How similar" on the series Fixture: a
 // series of four shots, which form a Photo Group, at the Distances that the
@@ -31,9 +31,9 @@ final class SettingsTests: XCTestCase {
       XCTAssertTrue(app.staticTexts[end].exists, "no \(end)")
     }
     // No number shows on the Settings, nor on the list above them, which
-    // shows none before the first Scan. The slider reads as iOS reads one
-    // without a number of its own, how far along it lies, as "40 %", and not
-    // as the similarity threshold, 0.18.
+    // shows none before the first Scan. The slider reads as how far along it
+    // lies, as "40 %", and not as the similarity threshold, "0.18", as
+    // SwiftUI reads a slider by default.
     let numbers = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9].*"))
     XCTAssertEqual(numbers.allElementsBoundByIndex.map(\.label), [])
     let howSimilar = app.howSimilar.value as? String ?? ""
@@ -65,7 +65,7 @@ final class SettingsTests: XCTestCase {
 
     pushAllTheWay(app.howSimilar, to: .bottom, in: app)
 
-    assertHowSimilar(at: 0, in: app)
+    assertHowSimilar(at: End.bottom.position, in: app)
     // The list above the Settings shows the copies alone.
     XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForNonExistence(timeout: 10))
     assertPhotoGroup(app.photoGroups.firstMatch, photos: 2)
@@ -78,7 +78,7 @@ final class SettingsTests: XCTestCase {
     openTheSettings(in: app)
     pushAllTheWay(app.howSimilar, to: .top, in: app)
 
-    assertHowSimilar(at: 1, in: app)
+    assertHowSimilar(at: End.top.position, in: app)
     XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
     closeTheSettings(in: app)
     assertTheCopiesAndTheSeries(in: app)
@@ -186,8 +186,7 @@ final class SettingsTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 13)
     XCTAssertTrue(app.photoGroups.element(boundBy: 2).waitForExistence(timeout: 10))
     openTheSettings(in: app)
-    moveEverySetting(howSimilarTo: .bottom, in: app)
-    let moved = Self.everySettingMoved(howSimilarAt: 0)
+    let moved = moveEverySetting(howSimilarTo: .bottom, in: app)
     closeTheSettings(in: app)
     XCTAssertEqual(app.photoGroups.count, 2)
     openTheSettings(in: app)
@@ -238,8 +237,7 @@ final class SettingsTests: XCTestCase {
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
     openTheSettings(in: app)
-    moveEverySetting(howSimilarTo: .top, in: app)
-    let moved = Self.everySettingMoved(howSimilarAt: 1)
+    let moved = moveEverySetting(howSimilarTo: .top, in: app)
     closeTheSettings(in: app)
     openTheShots(in: app)
     assertTheShots(keepingTheEditedOne: true, in: app)
@@ -286,7 +284,20 @@ final class SettingsTests: XCTestCase {
   /// right.
   private enum End {
     case bottom, top
+
+    /// Where a slider's thumb lies at this end, from 0 at its left to 1 at
+    /// its right, as `normalizedSliderPosition` gives it.
+    var position: CGFloat {
+      switch self {
+      case .bottom: 0
+      case .top: 1
+      }
+    }
   }
+
+  /// A slider pushed to an end of its range: its name, that end, and the
+  /// value it then shows, a regular expression.
+  private typealias MovedSlider = (name: String, end: End, shows: String)
 
   /// The settings as the Settings and Advanced show them.
   private struct Shown {
@@ -315,42 +326,38 @@ final class SettingsTests: XCTestCase {
     ],
     preferEditedPhotos: "1")
 
-  /// Every setting as `moveEverySetting(howSimilarTo:in:)` moves it, each to
-  /// an end of its range away from its default, with "How similar" where
-  /// given: screenshots included; sharpness at its bottom of 0, and
-  /// aesthetics at its top of 1, which rank the favorites-and-edited
-  /// Fixture's edited shot first while edited Photos are not preferred; face
-  /// quality, which no generated Photo has, and the pixel count, equal on
-  /// each shot, at their top; and edited Photos not preferred.
-  private static func everySettingMoved(howSimilarAt howSimilar: CGFloat) -> Shown {
-    Shown(
-      howSimilar: howSimilar, includeScreenshots: "1",
-      weights: [
-        ("Face quality", "1[.,]00"), ("Sharpness", "0[.,]00"), ("Aesthetics", "1[.,]00"),
-        ("Pixel count", "1[.,]00"),
-      ],
-      preferEditedPhotos: "0")
-  }
+  /// The weights as `moveEverySetting(howSimilarTo:in:)` moves them, each to
+  /// an end of its range away from its default: sharpness to its bottom of
+  /// 0, and aesthetics to its top of 1, which rank the favorites-and-edited
+  /// Fixture's edited shot first while edited Photos are not preferred; and
+  /// face quality, which no generated Photo has, and the pixel count, equal
+  /// on each shot, to their top.
+  private static let weightsMoved: [MovedSlider] = [
+    ("Face quality", .top, "1[.,]00"), ("Sharpness", .bottom, "0[.,]00"),
+    ("Aesthetics", .top, "1[.,]00"), ("Pixel count", .top, "1[.,]00"),
+  ]
 
-  /// Moves every setting, on the Settings and under Advanced, as
-  /// `everySettingMoved(howSimilarAt:)` says, "How similar" to the end given,
-  /// and returns to the Settings.
+  /// Moves every setting, on the Settings and under Advanced, each to an end
+  /// of its range away from its default, and returns to the Settings: "How
+  /// similar" to the end given, screenshots included, the weights as
+  /// `weightsMoved` says, and edited Photos not preferred. It returns the
+  /// settings as the Settings and Advanced then show them.
   @MainActor
   private func moveEverySetting(
     howSimilarTo end: End, in app: XCUIApplication, file: StaticString = #filePath,
     line: UInt = #line
-  ) {
+  ) -> Shown {
     pushAllTheWay(app.howSimilar, to: end, in: app, file: file, line: line)
     toggle(app.switches["Include screenshots"])
     openAdvanced(in: app, file: file, line: line)
-    for (name, end) in [
-      ("Face quality", End.top), ("Sharpness", .bottom), ("Aesthetics", .top),
-      ("Pixel count", .top),
-    ] {
-      pushAllTheWay(app.sliders[name], to: end, in: app, file: file, line: line)
+    for weight in Self.weightsMoved {
+      pushAllTheWay(app.sliders[weight.name], to: weight.end, in: app, file: file, line: line)
     }
     toggle(app.switches["Prefer edited photos"])
     backToTheSettings(in: app, file: file, line: line)
+    return Shown(
+      howSimilar: end.position, includeScreenshots: "1",
+      weights: Self.weightsMoved.map { ($0.name, $0.shows) }, preferEditedPhotos: "0")
   }
 
   /// Asserts what the Settings show: "How similar" where given, whole on the
@@ -400,19 +407,6 @@ final class SettingsTests: XCTestCase {
       line: line)
   }
 
-  /// Taps Advanced on the Settings, pulled up to the whole screen, and waits
-  /// until Advanced shows.
-  @MainActor
-  private func openAdvanced(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    pullUpTheSettings(in: app, file: file, line: line)
-    let advanced = app.buttons["Advanced"]
-    app.scrollDown(to: advanced, file: file, line: line)
-    advanced.tap()
-    XCTAssertTrue(app.advancedBar.waitForExistence(timeout: 10), file: file, line: line)
-  }
-
   /// Goes back from Advanced to the Settings.
   @MainActor
   private func backToTheSettings(
@@ -420,31 +414,6 @@ final class SettingsTests: XCTestCase {
   ) {
     app.advancedBar.buttons["Settings"].tap()
     XCTAssertTrue(app.settingsBar.waitForExistence(timeout: 10), file: file, line: line)
-  }
-
-  /// Taps "Reset to Defaults" at the end of the Settings, pulled up to the
-  /// whole screen, and waits until the question whether to reset shows.
-  @MainActor
-  private func askToReset(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    pullUpTheSettings(in: app, file: file, line: line)
-    let reset = app.buttons["Reset to Defaults"]
-    app.scrollDown(to: reset, file: file, line: line)
-    reset.tap()
-    XCTAssertTrue(
-      app.questionToReset.waitForExistence(timeout: 10), "no question", file: file, line: line)
-  }
-
-  /// Answers the question whether to reset with the button named, and waits
-  /// until it is gone.
-  @MainActor
-  private func answerTheQuestionToReset(
-    _ answer: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    app.questionToReset.buttons[answer].tap()
-    XCTAssertTrue(
-      app.questionToReset.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Drags the slider's thumb past the end of its range given, as the User
@@ -586,13 +555,5 @@ final class SettingsTests: XCTestCase {
   @MainActor
   private func toggle(_ toggle: XCUIElement) {
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-  }
-}
-
-extension XCUIApplication {
-  /// The question that "Reset to Defaults" asks before it resets.
-  @MainActor
-  fileprivate var questionToReset: XCUIElement {
-    alerts["Reset to Defaults?"]
   }
 }

@@ -69,17 +69,13 @@ final class PlainWordsTests: XCTestCase {
 
     openTheSettings(in: app)
     try assertPlainWords(showing: app.howSimilar, in: app)
-    pullUpTheSettings(in: app)
-    let reset = app.buttons["Reset to Defaults"]
-    app.scrollDown(to: reset)
-    try assertPlainWords(showing: reset, in: app)
+    askToReset(in: app)
+    try assertPlainWords(showing: app.questionToReset, in: app)
+    answerTheQuestionToReset("Cancel", in: app)
+    // The Settings, pulled up, show the whole of them.
+    try assertPlainWords(showing: app.resetToDefaults, in: app)
     screenshot("93-the-settings-without-a-technical-word-or-number")
-    reset.tap()
-    try assertPlainWords(showing: app.alerts["Reset to Defaults?"], in: app)
-    app.alerts.buttons["Cancel"].tap()
-    let advanced = app.buttons["Advanced"]
-    app.scrollUp(to: advanced)
-    advanced.tap()
+    openAdvanced(in: app)
     try assertPlainWords(
       showing: app.switches["Prefer edited photos"], except: Self.underAdvanced, in: app)
     screenshot("94-advanced-without-a-technical-word")

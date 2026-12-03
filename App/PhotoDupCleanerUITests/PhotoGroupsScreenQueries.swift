@@ -3,8 +3,9 @@ import XCTest
 // What the UI tests find on the Photo Groups screen, on the Photo Group
 // screen and on the Settings screen, how they scroll to it, the Scan they
 // start, whether one ran since the launch, how they open, pull up and close
-// the Settings and move their sliders, the points on the screen they tap and
-// drag to, and how they leave the app: the Photo Groups the list shows,
+// the Settings, open Advanced, ask to reset the settings and answer, and
+// move the sliders, the points on the screen they tap and drag to, and how
+// they leave the app: the Photo Groups the list shows,
 // which the tests on the Stand-ins count and open, and what it shows of a
 // Scan, which those tests and the tests on the simulator's own library
 // share.
@@ -159,6 +160,19 @@ extension XCUIApplication {
     navigationBars["Advanced"]
   }
 
+  /// The button at the end of the Settings that resets every setting, once
+  /// the User has answered its question.
+  @MainActor
+  var resetToDefaults: XCUIElement {
+    buttons["Reset to Defaults"]
+  }
+
+  /// The question that "Reset to Defaults" asks before it resets.
+  @MainActor
+  var questionToReset: XCUIElement {
+    alerts["Reset to Defaults?"]
+  }
+
   /// The point on the screen at the distances given from its top left
   /// corner, in points, as an element's frame gives them.
   @MainActor
@@ -285,6 +299,43 @@ extension XCTestCase {
     XCTAssertLessThan(
       bar.frame.minY, app.frame.height / 4, "the Settings are not pulled up", file: file,
       line: line)
+  }
+
+  /// Taps Advanced on the Settings, pulled up to the whole screen, and waits
+  /// until Advanced shows.
+  @MainActor
+  func openAdvanced(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    pullUpTheSettings(in: app, file: file, line: line)
+    let advanced = app.buttons["Advanced"]
+    app.scrollDown(to: advanced, file: file, line: line)
+    advanced.tap()
+    XCTAssertTrue(app.advancedBar.waitForExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Taps "Reset to Defaults" at the end of the Settings, pulled up to the
+  /// whole screen, and waits until the question whether to reset shows.
+  @MainActor
+  func askToReset(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    pullUpTheSettings(in: app, file: file, line: line)
+    app.scrollDown(to: app.resetToDefaults, file: file, line: line)
+    app.resetToDefaults.tap()
+    XCTAssertTrue(
+      app.questionToReset.waitForExistence(timeout: 10), "no question", file: file, line: line)
+  }
+
+  /// Answers the question whether to reset with the button named, and waits
+  /// until it is gone.
+  @MainActor
+  func answerTheQuestionToReset(
+    _ answer: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    app.questionToReset.buttons[answer].tap()
+    XCTAssertTrue(
+      app.questionToReset.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Taps Done on the Settings, or on Advanced, and waits until the Settings
