@@ -165,24 +165,24 @@ import Testing
   #expect(try await store.decisions() == [decision])
 }
 
-/// The ranking settings of `calibrated`, which differ from the defaults in
+/// The ranking settings of `changedSettings`, which differ from the defaults in
 /// every value.
-private let calibratedRanking = RankingSettings(
+private let changedRanking = RankingSettings(
   weights: RankingSettings.Weights(
     faceQuality: 0.1, sharpness: 0.2, aesthetics: 0.3, pixelCount: 0.4),
   prefersEditedPhotos: false)
 
 /// Settings that differ from the defaults in every value.
-private let calibrated = Settings(
+private let changedSettings = Settings(
   grouping: GroupingSettings(similarityThreshold: 0.25, groupsScreenshots: true),
-  ranking: calibratedRanking)
+  ranking: changedRanking)
 
 @Test func theSettingsComeBackFromTheStoreWithEveryValue() async throws {
   let store = try SwiftDataStore()
 
-  try await store.save(calibrated)
+  try await store.save(changedSettings)
 
-  #expect(try await store.settings() == calibrated)
+  #expect(try await store.settings() == changedSettings)
 }
 
 @Test func aNewStoreHoldsNoSettings() async throws {
@@ -193,21 +193,21 @@ private let calibrated = Settings(
   let store = try SwiftDataStore()
 
   try await store.save(Settings())
-  try await store.save(calibrated)
+  try await store.save(changedSettings)
 
-  #expect(try await store.settings() == calibrated)
+  #expect(try await store.settings() == changedSettings)
 }
 
 @Test func settingsOnDiskOutliveTheirStore() async throws {
   let directory = temporaryDirectory()
-  try await SwiftDataStore(directory: directory).save(calibrated)
+  try await SwiftDataStore(directory: directory).save(changedSettings)
 
-  #expect(try await SwiftDataStore(directory: directory).settings() == calibrated)
+  #expect(try await SwiftDataStore(directory: directory).settings() == changedSettings)
 }
 
 @Test func aStoreOpenedErasingHoldsNoSettings() async throws {
   let directory = temporaryDirectory()
-  try await SwiftDataStore(directory: directory).save(calibrated)
+  try await SwiftDataStore(directory: directory).save(changedSettings)
 
   #expect(try await SwiftDataStore(directory: directory, erasing: true).settings() == nil)
 }
@@ -218,11 +218,11 @@ private let calibrated = Settings(
   try await store.save([analysis(of: "a"), analysis(of: "b")])
   try await store.save(decision)
 
-  try await store.save(calibrated)
+  try await store.save(changedSettings)
 
   #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
   #expect(try await store.decisions() == [decision])
-  #expect(try await store.settings() == calibrated)
+  #expect(try await store.settings() == changedSettings)
 }
 
 /// A store as the app wrote it once spec 0001 was complete, with two
@@ -278,12 +278,12 @@ func aStoreOfSpec0001KeepsItsWeightsAndSwitchesAndStartsTheSimilarityThresholdAt
     try await store.settings()
       == Settings(
         grouping: GroupingSettings(similarityThreshold: 0.18, groupsScreenshots: true),
-        ranking: calibratedRanking))
+        ranking: changedRanking))
 }
 
 @Test func aStoreOfSpec0001KeepsTheSimilarityThresholdChangedSinceTheUpdate() async throws {
   let directory = try storeOfSpec0001(withTheSimilarThreshold: 0.65)
-  try await SwiftDataStore(directory: directory).save(calibrated)
+  try await SwiftDataStore(directory: directory).save(changedSettings)
 
-  #expect(try await SwiftDataStore(directory: directory).settings() == calibrated)
+  #expect(try await SwiftDataStore(directory: directory).settings() == changedSettings)
 }

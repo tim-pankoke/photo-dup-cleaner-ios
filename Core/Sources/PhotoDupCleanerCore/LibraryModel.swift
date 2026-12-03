@@ -91,7 +91,8 @@ public final class LibraryModel {
   /// The settings grouping and ranking take (spec 0002, Settings): the
   /// defaults, until the model has read those its store keeps, at launch
   /// (`groupThePhotosFromTheStoredAnalyses()`) or with a Scan, or the User
-  /// changes one, in the Calibration panel.
+  /// changes one, on the Settings screen, or resets them all
+  /// (`resetTheSettings()`).
   ///
   /// Each change groups and ranks the Photos grouped last again at once,
   /// without a Scan, from the Distances kept when they were grouped, off the
@@ -117,6 +118,23 @@ public final class LibraryModel {
       saveTheSettings()
     }
   }
+
+  /// Returns every setting to its default at once, those under Advanced too,
+  /// as "Reset to Defaults" on the Settings screen does once the User
+  /// confirmed it: a change of `settings`, which groups and ranks again and
+  /// is saved like any other. A reset before the model has read the settings
+  /// its store keeps takes their place, as a change does.
+  public func resetTheSettings() {
+    guard hasReadTheStoredSettings else {
+      // Until then the model holds the defaults already, which the settings
+      // the store keeps would replace once read.
+      hasReadTheStoredSettings = true
+      saveTheSettings()
+      return
+    }
+    settings = Settings()
+  }
+
   /// The settings grouping and ranking take now: `settings`.
   private var appliedSettings = Settings()
   /// Whether the model has read the settings the store keeps, or the User

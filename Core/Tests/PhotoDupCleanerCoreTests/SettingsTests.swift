@@ -3,7 +3,7 @@ import PhotoDupCleanerCore
 import Testing
 
 // The settings (spec 0002, Settings): their defaults, and the ranges the
-// Calibration panel's sliders move them in.
+// sliders of the Settings screen move them in.
 
 @Test func byDefaultTheSettingsAreThoseOfSpec0002() {
   let settings = Settings()

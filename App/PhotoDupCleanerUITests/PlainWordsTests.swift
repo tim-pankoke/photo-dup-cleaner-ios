@@ -1,28 +1,28 @@
 import XCTest
 
-// The words on the app's screens (spec 0002, user stories 7 to 9): no screen
-// shows a technical word, such as Cluster, Distance, score, confidence or
-// analysis, or a technical number, such as 0.213. Each test walks through
-// screens as the User would, and reads every text, button and value the app
-// shows on each.
+// The words on the app's screens (spec 0002, user stories 7 to 9, and
+// Settings): no screen shows a technical word, such as Cluster, Distance,
+// score, confidence, analysis, threshold or Calibration, or a technical
+// number, such as 0.213. Each test walks through screens as the User would,
+// and reads every text, button and value the app shows on each.
 final class PlainWordsTests: XCTestCase {
   /// What no screen shows, as a regular expression that finds a word that
   /// starts with one of these, whatever its case.
   private static let technicalWords =
-    "(?i)\\b(cluster|distance|scor|confiden|analy[sz]|rank|pair|time gap|near miss)"
+    "(?i)\\b(cluster|distance|scor|confiden|analy[sz]|rank|pair|time gap|near miss|threshold|calibrat)"
 
-  /// The components of the score, which only the sliders of their weights on
-  /// the Calibration panel name.
+  /// The components of the score, which only the sliders of their weights
+  /// under Advanced name.
   private static let components = "(?i)\\b(face quality|sharpness|aesthetics|pixel count)"
 
   /// A number with decimals, as a Distance, a score or a threshold is, by
-  /// either decimal mark, which only the sliders on the Calibration panel
-  /// show. It would find "3,000" too, but the Fixtures of these tests hold few
-  /// Photos.
+  /// either decimal mark, which only the sliders of the weights under
+  /// Advanced show. It would find "3,000" too, but the Fixtures of these
+  /// tests hold few Photos.
   private static let numbersWithDecimals = "[0-9][.,][0-9]"
 
-  /// What the Calibration panel alone shows, until the Settings replace it.
-  private static let onTheCalibrationPanel = [components, numbersWithDecimals]
+  /// What Advanced alone shows.
+  private static let underAdvanced = [components, numbersWithDecimals]
 
   override func setUp() {
     continueAfterFailure = false
@@ -67,15 +67,22 @@ final class PlainWordsTests: XCTestCase {
     XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))
     app.backToSimilarPhotos.tap()
 
-    openTheCalibrationPanel(in: app)
+    openTheSettings(in: app)
+    try assertPlainWords(showing: app.howSimilar, in: app)
+    pullUpTheSettings(in: app)
+    let reset = app.buttons["Reset to Defaults"]
+    app.scrollDown(to: reset)
+    try assertPlainWords(showing: reset, in: app)
+    screenshot("93-the-settings-without-a-technical-word-or-number")
+    reset.tap()
+    try assertPlainWords(showing: app.alerts["Reset to Defaults?"], in: app)
+    app.alerts.buttons["Cancel"].tap()
+    let advanced = app.buttons["Advanced"]
+    app.scrollUp(to: advanced)
+    advanced.tap()
     try assertPlainWords(
-      showing: app.similarityThreshold, except: Self.onTheCalibrationPanel, in: app)
-    pullUpThePanel(in: app)
-    app.scrollDown(to: app.switches["Group screenshots"])
-    app.swipeUp()
-    try assertPlainWords(
-      showing: app.switches["Group screenshots"], except: Self.onTheCalibrationPanel, in: app)
-    screenshot("93-the-calibration-panel-without-the-near-misses")
+      showing: app.switches["Prefer edited photos"], except: Self.underAdvanced, in: app)
+    screenshot("94-advanced-without-a-technical-word")
     app.terminate()
 
     app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-another-copy")
