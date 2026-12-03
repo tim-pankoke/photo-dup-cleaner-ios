@@ -1,267 +1,222 @@
 import Foundation
 
-/// What grouping takes besides the Distances (spec 0001, Settings). Each
-/// setting stays in the range of values it can take, and the Duplicate
-/// threshold never lies above the Similar threshold: a value beyond its
-/// range takes the nearest within it, and a threshold moved past the other
-/// takes the other with it, so that the two tiers stay in order.
+/// What grouping takes besides the Distances (spec 0002, Grouping and
+/// Settings): the similarity threshold, which stays in the range of values
+/// it can take, and whether screenshots take part. The time window and the
+/// Distance under which two Photos are copies are fixed.
 public struct GroupingSettings: Sendable, Hashable {
-  /// The values the Duplicate threshold can take. After a Scan, the app keeps
-  /// the Distances of every pair at most the highest of them apart, so that
-  /// any Duplicate threshold only filters those.
-  public static let duplicateThresholds: ClosedRange<Distance> = 0...0.5
-  /// The values the Similar threshold can take.
-  public static let similarThresholds: ClosedRange<Distance> = 0...1.0
-  /// The values the time window can take, in seconds: from 10 seconds to 10
+  /// The values the similarity threshold can take, from the strictest to the
+  /// loosest. After a Scan, the app keeps the Distances of every pair at
+  /// most the loosest apart, so that any similarity threshold only filters
+  /// those.
+  public static let similarityThresholds: ClosedRange<Distance> = 0.10...0.30
+  /// The Distance under which a Photo is a copy of another, and joins it in
+  /// a Photo Group whenever either was taken: the strictest similarity
+  /// threshold, so that copies are similar under every one.
+  public static let copyThreshold: Distance = 0.10
+  /// The time window: how long after a Photo, in seconds, another can be
+  /// taken and join it in a Photo Group as a shot of the same moment, 2
   /// minutes.
-  public static let timeWindows: ClosedRange<TimeInterval> = 10...600
+  public static let timeWindow: TimeInterval = 120
 
-  /// How many of the Photos after a Photo in creation order it can join as
-  /// Similar, its neighbours: a constant, not a setting.
-  public static let neighbourLimit = 20
-
-  /// The Distance under which a pair of Photos counts as the same picture,
-  /// and joins them in a Duplicate Photo Group: one of `duplicateThresholds`.
-  /// Raised above the Similar threshold, it raises that too.
-  @Clamped(GroupingSettings.duplicateThresholds) public var duplicateThreshold: Distance {
-    didSet { if similarThreshold < duplicateThreshold { similarThreshold = duplicateThreshold } }
-  }
-  /// The Distance under which a Photo and one of its neighbours taken within
-  /// the time window of it join, as Similar unless they lie under the
-  /// Duplicate threshold too: one of `similarThresholds`. Lowered below the
-  /// Duplicate threshold, it lowers that too.
-  @Clamped(GroupingSettings.similarThresholds) public var similarThreshold: Distance {
-    didSet { if duplicateThreshold > similarThreshold { duplicateThreshold = similarThreshold } }
-  }
-  /// How long after a Photo, in seconds, its neighbours can be taken and
-  /// still join it as Similar: one of `timeWindows`.
-  @Clamped(GroupingSettings.timeWindows) public var timeWindow: TimeInterval
+  /// The Distance under which two Photos are similar: one of
+  /// `similarityThresholds`.
+  @Clamped(GroupingSettings.similarityThresholds) public var similarityThreshold: Distance
   /// Whether screenshots take part in grouping like every other Photo.
-  /// Where they do not, as by default, they join no Photo Group and are no
-  /// Photo's neighbours.
+  /// Where they do not, as by default, they join no Photo Group.
   public var groupsScreenshots: Bool
 
   /// The settings given, each within its range, by default those of spec
-  /// 0001. Where the Duplicate threshold given lies above the Similar
-  /// threshold given, the Similar threshold is raised to it.
-  public init(
-    duplicateThreshold: Distance = 0.10, similarThreshold: Distance = 0.50,
-    timeWindow: TimeInterval = 120, groupsScreenshots: Bool = false
-  ) {
+  /// 0002: a similarity threshold of 0.18, and screenshots left out.
+  public init(similarityThreshold: Distance = 0.18, groupsScreenshots: Bool = false) {
     self.groupsScreenshots = groupsScreenshots
-    self.duplicateThreshold = duplicateThreshold
-    self.timeWindow = timeWindow
-    // An initializer runs no `didSet`, which keeps the thresholds in order.
-    self.similarThreshold = max(similarThreshold, self.duplicateThreshold)
+    self.similarityThreshold = similarityThreshold
   }
 }
 
-/// Groups Photos into Photo Groups (spec 0001, Grouping) with the grouping
+/// Groups Photos into Photo Groups (spec 0002, Grouping) with the grouping
 /// settings, and ranks each one's Photos into its Suggestion with the ranking
 /// settings (`Ranking`). It does no I/O.
 /// `photoGroups(of:findings:distances:settings:)` takes the findings and the
 /// Distances as given, so that tests can give them any they need. The app
-/// runs it off the main actor: `keptDistances(of:from:)` computes the
-/// Distances from the Analyses first, as the app does after a Scan and at
-/// launch, and the Library Model groups the Photos again from those, and the
-/// Analyses it keeps, when a Scan starts and whenever a setting changes.
+/// runs it off the main actor: `keptDistances(of:)` computes the Distances
+/// from the Analyses first, as the app does after a Scan and at launch, and
+/// the Library Model groups the Photos again from those, and the Analyses it
+/// keeps, when a Scan starts and whenever a setting changes.
 public enum Grouping {
   /// What the app computes once per Scan, and at launch from the stored
-  /// Analyses (spec 0001, Distances): the Distances that the widest settings
-  /// can need, which grouping again after a changed setting only filters.
-  /// It runs off the caller's actor, since a library of thousands of Photos
-  /// takes it a while.
+  /// Analyses (spec 0002, Grouping): the Distance of every pair of the
+  /// Analyses' Photos at most the loosest similarity threshold apart,
+  /// whenever they were taken, which grouping again after a changed setting
+  /// only filters. It runs off the caller's actor, since a library of
+  /// thousands of Photos takes it a while.
   @concurrent
-  public static func keptDistances(of photos: [Photo], from analyses: [Analysis]) async
-    -> KeptDistances
-  {
-    keptDistances(
-      of: photos, from: analyses,
-      findings: Dictionary(analyses.map { ($0.photoID, $0.findings) }, uniquingKeysWith: { $1 }))
+  public static func keptDistances(of analyses: [Analysis]) async -> KeptDistances {
+    KeptDistances(
+      pairs: PhotoPair.pairs(
+        of: analyses, atMost: GroupingSettings.similarityThresholds.upperBound))
   }
 
-  /// The Distances that the widest settings can need, each pair once, from
-  /// the Analyses and their findings by Photo: of every pair of the
-  /// Analyses' Photos at most the highest Duplicate threshold apart, and of
-  /// each Photo with its next `neighbourLimit` Photos in creation order taken
-  /// within the widest time window of it, at most the highest Similar
-  /// threshold apart. Its next Photos are counted among every Photo given,
-  /// those without an Analysis too (`LineUp`), with screenshots and again
-  /// without, so that the Distances serve screenshots grouped or not.
-  private static func keptDistances(
-    of photos: [Photo], from analyses: [Analysis], findings: [Photo.ID: Analysis.Findings]
-  ) -> KeptDistances {
-    // With screenshots grouped, and again without.
-    let neighbours = [true, false].flatMap { groupsScreenshots in
-      PhotoPair.pairs(
-        ofNeighboursIn: LineUp(photos, findings: findings, groupsScreenshots: groupsScreenshots),
-        within: GroupingSettings.timeWindows.upperBound,
-        atMost: GroupingSettings.similarThresholds.upperBound)
-    }
-    var pairs = PhotoPair.pairs(
-      of: analyses, atMost: GroupingSettings.duplicateThresholds.upperBound)
-    var kept = Set(pairs.map(\.photos))
-    for pair in neighbours where kept.insert(pair.photos).inserted {
-      pairs.append(pair)
-    }
-    return KeptDistances(pairs: pairs)
-  }
-
-  /// The Photo Groups of the Photos, given in creation order as the library
-  /// hands them out, from the Distances of their pairs, grouped with the
-  /// grouping settings given, each with its Suggestion, ranked with the
-  /// ranking settings given from its Photos and their findings, given by
-  /// Photo. The Photos with findings take part, those without, which have no
-  /// Analysis, take none, and neither do screenshots, unless the settings
-  /// group them.
+  /// The Photo Groups of the Photos, from the Distances of their pairs,
+  /// grouped with the grouping settings given, each with its Suggestion,
+  /// ranked with the ranking settings given from its Photos and their
+  /// findings, given by Photo. The Photos with findings take part, those
+  /// without, which have no Analysis, take none, and neither do screenshots,
+  /// unless the settings group them. The same Photos and Distances give the
+  /// same Photo Groups, in whatever order they come.
   ///
-  /// A pair joins its two Photos where it lies under the Duplicate
-  /// threshold, whenever they were taken; or under the Similar threshold,
-  /// where they are neighbours: the later among the `neighbourLimit` Photos
-  /// after the earlier, and taken within the time window of it. A Photo
-  /// without findings counts among those Photos, a screenshot only
-  /// where the settings group them (`LineUp`). The Photos joined, directly
-  /// or through others, form a Photo Group, found by union-find: a Duplicate
-  /// where every pair that joins them lies under the Duplicate threshold,
-  /// and Similar otherwise. A Photo joined to none forms none. A pair of a
-  /// Photo that takes no part joins nothing.
+  /// A link joins two Photos that take part: closer than
+  /// `GroupingSettings.copyThreshold`, as copies, whenever they were taken;
+  /// or closer than the similarity threshold, and taken at most
+  /// `GroupingSettings.timeWindow` seconds apart. A Distance at a threshold
+  /// is not under it. Each Photo starts alone, and the links are gone through
+  /// once, closest first, and of links as close, by their Photos in creation
+  /// order, then by identifier: a link merges the Photo Groups of its two
+  /// Photos where every Photo of one is similar to every Photo of the other,
+  /// and otherwise joins nothing. So a chain of Photos, each similar to the
+  /// next, splits where its ends are not similar, and a Photo is in one
+  /// Photo Group at most. A Photo alone forms none.
   ///
   /// The Photo Groups come newest first, by the creation date of each one's
-  /// earliest Photo, and of two as old, the one whose earliest Photo the
-  /// library hands out later first.
+  /// newest Photo, and its Photos newest first; of two taken at once, the
+  /// one of the lesser identifier first.
   public static func photoGroups(
     of photos: [Photo], findings: [Photo.ID: Analysis.Findings], distances: KeptDistances,
     settings: Settings
   ) -> [PhotoGroup] {
     let grouping = settings.grouping
-    let lineUp = LineUp(photos, findings: findings, groupsScreenshots: grouping.groupsScreenshots)
-    let photos = lineUp.photos
-    var joined = UnionFind(count: photos.count)
-    // The positions of the Photos joined by a pair at or above the Duplicate
-    // threshold, which makes their Photo Group Similar.
-    var similar: [Int] = []
+    let taking = Taking(photos, findings: findings, groupsScreenshots: grouping.groupsScreenshots)
+    var similar = SimilarPairs(of: taking.photos.count)
+    var links: [Link] = []
     for pair in distances.pairs {
-      guard let (first, second) = lineUp.positions(of: pair) else { continue }
-      if pair.distance < grouping.duplicateThreshold {
-        joined.join(first, second)
-      } else if pair.distance < grouping.similarThreshold,
-        lineUp.areNeighbours(first, second, within: grouping.timeWindow)
-      {
-        joined.join(first, second)
-        similar.append(first)
+      // A copy lies under the strictest similarity threshold, and so is
+      // similar under every one.
+      guard pair.distance < grouping.similarityThreshold,
+        let (first, second) = taking.positions(of: pair)
+      else { continue }
+      similar.insert(first, second)
+      let apart = taking.photos[second].photo.creationDate.timeIntervalSince(
+        taking.photos[first].photo.creationDate)
+      if pair.distance < GroupingSettings.copyThreshold || apart <= GroupingSettings.timeWindow {
+        links.append(Link(distance: pair.distance, first: first, second: second))
       }
     }
-    let similarRoots = Set(similar.map { joined.root(of: $0) })
-    // Each Photo Group as the positions of its Photos, which come in order,
-    // by its root.
-    let photoGroups = Dictionary(grouping: photos.indices, by: { joined.root(of: $0) })
-      .filter { $0.value.count > 1 }
-      .sorted { first, second in
-        let (firstEarliest, secondEarliest) = (photos[first.value[0]], photos[second.value[0]])
-        guard firstEarliest.creationDate == secondEarliest.creationDate else {
-          return firstEarliest.creationDate > secondEarliest.creationDate
-        }
-        return first.value[0] > second.value[0]
+    var members = taking.photos.indices.map { [$0] }
+    var groupOf = Array(taking.photos.indices)
+    for link in links.sorted() {
+      let (one, other) = (groupOf[link.first], groupOf[link.second])
+      guard one != other,
+        members[one].allSatisfy({ photo in
+          members[other].allSatisfy { similar.contains(photo, $0) }
+        })
+      else { continue }
+      let (into, from) = members[one].count >= members[other].count ? (one, other) : (other, one)
+      for position in members[from] { groupOf[position] = into }
+      members[into] += members[from]
+      members[from] = []
+    }
+    return
+      members
+      .filter { $0.count > 1 }
+      .map { positions in
+        PhotoGroup(photos: positions.map { taking.photos[$0] }, rankingSettings: settings.ranking)
       }
-    return photoGroups.map { root, positions in
-      PhotoGroup(
-        // Every Photo joined takes part, and so has its findings.
-        photos: positions.compactMap { lineUp.analyzedPhoto(at: $0) },
-        tier: similarRoots.contains(root) ? .similar : .duplicate,
-        rankingSettings: settings.ranking)
+      .sorted { Photo.newestFirst($0.photos[0], $1.photos[0]) }
+  }
+}
+
+extension Grouping {
+  /// A link between two Photos that take part, by their positions in
+  /// creation order, the earlier first. Links come closest first, and of
+  /// links as close, by their earlier Photo, then by their later one.
+  struct Link: Comparable {
+    let distance: Distance
+    let first: Int
+    let second: Int
+
+    static func < (one: Link, other: Link) -> Bool {
+      (one.distance, one.first, one.second) < (other.distance, other.first, other.second)
+    }
+  }
+
+  /// The pairs of Photos that take part that are similar, by their positions.
+  struct SimilarPairs {
+    private let count: Int
+    private var pairs: Set<Int> = []
+
+    /// None yet, of as many Photos as given.
+    init(of count: Int) {
+      self.count = count
+    }
+
+    mutating func insert(_ first: Int, _ second: Int) {
+      pairs.insert(key(first, second))
+    }
+
+    /// Whether the two Photos are similar, in whichever order they come.
+    func contains(_ first: Int, _ second: Int) -> Bool {
+      pairs.contains(key(first, second))
+    }
+
+    private func key(_ first: Int, _ second: Int) -> Int {
+      min(first, second) * count + max(first, second)
     }
   }
 }
 
 extension Grouping {
-  /// The Photos grouping considers, lined up in creation order as the
-  /// library hands them out: every Photo given, but screenshots only where
-  /// they are grouped. Of these, the Photos with the findings of an
-  /// Analysis take part. Both the Distances the app keeps and the
-  /// Photo Groups count each Photo's neighbours along it, among every Photo
-  /// considered, those without findings too: so that which Photos are
-  /// neighbours depends on the library and the settings, and not on which
-  /// Photos a Scan has analyzed.
-  struct LineUp {
-    /// The Photos, in creation order.
-    let photos: [Photo]
-    /// The findings of the Analysis of the Photo at each position, with its
-    /// feature print; nil where it has none and so takes no part.
-    let findings: [Analysis.Findings?]
-    /// The positions of the Photos that take part, by their identifiers.
+  /// The Photos that take part in grouping, each with its findings, in
+  /// creation order, and of those taken at once by identifier, whatever the
+  /// order they were given in: every Photo given with the findings of an
+  /// Analysis, but screenshots only where they are grouped.
+  struct Taking {
+    /// The Photos that take part, with their findings.
+    let photos: [AnalyzedPhoto]
+    /// Their positions in `photos`, by their identifiers.
     private let positions: [Photo.ID: Int]
 
-    /// The Photos given in creation order, with those of the findings given,
-    /// which hold those of the Photos with an Analysis.
     init(_ photos: [Photo], findings: [Photo.ID: Analysis.Findings], groupsScreenshots: Bool) {
-      let photos = groupsScreenshots ? photos : photos.filter { !$0.isScreenshot }
-      let findings = photos.map { findings[$0.id] }
-      self.photos = photos
-      self.findings = findings
-      positions = Dictionary(
-        photos.indices.filter { findings[$0] != nil }.map { (photos[$0].id, $0) },
-        uniquingKeysWith: { first, _ in first })
-    }
-
-    /// The positions of the pair's two Photos, in the pair's order, where
-    /// both take part; nil where either takes none.
-    func positions(of pair: PhotoPair) -> (Int, Int)? {
-      guard let first = positions[pair.first], let second = positions[pair.second] else {
-        return nil
+      let taking = photos.compactMap { photo -> AnalyzedPhoto? in
+        guard groupsScreenshots || !photo.isScreenshot, let findings = findings[photo.id] else {
+          return nil
+        }
+        return AnalyzedPhoto(photo, findings: findings)
       }
-      return (first, second)
+      self.photos = Dictionary(
+        taking.map { ($0.photo.id, $0) }, uniquingKeysWith: { first, _ in first }
+      )
+      .values.sorted { Photo.inCreationOrder($0.photo, $1.photo) }
+      positions = Dictionary(
+        uniqueKeysWithValues: self.photos.enumerated().map { ($1.photo.id, $0) })
     }
 
-    /// The Photo at the position, with its findings; nil where it has none
-    /// and so takes no part.
-    func analyzedPhoto(at position: Int) -> AnalyzedPhoto? {
-      findings[position].map { AnalyzedPhoto(photos[position], findings: $0) }
-    }
-
-    /// Whether the Photos at the two positions are neighbours: the later one
-    /// among the `GroupingSettings.neighbourLimit` Photos after the earlier
-    /// one, and taken within `window` seconds of it. Since the Photos come in
-    /// creation order, no Photo after one that is no neighbour of the
-    /// earlier is either.
-    func areNeighbours(_ first: Int, _ second: Int, within window: TimeInterval) -> Bool {
-      let (earlier, later) = (min(first, second), max(first, second))
-      return later - earlier <= GroupingSettings.neighbourLimit
-        && photos[later].creationDate.timeIntervalSince(photos[earlier].creationDate) <= window
+    /// The positions of the pair's two Photos, the earlier first, where both
+    /// take part and are two; nil otherwise.
+    func positions(of pair: PhotoPair) -> (Int, Int)? {
+      guard let first = positions[pair.first], let second = positions[pair.second],
+        first != second
+      else { return nil }
+      return (min(first, second), max(first, second))
     }
   }
 }
 
-/// Which of the positions from 0 up to a count `join` has joined, directly
-/// or through others: union-find, as a forest of trees, one per bunch of
-/// positions joined, with paths halved and the smaller tree hung under the
-/// larger.
-private struct UnionFind {
-  private var parents: [Int]
-  private var sizes: [Int]
-
-  init(count: Int) {
-    parents = Array(0..<count)
-    sizes = Array(repeating: 1, count: count)
-  }
-
-  /// The position at the root of the tree of the one given, which every
-  /// position joined to it shares.
-  mutating func root(of position: Int) -> Int {
-    var position = position
-    while parents[position] != position {
-      parents[position] = parents[parents[position]]
-      position = parents[position]
+extension Photo {
+  /// Whether the first Photo comes before the second in creation order: it
+  /// was taken earlier, or, taken at once, its identifier is the lesser.
+  static func inCreationOrder(_ first: Photo, _ second: Photo) -> Bool {
+    guard first.creationDate == second.creationDate else {
+      return first.creationDate < second.creationDate
     }
-    return position
+    return first.id < second.id
   }
 
-  /// Joins the two positions, and with them every position joined to either.
-  mutating func join(_ first: Int, _ second: Int) {
-    var larger = root(of: first)
-    var smaller = root(of: second)
-    guard larger != smaller else { return }
-    if sizes[larger] < sizes[smaller] { swap(&larger, &smaller) }
-    parents[smaller] = larger
-    sizes[larger] += sizes[smaller]
+  /// Whether the first Photo comes before the second newest first: it was
+  /// taken later, or, taken at once, its identifier is the lesser.
+  static func newestFirst(_ first: Photo, _ second: Photo) -> Bool {
+    guard first.creationDate == second.creationDate else {
+      return first.creationDate > second.creationDate
+    }
+    return first.id < second.id
   }
 }

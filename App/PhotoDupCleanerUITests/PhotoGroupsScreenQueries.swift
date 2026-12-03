@@ -22,23 +22,21 @@ extension XCUIApplication {
     descendants(matching: .any).matching(identifier: "Grid").firstMatch
   }
 
-  /// The Photos of the Photo Group screen's grid, in rank order.
+  /// The Photos of the Photo Group screen's grid, newest first.
   @MainActor
   var gridPhotos: XCUIElementQuery {
     grid.descendants(matching: .any).matching(identifier: "Grid Photo")
   }
 
   /// Waits until the Photo Group screen shows that many Photos: in its title,
-  /// as "3 photos", and as thumbnails in its grid; and asserts that it shows
-  /// the tier named.
+  /// as "3 photos", and as thumbnails in its grid.
   @MainActor
   func assertThePhotoGroupScreenShows(
-    photos: Int, tier: String, file: StaticString = #filePath, line: UInt = #line
+    photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
       navigationBars["\(photos) photos"].waitForExistence(timeout: 10),
       "no Photo Group screen of \(photos) photos", file: file, line: line)
-    XCTAssertTrue(staticTexts[tier].exists, "no tier \(tier)", file: file, line: line)
     assertThumbnails(photos, in: grid, file: file, line: line)
     XCTAssertEqual(gridPhotos.count, photos, file: file, line: line)
   }
@@ -141,6 +139,12 @@ extension XCUIApplication {
       photosChecked("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
   }
 
+  /// The Calibration panel's slider of the similarity threshold.
+  @MainActor
+  var similarityThreshold: XCUIElement {
+    sliders["Similarity threshold"]
+  }
+
   /// The Calibration panel's bar, which holds its title and its Done button.
   @MainActor
   var calibrationPanelBar: XCUIElement {
@@ -213,9 +217,9 @@ extension XCUIElement {
   /// shows another value than it shows now, until its value has changed.
   /// XCUITest's drag on a slider of the Calibration panel now and then moves
   /// the panel in place of the thumb: the panel stretches under the finger,
-  /// and the slider keeps its value, as the Similar threshold kept 0.500 on
-  /// one run of `make e2e` and moved on the next. So it drags again where
-  /// the value stayed, as the User would, and fails after three drags.
+  /// and the slider keeps its value, as spec 0001's Similar threshold kept
+  /// 0.500 on one run of `make e2e` and moved on the next. So it drags again
+  /// where the value stayed, as the User would, and fails after three drags.
   @MainActor
   func adjustUntilItsValueChanges(
     toNormalizedSliderPosition position: CGFloat, file: StaticString = #filePath,
@@ -253,7 +257,7 @@ extension XCTestCase {
     button.tap()
     XCTAssertTrue(app.calibrationPanelBar.waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(
-      app.sliders["Similar threshold"].waitForExistence(timeout: 10), file: file, line: line)
+      app.similarityThreshold.waitForExistence(timeout: 10), file: file, line: line)
   }
 
   /// Pulls the panel up from half the screen to the whole of it, as the User
@@ -314,8 +318,8 @@ func assertThumbnails(
   XCTAssertEqual(element.thumbnails.count, count, file: file, line: line)
 }
 
-/// Asserts that the Photo Group in the list shows its tier, its number of
-/// Photos, as "3 photos", as many thumbnails, and a Keeper badge that reads
+/// Asserts that the Photo Group in the list shows its number of Photos, as
+/// "3 photos", as many thumbnails, and a Keeper badge that reads
 /// "Keep" on at least one of them, and that its texts and its Keeper badges
 /// lie whole within its row. A row laid out wider than the list pushes them
 /// past the row's edges, where they are cut off, though they are there to
@@ -323,13 +327,9 @@ func assertThumbnails(
 /// do not fit are cut off at the row's edge (`PhotoGroupRow`).
 @MainActor
 func assertPhotoGroup(
-  _ photoGroup: XCUIElement, tier: String, photos: Int, file: StaticString = #filePath,
-  line: UInt = #line
+  _ photoGroup: XCUIElement, photos: Int, file: StaticString = #filePath, line: UInt = #line
 ) {
-  let texts = [
-    ("tier \(tier)", photoGroup.staticTexts[tier]),
-    ("\(photos) photos", photoGroup.staticTexts["\(photos) photos"]),
-  ]
+  let texts = [("\(photos) photos", photoGroup.staticTexts["\(photos) photos"])]
   for (name, text) in texts {
     XCTAssertTrue(text.exists, "no \(name)", file: file, line: line)
   }

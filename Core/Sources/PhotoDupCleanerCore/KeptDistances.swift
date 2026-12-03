@@ -1,5 +1,6 @@
-/// The Distances the app keeps of the Photos it grouped, which grouping them
-/// again after a changed setting only filters (spec 0001, Distances).
+/// The Distances the app keeps of the Photos it grouped, every pair at most
+/// the loosest similarity threshold apart, which grouping them again after a
+/// changed setting only filters (spec 0002, Grouping).
 /// Grouping takes the findings of the Photos' Analyses beside them, which
 /// the Library Model keeps with those Analyses.
 public struct KeptDistances: Sendable {

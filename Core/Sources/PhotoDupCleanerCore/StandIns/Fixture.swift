@@ -2,11 +2,11 @@
   import Foundation
 
   /// A named library of generated Photos for the Stand-ins, which unit tests
-  /// and UI tests share. Each, `thousands` aside, is built so that the default
+  /// and UI tests share. Each, `thousands` aside, is built so that the
   /// thresholds hold for its Photos that the Stand-in analyzer can analyze:
-  /// copies lie closer than the Duplicate threshold of 0.10, the shots of a
-  /// series between it and the Similar threshold of 0.5, different images
-  /// farther than that.
+  /// copies lie closer than the copy threshold of 0.10, the shots of a series
+  /// between it and the default similarity threshold of 0.18, and different
+  /// images farther than the loosest similarity threshold of 0.30.
   public struct Fixture: Sendable {
     public let name: String
     public let photos: [GeneratedPhoto]
@@ -95,7 +95,8 @@
     /// Six different Photos, an hour apart, and two copies of the second,
     /// saved again as from a messenger, each smaller: three months later at
     /// 1600 × 1200, and a year later at 400 × 300. A Scan groups the second
-    /// and its copies into one Duplicate Photo Group, and the rest into none.
+    /// and its copies into one Photo Group, the copy saved a year later
+    /// first, and the rest into none.
     /// In the app, a Scan of them takes about two seconds.
     public static let copiesFarApart: Fixture = {
       let photos = GeneratedPhoto.distinct(6, idPrefix: "copies-far-apart")
@@ -118,7 +119,7 @@
     /// second Photo, saved again two years after it at 800 × 600: the library
     /// once the User saved that copy too, or, after it, once they deleted the
     /// copy again. A Scan groups the second Photo and its three copies into
-    /// one Duplicate Photo Group, and the rest into none. Launched on the
+    /// one Photo Group, and the rest into none. Launched on the
     /// store of a Scan of either Fixture, the app finds each Photo the two
     /// share with its Analysis. In the app, a Scan of them takes about three
     /// seconds, and on the store of the copies-far-apart Fixture, one.
@@ -139,8 +140,8 @@
     /// copied, marked a favorite: the library once the User marked it a
     /// favorite in Photos, which leaves its modification date, and so its
     /// Analysis, as they are. A Scan groups the second Photo and its copies
-    /// into one Duplicate Photo Group, whose Keeper is the favorite, and the
-    /// rest into none. Launched on the store of a Scan of the
+    /// into one Photo Group, whose Keeper is the favorite, and the rest into
+    /// none. Launched on the store of a Scan of the
     /// copies-far-apart Fixture, the app finds every Photo with its Analysis.
     /// In the app, a Scan of them takes about two seconds, and on the store
     /// of the copies-far-apart Fixture, none.
@@ -156,14 +157,14 @@
     /// scene, taken half a minute apart, with a ball rolling across it; a
     /// shot of the same scene a year after the first shot; and a copy of the
     /// first Photo, saved again a month later at 1600 × 1200. Any two shots
-    /// lie farther apart than the Duplicate threshold of 0.10 and closer than
-    /// the Similar threshold of 0.5. Of the four shots of the series, the
-    /// second lies from 0.22 to 0.25 from each other one, and the other three
-    /// from 0.17 to 0.2 from one another: a Similar threshold of 0.21 joins
-    /// those three alone, and one of 0.17 or less none of the four. A Scan
-    /// groups the four shots into one Similar Photo Group and the first Photo
-    /// and its copy into one Duplicate Photo Group, the shot a year later and
-    /// the rest into none.
+    /// lie farther apart than the copy threshold of 0.10 and closer than the
+    /// default similarity threshold of 0.18. Of the four shots of the series,
+    /// the second lies from 0.14 to 0.17 from each other one, and the other
+    /// three from 0.105 to 0.13 from one another: a similarity threshold of
+    /// 0.14 joins those three alone, and the strictest, 0.10, none of the
+    /// four. A Scan groups the four shots into one Photo Group, and the first
+    /// Photo and its copy into another, the newer of the two by the copy, the
+    /// shot a year later and the rest into none.
     /// In the app, a Scan of them takes about three seconds; held after the
     /// first seven Photos, with `--hold-after 7`, it has analyzed the shots
     /// of the series and not the copy.
@@ -192,11 +193,11 @@
     /// again a month later at 1600 × 1200, and three screenshots: one of the
     /// second Photo, taken a minute after it, and two of one screen, taken
     /// ten seconds apart an hour after the fourth Photo. Each screenshot lies
-    /// closer than the Duplicate threshold of 0.10 to what it shows, so that
+    /// closer than the copy threshold of 0.10 to what it shows, so that
     /// screenshots grouped would join the second Photo's Photo Group and form
     /// one of their own; screenshots left out, as by default, a Scan groups
-    /// the second Photo and its copy into one Duplicate Photo Group, and the
-    /// rest into none. In the app, a Scan of them takes about two seconds.
+    /// the second Photo and its copy into one Photo Group, and the rest into
+    /// none. In the app, a Scan of them takes about two seconds.
     public static let screenshots: Fixture = {
       let photos = GeneratedPhoto.distinct(4, idPrefix: "screenshots")
       let copied = photos[1]
@@ -230,16 +231,17 @@
     /// fourth Photo, a series of three shots of one scene, taken half a
     /// minute apart, of which the third is edited.
     ///
-    /// A Scan groups the shots into one Similar Photo Group, the newest,
-    /// whose Keeper is the edited shot, though it scores lowest of them. It
-    /// groups the second Photo and its copies into one Duplicate Photo Group,
-    /// whose Keeper is the favorite: it ranks first, then the edited copy,
-    /// then the second Photo, the reverse of their creation order, though the
-    /// favorite, the smallest, scores lowest. It groups the first Photo and
-    /// its copies into one Duplicate Photo Group, the oldest, whose Keepers
-    /// are both favorites, ranked by their scores, ahead of the first Photo,
-    /// which scores higher than the smaller of them. It groups the rest into
-    /// none. In the app, a Scan of them takes about four seconds.
+    /// A Scan groups the second Photo and its copies into one Photo Group,
+    /// the newest by its favorite copy, whose Keeper is the favorite: it ranks
+    /// first, then the edited copy, then the second Photo, the reverse of
+    /// their creation order, though the favorite, the smallest, scores
+    /// lowest. It groups the first Photo and its copies into one Photo Group,
+    /// the next by its smaller copy, whose Keepers are both favorites, ranked
+    /// by their scores, ahead of the first Photo, which scores higher than
+    /// the smaller of them. It groups the shots into one Photo Group, the
+    /// oldest, whose Keeper is the edited shot, though it scores lowest of
+    /// them. It groups the rest into none. In the app, a Scan of them takes
+    /// about four seconds.
     public static let favoritesAndEdited: Fixture = {
       let photos = GeneratedPhoto.distinct(6, idPrefix: "favorites-and-edited")
       let first = photos[0]
@@ -277,10 +279,34 @@
         pace: .seconds(1))
     }()
 
+    /// Three different Photos, an hour apart, and ten minutes after the
+    /// second, a series of five shots taken 20 seconds apart, while the view
+    /// turned from one scene to another (`GeneratedImage.fading(into:by:)`):
+    /// a chain, in which each shot lies within 0.17 of the shot before it, so
+    /// that through those pairs all five would join, as spec 0001 joined
+    /// them. But the fourth shot lies farther than the default similarity
+    /// threshold of 0.18 from the first two, and farther than the loosest,
+    /// 0.30, from the first, while the first three lie within 0.15 of one
+    /// another, and the last two within 0.17 of each other. So a Scan groups
+    /// the first three into one Photo Group and the last two into another,
+    /// the newer, and the rest into none. In the app, a Scan of them takes
+    /// about two seconds.
+    public static let seriesWithAChain: Fixture = {
+      let photos = GeneratedPhoto.distinct(3, idPrefix: "series-with-a-chain")
+      let (scene, nextScene) = (GeneratedImage(seed: 64), GeneratedImage(seed: 65))
+      let started = photos[1].photo.creationDate + 600
+      let shots = (1...5).map { number in
+        GeneratedPhoto.taken(
+          id: "series-with-a-chain-shot-\(number)", at: started + Double(number - 1) * 20,
+          image: scene.fading(into: nextScene, by: 0.2 * CGFloat(number - 1)))
+      }
+      return Fixture(name: "series-with-a-chain", photos: photos + shots, pace: .seconds(1))
+    }()
+
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
-      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, series, screenshots,
-      favoritesAndEdited,
+      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, series, seriesWithAChain,
+      screenshots, favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {

@@ -48,12 +48,13 @@ final class PlainWordsTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 8)
     try assertPlainWords(showing: app.photosChecked("8", of: 8), in: app)
     app.photoGroups.firstMatch.tap()
-    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
+    app.assertThePhotoGroupScreenShows(photos: 3)
     try assertPlainWords(showing: app.grid.keeperBadges.firstMatch, in: app)
     screenshot("92-a-photo-group-without-a-technical-word-or-number")
 
-    // The User tries to stop keeping the only Keeper, and keeps a second one.
-    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    // The User tries to stop keeping the only Keeper, the second Photo, the
+    // oldest, last of the three, and keeps a second one.
+    app.gridPhotos.element(boundBy: 2).thumbnails.firstMatch.tap()
     try assertPlainWords(showing: app.alerts["Keep at Least One Photo"], in: app)
     app.alerts.buttons["OK"].tap()
     app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
@@ -68,7 +69,7 @@ final class PlainWordsTests: XCTestCase {
 
     openTheCalibrationPanel(in: app)
     try assertPlainWords(
-      showing: app.sliders["Similar threshold"], except: Self.onTheCalibrationPanel, in: app)
+      showing: app.similarityThreshold, except: Self.onTheCalibrationPanel, in: app)
     pullUpThePanel(in: app)
     app.scrollDown(to: app.switches["Group screenshots"])
     app.swipeUp()
@@ -84,7 +85,7 @@ final class PlainWordsTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 9)
     try assertPlainWords(showing: app.changedSinceTheDecision, in: app)
     app.photoGroups.firstMatch.tap()
-    app.assertThePhotoGroupScreenShows(photos: 4, tier: "Duplicate")
+    app.assertThePhotoGroupScreenShows(photos: 4)
     try assertPlainWords(showing: app.changedSinceTheDecision, in: app)
   }
 

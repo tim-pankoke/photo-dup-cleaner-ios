@@ -5,17 +5,18 @@ final class FullScreenViewTests: XCTestCase {
     continueAfterFailure = false
   }
 
-  /// The newest Photo Group of the series Fixture is its Similar Photo Group
-  /// of four shots, each 4032 × 3024, whose thumbnails are 512 × 384. The
-  /// Stand-ins take five seconds for each Original (`Fixture.originalPace`),
-  /// so the full-screen view shows its progress first.
+  /// The older of the two Photo Groups of the series Fixture is its four
+  /// shots, each 4032 × 3024, whose thumbnails are 512 × 384. The Stand-ins
+  /// take five seconds for each Original (`Fixture.originalPace`), so the
+  /// full-screen view shows its progress first.
   @MainActor
   func testALongPressOnAPhotoShowsItsOriginalFullScreenAndClosingReturnsToThePhotoGroupScreen() {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
     app.scanUntilItIsComplete(photos: 12)
-    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
-    app.photoGroups.firstMatch.tap()
+    let shots = app.photoGroups.element(boundBy: 1)
+    XCTAssertTrue(shots.waitForExistence(timeout: 10))
+    shots.tap()
     let photoGroupScreen = app.navigationBars["4 photos"]
     XCTAssertTrue(photoGroupScreen.waitForExistence(timeout: 10))
     assertThumbnails(4, in: app.grid)

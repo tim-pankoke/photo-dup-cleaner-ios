@@ -97,11 +97,15 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 
 /// The settings as SwiftData keeps them: one row, whose unique key makes
 /// newer settings replace the older.
+///
+/// A store of spec 0001 held a Duplicate threshold, a Similar threshold and
+/// a time window, which SwiftData's lightweight migration drops, and keeps
+/// its weights and switches (spec 0002, Settings). The similarity threshold
+/// is a property of its own, which the migration adds at its default of
+/// 0.18, so that it starts there whatever the Similar threshold was.
 @Model final class StoredSettings {
   @Attribute(.unique) var key: String
-  var duplicateThreshold: Float
-  var similarThreshold: Float
-  var timeWindow: Double
+  var similarityThreshold: Float = GroupingSettings().similarityThreshold.value
   var groupsScreenshots: Bool
   var faceQualityWeight: Double
   var sharpnessWeight: Double
@@ -111,9 +115,7 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 
   init(_ settings: Settings) {
     key = "settings"
-    duplicateThreshold = settings.grouping.duplicateThreshold.value
-    similarThreshold = settings.grouping.similarThreshold.value
-    timeWindow = settings.grouping.timeWindow
+    similarityThreshold = settings.grouping.similarityThreshold.value
     groupsScreenshots = settings.grouping.groupsScreenshots
     let weights = settings.ranking.weights
     faceQualityWeight = weights.faceQuality
@@ -126,9 +128,7 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   var settings: Settings {
     Settings(
       grouping: GroupingSettings(
-        duplicateThreshold: Distance(duplicateThreshold),
-        similarThreshold: Distance(similarThreshold), timeWindow: timeWindow,
-        groupsScreenshots: groupsScreenshots),
+        similarityThreshold: Distance(similarityThreshold), groupsScreenshots: groupsScreenshots),
       ranking: RankingSettings(
         weights: RankingSettings.Weights(
           faceQuality: faceQualityWeight, sharpness: sharpnessWeight,

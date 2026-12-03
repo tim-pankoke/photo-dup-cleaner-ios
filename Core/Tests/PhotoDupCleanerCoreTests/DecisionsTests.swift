@@ -95,7 +95,8 @@
   ) {
     let model = try model(of: Fixture.favoritesAndEdited.photos, store: store)
     await model.scan()
-    let photoGroup = try #require(model.photoGroups.last)
+    // The second of its three Photo Groups, newest first.
+    let photoGroup = try #require(model.photoGroups.count == 3 ? model.photoGroups[1] : nil)
     try #require(Set(photoGroup.id) == [favoriteCopy, smallerFavoriteCopy, firstPhoto])
     try #require(photoGroup.suggestion.keepers == [favoriteCopy, smallerFavoriteCopy])
     return (model, photoGroup)
@@ -108,19 +109,19 @@
 
     #expect(await model.toggleKeeper(smallerFavoriteCopy, in: photoGroup.id) == .favorite)
 
-    #expect(model.photoGroups.last == photoGroup)
+    #expect(model.photoGroups[1] == photoGroup)
     #expect(try await store.decisions() == [])
   }
 
   @MainActor @Test func aFavoriteStaysAKeeperWhereADecisionApplies() async throws {
     let (model, photoGroup) = try await favoritesScanned()
     await model.toggleKeeper(firstPhoto, in: photoGroup.id)
-    let decided = try #require(model.photoGroups.last)
+    let decided = model.photoGroups[1]
     try #require(decided.keepers == [favoriteCopy, smallerFavoriteCopy, firstPhoto])
 
     #expect(await model.toggleKeeper(favoriteCopy, in: photoGroup.id) == .favorite)
 
-    #expect(model.photoGroups.last == decided)
+    #expect(model.photoGroups[1] == decided)
   }
 
   /// The favorite copy of the favorites-and-edited Fixture's second Photo is
@@ -296,20 +297,20 @@
     #expect(model.photoGroups.first?.hasChangedSinceItsDecision == false)
   }
 
-  /// The series Fixture's Photo Groups: its Similar Photo Group of four
-  /// shots, and its first Photo with its copy, which shares no Photo with the
-  /// series.
+  /// The series Fixture's Photo Groups, newest first: its first Photo with
+  /// its copy, which shares no Photo with the series, and its Photo Group of
+  /// four shots.
   @MainActor @Test func aPhotoGroupThatSharesNoPhotoWithADecisionHasNotChangedSinceOne()
     async throws
   {
     let model = try model(of: Fixture.series.photos)
     await model.scan()
-    let series = try #require(model.photoGroups.first)
+    let series = try #require(model.photoGroups.last)
 
     await model.toggleKeeper("series-shot-1", in: series.id)
 
-    let copies = try #require(model.photoGroups.last)
-    #expect(model.photoGroups.first?.decision != nil)
+    let copies = try #require(model.photoGroups.first)
+    #expect(model.photoGroups.last?.decision != nil)
     #expect(copies.decision == nil)
     #expect(!copies.hasChangedSinceItsDecision)
   }

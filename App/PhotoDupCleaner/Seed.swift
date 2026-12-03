@@ -25,8 +25,8 @@
   /// - a hidden Photo;
   /// - Photos 513, 512 and 511 pixels wide, on either side of the 512 × 512
   ///   that a thumbnail fits into, of one image, so that the Stand-in
-  ///   analyzer finds them a Duplicate Photo Group: the stock photos form
-  ///   none.
+  ///   analyzer finds them copies, and one Photo Group: the stock photos
+  ///   form none.
   ///
   /// The others are 4032 × 3024. Their creation dates lie between those of
   /// the stock photos, and the Seed adds them newest first, so that the

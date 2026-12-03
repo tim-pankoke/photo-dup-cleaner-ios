@@ -61,18 +61,17 @@ public final class LibraryModel {
   /// library and so cannot know how many Photos there are.
   public private(set) var progress: Double?
 
-  /// The Photo Groups of the library's Photos, newest first, grouped from
-  /// their Analyses, each with its Suggestion, ranked from its Photos as the
-  /// library handed them out and their Analyses, and with the User's
-  /// Decision that applies to it, or whether it changed since one, of the
-  /// Decisions the store keeps and those made since: once the last Scan was
-  /// complete, or stopped, or, until a Scan starts, at launch from the stored
-  /// ones (`groupThePhotosFromTheStoredAnalyses()`). None before either.
-  /// From when a Scan has read the library until it is complete or has
-  /// stopped, they are grouped again from the Distances kept when they were
-  /// grouped last, among the Photos that Scan read: less every Photo that is
-  /// gone or was edited since, and with each Photo new to the library counted
-  /// among the next Photos of another. A Scan that stops before it is
+  /// The Photo Groups of the library's Photos, newest first by their newest
+  /// Photo, grouped from their Analyses, each with its Suggestion, ranked
+  /// from its Photos in creation order and their Analyses, and with the
+  /// User's Decision that applies to it, or whether it changed since one, of
+  /// the Decisions the store keeps and those made since: once the
+  /// last Scan was complete, or stopped, or, until a Scan starts, at launch
+  /// from the stored ones (`groupThePhotosFromTheStoredAnalyses()`). None
+  /// before either. From when a Scan has read the library until it is
+  /// complete or has stopped, they are grouped again from the Distances kept
+  /// when they were grouped last, among the Photos that Scan read: less every
+  /// Photo that is gone or was edited since. A Scan that stops before it is
   /// complete groups the Photos it has Analyses of, those it found up to date
   /// and those it analyzed, so that they show what it analyzed (`isPartial`).
   /// A changed setting groups the Photos grouped last again from the
@@ -89,8 +88,8 @@ public final class LibraryModel {
     didSet { applyTheDecisions() }
   }
 
-  /// The settings grouping and ranking take (spec 0001, Settings): those of
-  /// spec 0001, until the model has read those its store keeps, at launch
+  /// The settings grouping and ranking take (spec 0002, Settings): the
+  /// defaults, until the model has read those its store keeps, at launch
   /// (`groupThePhotosFromTheStoredAnalyses()`) or with a Scan, or the User
   /// changes one, in the Calibration panel.
   ///
@@ -123,8 +122,8 @@ public final class LibraryModel {
   /// Whether the model has read the settings the store keeps, or the User
   /// changed one before it did.
   private var hasReadTheStoredSettings = false
-  /// The settings the Photo Groups published were grouped with: those of spec
-  /// 0001 before the first grouping.
+  /// The settings the Photo Groups published were grouped with: the
+  /// defaults before the first grouping.
   private var publishedSettings = Settings()
   /// The grouping again under way, of the Photos grouped last, with the
   /// settings as they were when it started: one at a time.
@@ -132,16 +131,6 @@ public final class LibraryModel {
   /// The saving of the settings, each change after the one before, so that
   /// the store keeps the last.
   private var savingSettings: Task<Void, Never>?
-
-  /// Which Photo Groups the screen lists: those of every tier, as at launch,
-  /// or of one tier alone.
-  public var tierFilter = TierFilter.all
-
-  /// The Photo Groups the screen lists, newest first: those of `photoGroups`
-  /// that the tier filter lists.
-  public var photoGroupsListed: [PhotoGroup] {
-    photoGroups.filter(tierFilter.lists)
-  }
 
   /// Whether the Photo Groups are of only some of the library's Photos: those
   /// of a Scan that stopped, cancelled or paused, before it was done with
@@ -152,9 +141,9 @@ public final class LibraryModel {
   }
 
   /// The Photos last grouped, with the Distances of every pair of them that
-  /// the widest settings can need, kept so that grouping them again after a
-  /// changed setting only filters them (spec 0001, Distances), and the
-  /// Analyses those were computed from.
+  /// the loosest similarity threshold can need, kept so that grouping them
+  /// again after a changed setting only filters them (spec 0002, Grouping),
+  /// and the Analyses those were computed from.
   private var lastGrouping = LastGrouping()
   /// How many times the model has kept the Photos it grouped as
   /// `lastGrouping`, so that a grouping again of Photos it no longer keeps
@@ -435,8 +424,8 @@ public final class LibraryModel {
     // last show, less every Photo that is gone, so that none shows a Photo
     // that is gone (spec 0001, user story 15), and less every Photo edited
     // since, whose kept Distances are not those of its feature print as it is
-    // (spec 0001, Distances): grouped again from the kept Distances, among
-    // the Photos this Scan read.
+    // (spec 0002, Grouping): grouped again from the kept Distances, among the
+    // Photos this Scan read.
     let amongThem = lastGrouping.among(photos)
     let settings = settings
     let regrouped = await amongThem.grouped(with: settings)
@@ -550,13 +539,13 @@ public final class LibraryModel {
   }
 
   /// Groups the Photos from their Analyses off the main actor: it computes
-  /// the Distances of their pairs that the widest settings can need, keeps
-  /// them, and publishes the Photo Groups found from them. Where `isOutdated`
-  /// comes true while it computes, it publishes nothing.
+  /// the Distances of their pairs that the loosest similarity threshold can
+  /// need, keeps them, and publishes the Photo Groups found from them. Where
+  /// `isOutdated` comes true while it computes, it publishes nothing.
   private func publishPhotoGroups(
     of photos: [Photo], from analyses: [Analysis], unless isOutdated: () -> Bool = { false }
   ) async {
-    let distances = await Grouping.keptDistances(of: photos, from: analyses)
+    let distances = await Grouping.keptDistances(of: analyses)
     guard !isOutdated() else { return }
     let computed = LastGrouping(distances, of: photos, from: analyses)
     let settings = settings
@@ -697,9 +686,8 @@ public final class LibraryModel {
 
     /// Its Distances and Analyses, among the Photos given in place of its
     /// own, as a Scan read them: a Photo whose Distances these are not takes
-    /// no part, as one without an Analysis takes none, and still counts
-    /// among the Photos after another, as every Photo given does; a pair of
-    /// a Photo not given joins nothing.
+    /// no part, as one without an Analysis takes none; a pair of a Photo not
+    /// given joins nothing.
     func among(_ photos: [Photo]) -> LastGrouping {
       LastGrouping(photos: photos, distances: distances, analyses: analyses)
     }

@@ -17,8 +17,8 @@
   /// size, and the analyzer sees each one's thumbnail, as a Scan does. A copy
   /// at half size, 2016 × 1512, so has a thumbnail of 512 × 384, as its image
   /// has. Where Vision sees a copy at its own size instead, the copy lies
-  /// farther away, mostly beyond the default Duplicate threshold: a half-size
-  /// or a JPEG 0.9 copy of an image of 512 × 384
+  /// farther away, mostly beyond the copy threshold of 0.10: a half-size or a
+  /// JPEG 0.9 copy of an image of 512 × 384
   /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   private func image(seed: UInt64) -> CGImage {
     GeneratedImage(seed: seed).render(photoSize)
@@ -108,31 +108,31 @@
     }
 
     @Test(arguments: 1...3 as ClosedRange<UInt64>)
-    func anImageAndItsJPEGCopyAtQualityNinetyAreCloserThanTheDuplicateThreshold(seed: UInt64)
+    func anImageAndItsJPEGCopyAtQualityNinetyAreCloserThanTheCopyThreshold(seed: UInt64)
       async throws
     {
       let image = image(seed: seed)
 
       #expect(
-        try await distance(image, jpegCopy(image, quality: 0.9)) < DefaultThreshold.duplicate)
+        try await distance(image, jpegCopy(image, quality: 0.9)) < DefaultThreshold.copy)
     }
 
     @Test(arguments: 1...3 as ClosedRange<UInt64>)
-    func anImageAndItsCopyAtHalfSizeAreCloserThanTheDuplicateThreshold(seed: UInt64)
+    func anImageAndItsCopyAtHalfSizeAreCloserThanTheCopyThreshold(seed: UInt64)
       async throws
     {
       let image = image(seed: seed)
 
-      #expect(try await distance(image, halfSize(image)) < DefaultThreshold.duplicate)
+      #expect(try await distance(image, halfSize(image)) < DefaultThreshold.copy)
     }
 
     @Test(arguments: pairs(of: Drawing.allCases))
-    func twoDifferentImagesAreFartherApartThanTheSimilarThreshold(
+    func twoDifferentImagesAreFartherApartThanTheDefaultSimilarityThreshold(
       drawing: Drawing, other: Drawing
     ) async throws {
       #expect(
         try await distance(drawing.render(thumbnailSize), other.render(thumbnailSize))
-          > DefaultThreshold.similar)
+          > DefaultThreshold.similarity)
     }
 
     @Test(arguments: Drawing.allCases)

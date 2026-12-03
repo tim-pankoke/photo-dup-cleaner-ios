@@ -191,24 +191,20 @@ final class PhotoGroupsScreenTests: XCTestCase {
     screenshot("11-the-next-scan-continues-from-what-the-paused-one-saved")
   }
 
+  /// The copies of the copies-far-apart Fixture were saved three months and
+  /// a year after the Photo they copy, far beyond the time window.
   @MainActor
-  func testAScanFindsCopiesOfAPhotoSavedFarApartInTimeAsADuplicatePhotoGroup() {
+  func testAScanFindsCopiesOfAPhotoSavedFarApartInTimeAsOnePhotoGroup() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
     app.launch()
 
     app.scanUntilItIsComplete(photos: 8)
 
-    assertTheDuplicatePhotoGroupOfTheCopiesFarApart(in: app)
-    screenshot("30-copies-far-apart-in-time-form-a-duplicate-photo-group")
-
-    // Copies far apart in time form no Similar Photo Group. The text says so
-    // of the filter alone, since the Scan did find a Photo Group.
-    app.segmentedControls.buttons["Similar"].tap()
-
-    XCTAssertTrue(app.staticTexts["None of this kind"].waitForExistence(timeout: 10))
-    XCTAssertFalse(app.staticText(matching: "No .*").exists)
-    XCTAssertFalse(app.photoGroups.firstMatch.exists)
-    screenshot("37-the-filter-shows-no-similar-photo-group-where-there-is-none")
+    assertThePhotoGroupOfTheCopiesFarApart(in: app)
+    // Neither a tier nor a filter by tier.
+    XCTAssertFalse(app.segmentedControls.firstMatch.exists)
+    XCTAssertFalse(app.staticTexts["Duplicate"].exists)
+    screenshot("30-copies-far-apart-in-time-form-one-photo-group")
   }
 
   @MainActor
@@ -220,55 +216,46 @@ final class PhotoGroupsScreenTests: XCTestCase {
 
     app.launchAgainOnItsStore()
 
-    assertTheDuplicatePhotoGroupOfTheCopiesFarApart(in: app)
+    assertThePhotoGroupOfTheCopiesFarApart(in: app)
     app.assertNoScanRanSinceTheLaunch(of: 8)
     XCTAssertFalse(app.noSimilarPhotosYet.exists)
     screenshot("31-at-launch-the-photo-groups-of-the-last-scan-show-without-a-scan")
   }
 
+  /// The series Fixture's Photo Groups, newest first by their newest Photo:
+  /// its first Photo with its copy saved a month later, and its series of
+  /// four shots, taken that day.
   @MainActor
-  func testAScanOfASeriesOfShotsShowsItAsASimilarPhotoGroupBesideADuplicateOne() {
+  func testAScanOfASeriesOfShotsAndACopyListsTheirPhotoGroupsNewestFirst() {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
 
     app.scanUntilItIsComplete(photos: 12)
 
-    // Newest first: the series, taken after the Photo whose copy was saved
-    // a month later.
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 2)
-    assertPhotoGroup(app.photoGroups.element(boundBy: 0), tier: "Similar", photos: 4)
-    assertPhotoGroup(app.photoGroups.element(boundBy: 1), tier: "Duplicate", photos: 2)
-    screenshot("32-a-series-of-shots-forms-a-similar-photo-group")
+    assertPhotoGroup(app.photoGroups.element(boundBy: 0), photos: 2)
+    assertPhotoGroup(app.photoGroups.element(boundBy: 1), photos: 4)
+    screenshot("32-the-photo-groups-are-listed-newest-first-by-their-newest-photo")
   }
 
+  /// The series-with-a-chain Fixture's five shots drift from one scene to
+  /// another, each close to the one before: the first three are each similar
+  /// to every other, and so are the last two, but the fourth is not similar
+  /// to the first two. Its Photo Groups, newest first: the last two shots,
+  /// and the first three.
   @MainActor
-  func testTheFilterByTierShowsThePhotoGroupsOfEachTierAlone() {
-    let app = XCUIApplication.onStandIns(fixture: "series")
+  func testAScanSplitsASeriesWhoseShotsDriftFromOneSceneToAnotherIntoPhotoGroupsOfSimilarShots() {
+    let app = XCUIApplication.onStandIns(fixture: "series-with-a-chain")
     app.launch()
-    app.scanUntilItIsComplete(photos: 12)
-    let tiers = app.segmentedControls.firstMatch
-    XCTAssertTrue(tiers.waitForExistence(timeout: 10))
-    XCTAssertTrue(tiers.buttons["All"].isSelected)
+
+    app.scanUntilItIsComplete(photos: 8)
+
+    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 2)
-
-    tiers.buttons["Duplicate"].tap()
-
-    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForNonExistence(timeout: 10))
-    assertPhotoGroup(app.photoGroups.element(boundBy: 0), tier: "Duplicate", photos: 2)
-    screenshot("33-the-filter-shows-the-duplicate-photo-groups-alone")
-
-    tiers.buttons["Similar"].tap()
-
-    XCTAssertTrue(app.photoGroups.firstMatch.staticTexts["Similar"].waitForExistence(timeout: 10))
-    XCTAssertEqual(app.photoGroups.count, 1)
-    assertPhotoGroup(app.photoGroups.element(boundBy: 0), tier: "Similar", photos: 4)
-    screenshot("34-the-filter-shows-the-similar-photo-groups-alone")
-
-    tiers.buttons["All"].tap()
-
-    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
-    XCTAssertEqual(app.photoGroups.count, 2)
+    assertPhotoGroup(app.photoGroups.element(boundBy: 0), photos: 2)
+    assertPhotoGroup(app.photoGroups.element(boundBy: 1), photos: 3)
+    screenshot("34-a-series-whose-shots-drift-splits-into-photo-groups-of-similar-shots")
   }
 
   @MainActor
@@ -282,15 +269,15 @@ final class PhotoGroupsScreenTests: XCTestCase {
     // Photo Group of the two screenshots of one screen.
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 1)
-    assertPhotoGroup(app.photoGroups.element(boundBy: 0), tier: "Duplicate", photos: 2)
+    assertPhotoGroup(app.photoGroups.element(boundBy: 0), photos: 2)
     screenshot("35-screenshots-take-no-part-in-any-photo-group")
   }
 
   /// The Photo Groups of the favorites-and-edited Fixture, newest first: its
-  /// series of three shots, whose Keeper is the last of them, edited; its
   /// second Photo with two copies of it, whose Keeper is the last of them, a
-  /// favorite; and its first Photo with two copies of it, both favorites,
-  /// which are its two Keepers (spec 0001, user stories 30 and 43).
+  /// favorite; its first Photo with two copies of it, both favorites, which
+  /// are its two Keepers; and its series of three shots, whose Keeper is the
+  /// last of them, edited (spec 0001, user stories 30 and 43).
   @MainActor
   func testEachPhotoGroupInTheListShowsItsKeepersFirstAmongItsThumbnails() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
@@ -300,11 +287,9 @@ final class PhotoGroupsScreenTests: XCTestCase {
 
     XCTAssertTrue(app.photoGroups.element(boundBy: 2).waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 3)
-    for (index, (tier, keepers)) in [("Similar", 1), ("Duplicate", 1), ("Duplicate", 2)]
-      .enumerated()
-    {
+    for (index, keepers) in [1, 2, 1].enumerated() {
       let photoGroup = app.photoGroups.element(boundBy: index)
-      assertPhotoGroup(photoGroup, tier: tier, photos: 3)
+      assertPhotoGroup(photoGroup, photos: 3)
       XCTAssertEqual(photoGroup.keeperBadges.count, keepers, "Keepers of Photo Group \(index + 1)")
       for keeper in 0..<keepers {
         let badge = photoGroup.keeperBadges.element(boundBy: keeper).frame
@@ -333,7 +318,7 @@ final class PhotoGroupsScreenTests: XCTestCase {
     XCTAssertTrue(app.photosChecked("7", of: 12).exists)
     XCTAssertTrue(app.staticTexts["Partial: 7 of 12 photos checked"].waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 1)
-    assertPhotoGroup(app.photoGroups.element(boundBy: 0), tier: "Similar", photos: 4)
+    assertPhotoGroup(app.photoGroups.element(boundBy: 0), photos: 4)
     screenshot("36-a-cancelled-scan-shows-its-photo-groups-marked-as-partial")
 
     // The hold ended with the cancel, so this Scan runs at the Fixture's pace.
@@ -343,15 +328,15 @@ final class PhotoGroupsScreenTests: XCTestCase {
     XCTAssertFalse(app.staticText(matching: "Partial: .*").exists)
   }
 
-  /// Asserts that the screen lists one Photo Group: the Duplicate of the
-  /// second Photo of the copies-far-apart Fixture and its two copies, saved
-  /// again three months and a year later.
+  /// Asserts that the screen lists one Photo Group: that of the second Photo
+  /// of the copies-far-apart Fixture and its two copies, saved again three
+  /// months and a year later.
   @MainActor
-  private func assertTheDuplicatePhotoGroupOfTheCopiesFarApart(in app: XCUIApplication) {
+  private func assertThePhotoGroupOfTheCopiesFarApart(in app: XCUIApplication) {
     let photoGroup = app.photoGroups.firstMatch
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 1)
-    assertPhotoGroup(photoGroup, tier: "Duplicate", photos: 3)
+    assertPhotoGroup(photoGroup, photos: 3)
   }
 
   /// Taps Find Similar Photos on the large Fixture, and waits until the Scan,

@@ -21,13 +21,3 @@ func photo(
     pixelSize: PixelSize(width: 4032, height: 3024), isFavorite: isFavorite,
     isScreenshot: isScreenshot)
 }
-
-/// Photos taken a second apart, one after another, identified as "photo-0"
-/// on, so that each one's next 20 lie within the time window of it; those at
-/// the positions `screenshots` are screenshots.
-func photosASecondApart(_ count: Int, screenshots: Set<Int> = []) -> [Photo] {
-  (0..<count).map {
-    photo(
-      "photo-\($0)", takenSecondsLater: TimeInterval($0), isScreenshot: screenshots.contains($0))
-  }
-}

@@ -2,16 +2,13 @@ import Foundation
 import PhotoDupCleanerCore
 import Testing
 
-// The settings (spec 0001, Settings): their defaults, the ranges the
-// Calibration panel's sliders move them in, and the Duplicate threshold
-// never above the Similar threshold.
+// The settings (spec 0002, Settings): their defaults, and the ranges the
+// Calibration panel's sliders move them in.
 
-@Test func byDefaultTheSettingsAreThoseOfSpec0001() {
+@Test func byDefaultTheSettingsAreThoseOfSpec0002() {
   let settings = Settings()
 
-  #expect(settings.grouping.duplicateThreshold == 0.10)
-  #expect(settings.grouping.similarThreshold == 0.50)
-  #expect(settings.grouping.timeWindow == 120)
+  #expect(settings.grouping.similarityThreshold == 0.18)
   #expect(!settings.grouping.groupsScreenshots)
   #expect(
     settings.ranking.weights
@@ -20,31 +17,15 @@ import Testing
   #expect(settings.ranking.prefersEditedPhotos)
 }
 
-@Test(arguments: [(0.5, 0.5), (0.5001, 0.5), (0, 0), (-0.0001, 0)] as [(Distance, Distance)])
-func theDuplicateThresholdStaysFrom0To0Point5(set: Distance, kept: Distance) {
-  var settings = GroupingSettings(similarThreshold: 1)
-
-  settings.duplicateThreshold = set
-
-  #expect(settings.duplicateThreshold == kept)
-}
-
-@Test(arguments: [(1, 1), (1.0001, 1), (0, 0), (-0.0001, 0)] as [(Distance, Distance)])
-func theSimilarThresholdStaysFrom0To1(set: Distance, kept: Distance) {
-  var settings = GroupingSettings(duplicateThreshold: 0)
-
-  settings.similarThreshold = set
-
-  #expect(settings.similarThreshold == kept)
-}
-
-@Test(arguments: [(600, 600), (600.5, 600), (10, 10), (9.5, 10)] as [(TimeInterval, TimeInterval)])
-func theTimeWindowStaysFrom10SecondsTo10Minutes(set: TimeInterval, kept: TimeInterval) {
+@Test(
+  arguments: [(0.30, 0.30), (0.3001, 0.30), (0.10, 0.10), (0.0999, 0.10)] as [(Distance, Distance)]
+)
+func theSimilarityThresholdStaysFrom0Point10To0Point30(set: Distance, kept: Distance) {
   var settings = GroupingSettings()
 
-  settings.timeWindow = set
+  settings.similarityThreshold = set
 
-  #expect(settings.timeWindow == kept)
+  #expect(settings.similarityThreshold == kept)
 }
 
 @Test(
@@ -76,66 +57,15 @@ func settingAWeightChangesThatWeightAlone(
   #expect(weights[component] == 0.9)
 }
 
-@Test func theDuplicateThresholdRaisedToTheSimilarThresholdLeavesIt() {
-  var settings = GroupingSettings(duplicateThreshold: 0.1, similarThreshold: 0.4)
-
-  settings.duplicateThreshold = 0.4
-
-  #expect(settings.duplicateThreshold == 0.4)
-  #expect(settings.similarThreshold == 0.4)
-}
-
-@Test func theDuplicateThresholdRaisedAboveTheSimilarThresholdRaisesItToo() {
-  var settings = GroupingSettings(duplicateThreshold: 0.1, similarThreshold: 0.4)
-
-  settings.duplicateThreshold = 0.45
-
-  #expect(settings.duplicateThreshold == 0.45)
-  #expect(settings.similarThreshold == 0.45)
-}
-
-@Test func theSimilarThresholdLoweredToTheDuplicateThresholdLeavesIt() {
-  var settings = GroupingSettings(duplicateThreshold: 0.1, similarThreshold: 0.4)
-
-  settings.similarThreshold = 0.1
-
-  #expect(settings.duplicateThreshold == 0.1)
-  #expect(settings.similarThreshold == 0.1)
-}
-
-@Test func theSimilarThresholdLoweredBelowTheDuplicateThresholdLowersItToo() {
-  var settings = GroupingSettings(duplicateThreshold: 0.1, similarThreshold: 0.4)
-
-  settings.similarThreshold = 0.05
-
-  #expect(settings.duplicateThreshold == 0.05)
-  #expect(settings.similarThreshold == 0.05)
-}
-
-@Test func theDuplicateThresholdRaisedBeyondItsRangeRaisesTheSimilarThresholdOnlyToItsTop() {
-  var settings = GroupingSettings(duplicateThreshold: 0.1, similarThreshold: 0.4)
-
-  settings.duplicateThreshold = 0.7
-
-  #expect(settings.duplicateThreshold == 0.5)
-  #expect(settings.similarThreshold == 0.5)
-}
-
-@Test func settingsMadeWithTheDuplicateThresholdAboveTheSimilarThresholdRaiseTheSimilarThreshold() {
-  let settings = GroupingSettings(duplicateThreshold: 0.4, similarThreshold: 0.3)
-
-  #expect(settings.duplicateThreshold == 0.4)
-  #expect(settings.similarThreshold == 0.4)
-}
-
-@Test func settingsMadeWithValuesBeyondTheirRangesKeepThemInTheirRanges() {
-  let grouping = GroupingSettings(duplicateThreshold: -1, similarThreshold: 2, timeWindow: 3_600)
+@Test(arguments: [(0.5, 0.30), (0.05, 0.10)] as [(Distance, Distance)])
+func settingsMadeWithValuesBeyondTheirRangesKeepThemInTheirRanges(
+  given: Distance, kept: Distance
+) {
+  let grouping = GroupingSettings(similarityThreshold: given)
   let weights = RankingSettings.Weights(
     faceQuality: -1, sharpness: 2, aesthetics: 0.5, pixelCount: 1.5)
 
-  #expect(grouping.duplicateThreshold == 0)
-  #expect(grouping.similarThreshold == 1)
-  #expect(grouping.timeWindow == 600)
+  #expect(grouping.similarityThreshold == kept)
   #expect(
     weights
       == RankingSettings.Weights(faceQuality: 0, sharpness: 1, aesthetics: 0.5, pixelCount: 1))

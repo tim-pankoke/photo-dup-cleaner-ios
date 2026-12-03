@@ -1,9 +1,10 @@
 import XCTest
 
 // The User's Decisions on the Photo Group screen (spec 0001, Decisions),
-// mostly on the one Photo Group of the copies-far-apart Fixture: its second
-// Photo, the largest, which ranks first and is its Suggestion's Keeper, and
-// the copies of it saved again three months and a year later, each smaller.
+// mostly on the one Photo Group of the copies-far-apart Fixture, whose grid
+// shows its Photos newest first: the copies of its second Photo saved again
+// a year and three months later, each smaller, and the second Photo, the
+// largest, which ranks first and is its Suggestion's Keeper.
 final class DecisionsTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -18,10 +19,10 @@ final class DecisionsTests: XCTestCase {
     let app = launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked()
     screenshot("53-a-tap-marks-a-photo-as-a-keeper")
     XCTAssertFalse(
-      app.gridPhotos.element(boundBy: 0).staticTexts["Favorite"].exists,
+      app.gridPhotos.element(boundBy: Self.copied).staticTexts["Favorite"].exists,
       "the first-ranked Photo is a favorite")
 
-    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: Self.copied).thumbnails.firstMatch.tap()
 
     assertKeepers([1], of: 3, in: app)
     XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
@@ -34,16 +35,19 @@ final class DecisionsTests: XCTestCase {
   /// each thumbnail, scaled to fill its square and cut off at its edges, is
   /// wider than the square: a tap lands inside the edges the first two Photos
   /// face each other with, where the cut-off part of the other's thumbnail
-  /// lies (`PhotoThumbnail`).
+  /// lies (`PhotoThumbnail`). Neither of the two is a Keeper at first: the
+  /// Suggestion keeps the third, the oldest.
   @MainActor
   func testATapNearTheEdgeOfAPhotoTogglesThatPhotoAlone() {
     let app = launchAndOpenThePhotoGroupOfTheCopies()
 
+    tap(photo: 0, insideItsEdge: .right, in: app)
+    assertKeepers([0, 2], of: 3, in: app)
     tap(photo: 1, insideItsEdge: .left, in: app)
-    assertKeepers([0, 1], of: 3, in: app)
+    assertKeepers([0, 1, 2], of: 3, in: app)
 
     tap(photo: 0, insideItsEdge: .right, in: app)
-    assertKeepers([1], of: 3, in: app)
+    assertKeepers([1, 2], of: 3, in: app)
     XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
     screenshot("89-a-tap-near-the-edge-of-a-photo-unmarks-that-photo-and-not-the-one-beside-it")
     XCTAssertFalse(
@@ -68,7 +72,7 @@ final class DecisionsTests: XCTestCase {
     screenshot("54-after-a-relaunch-the-photo-groups-list-shows-the-keepers-of-the-decision")
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
-    assertKeepers([0, 1], of: 3, in: app)
+    assertKeepers([1, 2], of: 3, in: app)
     screenshot("55-after-a-relaunch-the-photo-group-screen-shows-the-keepers-of-the-decision")
   }
 
@@ -76,26 +80,26 @@ final class DecisionsTests: XCTestCase {
   func testTappingTheLastKeeperOfAPhotoGroupLeavesItMarkedAndTheScreenSaysWhy() {
     let app = launchAndOpenThePhotoGroupOfTheCopies()
 
-    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: Self.copied).thumbnails.firstMatch.tap()
 
     assertTheAlert(
       "Keep at Least One Photo",
       says: "This is the only photo here marked Keep. Mark another one first.",
       screenshot: "56-the-last-keeper-of-a-photo-group-stays-and-the-screen-says-why", in: app)
-    assertKeepers([0], of: 3, in: app)
+    assertKeepers([Self.copied], of: 3, in: app)
   }
 
-  /// The oldest of the three Photo Groups of the favorites-and-edited
-  /// Fixture: its first Photo and two copies of it, both marked favorites,
-  /// which are its two Keepers, ranked ahead of the first Photo.
+  /// The second of the three Photo Groups of the favorites-and-edited
+  /// Fixture, newest first: two copies of its first Photo, both marked
+  /// favorites, which are its two Keepers, and the first Photo.
   @MainActor
   func testTappingAFavoriteLeavesItAKeeperAndTheScreenSaysWhy() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
     app.scanUntilItIsComplete(photos: 13)
-    XCTAssertTrue(app.photoGroups.element(boundBy: 2).waitForExistence(timeout: 10))
-    app.photoGroups.element(boundBy: 2).tap()
-    app.assertThePhotoGroupScreenShows(photos: 3, tier: "Duplicate")
+    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
+    app.photoGroups.element(boundBy: 1).tap()
+    app.assertThePhotoGroupScreenShows(photos: 3)
     assertKeepers([0, 1], of: 3, in: app)
 
     app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
@@ -118,7 +122,7 @@ final class DecisionsTests: XCTestCase {
     let app = launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked()
     // The Decision keeps the second-ranked Photo alone, and not the copied
     // one, which ranks first.
-    app.gridPhotos.element(boundBy: 0).thumbnails.firstMatch.tap()
+    app.gridPhotos.element(boundBy: Self.copied).thumbnails.firstMatch.tap()
     assertKeepers([1], of: 3, in: app)
     app.terminate()
 
@@ -133,8 +137,8 @@ final class DecisionsTests: XCTestCase {
     XCTAssertEqual(photoGroup.keeperBadges.count, 2)
     photoGroup.tap()
     openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
-    XCTAssertTrue(app.gridPhotos.element(boundBy: 0).staticTexts["Favorite"].exists)
-    assertKeepers([0, 1], of: 3, in: app)
+    XCTAssertTrue(app.gridPhotos.element(boundBy: Self.copied).staticTexts["Favorite"].exists)
+    assertKeepers([1, 2], of: 3, in: app)
     screenshot("61-a-decision-keeps-a-photo-marked-a-favorite-since-beside-its-own-keepers")
   }
 
@@ -161,9 +165,10 @@ final class DecisionsTests: XCTestCase {
     XCTAssertEqual(photoGroup.keeperBadges.count, 1)
     screenshot("58-a-photo-group-that-gained-a-copy-is-marked-as-changed-since-the-users-choice")
     photoGroup.tap()
+    // The third copy, saved two years later, is the newest.
     openThePhotoGroupOfTheCopies(in: app, photos: 4, tapping: false)
     XCTAssertTrue(app.changedSinceTheDecision.exists)
-    assertKeepers([0], of: 4, in: app)
+    assertKeepers([3], of: 4, in: app)
     screenshot("59-the-photo-group-screen-marks-the-change-and-shows-the-suggestion")
     app.terminate()
 
@@ -177,9 +182,14 @@ final class DecisionsTests: XCTestCase {
     screenshot("60-the-decision-returns-once-the-copy-is-gone")
   }
 
+  /// The place in the grid, newest first from 0, of the copies-far-apart
+  /// Fixture's second Photo, the oldest of its Photo Group, which its
+  /// copies copy and which ranks first.
+  private static let copied = 2
+
   /// Launches the app on the copies-far-apart Fixture, scans it, opens its
   /// one Photo Group, and asserts that the Photo Group keeps its first-ranked
-  /// Photo alone, as its Suggestion does.
+  /// Photo alone, the copied one, as its Suggestion does.
   @MainActor
   private func launchAndOpenThePhotoGroupOfTheCopies(
     file: StaticString = #filePath, line: UInt = #line
@@ -188,26 +198,26 @@ final class DecisionsTests: XCTestCase {
     app.launch()
     app.scanUntilItIsComplete(photos: 8, file: file, line: line)
     openThePhotoGroupOfTheCopies(in: app, photos: 3, file: file, line: line)
-    assertKeepers([0], of: 3, in: app, file: file, line: line)
+    assertKeepers([Self.copied], of: 3, in: app, file: file, line: line)
     return app
   }
 
   /// Launches the app on the copies-far-apart Fixture, scans it, opens its
-  /// one Photo Group, taps its second-ranked Photo, which is no Keeper yet,
-  /// and asserts that the tap marked it a Keeper beside the first-ranked
-  /// Photo.
+  /// one Photo Group, taps its second-ranked Photo, the copy saved three
+  /// months later, in the middle of the grid, which is no Keeper yet, and
+  /// asserts that the tap marked it a Keeper beside the first-ranked Photo.
   @MainActor
   private func launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked(
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = launchAndOpenThePhotoGroupOfTheCopies(file: file, line: line)
     app.gridPhotos.element(boundBy: 1).thumbnails.firstMatch.tap()
-    assertKeepers([0, 1], of: 3, in: app, file: file, line: line)
+    assertKeepers([1, Self.copied], of: 3, in: app, file: file, line: line)
     return app
   }
 
   /// Taps the Photo of the Photo Group screen's grid at the position given,
-  /// in rank order from 0, at the middle of the edge given of its square, 6
+  /// newest first from 0, at the middle of the edge given of its square, 6
   /// points inside it. The square is centered on the thumbnail's frame, and
   /// its side is the frame's shorter side, whether the frame is the square
   /// or the thumbnail scaled to fill it.
@@ -242,7 +252,7 @@ final class DecisionsTests: XCTestCase {
         app.photoGroups.firstMatch.waitForExistence(timeout: 10), file: file, line: line)
       app.photoGroups.firstMatch.tap()
     }
-    app.assertThePhotoGroupScreenShows(photos: photos, tier: "Duplicate", file: file, line: line)
+    app.assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
   }
 
   /// Asserts that the app's alert titled as given shows, and says the
@@ -264,7 +274,7 @@ final class DecisionsTests: XCTestCase {
   }
 
   /// Asserts that the Photo Group screen's grid shows `count` Photos, and the
-  /// Keeper badge on those at the positions given, in rank order from 0, and
+  /// Keeper badge on those at the positions given, newest first from 0, and
   /// on no other. A tap toggles a Photo's Keeper mark in a task of its own,
   /// so it waits until each Photo shows as many badges as it should, by
   /// their count (`keeperBadges`).

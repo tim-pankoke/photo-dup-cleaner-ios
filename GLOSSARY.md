@@ -45,7 +45,7 @@ Of two Photos: closer to each other than the similarity threshold, which the Use
 _Avoid_: Near-duplicate, alike
 
 **Copy**:
-Of a Photo: one so close to it that it counts as the same picture, whenever it was saved, such as a Photo saved again from a messenger.
+Of a Photo: one so close to it that it counts as the same picture, whenever it was saved, such as a Photo saved again from a messenger: closer than the copy threshold of 0.10, which is fixed.
 _Avoid_: Duplicate, exact, identical
 
 **Series**:
@@ -55,6 +55,10 @@ _Avoid_: Burst, sequence
 **Time window**:
 How soon after a Photo another can be taken to join it in a Photo Group as a shot of the same moment: 2 minutes.
 _Avoid_: Interval, time span
+
+**Link**:
+What joins two Photos in grouping: they are copies, or similar and taken within the time window of each other. Grouping goes through the links closest first, and each merges the Photo Groups of its two Photos where every Photo of one is similar to every Photo of the other. Photos linked one after the other form a chain, whose ends need not be similar: grouping splits it.
+_Avoid_: Edge, connection
 
 ### Settings
 
