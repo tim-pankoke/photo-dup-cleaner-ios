@@ -15,8 +15,9 @@ public struct Decision: Sendable, Hashable {
   }
 }
 
-/// Why a Photo's Keeper mark stays when the User taps it on the Photo Group
-/// screen (spec 0001, Decisions): what a toggle fails with
+/// Why a Photo's Keep mark stays when the User toggles it, with its
+/// checkmark on the Photo Group screen or in the full-screen view (spec 0001,
+/// Decisions; spec 0002, user stories 35 and 36): what a toggle fails with
 /// (`PhotoGroup.decisionToggling(_:)`).
 public enum KeeperMarkRefusal: Error, Sendable, Hashable {
   /// The Photo is a favorite, which its Photo Group always keeps: the User

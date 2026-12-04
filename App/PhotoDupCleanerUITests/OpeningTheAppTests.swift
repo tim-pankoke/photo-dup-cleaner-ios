@@ -39,10 +39,10 @@ final class OpeningTheAppTests: XCTestCase {
     // While it checks, a Photo Group opens, and its Keepers change.
     app.photoGroups.firstMatch.tap()
     app.assertThePhotoGroupScreenShows(photos: 2)
-    XCTAssertEqual(app.grid.keeperBadges.count, 1)
-    let notKept = app.gridPhotos.allElementsBoundByIndex.first { $0.keeperBadges.count == 0 }
-    notKept?.thumbnails.firstMatch.tap()
-    XCTAssertTrue(notKept?.keeperBadges.firstMatch.waitForExistence(timeout: 10) == true)
+    XCTAssertEqual(app.grid.keepMarks.count, 1)
+    let notKept = app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 }
+    notKept?.keepToggle.tap()
+    XCTAssertTrue(notKept?.keepMarks.firstMatch.waitForExistence(timeout: 10) == true)
     screenshot("68-a-photo-group-opened-and-changed-while-the-app-checks-for-changes")
     app.backToSimilarPhotos.tap()
     XCTAssertTrue(app.checkingForChanges.exists, "the library check ended before the change")
@@ -50,7 +50,7 @@ final class OpeningTheAppTests: XCTestCase {
     XCTAssertTrue(
       app.checkingForChanges.waitForNonExistence(timeout: TimeInterval(Self.readingPace * 3)))
     assertTheSeriesPhotoGroups(in: app)
-    XCTAssertEqual(app.photoGroups.firstMatch.keeperBadges.count, 2)
+    XCTAssertEqual(app.photoGroups.firstMatch.keepMarks.count, 2)
     app.assertNoScanRanSinceTheLaunch(of: 12)
     screenshot("96-the-photo-groups-once-the-app-has-checked-for-changes")
   }

@@ -536,6 +536,23 @@
     }
   }
 
+  /// As with "Optimize iPhone Storage" while the iPhone is offline: it holds
+  /// the Photo's thumbnail, and iCloud Photos alone its Original.
+  @Test func theThumbnailOfAPhotoWhoseOriginalIsUnavailableComesFromTheIPhoneAndItsOriginalNever()
+    async throws
+  {
+    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].originalUnavailable()
+    let library = InMemoryPhotoLibrary([generated])
+
+    let thumbnail = try await library.thumbnail(of: generated.photo)
+
+    #expect(pixels(of: thumbnail.image) == thumbnailPixels(of: generated))
+    #expect(!thumbnail.fetchedFromICloud)
+    await #expect(throws: InMemoryPhotoLibrary.Error.unavailable("photo-1")) {
+      try await library.original(of: generated.photo)
+    }
+  }
+
   @Test func aPhotoTheInMemoryLibraryDoesNotHoldHasNoOriginal() async {
     let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(1, idPrefix: "held"))
     let stranger = GeneratedPhoto.distinct(1, idPrefix: "stranger")[0].photo
@@ -570,8 +587,12 @@
   }
 
   /// The full-screen view shows its progress first, and then that none came.
-  @Test func aPacedLibraryTakesItsOriginalPaceBeforeAnOriginalThatNeverComesFails() async {
-    let generated = GeneratedPhoto.distinct(1, idPrefix: "photo")[0].unavailable()
+  @Test(arguments: [GeneratedPhoto.Availability.unavailable, .originalUnavailable])
+  func aPacedLibraryTakesItsOriginalPaceBeforeAnOriginalThatNeverComesFails(
+    availability: GeneratedPhoto.Availability
+  ) async {
+    let photo = GeneratedPhoto.distinct(1, idPrefix: "photo")[0]
+    let generated = GeneratedPhoto(photo.photo, image: photo.image, availability: availability)
     let library = InMemoryPhotoLibrary([generated], originalPace: .milliseconds(200))
 
     let took = await ContinuousClock().measure {

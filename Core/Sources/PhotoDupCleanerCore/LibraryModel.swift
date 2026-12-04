@@ -518,17 +518,17 @@ public final class LibraryModel {
     publish(regrouped, of: stillThere, groupedWith: settings)
   }
 
-  /// Toggles the Keeper mark of the Photo in the Photo Group, as the User
-  /// does with a tap on it on the Photo Group screen, and saves the User's
-  /// Decision that the toggle makes (`PhotoGroup.decisionToggling(_:)`): it
-  /// returns once the store has saved it, or could not, and the Decision
-  /// applies at once. The first toggle in a Photo Group without a Decision
-  /// starts from its Suggestion's Keepers. A Decision the store cannot save
-  /// applies all the same, as long as the app runs, and is gone at its next
-  /// launch, where the Photo Group's Suggestion applies again; nothing on the
-  /// screens says so, as spec 0001 decides nothing on a store that fails.
-  /// Unlike an Analysis the store cannot save, which a later Scan makes
-  /// again, nothing makes it again.
+  /// Toggles the Keep mark of the Photo in the Photo Group, as the User does
+  /// with its checkmark on the Photo Group screen or in the full-screen view,
+  /// and saves the User's Decision that the toggle makes
+  /// (`PhotoGroup.decisionToggling(_:)`): it returns once the store has
+  /// saved it, or could not, and the Decision applies at once. The first
+  /// toggle in a Photo Group without a Decision starts from its Suggestion's
+  /// Keepers. A Decision the store cannot save applies all the same, as long
+  /// as the app runs, and is gone at its next launch, where the Photo Group's
+  /// Suggestion applies again; nothing on the screens says so, as spec 0001
+  /// decides nothing on a store that fails. Unlike an Analysis the store
+  /// cannot save, which a later Scan makes again, nothing makes it again.
   ///
   /// A favorite's mark stays, and so does that of the Photo Group's last
   /// Keeper: it returns why, changes nothing, and saves nothing. Where the

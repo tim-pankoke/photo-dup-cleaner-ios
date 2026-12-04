@@ -8,7 +8,7 @@
   public final class InMemoryPhotoLibrary: PhotoLibrary {
     public enum Error: Swift.Error, Equatable {
       case noSuchPhoto(Photo.ID)
-      /// The Photo's thumbnail never comes.
+      /// The Photo's thumbnail, or its Original, never comes.
       case unavailable(Photo.ID)
     }
 
@@ -237,7 +237,7 @@
         try await Task.sleep(for: pace)
         let comes =
           switch generated.availability {
-          case .onTheIPhone: true
+          case .onTheIPhone, .originalUnavailable: true
           case .onlyInICloud: networkAccessAllowed
           case .unavailable: false
           }
@@ -249,12 +249,17 @@
 
     /// The Photo's own image at its pixel size, which comes from the iPhone
     /// or from iCloud Photos alike, since the library asks for it with
-    /// network access allowed. It takes the Original pace.
+    /// network access allowed, and not where only iCloud Photos holds it
+    /// while the iPhone is offline (`unavailable`, `originalUnavailable`). It
+    /// takes the Original pace, before it fails too.
     public func original(of photo: Photo) async throws -> CGImage {
       originalsAskedFor.withLock { $0.append(photo.id) }
       guard let generated = generated(photo) else { throw Error.noSuchPhoto(photo.id) }
       try await Task.sleep(for: originalPace)
-      guard generated.availability != .unavailable else { throw Error.unavailable(photo.id) }
+      switch generated.availability {
+      case .onTheIPhone, .onlyInICloud: break
+      case .unavailable, .originalUnavailable: throw Error.unavailable(photo.id)
+      }
       return generated.image.render(generated.photo.pixelSize)
     }
 
