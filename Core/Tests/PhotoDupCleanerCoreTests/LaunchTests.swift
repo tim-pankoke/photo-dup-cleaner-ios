@@ -459,11 +459,13 @@
       try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "kept-before")])
   }
 
-  /// A store that a complete Scan left, in a directory of its own.
+  /// A store as a complete Scan leaves it, in a directory of its own: with
+  /// an Analysis, Photo Groups and the Scan's outcome.
   private func storeAfterACompleteScan() async throws -> URL {
     let directory = temporaryDirectory()
     let store = try SwiftDataStore(directory: directory)
     try await store.save([analysis(of: "kept-before")])
+    try await store.save(photoGroupsOfEveryKind)
     try await store.save(ScanOutcome.complete)
     return directory
   }
@@ -478,15 +480,19 @@
 
     let store = try SwiftDataStore(directory: directory)
     #expect(try await store.scanOutcome() == .noneYet)
+    #expect(try await store.photoGroups() == [])
     #expect(try await store.analyses() == [analysis(of: "kept-before")])
   }
 
-  @MainActor @Test func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheOutcome() async throws {
+  @MainActor @Test
+  func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheOutcomeAndThePhotoGroups() async throws {
     let directory = try await storeAfterACompleteScan()
 
     _ = try launch("--stand-ins", "small", storeDirectory: directory)
 
-    #expect(try await SwiftDataStore(directory: directory).scanOutcome() == .complete)
+    let store = try SwiftDataStore(directory: directory)
+    #expect(try await store.scanOutcome() == .complete)
+    #expect(try await store.photoGroups() == photoGroupsOfEveryKind)
   }
 
   @MainActor @Test func aScanOfTheStandInsSavesItsAnalysesInTheStoreDirectory() async throws {
