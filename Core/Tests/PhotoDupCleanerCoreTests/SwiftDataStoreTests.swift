@@ -372,11 +372,11 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
   #expect(try await store.scanOutcome() == outcome)
 }
 
-@Test func aNewStoreHoldsNoOutcomeAsNoScanHasRunYet() async throws {
+@Test func aNewStoreHoldsNoScanOutcomeAsNoScanHasRunYet() async throws {
   #expect(try await SwiftDataStore().scanOutcome() == .noneYet)
 }
 
-@Test func theStoreKeepsTheOutcomeSavedLast() async throws {
+@Test func theStoreKeepsTheScanOutcomeSavedLast() async throws {
   let store = try SwiftDataStore()
 
   try await store.save(ScanOutcome.unfinished)
@@ -385,23 +385,23 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
   #expect(try await store.scanOutcome() == .complete)
 }
 
-@Test func anOutcomeOnDiskOutlivesItsStore() async throws {
+@Test func aScanOutcomeOnDiskOutlivesItsStore() async throws {
   let directory = temporaryDirectory()
   try await SwiftDataStore(directory: directory).save(ScanOutcome.cancelledByTheUser)
 
   #expect(try await SwiftDataStore(directory: directory).scanOutcome() == .cancelledByTheUser)
 }
 
-@Test func aStoreOpenedErasingHoldsNoOutcome() async throws {
+@Test func aStoreOpenedErasingHoldsNoScanOutcome() async throws {
   let directory = temporaryDirectory()
   try await SwiftDataStore(directory: directory).save(ScanOutcome.complete)
 
   #expect(try await SwiftDataStore(directory: directory, erasing: true).scanOutcome() == .noneYet)
 }
 
-/// Spec 0001 kept no outcome, so the first launch after the update counts
+/// Spec 0001 kept no Scan outcome, so the first launch after the update counts
 /// as before the first Scan.
-@Test func aStoreOfSpec0001OpensWithoutAnOutcome() async throws {
+@Test func aStoreOfSpec0001OpensWithoutAScanOutcome() async throws {
   let store = try SwiftDataStore(directory: try storeOfSpec0001(withTheSimilarThreshold: 0.65))
 
   #expect(try await store.scanOutcome() == .noneYet)
@@ -409,7 +409,7 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
 
 /// As a launch with `--store-of-spec-0001` opens it, so that a UI test sees
 /// the first launch after the update.
-@Test func aStoreOpenedAsOneOfSpec0001KeepsWhatThatKeptAndHoldsNoPhotoGroupsAndNoOutcome()
+@Test func aStoreOpenedAsOneOfSpec0001KeepsWhatThatKeptAndHoldsNoPhotoGroupsAndNoScanOutcome()
   async throws
 {
   let directory = temporaryDirectory()

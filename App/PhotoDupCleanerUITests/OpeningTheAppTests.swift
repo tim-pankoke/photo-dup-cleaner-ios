@@ -152,7 +152,7 @@ final class OpeningTheAppTests: XCTestCase {
     XCTAssertTrue(
       app.checkingForChanges.waitForNonExistence(timeout: TimeInterval(Self.readingPace * 3)))
     assertTheSeriesPhotoGroups(in: app)
-    // No outcome is kept, which counts as before the first Scan.
+    // No Scan outcome is kept, which counts as before the first Scan.
     app.assertNoScanRanSinceTheLaunch(of: 12)
     screenshot("48-the-first-launch-after-the-update-offers-a-scan-beside-the-photo-groups")
   }

@@ -52,9 +52,9 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   private init(
     _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
-    // A store of a version without Decisions, settings, Photo Groups or an
-    // outcome gains them by SwiftData's lightweight migration, keeping what
-    // it holds.
+    // A store of a version without Decisions, settings, Photo Groups or a
+    // Scan outcome gains them by SwiftData's lightweight migration, keeping
+    // what it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
       StoredPhotoGroups.self, StoredScanOutcome.self, configurations: configuration)
@@ -131,10 +131,10 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 }
 
 /// The last Scan's outcome as SwiftData keeps it: one row, whose unique key
-/// makes a newer outcome replace the older.
+/// makes a newer Scan outcome replace the older.
 @Model final class StoredScanOutcome {
   @Attribute(.unique) var key: String
-  /// The outcome's raw value.
+  /// The Scan outcome's raw value.
   var outcome: String
 
   init(_ outcome: ScanOutcome) {
@@ -142,8 +142,8 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     self.outcome = outcome.rawValue
   }
 
-  /// The outcome; none yet for a raw value of no outcome, which the store
-  /// never writes.
+  /// The Scan outcome; none yet for a raw value of no Scan outcome, which
+  /// the store never writes.
   var scanOutcome: ScanOutcome {
     ScanOutcome(rawValue: outcome) ?? .noneYet
   }

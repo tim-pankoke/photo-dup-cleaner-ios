@@ -471,7 +471,7 @@
   }
 
   @MainActor @Test
-  func theStoreOfSpec0001ArgumentErasesTheOutcomeAndThePhotoGroupsAndKeepsTheAnalyses()
+  func theStoreOfSpec0001ArgumentErasesTheScanOutcomeAndThePhotoGroupsAndKeepsTheAnalyses()
     async throws
   {
     let directory = try await storeAfterACompleteScan()
@@ -485,7 +485,9 @@
   }
 
   @MainActor @Test
-  func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheOutcomeAndThePhotoGroups() async throws {
+  func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheScanOutcomeAndThePhotoGroups()
+    async throws
+  {
     let directory = try await storeAfterACompleteScan()
 
     _ = try launch("--stand-ins", "small", storeDirectory: directory)

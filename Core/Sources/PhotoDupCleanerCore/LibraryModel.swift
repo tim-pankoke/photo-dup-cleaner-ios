@@ -47,7 +47,7 @@ public final class LibraryModel {
   public private(set) var lastScanOutcome = ScanOutcome.noneYet
   /// The saving of the last Scan's outcome, each after the one before, so
   /// that the store keeps the last.
-  private var savingOutcome = OneAfterTheOther()
+  private var savingScanOutcome = OneAfterTheOther()
   /// The reading of what the store keeps for the launch, which the first
   /// `open()` starts.
   private var readingTheStore: Task<Void, Never>?
@@ -416,8 +416,8 @@ public final class LibraryModel {
   /// At launch, it first publishes the Photo Groups the store keeps, before
   /// it reads anything else: as they showed last, with the User's Keepers,
   /// and whether each changed since a Decision. Then it publishes the last
-  /// Scan's outcome. A store of a version without them holds none, and an
-  /// outcome of none yet.
+  /// Scan's outcome. A store of a version without them holds none, and a
+  /// Scan outcome of none yet.
   ///
   /// Then, and on each return, it reads the Access again, as
   /// `refreshAccess()` does, and checks the library: while it checks, the
@@ -590,7 +590,7 @@ public final class LibraryModel {
     while let saving = savingPhotoGroups {
       await saving.value
     }
-    await savingOutcome.last?.value
+    await savingScanOutcome.last?.value
   }
 
   /// Returns once the running Scan, or the last one, has stopped, as
@@ -627,13 +627,13 @@ public final class LibraryModel {
     scanTask?.cancel()
   }
 
-  /// Takes the outcome as the last Scan's, and saves it, after the outcomes
+  /// Takes the Scan outcome as the last Scan's, and saves it, after those
   /// taken before, so that the store keeps the last.
   private func keep(_ outcome: ScanOutcome) {
     lastScanOutcome = outcome
     let store = store
-    // An outcome that cannot be saved still shows, until the app ends.
-    savingOutcome.then { try? await store.save(outcome) }
+    // A Scan outcome that cannot be saved still shows, until the app ends.
+    savingScanOutcome.then { try? await store.save(outcome) }
   }
 
   /// The Scan of `scan()`, in its task, which a stop cancels. Once

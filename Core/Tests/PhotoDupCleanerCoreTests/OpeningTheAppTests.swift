@@ -150,7 +150,7 @@
   }
 
   /// A store as a version before this one left it after a complete Scan of
-  /// the Photos: their Analyses alone, without Photo Groups or an outcome.
+  /// the Photos: their Analyses alone, without Photo Groups or a Scan outcome.
   @MainActor
   private func storeOfAnEarlierVersion(scanning photos: [GeneratedPhoto]) async throws
     -> SwiftDataStore
@@ -184,8 +184,8 @@
     #expect(model.libraryCheck == .upToDate)
   }
 
-  /// No outcome is kept, which counts as none yet, so that the screen offers
-  /// the Scan beside the Photo Groups formed.
+  /// No Scan outcome is kept, which counts as none yet, so that the screen
+  /// offers the Scan beside the Photo Groups formed.
   @MainActor @Test
   func theFirstLaunchAfterTheUpdateOffersAScanBesideThePhotoGroupsFormedFromTheStoredAnalyses()
     async throws
@@ -549,8 +549,8 @@
     /// iOS ended the app while the Scan ran.
     case endedWithTheApp
 
-    /// The outcome the model keeps of a Scan that ended so.
-    var outcome: ScanOutcome {
+    /// The Scan outcome the model keeps of a Scan that ended so.
+    var scanOutcome: ScanOutcome {
       switch self {
       case .complete: .complete
       case .cancelledByTheUser: .cancelledByTheUser
@@ -597,7 +597,7 @@
   @MainActor @Test(.waitLimit, arguments: ScanEnding.allCases)
   func theLastScansOutcomeShowsAsItEnds(_ ending: ScanEnding) async throws {
     try await afterAScan(endingAs: ending, on: try SwiftDataStore()) { model in
-      #expect(model.lastScanOutcome == ending.outcome)
+      #expect(model.lastScanOutcome == ending.scanOutcome)
     }
   }
 
@@ -609,7 +609,7 @@
       let launched = try model(of: Fixture.small.photos, store: store)
       await launched.open()
 
-      #expect(launched.lastScanOutcome == ending.outcome)
+      #expect(launched.lastScanOutcome == ending.scanOutcome)
     }
   }
 
