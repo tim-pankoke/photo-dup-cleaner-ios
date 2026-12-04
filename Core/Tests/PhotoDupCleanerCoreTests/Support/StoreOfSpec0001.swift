@@ -1,4 +1,5 @@
 import Foundation
+import PhotoDupCleanerCore
 import SwiftData
 
 /// The store as the app wrote it once spec 0001 was complete: the file in its
@@ -60,6 +61,14 @@ enum StoreOfSpec0001 {
       self.photos = photos
       self.keepers = keepers
     }
+
+    /// A Decision on the Photos given, as spec 0001 wrote it: their
+    /// identifiers sorted, as a JSON array, and its Keepers sorted.
+    convenience init(photos: Set<String>, keepers: Set<String>) throws {
+      self.init(
+        photos: String(decoding: try JSONEncoder().encode(photos.sorted()), as: UTF8.self),
+        keepers: keepers.sorted())
+    }
   }
 
   @Model final class StoredAnalysis {
@@ -87,6 +96,17 @@ enum StoreOfSpec0001 {
       self.faceCaptureQuality = faceCaptureQuality
       self.sharpness = sharpness
       self.madeAt = madeAt
+    }
+
+    /// The Analysis given, as spec 0001 wrote it.
+    convenience init(_ analysis: Analysis) {
+      let findings = analysis.findings
+      self.init(
+        photoID: analysis.photoID, photoModificationDate: analysis.photoModificationDate,
+        version: analysis.version, featurePrint: findings.featurePrint.numbers,
+        aestheticsScore: findings.aestheticsScore, isUtility: findings.isUtility,
+        faceCaptureQuality: findings.faceCaptureQuality, sharpness: findings.sharpness,
+        madeAt: analysis.madeAt)
     }
   }
 }

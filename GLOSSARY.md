@@ -93,11 +93,11 @@ One of the four things a Photo's score is made of, of which it has a score of it
 _Avoid_: Factor, criterion, metric
 
 **Decision**:
-The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides.
+The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides. Done and Keep All make one that is reviewed; toggling Keep makes one that is not, and so do the Decisions of spec 0001.
 _Avoid_: Override, selection
 
 **Reviewed**:
-Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again.
+Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The list shows the groups to review first, and the reviewed ones in a Reviewed section at its end. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
 _Avoid_: Approved, processed, resolved
 
 **Reclaimable Space**:

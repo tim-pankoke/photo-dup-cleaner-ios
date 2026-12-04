@@ -111,6 +111,33 @@ import Testing
   #expect(try await store.decisions() == [decision])
 }
 
+@Test func aReviewedDecisionComesBackFromTheStoreReviewed() async throws {
+  let store = try SwiftDataStore()
+  let decision = Decision(photoIDs: ["a", "b", "c"], keepers: ["a", "b", "c"], isReviewed: true)
+
+  try await store.save(decision)
+
+  #expect(try await store.decisions() == [decision])
+}
+
+@Test func anUnreviewedDecisionReplacesAReviewedOneOnTheSamePhotos() async throws {
+  let store = try SwiftDataStore()
+  let unreviewed = Decision(photoIDs: ["a", "b"], keepers: ["a", "b"])
+
+  try await store.save(Decision(photoIDs: ["a", "b"], keepers: ["a"], isReviewed: true))
+  try await store.save(unreviewed)
+
+  #expect(try await store.decisions() == [unreviewed])
+}
+
+@Test func aReviewedDecisionOnDiskOutlivesItsStore() async throws {
+  let directory = temporaryDirectory()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"], isReviewed: true)
+  try await SwiftDataStore(directory: directory).save(decision)
+
+  #expect(try await SwiftDataStore(directory: directory).decisions() == [decision])
+}
+
 @Test func aNewStoreHoldsNoDecision() async throws {
   #expect(try await SwiftDataStore().decisions() == [])
 }
@@ -253,7 +280,10 @@ private func storeOfSpec0001(withTheSimilarThreshold similarThreshold: Float) th
   return directory
 }
 
-@Test func aStoreOfSpec0001OpensWithItsAnalysesAndItsDecisions() async throws {
+/// Its Decisions stay, and are unreviewed (spec 0002, Suggestion and
+/// Decisions): a store written before reviewing held Decisions as spec 0001
+/// did.
+@Test func aStoreOfSpec0001OpensWithItsAnalysesAndItsDecisionsUnreviewed() async throws {
   let store = try SwiftDataStore(directory: try storeOfSpec0001(withTheSimilarThreshold: 0.65))
 
   #expect(
@@ -261,7 +291,18 @@ private func storeOfSpec0001(withTheSimilarThreshold similarThreshold: Float) th
       analysis(of: "a", featurePrint: [0.28, 0.96], aestheticsScore: -0.5, sharpness: 0.0042),
       analysis(of: "b", faceCaptureQuality: 0.73),
     ])
-  #expect(try await store.decisions() == [Decision(photoIDs: ["a", "b"], keepers: ["b"])])
+  #expect(
+    try await store.decisions() == [
+      Decision(photoIDs: ["a", "b"], keepers: ["b"], isReviewed: false)
+    ])
+}
+
+@Test func aStoreOfSpec0001KeepsADecisionReviewedSinceTheUpdate() async throws {
+  let directory = try storeOfSpec0001(withTheSimilarThreshold: 0.65)
+  let reviewed = Decision(photoIDs: ["a", "b"], keepers: ["b"], isReviewed: true)
+  try await SwiftDataStore(directory: directory).save(reviewed)
+
+  #expect(try await SwiftDataStore(directory: directory).decisions() == [reviewed])
 }
 
 /// Whatever the Similar threshold of spec 0001 was, under the new default or

@@ -117,6 +117,39 @@ public final class LibraryModel {
   /// Decisions, for the next launch (`waitUntilTheStoreKeepsWhatItShows()`).
   public private(set) var photoGroups: [PhotoGroup] = []
 
+  /// The Photo Groups the User has yet to review, which the list shows first:
+  /// of `photoGroups`, those not reviewed, in their order, newest first.
+  public var photoGroupsToReview: [PhotoGroup] {
+    photoGroups.filter { !$0.isReviewed }
+  }
+
+  /// The Photo Groups the User reviewed, with Done or Keep All, which the
+  /// list shows in its Reviewed section at its end: of `photoGroups`, those
+  /// reviewed, in their order, newest first.
+  public var reviewedPhotoGroups: [PhotoGroup] {
+    photoGroups.filter(\.isReviewed)
+  }
+
+  /// Whether the screen says "All groups reviewed": where it shows Photo
+  /// Groups, and every one of them is reviewed. Where it shows none, it says
+  /// "No similar photos found" instead, or what it says before the first
+  /// Scan.
+  public var showsAllPhotoGroupsReviewed: Bool {
+    !photoGroups.isEmpty && photoGroupsToReview.isEmpty
+  }
+
+  /// The Photo Group to review that the screen opens after Done or Keep All
+  /// on the Photo Group identified: of `photoGroups`, the first after it that
+  /// is to review, or else, past the last, the first before it; nil where no
+  /// other is to review, and the screen returns to the list. Where the model
+  /// has no Photo Group of exactly those Photos, as where a Scan changed it
+  /// meanwhile, the first that is to review.
+  public func nextPhotoGroupToReview(after photoGroupID: PhotoGroup.ID) -> PhotoGroup? {
+    let position = photoGroups.firstIndex { $0.id == photoGroupID }
+    let after = position.map { photoGroups[($0 + 1)...] + photoGroups[..<$0] } ?? photoGroups[...]
+    return after.first { !$0.isReviewed }
+  }
+
   /// The Photo Groups as the model last grouped them, or, at launch, as the
   /// store keeps them, without the User's Decisions: each grouping sets
   /// them, and so publishes `photoGroups`.
@@ -486,11 +519,13 @@ public final class LibraryModel {
   /// (`PhotoGroup.decisionToggling(_:)`): it returns once the store has
   /// saved it, or could not, and the Decision applies at once. The first
   /// toggle in a Photo Group without a Decision starts from its Suggestion's
-  /// Keepers. A Decision the store cannot save applies all the same, as long
-  /// as the app runs, and is gone at its next launch, where the Photo Group's
-  /// Suggestion applies again; nothing on the screens says so, as spec 0001
-  /// decides nothing on a store that fails. Unlike an Analysis the store
-  /// cannot save, which a later Scan makes again, nothing makes it again.
+  /// Keepers. The Decision is unreviewed: a Photo Group the User reviewed is
+  /// to review again until the next Done (`confirm(_:)`). A Decision the
+  /// store cannot save applies all the same, as long as the app runs, and is
+  /// gone at its next launch, where the Photo Group's Suggestion applies
+  /// again; nothing on the screens says so, as spec 0001 decides nothing on a
+  /// store that fails. Unlike an Analysis the store cannot save, which a
+  /// later Scan makes again, nothing makes it again.
   ///
   /// A favorite's mark stays, and so does that of the Photo Group's last
   /// Keeper: it returns why, changes nothing, and saves nothing. Where the
@@ -511,6 +546,38 @@ public final class LibraryModel {
       await save(decision)
       return nil
     }
+  }
+
+  /// Confirms the Photo Group's Keepers, as the User does with Done on its
+  /// screen: it saves them as a reviewed Decision on exactly its Photos, also
+  /// where the User changed none, and returns once the store has saved it,
+  /// or could not; the Decision applies at once, and so the Photo Group is
+  /// reviewed until its Photos change, or the User toggles Keep in it. A
+  /// review the store cannot save applies all the same, as a toggle's
+  /// Decision does (`toggleKeeper(_:in:)`). Where the model has no Photo
+  /// Group of exactly those Photos, it does nothing.
+  public func confirm(_ photoGroupID: PhotoGroup.ID) async {
+    await review(photoGroupID, with: \.decisionConfirmingItsKeepers)
+  }
+
+  /// Keeps every Photo of the Photo Group, as the User does with Keep All on
+  /// its screen: it saves a reviewed Decision on exactly its Photos, whose
+  /// Keepers are all of them, and returns as `confirm(_:)` does. Where the
+  /// model has no Photo Group of exactly those Photos, it does nothing.
+  public func keepAll(_ photoGroupID: PhotoGroup.ID) async {
+    await review(photoGroupID, with: \.decisionKeepingAll)
+  }
+
+  /// Saves the reviewed Decision that the Photo Group identified makes, as
+  /// `confirm(_:)` and `keepAll(_:)` do; where the model has no Photo Group
+  /// of exactly those Photos, it does nothing.
+  private func review(
+    _ photoGroupID: PhotoGroup.ID, with reviewedDecision: (PhotoGroup) -> Decision
+  ) async {
+    guard let photoGroup = photoGroups.first(where: { $0.id == photoGroupID }) else { return }
+    let decision = reviewedDecision(photoGroup)
+    decisions.insert(decision)
+    await save(decision)
   }
 
   /// A thumbnail of the Photo for the screens, as the library hands it to a

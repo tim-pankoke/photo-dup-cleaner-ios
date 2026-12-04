@@ -265,21 +265,28 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 /// A Decision as SwiftData keeps it. The identifiers of its Photos are
 /// unique, so that a newer Decision on the same Photos replaces the older
 /// one.
+///
+/// A store of spec 0001, or of a version before reviewing, held its
+/// Decisions without whether they are reviewed: SwiftData's lightweight
+/// migration adds the property at its default, so that they stay, and are
+/// unreviewed (spec 0002, Suggestion and Decisions).
 @Model final class StoredDecision {
   /// The identifiers of the Decision's Photos, sorted, as a JSON array: one
   /// text for each set of identifiers, whatever characters they hold.
   @Attribute(.unique) var photos: String
   var keepers: [String]
+  var isReviewed = false
 
   init(_ decision: Decision) throws {
     photos = String(decoding: try JSONEncoder().encode(decision.photoIDs.sorted()), as: UTF8.self)
     keepers = decision.keepers.sorted()
+    isReviewed = decision.isReviewed
   }
 
   var decision: Decision {
     // Every text in the store is one that the initializer encoded.
     let photoIDs = (try? JSONDecoder().decode([Photo.ID].self, from: Data(photos.utf8))) ?? []
-    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers))
+    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers), isReviewed: isReviewed)
   }
 }
 
