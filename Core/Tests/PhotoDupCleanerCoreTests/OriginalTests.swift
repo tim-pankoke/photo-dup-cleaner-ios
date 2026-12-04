@@ -39,7 +39,7 @@
     // The app launched again, on the same library and store.
     let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
 
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
     for photo in photos {
       _ = await model.thumbnail(of: photo.photo)
     }

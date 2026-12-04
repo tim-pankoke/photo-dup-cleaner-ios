@@ -16,6 +16,11 @@
       gate = Gate(letThrough: letThrough)
     }
 
+    /// Whether it holds back the reading of a Scan, or of the library check.
+    var isHolding: Bool {
+      gate.isHolding
+    }
+
     /// Hands out the Photos to every Scan held back, and every later one.
     func letGo() {
       gate.letGo()

@@ -60,6 +60,11 @@ final class Gate: Sendable {
     }
   }
 
+  /// Whether it holds back a task.
+  var isHolding: Bool {
+    state.withLock { !$0.held.isEmpty }
+  }
+
   /// Lets one more task pass: the first one held back, or else the next to
   /// come.
   func letOneMoreThrough() {

@@ -42,11 +42,12 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   }
 
   private init(_ configuration: ModelConfiguration) throws {
-    // A store of a version without Decisions or settings gains them by
-    // SwiftData's lightweight migration, keeping what it holds.
+    // A store of a version without Decisions, settings, Photo Groups or an
+    // outcome gains them by SwiftData's lightweight migration, keeping what
+    // it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
-      configurations: configuration)
+      StoredPhotoGroups.self, StoredScanOutcome.self, configurations: configuration)
     modelContainer = container
     modelExecutor = DefaultSerialModelExecutor(modelContext: ModelContext(container))
   }
@@ -92,6 +93,114 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public func save(_ settings: Settings) throws {
     modelContext.insert(StoredSettings(settings))
     try modelContext.save()
+  }
+
+  public func photoGroups() throws -> [PhotoGroup] {
+    try modelContext.fetch(FetchDescriptor<StoredPhotoGroups>()).first?.photoGroups() ?? []
+  }
+
+  public func save(_ photoGroups: [PhotoGroup]) throws {
+    modelContext.insert(try StoredPhotoGroups(photoGroups))
+    try modelContext.save()
+  }
+
+  public func scanOutcome() throws -> ScanOutcome {
+    try modelContext.fetch(FetchDescriptor<StoredScanOutcome>()).first?.scanOutcome ?? .noneYet
+  }
+
+  public func save(_ outcome: ScanOutcome) throws {
+    modelContext.insert(StoredScanOutcome(outcome))
+    try modelContext.save()
+  }
+}
+
+/// The last Scan's outcome as SwiftData keeps it: one row, whose unique key
+/// makes a newer outcome replace the older.
+@Model final class StoredScanOutcome {
+  @Attribute(.unique) var key: String
+  /// The outcome's raw value.
+  var outcome: String
+
+  init(_ outcome: ScanOutcome) {
+    key = "scanOutcome"
+    self.outcome = outcome.rawValue
+  }
+
+  /// The outcome; none yet for a raw value of no outcome, which the store
+  /// never writes.
+  var scanOutcome: ScanOutcome {
+    ScanOutcome(rawValue: outcome) ?? .noneYet
+  }
+}
+
+/// The Photo Groups as SwiftData keeps them: one row, whose unique key makes
+/// those saved later replace the earlier, and which holds them all in one
+/// value, in their order, since they are saved and read all at once.
+@Model final class StoredPhotoGroups {
+  @Attribute(.unique) var key: String
+  /// The Photo Groups as JSON (`Encoded`).
+  var encoded: Data
+
+  init(_ photoGroups: [PhotoGroup]) throws {
+    key = "photoGroups"
+    encoded = try JSONEncoder().encode(photoGroups.map(Encoded.init))
+  }
+
+  func photoGroups() throws -> [PhotoGroup] {
+    try JSONDecoder().decode([Encoded].self, from: encoded).map(\.photoGroup)
+  }
+
+  /// A Photo Group as the store encodes it: its Suggestion's Photos in rank
+  /// order, each with its score, and the Suggestion's Keepers. Its Photos
+  /// newest first are those, sorted.
+  private struct Encoded: Codable {
+    let rankedPhotos: [RankedPhoto]
+    let keepers: [Photo.ID]
+
+    init(_ photoGroup: PhotoGroup) {
+      rankedPhotos = photoGroup.suggestion.rankedPhotos.map(RankedPhoto.init)
+      keepers = photoGroup.suggestion.keepers.sorted()
+    }
+
+    var photoGroup: PhotoGroup {
+      PhotoGroup(
+        suggestion: Suggestion(
+          rankedPhotos: rankedPhotos.map(\.rankedPhoto), keepers: Set(keepers)))
+    }
+
+    struct RankedPhoto: Codable {
+      let id: Photo.ID
+      let creationDate: Date
+      let modificationDate: Date
+      let width: Int
+      let height: Int
+      let isFavorite: Bool
+      let isEdited: Bool
+      let isScreenshot: Bool
+      let score: Double
+
+      init(_ ranked: Suggestion.RankedPhoto) {
+        let photo = ranked.photo
+        id = photo.id
+        creationDate = photo.creationDate
+        modificationDate = photo.modificationDate
+        width = photo.pixelSize.width
+        height = photo.pixelSize.height
+        isFavorite = photo.isFavorite
+        isEdited = photo.isEdited
+        isScreenshot = photo.isScreenshot
+        score = ranked.score.value
+      }
+
+      var rankedPhoto: Suggestion.RankedPhoto {
+        Suggestion.RankedPhoto(
+          photo: Photo(
+            id: id, creationDate: creationDate, modificationDate: modificationDate,
+            pixelSize: PixelSize(width: width, height: height), isFavorite: isFavorite,
+            isEdited: isEdited, isScreenshot: isScreenshot),
+          score: Score(score))
+      }
+    }
   }
 }
 

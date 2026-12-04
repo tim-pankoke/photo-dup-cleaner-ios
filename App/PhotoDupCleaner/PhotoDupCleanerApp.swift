@@ -38,7 +38,7 @@ struct PhotoDupCleanerApp: App {
   private var photoGroupsScreen: some View {
     PhotoGroupsView(model: launch.model)
       // The Photo Groups of the last Scan, from the Analyses the store keeps.
-      .task { await launch.model.groupThePhotosFromTheStoredAnalyses() }
+      .task { await launch.model.open() }
       .modifier(ScanFollowsTheApp(model: launch.model))
       .modifier(AccessFollowsSettings(model: launch.model))
       #if DEBUG

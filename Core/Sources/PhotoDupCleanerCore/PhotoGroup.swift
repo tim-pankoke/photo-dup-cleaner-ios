@@ -41,6 +41,15 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     keepers = suggestion.keepers
   }
 
+  /// The Photo Group of the Photos its Suggestion ranks, as a store keeps it,
+  /// so that it shows at launch before any Analysis is read
+  /// (`PhotoGroupStore`).
+  init(suggestion: Suggestion) {
+    photos = suggestion.rankedPhotos.map(\.photo).sorted(by: Photo.newestFirst)
+    self.suggestion = suggestion
+    keepers = suggestion.keepers
+  }
+
   /// The identifiers of its Photos, newest first: no other Photo Group holds
   /// any of them.
   public var id: [Photo.ID] {
