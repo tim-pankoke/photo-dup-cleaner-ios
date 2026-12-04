@@ -165,24 +165,24 @@ import Testing
   #expect(try await store.decisions() == [decision])
 }
 
-/// The ranking settings of `calibrated`, which differ from the defaults in
+/// The ranking settings of `changedSettings`, which differ from the defaults in
 /// every value.
-private let calibratedRanking = RankingSettings(
+private let changedRanking = RankingSettings(
   weights: RankingSettings.Weights(
     faceQuality: 0.1, sharpness: 0.2, aesthetics: 0.3, pixelCount: 0.4),
   prefersEditedPhotos: false)
 
 /// Settings that differ from the defaults in every value.
-private let calibrated = Settings(
+private let changedSettings = Settings(
   grouping: GroupingSettings(similarityThreshold: 0.25, groupsScreenshots: true),
-  ranking: calibratedRanking)
+  ranking: changedRanking)
 
 @Test func theSettingsComeBackFromTheStoreWithEveryValue() async throws {
   let store = try SwiftDataStore()
 
-  try await store.save(calibrated)
+  try await store.save(changedSettings)
 
-  #expect(try await store.settings() == calibrated)
+  #expect(try await store.settings() == changedSettings)
 }
 
 @Test func aNewStoreHoldsNoSettings() async throws {
@@ -193,21 +193,21 @@ private let calibrated = Settings(
   let store = try SwiftDataStore()
 
   try await store.save(Settings())
-  try await store.save(calibrated)
+  try await store.save(changedSettings)
 
-  #expect(try await store.settings() == calibrated)
+  #expect(try await store.settings() == changedSettings)
 }
 
 @Test func settingsOnDiskOutliveTheirStore() async throws {
   let directory = temporaryDirectory()
-  try await SwiftDataStore(directory: directory).save(calibrated)
+  try await SwiftDataStore(directory: directory).save(changedSettings)
 
-  #expect(try await SwiftDataStore(directory: directory).settings() == calibrated)
+  #expect(try await SwiftDataStore(directory: directory).settings() == changedSettings)
 }
 
 @Test func aStoreOpenedErasingHoldsNoSettings() async throws {
   let directory = temporaryDirectory()
-  try await SwiftDataStore(directory: directory).save(calibrated)
+  try await SwiftDataStore(directory: directory).save(changedSettings)
 
   #expect(try await SwiftDataStore(directory: directory, erasing: true).settings() == nil)
 }
@@ -218,11 +218,11 @@ private let calibrated = Settings(
   try await store.save([analysis(of: "a"), analysis(of: "b")])
   try await store.save(decision)
 
-  try await store.save(calibrated)
+  try await store.save(changedSettings)
 
   #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
   #expect(try await store.decisions() == [decision])
-  #expect(try await store.settings() == calibrated)
+  #expect(try await store.settings() == changedSettings)
 }
 
 /// A store as the app wrote it once spec 0001 was complete, with two
@@ -278,12 +278,203 @@ func aStoreOfSpec0001KeepsItsWeightsAndSwitchesAndStartsTheSimilarityThresholdAt
     try await store.settings()
       == Settings(
         grouping: GroupingSettings(similarityThreshold: 0.18, groupsScreenshots: true),
-        ranking: calibratedRanking))
+        ranking: changedRanking))
 }
 
 @Test func aStoreOfSpec0001KeepsTheSimilarityThresholdChangedSinceTheUpdate() async throws {
   let directory = try storeOfSpec0001(withTheSimilarThreshold: 0.65)
-  try await SwiftDataStore(directory: directory).save(calibrated)
+  try await SwiftDataStore(directory: directory).save(changedSettings)
 
-  #expect(try await SwiftDataStore(directory: directory).settings() == calibrated)
+  #expect(try await SwiftDataStore(directory: directory).settings() == changedSettings)
+}
+
+/// Two Photo Groups of Photos that differ in every value the store keeps of
+/// one, as grouping finds them from made-up Distances: a favorite, an edited
+/// Photo and a screenshot of one moment, each of its own pixel size and
+/// score; and a Photo the library gave no creation date, with its copy,
+/// saved later.
+private let photoGroupsOfEveryKind: [PhotoGroup] = {
+  let taken = Date(timeIntervalSince1970: 1_780_308_000)
+  let photos = [
+    Photo(
+      id: "favorite", creationDate: taken, modificationDate: taken,
+      pixelSize: PixelSize(width: 4032, height: 3024), isFavorite: true),
+    Photo(
+      id: "edited", creationDate: taken + 30, modificationDate: taken + 86_400.25,
+      pixelSize: PixelSize(width: 1600, height: 1200), isEdited: true),
+    Photo(
+      id: "screenshot", creationDate: taken + 60, modificationDate: nil,
+      pixelSize: PixelSize(width: 1179, height: 2556), isScreenshot: true),
+    Photo(
+      id: "undated", creationDate: nil, modificationDate: nil,
+      pixelSize: PixelSize(width: 640, height: 480)),
+    Photo(
+      id: "copy", creationDate: taken + 365 * 86_400, modificationDate: nil,
+      pixelSize: PixelSize(width: 400, height: 300)),
+  ]
+  let analyses = zip(photos, [0.004, 0.001, 0.002, 0.003, 0.005] as [Float]).map {
+    analysis(of: $0.id, sharpness: $1)
+  }
+  return Grouping.photoGroups(
+    of: photos, findings: findings(of: analyses),
+    distances: KeptDistances(pairs: [
+      PhotoPair("favorite", "edited", distance: 0.12),
+      PhotoPair("favorite", "screenshot", distance: 0.14),
+      PhotoPair("edited", "screenshot", distance: 0.16),
+      PhotoPair("undated", "copy", distance: 0.05),
+    ]),
+    settings: Settings(grouping: GroupingSettings(groupsScreenshots: true)))
+}()
+
+/// The Photo Groups the store tests save hold every Photo they were made of.
+@Test func thePhotoGroupsOfEveryKindHoldEveryPhoto() {
+  #expect(
+    photoGroupsOfEveryKind.map(\.id) == [
+      ["copy", "undated"], ["screenshot", "edited", "favorite"],
+    ])
+}
+
+@Test func photoGroupsComeBackFromTheStoreWithWhatTheScreensShowOfThem() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(photoGroupsOfEveryKind)
+
+  #expect(try await store.photoGroups() == photoGroupsOfEveryKind)
+}
+
+@Test func aNewStoreHoldsNoPhotoGroups() async throws {
+  #expect(try await SwiftDataStore().photoGroups() == [])
+}
+
+@Test func theStoreKeepsThePhotoGroupsSavedLast() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(photoGroupsOfEveryKind)
+  try await store.save(Array(photoGroupsOfEveryKind.prefix(1)))
+
+  #expect(try await store.photoGroups() == Array(photoGroupsOfEveryKind.prefix(1)))
+}
+
+@Test func noPhotoGroupSavedLastLeavesNoneInTheStore() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(photoGroupsOfEveryKind)
+  try await store.save([PhotoGroup]())
+
+  #expect(try await store.photoGroups() == [])
+}
+
+@Test func photoGroupsOnDiskOutliveTheirStore() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(photoGroupsOfEveryKind)
+
+  #expect(try await SwiftDataStore(directory: directory).photoGroups() == photoGroupsOfEveryKind)
+}
+
+@Test func aStoreOpenedErasingHoldsNoPhotoGroups() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(photoGroupsOfEveryKind)
+
+  #expect(try await SwiftDataStore(directory: directory, erasing: true).photoGroups() == [])
+}
+
+@Test func thePhotoGroupsAreKeptBesideTheAnalysesTheDecisionsAndTheSettings() async throws {
+  let store = try SwiftDataStore()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"])
+  try await store.save([analysis(of: "a"), analysis(of: "b")])
+  try await store.save(decision)
+  try await store.save(changedSettings)
+
+  try await store.save(photoGroupsOfEveryKind)
+
+  #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
+  #expect(try await store.decisions() == [decision])
+  #expect(try await store.settings() == changedSettings)
+  #expect(try await store.photoGroups() == photoGroupsOfEveryKind)
+}
+
+/// Spec 0001 kept no Photo Groups, so the first launch after the update
+/// shows none until it has grouped the stored Analyses.
+@Test func aStoreOfSpec0001OpensWithoutPhotoGroups() async throws {
+  let store = try SwiftDataStore(directory: try storeOfSpec0001(withTheSimilarThreshold: 0.65))
+
+  #expect(try await store.photoGroups() == [])
+}
+
+@Test(arguments: [ScanOutcome.noneYet, .complete, .cancelledByTheUser, .unfinished])
+func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(outcome)
+
+  #expect(try await store.scanOutcome() == outcome)
+}
+
+@Test func aNewStoreHoldsNoOutcomeAsNoScanHasRunYet() async throws {
+  #expect(try await SwiftDataStore().scanOutcome() == .noneYet)
+}
+
+@Test func theStoreKeepsTheOutcomeSavedLast() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(ScanOutcome.unfinished)
+  try await store.save(ScanOutcome.complete)
+
+  #expect(try await store.scanOutcome() == .complete)
+}
+
+@Test func anOutcomeOnDiskOutlivesItsStore() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(ScanOutcome.cancelledByTheUser)
+
+  #expect(try await SwiftDataStore(directory: directory).scanOutcome() == .cancelledByTheUser)
+}
+
+@Test func aStoreOpenedErasingHoldsNoOutcome() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(ScanOutcome.complete)
+
+  #expect(try await SwiftDataStore(directory: directory, erasing: true).scanOutcome() == .noneYet)
+}
+
+/// Spec 0001 kept no outcome, so the first launch after the update counts
+/// as before the first Scan.
+@Test func aStoreOfSpec0001OpensWithoutAnOutcome() async throws {
+  let store = try SwiftDataStore(directory: try storeOfSpec0001(withTheSimilarThreshold: 0.65))
+
+  #expect(try await store.scanOutcome() == .noneYet)
+}
+
+/// As a launch with `--store-of-spec-0001` opens it, so that a UI test sees
+/// the first launch after the update.
+@Test func aStoreOpenedAsOneOfSpec0001KeepsWhatThatKeptAndHoldsNoPhotoGroupsAndNoOutcome()
+  async throws
+{
+  let directory = temporaryDirectory()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"])
+  do {
+    let store = try SwiftDataStore(directory: directory)
+    try await store.save([analysis(of: "a"), analysis(of: "b")])
+    try await store.save(decision)
+    try await store.save(changedSettings)
+    try await store.save(photoGroupsOfEveryKind)
+    try await store.save(ScanOutcome.complete)
+  }
+
+  let store = try SwiftDataStore(directory: directory, erasingWhatSpec0001DidNotKeep: true)
+
+  #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
+  #expect(try await store.decisions() == [decision])
+  #expect(try await store.settings() == changedSettings)
+  #expect(try await store.photoGroups() == [])
+  #expect(try await store.scanOutcome() == .noneYet)
+}
+
+@Test func anEmptyStoreOpenedAsOneOfSpec0001HoldsNothing() async throws {
+  let store = try SwiftDataStore(
+    directory: temporaryDirectory(), erasingWhatSpec0001DidNotKeep: true)
+
+  #expect(try await store.analyses() == [])
+  #expect(try await store.photoGroups() == [])
+  #expect(try await store.scanOutcome() == .noneYet)
 }

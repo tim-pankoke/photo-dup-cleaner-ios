@@ -49,6 +49,29 @@ extension XCUIApplication {
     launchArguments += ["--hold-after", "\(photos)"]
   }
 
+  /// From the next launch on, the Stand-ins take that many seconds each time
+  /// they hand out their Photos (`--reading-pace`), so that the library
+  /// check at launch, and on each return to the foreground, says "Checking
+  /// for changes…" long enough for a test to see it, and to open a Photo
+  /// Group meanwhile, on a slow runner too.
+  @MainActor
+  func readTheLibrary(takingSeconds seconds: Int) {
+    if let flag = launchArguments.firstIndex(of: "--reading-pace") {
+      launchArguments.removeSubrange(flag...flag + 1)
+    }
+    launchArguments += ["--reading-pace", "\(seconds)"]
+  }
+
+  /// Launches the app again on the store it left, as `launchAgainOnItsStore()`
+  /// does, as the first launch after the update from spec 0001 finds it
+  /// (`--store-of-spec-0001`): with the Analyses, without the Photo Groups
+  /// and the last Scan's outcome, which spec 0001 did not keep.
+  @MainActor
+  func launchAgainAsTheFirstTimeAfterTheUpdate() {
+    launchArguments.append("--store-of-spec-0001")
+    launchAgainOnItsStore()
+  }
+
   /// Launches the app again on the store it left, as the User does after
   /// iOS terminated it.
   @MainActor

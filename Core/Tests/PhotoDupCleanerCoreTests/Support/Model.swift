@@ -46,6 +46,17 @@
     return (model, library, analyzer, store)
   }
 
+  /// A store in memory that holds what a complete Scan of the Photos left in
+  /// it: their Analyses, its Photo Groups and its outcome.
+  @MainActor
+  func storeScanned(_ photos: [GeneratedPhoto]) async throws -> SwiftDataStore {
+    let store = try SwiftDataStore()
+    let model = try model(of: photos, store: store)
+    await model.scan()
+    await model.waitUntilTheStoreKeepsWhatItShows()
+    return store
+  }
+
   /// A Scan that a test caught mid-way: the model, its analyzer, which holds
   /// back every analysis after the first few until the test lets them go,
   /// and the task of the running Scan.

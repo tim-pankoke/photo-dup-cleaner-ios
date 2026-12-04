@@ -22,12 +22,15 @@ final class PhotoGroupsScreenTests: XCTestCase {
     app.launch()
 
     XCTAssertTrue(app.navigationBars["Similar Photos"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.noSimilarPhotosYet.exists)
+    // Once the app has checked the library, which holds no Photo Group yet.
+    XCTAssertTrue(app.noSimilarPhotosYet.waitForExistence(timeout: 10))
     XCTAssertTrue(
       app.staticTexts[
         "Photo Cleaner looks through your library for photos that show the same thing, and suggests which of them to keep."
       ].exists)
     XCTAssertTrue(app.findSimilarPhotos.exists)
+    XCTAssertFalse(app.checkingForChanges.exists)
+    XCTAssertFalse(app.noSimilarPhotosFound.exists)
     screenshot("01-before-the-first-scan")
 
     app.startAScan()

@@ -25,12 +25,21 @@
     /// The Access the app starts with on the Fixture, unless a launch
     /// argument chooses another.
     public let access: LibraryAccess
+    /// The Photos the in-memory library holds in place of `photos` once the
+    /// app first left the foreground, as where the User changes the library
+    /// in Photos while the app is away; nil where it holds `photos` all
+    /// along.
+    public let photosWhileAway: [GeneratedPhoto]?
 
-    init(name: String, photos: [GeneratedPhoto], pace: Duration, access: LibraryAccess = .full) {
+    init(
+      name: String, photos: [GeneratedPhoto], pace: Duration, access: LibraryAccess = .full,
+      photosWhileAway: [GeneratedPhoto]? = nil
+    ) {
       self.name = name
       self.photos = photos
       self.pace = pace
       self.access = access
+      self.photosWhileAway = photosWhileAway
     }
 
     /// Twelve different Photos, an hour apart, and two hidden ones. In the
@@ -203,6 +212,20 @@
         pace: .seconds(1))
     }()
 
+    /// The series Fixture's Photos, until the app first leaves the foreground;
+    /// from then on, those less the copy of the first Photo and the second
+    /// shot of the series, as where the User deletes them in Photos while
+    /// the app is away. On the app's return, the Photo Group of the first
+    /// Photo and its copy is gone, and the series' Photo Group holds the
+    /// first, third and fourth shots, which lie from 0.105 to 0.13 from one
+    /// another, and so stay one Photo Group at the default similarity
+    /// threshold of 0.18.
+    public static let seriesChangingWhileAway = Fixture(
+      name: "series-changing-while-away", photos: series.photos, pace: series.pace,
+      photosWhileAway: series.photos.filter {
+        !["series-copy", "series-shot-2"].contains($0.photo.id)
+      })
+
     /// Four different Photos, an hour apart, a copy of the second, saved
     /// again a month later at 1600 × 1200, and three screenshots: one of the
     /// second Photo, taken a minute after it, and two of one screen, taken
@@ -320,6 +343,7 @@
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
       copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, copiesFarApartOffline, series,
+      seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited,
     ]
 

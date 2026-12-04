@@ -37,12 +37,13 @@ struct PhotoDupCleanerApp: App {
   /// The Photo Groups screen, bound to the model and to the app's life.
   private var photoGroupsScreen: some View {
     PhotoGroupsView(model: launch.model)
-      // The Photo Groups of the last Scan, from the Analyses the store keeps.
-      .task { await launch.model.groupThePhotosFromTheStoredAnalyses() }
-      .modifier(ScanFollowsTheApp(model: launch.model))
+      // The Photo Groups the store keeps, and then the library check.
+      .task { await launch.model.open() }
+      .modifier(ModelFollowsTheApp(model: launch.model))
       .modifier(AccessFollowsSettings(model: launch.model))
       #if DEBUG
         .standInAccessDialogs(over: launch.standIns, model: launch.model)
+        .standInsFollowTheApp(launch.standIns)
       #endif
   }
 }
@@ -62,31 +63,41 @@ private struct AccessFollowsSettings: ViewModifier {
   }
 }
 
-/// Binds the Scan to the app's life (spec 0001, The Scan): leaving the
-/// foreground pauses it and returning resumes it, and the screen stays awake
-/// while the model asks for it. Leaving the foreground, the app keeps
+/// Binds the model to the app's life (spec 0001, The Scan; spec 0002, The
+/// Library Model): leaving the foreground pauses the Scan, and each return
+/// to the foreground opens the model again, which resumes the paused Scan,
+/// or else checks the library (`LibraryModel.open()`); and the screen stays
+/// awake while the model asks for it. Leaving the foreground, the app keeps
 /// running until the paused Scan has saved what it analyzed, and the store
-/// the settings changed last.
+/// the settings changed last, the Photo Groups and the Scan's outcome.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
 /// in the background, the next launch starts idle, and the next Scan the
 /// User starts continues from the Analyses the paused one saved.
-private struct ScanFollowsTheApp: ViewModifier {
+private struct ModelFollowsTheApp: ViewModifier {
   let model: LibraryModel
   @Environment(\.scenePhase) private var scenePhase
+  /// Whether the app left the foreground since it last opened the model, so
+  /// that only a return opens it again: at launch, the scene turns active
+  /// too, while the launch opens it already.
+  @State private var hasLeftTheForeground = false
 
   func body(content: Content) -> some View {
     content
       .onChange(of: scenePhase) { _, phase in
         switch phase {
         case .background:
+          hasLeftTheForeground = true
           model.pause()
           // iOS may suspend the app soon after it leaves the foreground.
-          keepRunning(while: "Pausing the Scan and saving the settings") {
+          keepRunning(while: "Pausing the Scan and saving what the screen shows") {
             await model.waitUntilTheScanStops()
             await model.waitUntilTheSettingsApply()
+            await model.waitUntilTheStoreKeepsWhatItShows()
           }
-        case .active: Task { await model.resume() }
+        case .active where hasLeftTheForeground:
+          hasLeftTheForeground = false
+          Task { await model.open() }
         default: break
         }
       }

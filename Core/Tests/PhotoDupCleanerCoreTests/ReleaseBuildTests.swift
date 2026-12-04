@@ -56,6 +56,26 @@
     #expect(model.photosInLibrary == 2)
   }
 
+  @MainActor @Test func aReleaseBuildIgnoresTheReadingPaceArgumentEvenWithoutSeconds()
+    async throws
+  {
+    let model = try launch("--stand-ins", "small", "--reading-pace").model
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 2)
+  }
+
+  @MainActor @Test func aReleaseBuildIgnoresTheStoreOfSpec0001Argument() async throws {
+    let directory = temporaryDirectory()
+    try await SwiftDataStore(directory: directory).save(ScanOutcome.complete)
+
+    _ = try launch("--store-of-spec-0001", storeDirectory: directory)
+
+    #expect(try await SwiftDataStore(directory: directory).scanOutcome() == .complete)
+  }
+
   @MainActor @Test func aReleaseBuildIgnoresTheEmptyStoreArgument() async throws {
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])

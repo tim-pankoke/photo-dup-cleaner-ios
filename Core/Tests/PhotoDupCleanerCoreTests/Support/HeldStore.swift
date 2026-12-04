@@ -5,8 +5,8 @@
   /// A store whose first reading of its Analyses reads them at once, and
   /// hands them out only once the test lets it go, so that what it hands out
   /// is what the store held then, whatever a Scan saved or deleted since.
-  /// Every later reading hands them out at once. It keeps the Decisions and
-  /// the settings as the store given does.
+  /// Every later reading hands them out at once. It keeps the Decisions, the
+  /// settings, the Photo Groups and the outcome as the store given does.
   final class StoreHeldAfterItsFirstReading: LibraryModelStore {
     private let store: any LibraryModelStore
     private let gate = Gate(letThrough: 0)
@@ -64,6 +64,22 @@
 
     func save(_ settings: Settings) async throws {
       try await store.save(settings)
+    }
+
+    func photoGroups() async throws -> [PhotoGroup] {
+      try await store.photoGroups()
+    }
+
+    func save(_ photoGroups: [PhotoGroup]) async throws {
+      try await store.save(photoGroups)
+    }
+
+    func scanOutcome() async throws -> ScanOutcome {
+      try await store.scanOutcome()
+    }
+
+    func save(_ outcome: ScanOutcome) async throws {
+      try await store.save(outcome)
     }
   }
 #endif

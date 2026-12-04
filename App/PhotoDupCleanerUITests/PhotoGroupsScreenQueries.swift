@@ -1,12 +1,13 @@
 import XCTest
 
 // What the UI tests find on the Photo Groups screen, on the Photo Group
-// screen and on the Calibration panel, how they scroll to it, the Scan they
+// screen and on the Settings screen, how they scroll to it, the Scan they
 // start, whether one ran since the launch, how they open, pull up and close
-// the Calibration panel and move its sliders, the points on the screen they
-// tap and drag to, and how they leave the app: the Photo Groups the list
-// shows, which the tests on the Stand-ins count and open, and what it shows
-// of a Scan, which those tests and the tests on the simulator's own library
+// the Settings, open Advanced, ask to reset the settings and answer, and
+// move the sliders, the points on the screen they tap and drag to, and how
+// they leave the app: the Photo Groups the list shows, which the tests on the
+// Stand-ins count and open, and what it shows of a Scan and of the library
+// check, which those tests and the tests on the simulator's own library
 // share. The full-screen view's are in FullScreenViewQueries.swift, and
 // Keep's in KeepQueries.swift.
 
@@ -77,10 +78,37 @@ extension XCUIApplication {
     staticTexts["Cancelled"]
   }
 
-  /// The title of the start screen's empty state, before the first Scan.
+  /// The title of the start screen's empty state, before the first complete
+  /// Scan, once the app has checked the library.
   @MainActor
   var noSimilarPhotosYet: XCUIElement {
     staticTexts["No Similar Photos Yet"]
+  }
+
+  /// What the start screen says once the last Scan was complete and found
+  /// no Photo Group, while it does not check the library.
+  @MainActor
+  var noSimilarPhotosFound: XCUIElement {
+    staticTexts["No similar photos found"]
+  }
+
+  /// What the start screen says while the app checks the library, at launch
+  /// and on each return to the foreground.
+  @MainActor
+  var checkingForChanges: XCUIElement {
+    staticTexts["Checking for changes…"]
+  }
+
+  /// Waits until the screen lists that many Photo Groups, as once the
+  /// library check has dropped the Photos that are gone.
+  @MainActor
+  func assertTheScreenLists(
+    photoGroups count: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let counted = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "count == %d", count), object: photoGroups)
+    _ = XCTWaiter.wait(for: [counted], timeout: 30)
+    XCTAssertEqual(photoGroups.count, count, "Photo Groups", file: file, line: line)
   }
 
   /// The title of the screen under denied or restricted Access.
@@ -127,29 +155,51 @@ extension XCUIApplication {
   }
 
   /// Asserts that no Scan has run since the app launched, on the Fixture of
-  /// that many Photos: the button that starts one shows, and neither a
-  /// running Scan nor a Scan's count.
+  /// that many Photos: the button that starts one shows, once the app has
+  /// checked the library, and neither a running Scan nor a Scan's count.
   @MainActor
   func assertNoScanRanSinceTheLaunch(
     of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      findSimilarPhotos.exists, "no button that starts a Scan", file: file, line: line)
+      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
+      line: line)
     XCTAssertFalse(lookingThroughThePhotos.exists, "a Scan runs", file: file, line: line)
     XCTAssertFalse(
       photosChecked("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
   }
 
-  /// The Calibration panel's slider of the similarity threshold.
+  /// The Settings screen's slider "How similar", from stricter at its left
+  /// to looser at its right: the similarity threshold.
   @MainActor
-  var similarityThreshold: XCUIElement {
-    sliders["Similarity threshold"]
+  var howSimilar: XCUIElement {
+    sliders["How similar"]
   }
 
-  /// The Calibration panel's bar, which holds its title and its Done button.
+  /// The Settings screen's bar, which holds its title and its Done button.
   @MainActor
-  var calibrationPanelBar: XCUIElement {
-    navigationBars["Calibration"]
+  var settingsBar: XCUIElement {
+    navigationBars["Settings"]
+  }
+
+  /// The bar of Advanced, which the Settings open: its title, the button
+  /// back to the Settings, and the Done button.
+  @MainActor
+  var advancedBar: XCUIElement {
+    navigationBars["Advanced"]
+  }
+
+  /// The button at the end of the Settings that resets every setting, once
+  /// the User has answered its question.
+  @MainActor
+  var resetToDefaults: XCUIElement {
+    buttons["Reset to Defaults"]
+  }
+
+  /// The question that "Reset to Defaults" asks before it resets.
+  @MainActor
+  var questionToReset: XCUIElement {
+    alerts["Reset to Defaults?"]
   }
 
   /// The point on the screen at the distances given from its top left
@@ -178,9 +228,9 @@ extension XCUIElement {
   }
 
   /// Whether the element given can be tapped and lies wholly within its
-  /// frame: XCTest found the switch at the end of the Calibration panel
-  /// pulled up hittable while it lay past the screen's bottom edge, where a
-  /// tap missed it.
+  /// frame: XCTest found the switch at the end of spec 0001's settings,
+  /// pulled up to the whole screen, hittable while it lay past the screen's
+  /// bottom edge, where a tap missed it.
   @MainActor
   private func showsWhole(_ element: XCUIElement) -> Bool {
     element.isHittable && frame.contains(element.frame)
@@ -209,11 +259,11 @@ extension XCUIElement {
 
   /// Drags the slider's thumb to the normalized position given, where it
   /// shows another value than it shows now, until its value has changed.
-  /// XCUITest's drag on a slider of the Calibration panel now and then moves
-  /// the panel in place of the thumb: the panel stretches under the finger,
-  /// and the slider keeps its value, as spec 0001's Similar threshold kept
-  /// 0.500 on one run of `make e2e` and moved on the next. So it drags again
-  /// where the value stayed, as the User would, and fails after three drags.
+  /// XCUITest's drag on a slider of the Settings now and then moves the
+  /// Settings in place of the thumb: they stretch under the finger, and the
+  /// slider keeps its value, as spec 0001's Similar threshold kept 0.500 on
+  /// one run of `make e2e` and moved on the next. So it drags again where the
+  /// value stayed, as the User would, and fails after three drags.
   @MainActor
   func adjustUntilItsValueChanges(
     toNormalizedSliderPosition position: CGFloat, file: StaticString = #filePath,
@@ -229,9 +279,9 @@ extension XCUIElement {
   }
 
   /// Drags the element by its middle to the point given, and holds it there
-  /// before letting go, as the User drags the panel or its content to where
-  /// it is to stay: let go at once, it would fling on by a distance of its
-  /// own.
+  /// before letting go, as the User drags the Settings or their content to
+  /// where it is to stay: let go at once, it would fling on by a distance of
+  /// its own.
   @MainActor
   func dragAndHold(to point: XCUICoordinate) {
     coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
@@ -240,45 +290,88 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
-  /// Taps the Calibration button on the Photo Groups screen, and waits until
-  /// the panel shows.
+  /// Taps the Settings button on the Photo Groups screen, and waits until the
+  /// Settings show, over half the screen.
   @MainActor
-  func openTheCalibrationPanel(
+  func openTheSettings(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    let button = app.buttons["Calibration"]
+    let button = app.navigationBars["Similar Photos"].buttons["Settings"]
     XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
     button.tap()
-    XCTAssertTrue(app.calibrationPanelBar.waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertTrue(
-      app.similarityThreshold.waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(app.settingsBar.waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(app.howSimilar.waitForExistence(timeout: 10), file: file, line: line)
   }
 
-  /// Pulls the panel up from half the screen to the whole of it, as the User
-  /// does to see more of it, so that a swipe on the screen scrolls the panel:
-  /// it drags the panel's bar to the top of the screen and holds it there.
-  /// A swipe on the bar flicks it up by its own height alone, some 40
-  /// points, and the panel took that for a pull now and then only, on CI's
-  /// runner not even in three swipes.
+  /// Pulls the Settings up from half the screen to the whole of it, as the
+  /// User does to see more of them, so that a swipe on the screen scrolls
+  /// them: it drags their bar, the Settings' or that of Advanced, to the top
+  /// of the screen and holds it there. A swipe on the bar flicks it up by its
+  /// own height alone, some 40 points, and the Settings took that for a pull
+  /// now and then only, on CI's runner not even in three swipes.
   @MainActor
-  func pullUpThePanel(
+  func pullUpTheSettings(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    let bar = app.calibrationPanelBar
+    // The list's bar lies behind the Settings.
+    let bar = app.advancedBar.exists ? app.advancedBar : app.settingsBar
 
     bar.dragAndHold(to: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
 
     XCTAssertLessThan(
-      bar.frame.minY, app.frame.height / 4, "the panel is not pulled up", file: file, line: line)
+      bar.frame.minY, app.frame.height / 4, "the Settings are not pulled up", file: file,
+      line: line)
   }
 
-  /// Taps Done on the Calibration panel, and waits until the panel is gone.
+  /// Taps Advanced on the Settings, pulled up to the whole screen, and waits
+  /// until Advanced shows.
   @MainActor
-  func closeTheCalibrationPanel(
+  func openAdvanced(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    pullUpTheSettings(in: app, file: file, line: line)
+    let advanced = app.buttons["Advanced"]
+    app.scrollDown(to: advanced, file: file, line: line)
+    advanced.tap()
+    XCTAssertTrue(app.advancedBar.waitForExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Taps "Reset to Defaults" at the end of the Settings, pulled up to the
+  /// whole screen, and waits until the question whether to reset shows.
+  @MainActor
+  func askToReset(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    pullUpTheSettings(in: app, file: file, line: line)
+    app.scrollDown(to: app.resetToDefaults, file: file, line: line)
+    app.resetToDefaults.tap()
+    XCTAssertTrue(
+      app.questionToReset.waitForExistence(timeout: 10), "no question", file: file, line: line)
+  }
+
+  /// Answers the question whether to reset with the button named, and waits
+  /// until it is gone.
+  @MainActor
+  func answerTheQuestionToReset(
+    _ answer: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    app.questionToReset.buttons[answer].tap()
+    XCTAssertTrue(
+      app.questionToReset.waitForNonExistence(timeout: 10), file: file, line: line)
+  }
+
+  /// Taps Done on the Settings, or on Advanced, and waits until the Settings
+  /// are gone.
+  @MainActor
+  func closeTheSettings(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
     app.buttons["Done"].tap()
-    XCTAssertTrue(app.calibrationPanelBar.waitForNonExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(
+      app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10),
+      file: file, line: line)
+    XCTAssertTrue(app.settingsBar.waitForNonExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(app.advancedBar.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Goes to the Home Screen, as the User does to leave the app, and waits
