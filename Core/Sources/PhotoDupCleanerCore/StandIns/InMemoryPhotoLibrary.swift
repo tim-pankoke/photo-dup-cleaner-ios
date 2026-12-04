@@ -8,13 +8,39 @@
   public final class InMemoryPhotoLibrary: PhotoLibrary {
     public enum Error: Swift.Error, Equatable {
       case noSuchPhoto(Photo.ID)
-      /// The Photo's thumbnail never comes.
+      /// The Photo's thumbnail, or its Original, never comes.
       case unavailable(Photo.ID)
     }
 
     private struct Request {
       let photoID: Photo.ID
       let networkAccessAllowed: Bool
+    }
+
+    /// How the library answers the app's request to delete Photos, as iOS
+    /// answers it with its question to the User (spec 0002, Deletion).
+    public enum Deleting: Sendable, Hashable {
+      /// The User answers at once, without a question that shows: allowing
+      /// it, and the library deletes the Photos, or not.
+      case answeredAtOnce(allowing: Bool)
+      /// The library asks the User, in the Stand-ins' question, and waits for
+      /// their answer (`answerTheQuestionToDelete(allowing:)`). Once allowed,
+      /// it deletes the Photos.
+      case asks
+      /// The library asks as `asks` does, and once allowed fails with the
+      /// reason given, and deletes nothing, as iOS may fail.
+      case failsOnceAllowed(reason: String)
+      /// The library never asks, and the request waits until the test
+      /// answers it, as iOS never asks about some Photos (spec 0002, Further
+      /// Notes): the Stand-ins' question never shows.
+      case neverAsks
+    }
+
+    /// The requests to delete Photos the app made, and those that wait for
+    /// the User's answer.
+    private struct Deletions {
+      var requests: [Set<Photo.ID>] = []
+      var waiting: [CheckedContinuation<Bool, Never>] = []
     }
 
     private let generatedPhotos: Mutex<[GeneratedPhoto]>
@@ -47,6 +73,12 @@
     /// they answer only with `answer(_:)`.
     private let answerWhenAsked: LibraryAccess?
     private let state: Mutex<AccessState>
+    /// The Photos the library holds once the app first read Photos by their
+    /// identifiers, until then; nil once it did, or where it never changes
+    /// so.
+    private let photosRightBeforeDeleting: Mutex<[GeneratedPhoto]?>
+    private let deleting: Deleting
+    private let deletions = Mutex(Deletions())
 
     /// What the User has let the app read, and how often the app asked.
     private struct AccessState {
@@ -76,6 +108,16 @@
     /// (`appLeftTheForeground()`), as where the User deletes, edits or adds
     /// Photos in Photos while the app is away.
     ///
+    /// Where `photosBeforeDeleting` are given, the library holds them, in
+    /// place of those it holds, from the first time the app reads Photos by
+    /// their identifiers (`photos(identifiedBy:)`), which the Library Model
+    /// does only right before it asks to delete Photos: as where the User
+    /// edits, favorites or deletes a Photo in Photos, on another device with
+    /// iCloud Photos too, after the app last read the library.
+    ///
+    /// It answers each request to delete Photos as `deleting` says: by
+    /// default, the User allows it at once.
+    ///
     /// It starts with the Access given. Where that is not yet asked, the User
     /// grants `whenAsked` at once when the app asks for full Access, or,
     /// where that is nil, whatever they answer with `answer(_:)`, as in the
@@ -92,13 +134,16 @@
     /// back none, so that the Scans after that run at the pace.
     public init(
       _ photos: [GeneratedPhoto],
-      changingWhileTheAppIsAwayTo photosWhileAway: [GeneratedPhoto]? =
-        nil, readingPace: Duration = .zero, pace: Duration = .zero, originalPace: Duration = .zero,
+      changingWhileTheAppIsAwayTo photosWhileAway: [GeneratedPhoto]? = nil,
+      changingRightBeforeDeletingTo photosBeforeDeleting: [GeneratedPhoto]? = nil,
+      readingPace: Duration = .zero, pace: Duration = .zero, originalPace: Duration = .zero,
       access: LibraryAccess = .full, whenAsked: LibraryAccess? = .full,
-      holdingAfter held: Int? = nil
+      holdingAfter held: Int? = nil, deleting: Deleting = .answeredAtOnce(allowing: true)
     ) {
       generatedPhotos = Mutex(photos)
       photosOnceTheAppLeft = Mutex(photosWhileAway)
+      photosRightBeforeDeleting = Mutex(photosBeforeDeleting)
+      self.deleting = deleting
       self.readingPace = readingPace
       self.pace = pace
       self.originalPace = originalPace
@@ -238,6 +283,74 @@
       return handedOut()
     }
 
+    /// The Photos of those identified that the Access lets the app read,
+    /// after the reading pace, as `photos()` hands them out. The first time,
+    /// the library first holds the Photos given for right before deleting,
+    /// where some were given.
+    public func photos(identifiedBy photoIDs: Set<Photo.ID>) async -> [Photo] {
+      let beforeDeleting = photosRightBeforeDeleting.withLock { photos in
+        defer { photos = nil }
+        return photos
+      }
+      if let beforeDeleting { change(to: beforeDeleting) }
+      return await photos().filter { photoIDs.contains($0.id) }
+    }
+
+    /// Answers the request to delete the Photos identified as `deleting`
+    /// says, after it noted the request (`deletionRequests`): once allowed,
+    /// it deletes those of them it holds, or fails where it fails once
+    /// allowed; otherwise it deletes nothing.
+    public func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
+      deletions.withLock { $0.requests.append(photoIDs) }
+      let allowed: Bool
+      switch deleting {
+      case .answeredAtOnce(let allowing):
+        allowed = allowing
+      case .asks, .failsOnceAllowed, .neverAsks:
+        allowed = await withCheckedContinuation { continuation in
+          deletions.withLock { $0.waiting.append(continuation) }
+        }
+      }
+      guard allowed else { return .declined }
+      if case .failsOnceAllowed(let reason) = deleting { return .failed(reason: reason) }
+      generatedPhotos.withLock { $0.removeAll { photoIDs.contains($0.photo.id) } }
+      return .deleted
+    }
+
+    /// The Photos of each request to delete Photos the app made, in the
+    /// order made, so that a test can tell how often the app asked, and
+    /// about which Photos.
+    public var deletionRequests: [Set<Photo.ID>] {
+      deletions.withLock { $0.requests }
+    }
+
+    /// Whether a request to delete Photos waits for the User's answer.
+    public var isAskingToDelete: Bool {
+      deletions.withLock { !$0.waiting.isEmpty }
+    }
+
+    /// Whether the Stand-ins' question shows while a request to delete
+    /// Photos waits for the User's answer: where the library asks, and not
+    /// where it never does, or the User answers at once.
+    public var showsTheQuestionToDelete: Bool {
+      switch deleting {
+      case .asks, .failsOnceAllowed: true
+      case .answeredAtOnce, .neverAsks: false
+      }
+    }
+
+    /// Answers every request to delete Photos that waits, as the User does in
+    /// the Stand-ins' question with "Delete", allowing it, or "Don't Allow".
+    public func answerTheQuestionToDelete(allowing: Bool) {
+      let waiting = deletions.withLock { deletions in
+        defer { deletions.waiting = [] }
+        return deletions.waiting
+      }
+      for request in waiting {
+        request.resume(returning: allowing)
+      }
+    }
+
     /// The Photos the Access lets the app read, as PhotoKit hands them out:
     /// none where it lets a Scan read nothing, under limited Access the
     /// selected ones, and under full Access every one.
@@ -266,7 +379,7 @@
         try await Task.sleep(for: pace)
         let comes =
           switch generated.availability {
-          case .onTheIPhone: true
+          case .onTheIPhone, .originalUnavailable: true
           case .onlyInICloud: networkAccessAllowed
           case .unavailable: false
           }
@@ -278,12 +391,17 @@
 
     /// The Photo's own image at its pixel size, which comes from the iPhone
     /// or from iCloud Photos alike, since the library asks for it with
-    /// network access allowed. It takes the Original pace.
+    /// network access allowed, and not where only iCloud Photos holds it
+    /// while the iPhone is offline (`unavailable`, `originalUnavailable`). It
+    /// takes the Original pace, before it fails too.
     public func original(of photo: Photo) async throws -> CGImage {
       originalsAskedFor.withLock { $0.append(photo.id) }
       guard let generated = generated(photo) else { throw Error.noSuchPhoto(photo.id) }
       try await Task.sleep(for: originalPace)
-      guard generated.availability != .unavailable else { throw Error.unavailable(photo.id) }
+      switch generated.availability {
+      case .onTheIPhone, .onlyInICloud: break
+      case .unavailable, .originalUnavailable: throw Error.unavailable(photo.id)
+      }
       return generated.image.render(generated.photo.pixelSize)
     }
 

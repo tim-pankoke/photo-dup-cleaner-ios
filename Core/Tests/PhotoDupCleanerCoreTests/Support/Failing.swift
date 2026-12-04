@@ -34,6 +34,10 @@
       throw Failure()
     }
 
+    func deleteDecisions(on photoIDs: [Set<Photo.ID>]) async throws {
+      throw Failure()
+    }
+
     func settings() async throws -> Settings? {
       throw Failure()
     }

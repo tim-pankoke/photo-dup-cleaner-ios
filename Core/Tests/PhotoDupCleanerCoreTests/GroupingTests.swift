@@ -458,6 +458,20 @@ private let twoShotsAndAScreenshotBetween = (
   #expect(photoGroups.map(\.id) == [["last", "taken-at-once-a", "taken-at-once-b", "first"]])
 }
 
+@Test func aPhotoGroupsDateIsWhenItsNewestPhotoWasTaken() {
+  // The copy saved a year later is the newest, though it is given second.
+  let photos = [
+    photo("photo"), photo("copy-a-year-later", takenDaysLater: 365),
+    photo("copy-a-month-later", takenDaysLater: 30),
+  ]
+
+  let photoGroups = photoGroups(
+    of: photos, pairs(of: photos.map(\.id)).map { PhotoPair($0, $1, distance: 0.01) })
+
+  // 1 June 2027, 10:00 UTC.
+  #expect(photoGroups.map(\.date) == [Date(timeIntervalSince1970: 1_811_844_000)])
+}
+
 // The Photo Group that the Photo Group screen shows for the Photo Group it
 // opened on, of the Photo Groups grouped since.
 
@@ -522,4 +536,20 @@ private func photoGroupsOfCopies(_ photoGroupPhotos: [[Photo.ID]]) -> [PhotoGrou
 
 @Test func noPhotoGroupSharesTheMostPhotosWithAPhotoGroupWhereThereIsNone() {
   #expect([PhotoGroup]().sharingTheMostPhotos(with: ["a-copy", "a"]) == nil)
+}
+
+// The Photo that the full-screen view shows of the Photo Group it follows:
+// the one the User swiped to, or the Photo Group's newest once that one has
+// left it.
+
+@Test func ofAPhotoGroupThePhotoOrItsNewestIsThePhotoWhereItIsOneOfItsPhotos() throws {
+  let photoGroup = try #require(photoGroupsOfCopies([["a", "a-copy-1", "a-copy-2"]]).first)
+
+  #expect(photoGroup.photoOrItsNewest("a").id == "a")
+}
+
+@Test func ofAPhotoGroupThePhotoOrItsNewestIsItsNewestWhereThePhotoIsNoneOfItsPhotos() throws {
+  let photoGroup = try #require(photoGroupsOfCopies([["a", "a-copy-1", "a-copy-2"]]).first)
+
+  #expect(photoGroup.photoOrItsNewest("a-copy-3").id == "a-copy-2")
 }

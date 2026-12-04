@@ -1,0 +1,222 @@
+import PhotoDupCleanerCore
+import SwiftUI
+
+/// The Delete button at the bottom of the Similar Photos screen, which says
+/// how many Photos the deletion deletes (`LibraryModel.photosToDelete`), and
+/// opens its summary (`DeletionView`). It shows where there are any, and
+/// waits while the app checks for changes or a Scan runs, which its footer
+/// then says (spec 0002, user stories 44 and 52).
+struct DeleteButtonSection: View {
+  let model: LibraryModel
+  let openTheSummary: () -> Void
+
+  var body: some View {
+    let photos = model.photosToDelete.count
+    if photos > 0 {
+      Section {
+        Button(role: .destructive, action: openTheSummary) {
+          DeletePhotosLabel(photos: photos)
+        }
+        .disabled(!model.canDelete)
+        .accessibilityIdentifier("Delete Button")
+      } footer: {
+        if model.scanState == .running {
+          Text("Deleting waits until \(Bundle.main.displayName) has looked through your photos.")
+        } else if model.libraryCheck == .checking {
+          Text("Deleting waits until \(Bundle.main.displayName) has checked for changes.")
+        } else {
+          Text("Only the groups you reviewed.")
+        }
+      }
+    }
+  }
+}
+
+/// What the Delete button and the summary's confirm button say, such as
+/// "Delete 4 Photos".
+private struct DeletePhotosLabel: View {
+  let photos: Int
+
+  var body: some View {
+    Label("Delete ^[\(photos) Photo](inflect: true)", systemImage: "trash")
+  }
+}
+
+/// The deletion, which the Delete button opens over the Similar Photos
+/// screen (spec 0002, Deletion): first its summary, which says how many
+/// Photos go and how many stay, and where they go, with its confirm button
+/// and a cancel, which changes nothing; once confirmed, what the deletion
+/// does, as it reads the library again and then waits for iOS's question,
+/// adding after 10 seconds that the app may have to be launched again
+/// (`LibraryModel.suggestsALaunch(at:)`); and then what it came to: how many
+/// Photos were deleted, that nothing was left to delete, or iOS's reason why
+/// deleting failed, and how many Photo Groups came back for review. Where
+/// the User declined iOS's question, and none came back, it closes, as
+/// nothing changed.
+///
+/// On the Stand-ins, their own question takes the place of iOS's
+/// (`standInQuestionToDelete(model:)`).
+struct DeletionView: View {
+  let model: LibraryModel
+  @Environment(\.dismiss) private var dismiss
+  /// Whether the User confirmed, and the deletion started.
+  @State private var hasStarted = false
+  /// What the deletion came to, once it is done.
+  @State private var result: DeletionResult?
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if let result {
+          DeletionResultView(result: result)
+        } else if hasStarted {
+          DeletionUnderWay(model: model)
+        } else {
+          DeletionSummary(model: model, confirm: confirm)
+        }
+      }
+      .navigationTitle("Delete Photos")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        if result != nil {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }
+          }
+        } else if !hasStarted {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", role: .cancel) { dismiss() }
+          }
+        }
+      }
+    }
+    // Nothing but iOS ends a deletion under way.
+    .interactiveDismissDisabled(hasStarted && result == nil)
+    #if DEBUG
+      .standInQuestionToDelete(model: model)
+    #endif
+  }
+
+  /// Starts the deletion, and shows what it came to once it is done.
+  private func confirm() {
+    hasStarted = true
+    Task {
+      let result = await model.delete()
+      guard let result,
+        result.answer != .declined || !result.photoGroupsSentBackForReview.isEmpty
+      else {
+        dismiss()
+        return
+      }
+      self.result = result
+    }
+  }
+}
+
+/// The summary of the deletion: how many Photos go and how many stay, that
+/// they go to Recently Deleted, and with iCloud Photos from all the User's
+/// devices, and the button that confirms it, which waits while the app
+/// checks for changes or a Scan runs, as the Delete button does.
+private struct DeletionSummary: View {
+  let model: LibraryModel
+  let confirm: () -> Void
+
+  var body: some View {
+    let (photos, staying) = (model.photosToDelete.count, model.photosStaying)
+    List {
+      Section {
+        Label("^[\(photos) photo](inflect: true) will be deleted", systemImage: "trash")
+        Label("^[\(staying) photo](inflect: true) will stay", systemImage: "checkmark.circle")
+      } footer: {
+        Text(
+          "Only the groups you reviewed. The photos go to Recently Deleted in Photos. With iCloud Photos, they are deleted from all your devices."
+        )
+      }
+      Section {
+        Button(role: .destructive, action: confirm) {
+          DeletePhotosLabel(photos: photos)
+        }
+        .disabled(!model.canDelete)
+        .accessibilityIdentifier("Confirm Deletion")
+      }
+    }
+  }
+}
+
+/// What the deletion does while it is under way: it checks the photos, or
+/// waits for iOS's question, and after 10 seconds of waiting adds that the
+/// app may have to be launched again.
+private struct DeletionUnderWay: View {
+  let model: LibraryModel
+
+  var body: some View {
+    VStack(spacing: 16) {
+      ProgressView()
+      switch model.deletionStep {
+      case .waitingForIOS(_, let since):
+        Text("Waiting for iOS…")
+          .font(.headline)
+        Text("iOS asks you before it deletes the photos.")
+          .foregroundStyle(.secondary)
+        TimelineView(.periodic(from: since, by: 1)) { context in
+          if model.suggestsALaunch(at: context.date) {
+            Text(
+              "If no question appears, you may have to close \(Bundle.main.displayName) and open it again."
+            )
+            .foregroundStyle(.secondary)
+          }
+        }
+      case .readingTheLibrary, nil:
+        Text("Checking your photos…")
+          .font(.headline)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .padding()
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+/// What the deletion came to: how many Photos were deleted, nothing as the
+/// User declined, nothing left to delete, or iOS's reason why it failed;
+/// and how many Photo Groups came back for review, since their Photos
+/// changed.
+private struct DeletionResultView: View {
+  let result: DeletionResult
+
+  var body: some View {
+    let sentBack = result.photoGroupsSentBackForReview.count
+    VStack(spacing: 16) {
+      switch result.answer {
+      case .deleted:
+        Label(
+          "^[\(result.photosDeleted) Photo](inflect: true) Deleted", systemImage: "checkmark.circle"
+        )
+        .font(.headline)
+        Text("They are in Recently Deleted in Photos.")
+      case .declined:
+        Label("Nothing Deleted", systemImage: "xmark.circle")
+          .font(.headline)
+      case .failed(let reason):
+        Label("Could Not Delete", systemImage: "exclamationmark.triangle")
+          .font(.headline)
+        Text(reason)
+        Text("Your reviews are kept.")
+          .foregroundStyle(.secondary)
+      case nil:
+        Label("Nothing to Delete", systemImage: "checkmark.circle")
+          .font(.headline)
+      }
+      if sentBack > 0 {
+        Text(
+          "Photos changed since your review, so ^[\(sentBack) group](inflect: true) came back for review."
+        )
+        .foregroundStyle(.secondary)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .padding()
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("Deletion Result")
+  }
+}

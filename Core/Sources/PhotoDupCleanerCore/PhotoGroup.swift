@@ -19,10 +19,9 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
         ?? suggestion.keepers
     }
   }
-  /// The Photos it keeps, which the screens mark with the Keeper badge
-  /// (`keeps(_:)`): where a Decision applies, the Keepers the User chose, and
-  /// every favorite besides, also one marked since; otherwise its
-  /// Suggestion's.
+  /// The Photos it keeps, which the screens mark Keep (`keeps(_:)`): where
+  /// a Decision applies, the Keepers the User chose, and every favorite
+  /// besides, also one marked since; otherwise its Suggestion's.
   public private(set) var keepers: Set<Photo.ID>
   /// Whether it changed since the User's Decision: some Decision holds some
   /// of its Photos, and none holds exactly its Photos, so that its
@@ -56,6 +55,20 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     photos.map(\.id)
   }
 
+  /// Its date, as the Photo Groups list shows it: when its newest Photo was
+  /// taken, or saved again as a copy, by which the list orders it.
+  public var date: Date {
+    photos[0].creationDate
+  }
+
+  /// The Photo identified, where it is one of its Photos, or else its
+  /// newest: the Photo that the full-screen view shows of it, which goes on
+  /// showing the Photo the User swiped to while the Scan groups again, and
+  /// shows its newest once that Photo has left it.
+  public func photoOrItsNewest(_ photoID: Photo.ID) -> Photo {
+    photos.first { $0.id == photoID } ?? photos[0]
+  }
+
   /// Whether it keeps the Photo identified: whether the Photo is one of its
   /// `keepers`, which are its Suggestion's unless a Decision applies. False
   /// for a Photo that is none of its Photos.
@@ -63,11 +76,13 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     keepers.contains(photoID)
   }
 
-  /// What a toggle of the Keeper mark of the Photo identified makes, as the
-  /// User toggles it with a tap on the Photo Group screen: the User's
-  /// Decision on exactly its Photos, with its `keepers` and the Photo marked,
-  /// or unmarked, so that the first toggle where no Decision applies starts
-  /// from its Suggestion's. A favorite's mark stays, and so does that of its
+  /// What a toggle of the Keep mark of the Photo identified makes, as the
+  /// User toggles it with its checkmark on the Photo Group screen or in the
+  /// full-screen view: the User's Decision on exactly its Photos, with its
+  /// `keepers` and the Photo marked, or unmarked, so that the first toggle
+  /// where no Decision applies starts from its Suggestion's. The Decision is
+  /// unreviewed, so that a Photo Group the User reviewed is to review again
+  /// until the next Done. A favorite's mark stays, and so does that of its
   /// last Keeper: the toggle fails with why. Nil where the Photo is none of
   /// its Photos.
   public func decisionToggling(_ photoID: Photo.ID) -> Result<Decision, KeeperMarkRefusal>? {
@@ -81,6 +96,54 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
       keepers.insert(photoID)
     }
     return .success(Decision(photoIDs: Set(id), keepers: keepers))
+  }
+
+  /// Whether the User reviewed it: the Decision that applies to it is
+  /// reviewed, as Done and Keep All make one. False where its Suggestion
+  /// applies, as once its Photos changed since the User reviewed it.
+  public var isReviewed: Bool {
+    decision?.isReviewed ?? false
+  }
+
+  /// The reviewed Decision that Done makes of it: on exactly its Photos,
+  /// with its `keepers` as they are, also where the User changed none.
+  var decisionConfirmingItsKeepers: Decision {
+    Decision(photoIDs: Set(id), keepers: keepers, isReviewed: true)
+  }
+
+  /// The reviewed Decision that Keep All makes of it: on exactly its Photos,
+  /// whose Keepers are all of them.
+  var decisionKeepingAll: Decision {
+    Decision(photoIDs: Set(id), keepers: Set(id), isReviewed: true)
+  }
+
+  /// The unreviewed Decision that sends it back for review, where one of its
+  /// Photos changed right before a deletion: on exactly its Photos, with its
+  /// `keepers` as they are.
+  var decisionSendingItBackForReview: Decision {
+    Decision(photoIDs: Set(id), keepers: keepers)
+  }
+
+  /// Whether one of its Photos changed since the model read it, as the
+  /// library holds the Photos given now, by their identifiers: one is gone,
+  /// one was modified, or one it would delete became a favorite. A deletion
+  /// then leaves it out, and it comes back for review (spec 0002, Deletion).
+  func hasChanged(asTheLibraryHolds photosNow: [Photo.ID: Photo]) -> Bool {
+    let toDelete = Set(photosToDelete.map(\.id))
+    return photos.contains { photo in
+      guard let now = photosNow[photo.id] else { return true }
+      return now.modificationDate != photo.modificationDate
+        || (toDelete.contains(photo.id) && now.isFavorite)
+    }
+  }
+
+  /// Its Photos that a deletion deletes (spec 0002, Deletion), newest first:
+  /// where it is reviewed, those that are not its Keepers, never a favorite;
+  /// none where it would keep none of its Photos, since a Photo Group keeps
+  /// at least one; and none where it is to review.
+  var photosToDelete: [Photo] {
+    guard isReviewed, photos.contains(where: { keeps($0.id) }) else { return [] }
+    return photos.filter { !keeps($0.id) && !$0.isFavorite }
   }
 
   /// Its Photos as its Suggestion ranks them, but its Keepers ahead of the

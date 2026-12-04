@@ -1,31 +1,41 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// A Photo Group in the list of the Photo Groups screen: how many Photos it
-/// holds, the mark where it changed since the User's Decision, and their
-/// thumbnails in a row, its Keepers first, each with the Keeper badge, and
-/// the rest after them, each in the rank order of its Suggestion. The row is
-/// the link to the Photo Group screen, so its thumbnails do not scroll, which
-/// would take a tap on them: those that do not fit are cut off at its edge,
-/// and the Photo Group screen shows them all.
+/// A Photo Group in the list of the Photo Groups screen: the day its newest
+/// Photo was taken, by which the list orders it, how many Photos it holds,
+/// the mark where it changed since the User's Decision, and their thumbnails
+/// in a row, its Keepers first, each with the Keep mark (`KeepCheckmark`),
+/// and the rest after them, each in the rank order of its Suggestion. The
+/// row is the link to the Photo Group screen, so its thumbnails do not
+/// scroll, which would take a tap on them: those that do not fit are cut off
+/// at its edge, and the Photo Group screen shows them all.
 struct PhotoGroupRow: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(numberOfPhotosIn: photoGroup)
-        .font(.headline)
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(photoGroup.date, format: Date.FormatStyle(date: .abbreviated, time: .omitted))
+          .font(.headline)
+          .accessibilityIdentifier("Date")
+        Text(numberOfPhotosIn: photoGroup)
+          .foregroundStyle(.secondary)
+      }
       if photoGroup.hasChangedSinceItsDecision {
         ChangedSinceTheDecisionMark()
       }
       HStack(spacing: 4) {
         ForEach(photoGroup.rankedPhotosKeepersFirst) { ranked in
-          KeeperBadgedThumbnail(
-            photo: ranked.photo, isKeeper: photoGroup.keeps(ranked.id), model: model,
-            namesTheKeeper: false
-          )
-          .frame(width: 72, height: 72)
+          PhotoThumbnail(photo: ranked.photo, model: model)
+            .frame(width: 72, height: 72)
+            .overlay(alignment: .bottomTrailing) {
+              if photoGroup.keeps(ranked.id) {
+                KeepCheckmark(isKept: true)
+                  .font(.body)
+                  .padding(4)
+              }
+            }
         }
       }
       // As wide as the row, whatever the thumbnails' width: without a
@@ -56,54 +66,6 @@ struct ChangedSinceTheDecisionMark: View {
     Label("Changed since your choice", systemImage: "arrow.triangle.2.circlepath")
       .font(.subheadline)
       .foregroundStyle(.orange)
-  }
-}
-
-/// A Photo's thumbnail, as `PhotoThumbnail` shows it, with the Keeper badge
-/// at its top left where `isKeeper`, as where its Photo Group keeps it
-/// (`PhotoGroup.keeps(_:)`): the Photo Groups list's and the Photo Group
-/// screen's alike. The badge shows the word "Keep" beside its seal where
-/// `namesTheKeeper`, as the Photo Group screen's grid has room for; the
-/// list's thumbnails have the seal alone.
-struct KeeperBadgedThumbnail: View {
-  let photo: Photo
-  let isKeeper: Bool
-  let model: LibraryModel
-  let namesTheKeeper: Bool
-
-  var body: some View {
-    PhotoThumbnail(photo: photo, model: model)
-      .overlay(alignment: .topLeading) {
-        if isKeeper {
-          KeeperBadge(showsItsName: namesTheKeeper)
-            .padding(namesTheKeeper ? 6 : 4)
-        }
-      }
-  }
-}
-
-/// The mark of a Keeper on its thumbnail: a seal, with the word "Keep"
-/// beside it where `showsItsName`. It reads "Keep" either way.
-struct KeeperBadge: View {
-  let showsItsName: Bool
-
-  var body: some View {
-    Group {
-      let label = Label("Keep", systemImage: "checkmark.seal.fill")
-      if showsItsName {
-        label.labelStyle(.titleAndIcon)
-      } else {
-        label.labelStyle(.iconOnly)
-      }
-    }
-    .font(.caption.bold())
-    .foregroundStyle(.white)
-    .padding(.horizontal, showsItsName ? 6 : 3)
-    .padding(.vertical, 3)
-    .background(.tint, in: .capsule)
-    // One element, whether it shows the word or not.
-    .accessibilityElement(children: .combine)
-    .accessibilityIdentifier("Keeper")
   }
 }
 

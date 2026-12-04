@@ -1,22 +1,28 @@
 /// The User's own choice of Keepers for one Photo Group, made while seeing
-/// exactly its Photos (spec 0001, Decisions). It applies to a Photo Group
-/// only while the Photo Group holds exactly those Photos, and then takes
-/// precedence over its Suggestion; it waits, and is never deleted, while the
-/// Photo Group holds others.
+/// exactly its Photos (spec 0001, Decisions), and whether the User reviewed
+/// the Photo Group with it (spec 0002, Suggestion and Decisions). It applies
+/// to a Photo Group only while the Photo Group holds exactly those Photos,
+/// and then takes precedence over its Suggestion; it waits, and is never
+/// deleted, while the Photo Group holds others.
 public struct Decision: Sendable, Hashable {
   /// The identifiers of the Photos of the Photo Group when the User made it.
   public let photoIDs: Set<Photo.ID>
   /// The Keepers the User chose among those Photos.
   public let keepers: Set<Photo.ID>
+  /// Whether the User reviewed the Photo Group with it, with Done or Keep
+  /// All; not where they toggled Keep since, nor in a Decision of spec 0001.
+  public let isReviewed: Bool
 
-  public init(photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>) {
+  public init(photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>, isReviewed: Bool = false) {
     self.photoIDs = photoIDs
     self.keepers = keepers
+    self.isReviewed = isReviewed
   }
 }
 
-/// Why a Photo's Keeper mark stays when the User taps it on the Photo Group
-/// screen (spec 0001, Decisions): what a toggle fails with
+/// Why a Photo's Keep mark stays when the User toggles it, with its
+/// checkmark on the Photo Group screen or in the full-screen view (spec 0001,
+/// Decisions; spec 0002, user stories 35 and 36): what a toggle fails with
 /// (`PhotoGroup.decisionToggling(_:)`).
 public enum KeeperMarkRefusal: Error, Sendable, Hashable {
   /// The Photo is a favorite, which its Photo Group always keeps: the User
@@ -48,6 +54,13 @@ struct Decisions {
     decidedPhotos.formUnion(decision.photoIDs)
   }
 
+  /// Takes away the Decision on exactly the Photos identified, where there
+  /// is one.
+  mutating func remove(on photoIDs: Set<Photo.ID>) {
+    byPhotos[photoIDs] = nil
+    decidedPhotos = Set(byPhotos.keys.joined())
+  }
+
   /// These Decisions, with those given in place of any on the same Photos.
   func merging(_ newer: Decisions) -> Decisions {
     Decisions(Array(byPhotos.values) + Array(newer.byPhotos.values))
@@ -77,6 +90,12 @@ public protocol DecisionStore: Sendable {
 
   /// Keeps the Decision, in place of any earlier one on the same Photos.
   func save(_ decision: Decision) async throws
+
+  /// Deletes the Decision on exactly the Photos of each Photo Group given,
+  /// by their identifiers, where it keeps one, and keeps every other, as
+  /// once a deletion deleted Photos of those Photo Groups (spec 0002,
+  /// Deletion).
+  func deleteDecisions(on photoIDs: [Set<Photo.ID>]) async throws
 }
 
 /// Where the Library Model keeps what outlives the app: the Analyses, the

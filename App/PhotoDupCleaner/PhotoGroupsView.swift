@@ -3,10 +3,16 @@ import SwiftUI
 
 /// The app's first screen, titled "Similar Photos": the Scan's status at the
 /// top, and the library check's while it checks, with the button that starts
-/// a Scan once it is up to date, and below it the Photo Groups,
-/// newest first by their newest Photo, each with its number of Photos, the
-/// mark where it changed since the User's Decision, and their thumbnails with
-/// its Keepers first. A tap on a Photo Group opens its Photo Group screen.
+/// a Scan once it is up to date, and below it the Photo Groups, each with the
+/// day its newest Photo was taken, its number of Photos, the mark where it
+/// changed since the User's Decision, and their thumbnails, its Keepers first
+/// and marked Keep (`PhotoGroupRow`): first those to review, and then, in a
+/// section headed "Reviewed", those the User reviewed, each newest first by
+/// their newest Photo. Where every Photo Group shown is reviewed, it says
+/// "All groups reviewed". A tap on a Photo Group opens its Photo Group
+/// screen, and its Done and Keep All open the next Photo Group to review in
+/// its place, or return to the list where none is left
+/// (`LibraryModel.nextPhotoGroupToReview(after:)`).
 /// Photo Groups of a Scan that stopped before it was done with every Photo
 /// are marked as partial, with how many Photos it analyzed out of how many.
 /// Once the last Scan was complete and found none, the screen says "No
@@ -18,6 +24,10 @@ import SwiftUI
 /// Access, a line above says so; without Access, the screen explains that
 /// the app cannot find similar photos.
 ///
+/// At the bottom of the list, the Delete button says how many Photos of the
+/// reviewed Photo Groups the deletion deletes, and opens its summary and the
+/// deletion (`DeleteButtonSection`, `DeletionView`).
+///
 /// The Settings button in the navigation bar opens the Settings
 /// (`SettingsView`), before the first Scan too.
 ///
@@ -27,9 +37,13 @@ import SwiftUI
 struct PhotoGroupsView: View {
   @Bindable var model: LibraryModel
   @State private var showsSettings = false
+  /// Whether the deletion's summary, or the deletion under way, shows.
+  @State private var showsTheDeletion = false
+  /// The Photo Group screen shown over the list, where one is.
+  @State private var opened: [PhotoGroup] = []
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $opened) {
       Group {
         if model.isWithoutAccess {
           NoAccessView()
@@ -50,25 +64,38 @@ struct PhotoGroupsView: View {
                 Label("No similar photos found", systemImage: "checkmark.circle")
               }
             }
-            if !model.photoGroups.isEmpty {
+            if model.showsAllPhotoGroupsReviewed {
               Section {
-                ForEach(model.photoGroups) { photoGroup in
-                  NavigationLink(value: photoGroup) {
-                    PhotoGroupRow(photoGroup: photoGroup, model: model)
-                  }
-                  .accessibilityIdentifier("Photo Group")
-                }
-              } header: {
-                if model.isPartial {
-                  Label {
-                    Text("Partial: \(Text(photosCheckedOf: model))")
-                  } icon: {
-                    Image(systemName: "circle.lefthalf.filled")
-                  }
-                  .textCase(nil)
-                }
+                Label("All groups reviewed", systemImage: "checkmark.circle")
               }
             }
+            if !model.photoGroupsToReview.isEmpty {
+              Section {
+                PhotoGroupLinks(photoGroups: model.photoGroupsToReview, model: model)
+              } header: {
+                PartialMark(model: model)
+              }
+            }
+            if !model.reviewedPhotoGroups.isEmpty {
+              Section {
+                PhotoGroupLinks(photoGroups: model.reviewedPhotoGroups, model: model)
+              } header: {
+                VStack(alignment: .leading, spacing: 8) {
+                  // Above the first Photo Groups shown.
+                  if model.photoGroupsToReview.isEmpty {
+                    PartialMark(model: model)
+                  }
+                  Text("Reviewed")
+                }
+                .textCase(nil)
+              }
+            }
+            DeleteButtonSection(model: model) {
+              showsTheDeletion = true
+            }
+          }
+          .sheet(isPresented: $showsTheDeletion) {
+            DeletionView(model: model)
           }
           .overlay {
             if model.showsEmptyState {
@@ -84,7 +111,9 @@ struct PhotoGroupsView: View {
             }
           }
           .navigationDestination(for: PhotoGroup.self) { photoGroup in
-            PhotoGroupView(opened: photoGroup.id, model: model)
+            PhotoGroupView(opened: photoGroup.id, model: model) { next in
+              opened = next.map { [$0] } ?? []
+            }
           }
         }
       }
@@ -99,6 +128,40 @@ struct PhotoGroupsView: View {
       .sheet(isPresented: $showsSettings) {
         SettingsView(model: model)
       }
+    }
+  }
+}
+
+/// The Photo Groups given, each as the link to its Photo Group screen, which
+/// holds its `PhotoGroupRow`.
+private struct PhotoGroupLinks: View {
+  let photoGroups: [PhotoGroup]
+  let model: LibraryModel
+
+  var body: some View {
+    ForEach(photoGroups) { photoGroup in
+      NavigationLink(value: photoGroup) {
+        PhotoGroupRow(photoGroup: photoGroup, model: model)
+      }
+      .accessibilityIdentifier("Photo Group")
+    }
+  }
+}
+
+/// "Partial: 7 of 12 photos checked", above the Photo Groups, where they are
+/// of a Scan that stopped before it was done with every Photo
+/// (`LibraryModel.isPartial`); nothing otherwise.
+private struct PartialMark: View {
+  let model: LibraryModel
+
+  var body: some View {
+    if model.isPartial {
+      Label {
+        Text("Partial: \(Text(photosCheckedOf: model))")
+      } icon: {
+        Image(systemName: "circle.lefthalf.filled")
+      }
+      .textCase(nil)
     }
   }
 }

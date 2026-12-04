@@ -7,6 +7,8 @@
     "small", "large", "thousands", "empty", "limited", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
     "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
+    "reviewed", "reviewed-changing-before-deleting", "reviewed-all-changing-before-deleting",
+    "reviewed-once-deleted",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -41,8 +43,10 @@
 
   @Test(arguments: [
     "small", "large", "thousands", "empty", "failing-and-icloud", "copies-far-apart",
-    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
+    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
+    "copies-far-apart-offline", "series", "series-changing-while-away", "series-with-a-chain",
+    "screenshots", "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
+    "reviewed-all-changing-before-deleting", "reviewed-once-deleted",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -204,6 +208,37 @@
     #expect(photos.map(\.modificationDate) == before.map(\.modificationDate))
     #expect(photos.map(\.pixelSize) == before.map(\.pixelSize))
     #expect(photos.allSatisfy { !$0.isEdited })
+  }
+
+  @Test
+  func theCopiesFarApartOfflineFixtureHoldsTheCopiesFarApartFixturesPhotosTheNewestWithoutOriginal()
+  {
+    let photos = Fixture.copiesFarApartOffline.photos
+
+    #expect(photos.map(\.photo) == Fixture.copiesFarApart.photos.map(\.photo))
+    #expect(photos.allSatisfy { !$0.isHidden })
+    #expect(
+      photos.map(\.availability) == Array(repeating: .onTheIPhone, count: 7) + [
+        .originalUnavailable
+      ])
+    #expect(photos.last?.photo.id == "copies-far-apart-copy-2")
+  }
+
+  /// Every thumbnail comes, so that the full-screen view opens on the copy
+  /// whose Original does not.
+  @MainActor @Test
+  func aScanOfTheCopiesFarApartOfflineFixtureAnalyzesEveryPhotoAndGroupsTheSecondWithItsCopies()
+    async throws
+  {
+    let model = try model(of: Fixture.copiesFarApartOffline.photos)
+
+    await model.scan()
+
+    #expect(model.photosAnalyzed == 8)
+    #expect(
+      model.photoGroups.map(\.id) == [
+        ["copies-far-apart-copy-2", "copies-far-apart-copy-1", "copies-far-apart-2"]
+      ])
   }
 
   /// The feature prints of the Fixture's Photos that can be analyzed, by
@@ -573,14 +608,112 @@
     #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
+  // The reviewed Fixtures, for deleting (spec 0002, Deletion).
+
+  private let reviewedFixtures = [
+    Fixture.reviewed, .reviewedChangingBeforeDeleting, .reviewedAllChangingBeforeDeleting,
+  ]
+
+  @Test(arguments: reviewedFixtures)
+  func aReviewedFixtureHoldsTheFavoritesAndEditedPhotosAndTwoReviewedDecisions(
+    _ fixture: Fixture
+  ) {
+    #expect(fixture.photos.map(\.photo) == Fixture.favoritesAndEdited.photos.map(\.photo))
+    #expect(
+      fixture.decisions == [
+        Decision(
+          photoIDs: Set(favoritesAndEditedPhotoGroups[0]),
+          keepers: ["favorites-and-edited-favorite"], isReviewed: true),
+        Decision(
+          photoIDs: Set(favoritesAndEditedPhotoGroups[2]),
+          keepers: ["favorites-and-edited-shot-3"], isReviewed: true),
+      ])
+  }
+
+  @Test(
+    arguments: Fixture.all.map(\.name).filter {
+      !$0.hasPrefix("reviewed") || $0 == "reviewed-once-deleted"
+    })
+  func everyOtherFixtureHoldsNoDecisionAndTheSamePhotosRightBeforeDeleting(name: String) throws {
+    let fixture = try #require(Fixture.named(name))
+
+    #expect(fixture.decisions.isEmpty)
+    #expect(fixture.photosBeforeDeleting == nil)
+  }
+
+  @Test func theReviewedFixtureHoldsTheSamePhotosRightBeforeDeleting() {
+    #expect(Fixture.reviewed.photosBeforeDeleting == nil)
+  }
+
+  @Test func rightBeforeDeletingTheReviewedChangingFixtureHoldsItsSecondPhotoAsAFavorite()
+    throws
+  {
+    let before = try #require(Fixture.reviewedChangingBeforeDeleting.photosBeforeDeleting)
+    let second = "favorites-and-edited-2"
+
+    #expect(before.map(\.photo.id) == Fixture.reviewed.photos.map(\.photo.id))
+    #expect(before.filter(\.photo.isFavorite).map(\.photo.id).contains(second))
+    #expect(
+      before.filter { $0.photo.id != second }.map(\.photo)
+        == Fixture.reviewed.photos.filter { $0.photo.id != second }.map(\.photo))
+  }
+
+  @Test func rightBeforeDeletingTheReviewedAllChangingFixtureHoldsThatLessTheFirstShot() throws {
+    let before = try #require(Fixture.reviewedAllChangingBeforeDeleting.photosBeforeDeleting)
+    let changing = try #require(Fixture.reviewedChangingBeforeDeleting.photosBeforeDeleting)
+
+    #expect(
+      before.map(\.photo)
+        == changing.map(\.photo).filter { $0.id != "favorites-and-edited-shot-1" })
+  }
+
+  @Test func theReviewedOnceDeletedFixtureHoldsTheReviewedPhotosLessTheFourADeletionDeletes() {
+    let deleted: Set = [
+      "favorites-and-edited-2", "favorites-and-edited-edited", "favorites-and-edited-shot-1",
+      "favorites-and-edited-shot-2",
+    ]
+
+    #expect(
+      Fixture.reviewedOnceDeleted.photos.map(\.photo)
+        == Fixture.reviewed.photos.map(\.photo).filter { !deleted.contains($0.id) })
+  }
+
+  /// As the doc comment of `Fixture.reviewed` says, on a store that holds its
+  /// Decisions, as the app's does once launched on it with an empty store.
+  @MainActor @Test
+  func aScanOfTheReviewedFixtureShowsTwoReviewedPhotoGroupsOfWhichADeletionDeletesFour()
+    async throws
+  {
+    let fixture = Fixture.reviewed
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(fixture.photos), analyzer: StandInAnalyzer(),
+      store: try SwiftDataStore(holding: fixture.decisions))
+
+    await model.scan()
+
+    #expect(model.photoGroupsToReview.map(\.id) == [favoritesAndEditedPhotoGroups[1]])
+    #expect(
+      model.reviewedPhotoGroups.map(\.id) == [
+        favoritesAndEditedPhotoGroups[0], favoritesAndEditedPhotoGroups[2],
+      ])
+    #expect(
+      model.photosToDelete.map(\.id) == [
+        "favorites-and-edited-edited", "favorites-and-edited-2", "favorites-and-edited-shot-2",
+        "favorites-and-edited-shot-1",
+      ])
+    #expect(model.photosStaying == 2)
+  }
+
   @Test func theEmptyFixtureHoldsNoPhoto() {
     #expect(Fixture.empty.photos.isEmpty)
   }
 
   @Test(arguments: [
     "small", "large", "thousands", "empty", "failing-and-icloud", "limited", "copies-far-apart",
-    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "series-with-a-chain", "screenshots", "favorites-and-edited",
+    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
+    "copies-far-apart-offline", "series", "series-with-a-chain", "screenshots",
+    "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
+    "reviewed-all-changing-before-deleting", "reviewed-once-deleted",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

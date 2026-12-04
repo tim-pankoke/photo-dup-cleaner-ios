@@ -1,0 +1,510 @@
+// The Library Model under test runs on the Stand-ins, which exist in debug
+// builds only.
+#if DEBUG
+  import Foundation
+  import PhotoDupCleanerCore
+  import Testing
+
+  // Deleting the Photos of the reviewed Photo Groups that are not their
+  // Keepers (spec 0002, Deletion), on the reviewed Fixtures: of the three
+  // Photo Groups of the favorites-and-edited Fixture's Photos, newest first,
+  // the User reviewed the first, keeping its favorite copy, and the last,
+  // keeping its edited shot.
+
+  /// The newest Photo Group: the second Photo, its edited copy and its
+  /// favorite copy, which the User reviewed, keeping the favorite copy.
+  private let secondAndItsCopies = favoritesAndEditedPhotoGroups[0]
+  /// The next: the first Photo and its two favorite copies, to review.
+  private let firstAndItsCopies = favoritesAndEditedPhotoGroups[1]
+  /// The oldest: the series of three shots, which the User reviewed, keeping
+  /// the edited shot.
+  private let shots = favoritesAndEditedPhotoGroups[2]
+  /// What a deletion deletes of the reviewed Fixture: the second Photo and
+  /// its edited copy, and the first two shots.
+  private let deletedOfTheSecond = ["favorites-and-edited-edited", "favorites-and-edited-2"]
+  private let deletedOfTheShots = ["favorites-and-edited-shot-2", "favorites-and-edited-shot-1"]
+
+  /// A model after a Scan of the Fixture's Photos, on a store in memory that
+  /// held the Fixture's Decisions before it, as the app launches on the
+  /// Fixture with an empty store, with its in-memory library, which answers
+  /// a request to delete as `deleting` says, and changes right before
+  /// deleting as the Fixture does.
+  @MainActor
+  private func scanned(
+    _ fixture: Fixture = .reviewed,
+    deleting: InMemoryPhotoLibrary.Deleting = .answeredAtOnce(allowing: true)
+  ) async throws -> (model: LibraryModel, library: InMemoryPhotoLibrary, store: SwiftDataStore) {
+    let library = InMemoryPhotoLibrary(
+      fixture.photos, changingRightBeforeDeletingTo: fixture.photosBeforeDeleting,
+      deleting: deleting)
+    let store = try SwiftDataStore(holding: fixture.decisions)
+    let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    await model.scan()
+    try #require(model.photoGroups.map(\.id) == favoritesAndEditedPhotoGroups)
+    return (model, library, store)
+  }
+
+  // What a deletion deletes.
+
+  @MainActor @Test
+  func theDeletionCoversEveryPhotoOfTheReviewedPhotoGroupsThatIsNotAKeeperAndNoOther()
+    async throws
+  {
+    let (model, _, _) = try await scanned()
+
+    #expect(model.reviewedPhotoGroups.map(\.id) == [secondAndItsCopies, shots])
+    #expect(model.photosToDelete.map(\.id) == deletedOfTheSecond + deletedOfTheShots)
+    #expect(model.photosStaying == 2)
+    #expect(model.canDelete)
+  }
+
+  @MainActor @Test func withoutAReviewedPhotoGroupTheDeletionCoversNoPhotoAndAsksNothing()
+    async throws
+  {
+    let library = InMemoryPhotoLibrary(Fixture.reviewed.photos)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    await model.scan()
+    try #require(model.photoGroups.count == 3)
+
+    #expect(model.photosToDelete.isEmpty)
+    #expect(model.photosStaying == 0)
+    #expect(!model.canDelete)
+    #expect(await model.delete() == nil)
+    #expect(library.deletionRequests.isEmpty)
+  }
+
+  @MainActor @Test func aPhotoGroupKeptWholeAddsNoPhotoToTheDeletionAndAllItsPhotosStay()
+    async throws
+  {
+    let (model, _, _) = try await scanned()
+
+    await model.keepAll(firstAndItsCopies)
+
+    #expect(model.photosToDelete.map(\.id) == deletedOfTheSecond + deletedOfTheShots)
+    #expect(model.photosStaying == 5)
+  }
+
+  /// A Decision that leaves out a favorite, as one stored before the Photo
+  /// became one: the Photo Group keeps every favorite all the same.
+  @MainActor @Test func aFavoriteIsNeverAmongThePhotosToDeleteThoughTheDecisionDoesNotKeepIt()
+    async throws
+  {
+    let fixture = Fixture.reviewed
+    let library = InMemoryPhotoLibrary(fixture.photos)
+    let store = try SwiftDataStore(holding: [
+      Decision(
+        photoIDs: Set(firstAndItsCopies), keepers: ["favorites-and-edited-1"], isReviewed: true)
+    ])
+    let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    await model.scan()
+
+    #expect(model.reviewedPhotoGroups.map(\.id) == [firstAndItsCopies])
+    #expect(model.photosToDelete.isEmpty)
+    #expect(!model.canDelete)
+  }
+
+  /// A Decision that keeps none of its Photos, which neither Done nor Keep
+  /// All makes: the Photo Group keeps at least one Photo all the same.
+  @MainActor @Test func aReviewedPhotoGroupThatWouldKeepNoPhotoAddsNoneToTheDeletion() async throws
+  {
+    let library = InMemoryPhotoLibrary(Fixture.reviewed.photos)
+    let store = try SwiftDataStore(holding: [
+      Decision(photoIDs: Set(shots), keepers: [], isReviewed: true)
+    ])
+    let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    await model.scan()
+
+    #expect(model.reviewedPhotoGroups.map(\.id) == [shots])
+    #expect(model.photosToDelete.isEmpty)
+    #expect(model.photosStaying == 3)
+    #expect(await model.delete() == nil)
+    #expect(library.deletionRequests.isEmpty)
+  }
+
+  // When it waits.
+
+  @MainActor @Test(.waitLimit) func theDeletionWaitsWhileTheModelChecksTheLibrary() async throws {
+    let (scannedModel, inMemory, store) = try await scanned()
+    await scannedModel.waitUntilTheStoreKeepsWhatItShows()
+    let library = HeldLibrary(inMemory)
+    let launched = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    let opening = Task { await launched.open() }
+    try #require(await eventually { library.isHolding })
+    try #require(launched.photoGroups.map(\.id) == favoritesAndEditedPhotoGroups)
+
+    #expect(launched.photosToDelete.count == 4)
+    #expect(!launched.canDelete)
+    #expect(await launched.delete() == nil)
+    #expect(inMemory.deletionRequests.isEmpty)
+
+    library.letGo()
+    await opening.value
+    #expect(launched.canDelete)
+  }
+
+  /// A Scan of a Photo added since the first, held mid-way, while the
+  /// Photo Groups of the first show.
+  @MainActor @Test(.waitLimit) func theDeletionWaitsWhileAScanRuns() async throws {
+    let fixture = Fixture.reviewed
+    let library = InMemoryPhotoLibrary(fixture.photos)
+    let analyzer = WatchedAnalyzer(letThrough: fixture.photos.count)
+    let model = LibraryModel(
+      library: library, analyzer: analyzer, store: try SwiftDataStore(holding: fixture.decisions))
+    await model.scan()
+    library.change(
+      to: fixture.photos + GeneratedPhoto.distinct(1, idPrefix: "added", firstSeed: 30))
+    let scan = Task { await model.scan() }
+    try #require(await eventually { analyzer.calls == fixture.photos.count + 1 })
+    try #require(model.scanState == .running)
+    try #require(model.photosToDelete.count == 4)
+
+    #expect(!model.canDelete)
+    #expect(await model.delete() == nil)
+    #expect(library.deletionRequests.isEmpty)
+
+    analyzer.letGo()
+    await scan.value
+    #expect(model.canDelete)
+  }
+
+  // iOS's answer.
+
+  @MainActor @Test func theDeletionAsksIOSOnceForAllItsPhotosAndSaysHowManyItDeleted()
+    async throws
+  {
+    let (model, library, _) = try await scanned()
+
+    let result = await model.delete()
+
+    #expect(
+      result
+        == DeletionResult(answer: .deleted, photosDeleted: 4, photoGroupsSentBackForReview: []))
+    #expect(library.deletionRequests == [Set(deletedOfTheSecond + deletedOfTheShots)])
+    #expect(model.deletionStep == nil)
+  }
+
+  @MainActor @Test
+  func onceDeletedThePhotoGroupsDeletedFromAreGoneWithTheirDecisionsAndTheDeletedPhotosAnalyses()
+    async throws
+  {
+    let (model, library, store) = try await scanned()
+
+    await model.delete()
+
+    #expect(await library.photos().count == Fixture.reviewed.photos.count - 4)
+    #expect(model.photoGroups.map(\.id) == [firstAndItsCopies])
+    #expect(model.reviewedPhotoGroups.isEmpty)
+    #expect(model.photosToDelete.isEmpty)
+    #expect(!model.canDelete)
+    #expect(try await store.decisions() == [])
+    let deleted = Set(deletedOfTheSecond + deletedOfTheShots)
+    #expect(
+      Set(try await store.analyses().map(\.photoID))
+        == Set(Fixture.reviewed.photos.map(\.photo.id)).subtracting(deleted))
+    await model.waitUntilTheStoreKeepsWhatItShows()
+    #expect(try await store.photoGroups().map(\.id) == [firstAndItsCopies])
+  }
+
+  @MainActor @Test func afterANewLaunchThePhotoGroupsDeletedFromStayGone() async throws {
+    let (model, library, store) = try await scanned()
+    await model.delete()
+    await model.waitUntilTheStoreKeepsWhatItShows()
+
+    let launched = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    await launched.open()
+
+    #expect(launched.photoGroups.map(\.id) == [firstAndItsCopies])
+    #expect(launched.reviewedPhotoGroups.isEmpty)
+  }
+
+  /// The User kept the edited copy of the second Photo beside its favorite
+  /// copy: the deletion deletes the second Photo alone, and the two that
+  /// stay form a Photo Group of their own, which the User kept whole.
+  @MainActor @Test func theKeepersLeftOfAPhotoGroupDeletedFromFormOneKeptWhole() async throws {
+    let (favorite, edited) = ("favorites-and-edited-favorite", "favorites-and-edited-edited")
+    let library = InMemoryPhotoLibrary(Fixture.reviewed.photos)
+    let store = try SwiftDataStore(holding: [
+      Decision(photoIDs: Set(secondAndItsCopies), keepers: [favorite, edited], isReviewed: true)
+    ])
+    let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    await model.scan()
+    try #require(model.photosToDelete.map(\.id) == ["favorites-and-edited-2"])
+
+    #expect(await model.delete()?.photosDeleted == 1)
+
+    let keptWhole = Decision(
+      photoIDs: [favorite, edited], keepers: [favorite, edited], isReviewed: true)
+    #expect(model.reviewedPhotoGroups.map(\.id) == [[favorite, edited]])
+    #expect(model.reviewedPhotoGroups.first?.decision == keptWhole)
+    #expect(model.photosToDelete.isEmpty)
+    #expect(try await store.decisions() == [keptWhole])
+  }
+
+  @MainActor @Test func whereTheUserDeclinesNothingChangesAndTheReviewsAreKept() async throws {
+    let (model, library, store) = try await scanned(deleting: .answeredAtOnce(allowing: false))
+    let photoGroups = model.photoGroups
+    let decisions = try await store.decisions()
+    let analyses = try await store.analyses()
+
+    let result = await model.delete()
+
+    #expect(
+      result
+        == DeletionResult(answer: .declined, photosDeleted: 0, photoGroupsSentBackForReview: []))
+    #expect(library.deletionRequests.count == 1)
+    #expect(await library.photos().count == Fixture.reviewed.photos.count)
+    #expect(model.photoGroups == photoGroups)
+    #expect(model.reviewedPhotoGroups.map(\.id) == [secondAndItsCopies, shots])
+    #expect(model.canDelete)
+    #expect(try await store.decisions() == decisions)
+    #expect(try await store.analyses() == analyses)
+  }
+
+  /// While iOS asks, the User deletes the first Photo's favorite copy in
+  /// Photos, which the library check after the failure drops.
+  @MainActor @Test(.waitLimit)
+  func whereIOSFailsTheModelGivesItsReasonReadsTheLibraryAgainAndChangesNothingItself()
+    async throws
+  {
+    let (model, library, store) = try await scanned(deleting: .failsOnceAllowed(reason: "Busy"))
+    let decisions = try await store.decisions()
+    let analyses = try await store.analyses()
+    let deleting = Task { await model.delete() }
+    try #require(await eventually { library.isAskingToDelete })
+    library.change(
+      to: Fixture.reviewed.photos.filter { $0.photo.id != "favorites-and-edited-favorite-copy" })
+
+    library.answerTheQuestionToDelete(allowing: true)
+
+    #expect(
+      await deleting.value
+        == DeletionResult(
+          answer: .failed(reason: "Busy"), photosDeleted: 0, photoGroupsSentBackForReview: []))
+    #expect(
+      model.photoGroups.map(\.id) == [
+        secondAndItsCopies,
+        ["favorites-and-edited-smaller-favorite-copy", "favorites-and-edited-1"], shots,
+      ])
+    #expect(model.reviewedPhotoGroups.map(\.id) == [secondAndItsCopies, shots])
+    #expect(model.libraryCheck == .upToDate)
+    #expect(try await store.decisions() == decisions)
+    // The library check after the last Scan, which was complete, is a Check,
+    // which deletes the Analysis of the Photo gone, as it does at each
+    // opening.
+    #expect(
+      try await store.analyses()
+        == analyses.filter { $0.photoID != "favorites-and-edited-favorite-copy" })
+  }
+
+  // Right before asking iOS.
+
+  /// The reviewed Fixture's library as the User changed it after the model
+  /// last read it: the Photo identified changed as given, or gone where
+  /// `change` gives nil.
+  private func reviewedPhotos(
+    changing photoID: Photo.ID, _ change: (GeneratedPhoto) -> GeneratedPhoto?
+  ) -> [GeneratedPhoto] {
+    Fixture.reviewed.photos.compactMap { $0.photo.id == photoID ? change($0) : $0 }
+  }
+
+  /// What the User did to a Photo in Photos after the model last read the
+  /// library, each a reason on its own to leave its Photo Group out of a
+  /// deletion.
+  enum ChangeRightBeforeDeleting: String, CaseIterable, Sendable {
+    case deleted
+    case edited
+    case markedAFavorite
+
+    /// The Photo as the change leaves it; nil where it is gone.
+    func applied(to photo: GeneratedPhoto) -> GeneratedPhoto? {
+      switch self {
+      case .deleted: nil
+      case .edited: photo.edited()
+      case .markedAFavorite: photo.changed(isFavorite: true)
+      }
+    }
+  }
+
+  /// The second Photo, which the deletion would delete.
+  @MainActor @Test(arguments: ChangeRightBeforeDeleting.allCases)
+  func aReviewedPhotoGroupOneOfWhosePhotosChangedIsLeftOutAndComesBackForReview(
+    _ change: ChangeRightBeforeDeleting
+  ) async throws {
+    let (model, library, store) = try await scanned()
+    library.change(to: reviewedPhotos(changing: "favorites-and-edited-2", change.applied))
+
+    let result = await model.delete()
+
+    #expect(
+      result
+        == DeletionResult(
+          answer: .deleted, photosDeleted: 2, photoGroupsSentBackForReview: [secondAndItsCopies]))
+    #expect(library.deletionRequests == [Set(deletedOfTheShots)])
+    #expect(model.reviewedPhotoGroups.isEmpty)
+    #expect(model.photoGroupsToReview.count == 2)
+    #expect(
+      try await store.decisions() == [
+        Decision(photoIDs: Set(secondAndItsCopies), keepers: ["favorites-and-edited-favorite"])
+      ])
+  }
+
+  @MainActor @Test func aKeeperThatBecameAFavoriteLeavesItsPhotoGroupInTheDeletion() async throws {
+    let (model, library, _) = try await scanned()
+    library.change(
+      to: reviewedPhotos(changing: "favorites-and-edited-shot-3") { $0.changed(isFavorite: true) })
+
+    let result = await model.delete()
+
+    #expect(result?.photosDeleted == 4)
+    #expect(result?.photoGroupsSentBackForReview == [])
+  }
+
+  @MainActor @Test func aChangeToAPhotoGroupToReviewChangesNothingOfTheDeletion() async throws {
+    let (model, library, _) = try await scanned()
+    library.change(to: reviewedPhotos(changing: "favorites-and-edited-1") { _ in nil })
+
+    let result = await model.delete()
+
+    #expect(result?.photosDeleted == 4)
+    #expect(result?.photoGroupsSentBackForReview == [])
+  }
+
+  @MainActor @Test
+  func whereEveryReviewedPhotoGroupChangedTheModelSaysNothingIsLeftAndAsksIOSNothing()
+    async throws
+  {
+    let (model, library, _) = try await scanned(.reviewedAllChangingBeforeDeleting)
+
+    let result = await model.delete()
+
+    #expect(
+      result
+        == DeletionResult(
+          answer: nil, photosDeleted: 0,
+          photoGroupsSentBackForReview: [secondAndItsCopies, shots]))
+    #expect(library.deletionRequests.isEmpty)
+    #expect(model.reviewedPhotoGroups.isEmpty)
+    #expect(model.photosToDelete.isEmpty)
+    // The library check drops the shot that is gone.
+    #expect(
+      model.photoGroups.map(\.id) == [
+        secondAndItsCopies, firstAndItsCopies,
+        ["favorites-and-edited-shot-3", "favorites-and-edited-shot-2"],
+      ])
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  /// The reviewed-changing-before-deleting Fixture: its second Photo became
+  /// a favorite.
+  @MainActor @Test func aPhotoGroupSentBackForReviewStaysToReviewAfterANewLaunch() async throws {
+    let (model, library, store) = try await scanned(.reviewedChangingBeforeDeleting)
+    #expect(await model.delete()?.photoGroupsSentBackForReview == [secondAndItsCopies])
+    await model.waitUntilTheStoreKeepsWhatItShows()
+
+    let launched = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    await launched.open()
+
+    #expect(launched.photoGroups.map(\.id) == [secondAndItsCopies, firstAndItsCopies])
+    #expect(launched.reviewedPhotoGroups.isEmpty)
+    // Its favorite is a Keeper now.
+    #expect(
+      launched.photoGroups.first?.keepers == [
+        "favorites-and-edited-favorite", "favorites-and-edited-2",
+      ])
+  }
+
+  // While it waits.
+
+  @MainActor @Test(.waitLimit)
+  func rightBeforeAskingTheModelSaysThatItReadsTheLibraryAgain() async throws {
+    let fixture = Fixture.reviewed
+    let inMemory = InMemoryPhotoLibrary(fixture.photos)
+    // The Scan's reading passes; the deletion's waits.
+    let library = HeldLibrary(inMemory, letThrough: 1)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(),
+      store: try SwiftDataStore(holding: fixture.decisions))
+    await model.scan()
+    let deleting = Task { await model.delete() }
+    try #require(await eventually { library.isHolding })
+
+    #expect(model.deletionStep == .readingTheLibrary)
+    #expect(!model.canDelete)
+    #expect(!model.suggestsALaunch(at: .distantFuture))
+
+    library.letGo()
+    #expect(await deleting.value?.photosDeleted == 4)
+    #expect(model.deletionStep == nil)
+  }
+
+  /// So that the Stand-ins' question, which shows while the model waits for
+  /// iOS's answer, goes once answered.
+  @MainActor @Test(.waitLimit)
+  func onceIOSDeletedTheModelNoLongerWaitsAndSaysThatItReadsTheLibraryAgain() async throws {
+    let fixture = Fixture.reviewed
+    let inMemory = InMemoryPhotoLibrary(fixture.photos)
+    // The Scan's reading and the deletion's pass; the library check's after
+    // iOS's answer waits.
+    let library = HeldLibrary(inMemory, letThrough: 2)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(),
+      store: try SwiftDataStore(holding: fixture.decisions))
+    await model.scan()
+    let deleting = Task { await model.delete() }
+    try #require(await eventually { library.isHolding })
+
+    #expect(inMemory.deletionRequests.count == 1)
+    #expect(model.deletionStep == .readingTheLibrary)
+    #expect(!model.canDelete)
+
+    library.letGo()
+    #expect(await deleting.value?.photosDeleted == 4)
+    #expect(model.deletionStep == nil)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func whileIOSAsksTheModelSaysThatItWaitsAndAsksNoMoreAndStartsNoScan() async throws {
+    let (model, library, _) = try await scanned(deleting: .asks)
+    let deleting = Task { await model.delete() }
+    try #require(await eventually { library.isAskingToDelete })
+
+    guard case .waitingForIOS(let photos, _) = model.deletionStep else {
+      Issue.record("The model does not wait for iOS: \(String(describing: model.deletionStep))")
+      return
+    }
+    #expect(photos == 4)
+    #expect(!model.canDelete)
+    #expect(await model.delete() == nil)
+    #expect(!model.canStartScan)
+    #expect(library.deletionRequests.count == 1)
+
+    library.answerTheQuestionToDelete(allowing: true)
+    #expect(await deleting.value?.photosDeleted == 4)
+    #expect(model.deletionStep == nil)
+    #expect(model.canStartScan)
+  }
+
+  /// Both sides of the 10 seconds after which the screen adds that the app
+  /// may have to be launched again, at times given, without waiting for
+  /// them; and none once iOS answered.
+  @MainActor @Test(.waitLimit)
+  func onlyAfterWaitingTenSecondsForIOSTheModelSuggestsALaunch() async throws {
+    let (model, library, _) = try await scanned(deleting: .neverAsks)
+    let deleting = Task { await model.delete() }
+    try #require(await eventually { library.isAskingToDelete })
+    guard case .waitingForIOS(_, let since) = model.deletionStep else {
+      Issue.record("The model does not wait for iOS")
+      return
+    }
+
+    #expect(!model.suggestsALaunch(at: since))
+    #expect(!model.suggestsALaunch(at: since + 9.999))
+    #expect(model.suggestsALaunch(at: since + 10))
+    #expect(model.suggestsALaunch(at: since + 60))
+
+    library.answerTheQuestionToDelete(allowing: false)
+    #expect(await deleting.value?.answer == .declined)
+    #expect(!model.suggestsALaunch(at: since + 60))
+  }
+#endif

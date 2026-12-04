@@ -81,7 +81,7 @@ _Avoid_: Calibration, preferences
 ### Cleaning up
 
 **Keeper**:
-A Photo of a Photo Group that stays in the library.
+A Photo of a Photo Group that stays in the library. On the screens, it is marked "Keep", with a checkmark that the User toggles.
 _Avoid_: Best photo, winner, original
 
 **Suggestion**:
@@ -97,12 +97,16 @@ One of the four things a Photo's score is made of, of which it has a score of it
 _Avoid_: Factor, criterion, metric
 
 **Decision**:
-The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides.
+The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides. Done and Keep All make one that is reviewed. One that toggling Keep makes is not, nor is one of spec 0001.
 _Avoid_: Override, selection
 
 **Reviewed**:
-Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again.
+Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The list shows the groups to review first, and the reviewed ones in a Reviewed section at its end. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
 _Avoid_: Approved, processed, resolved
+
+**Deletion**:
+The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified, or became a favorite while it would be deleted: that group comes back for review. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos.
+_Avoid_: Purge, trashing, batch delete
 
 **Reclaimable Space**:
 The storage that deleting the Photos of the reviewed Photo Groups that are not their Keepers would free, once Recently Deleted is emptied.
@@ -111,7 +115,7 @@ _Avoid_: Savings, freeable space
 ### Testing
 
 **Stand-in**:
-A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, or for Vision, so that tests and the simulator scan generated Photos instead of a real library. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
+A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, and iOS's question before a Deletion, or for Vision, so that tests and the simulator scan generated Photos instead of a real library. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
 _Avoid_: Mock, fake, dummy
 
 **Fixture**:

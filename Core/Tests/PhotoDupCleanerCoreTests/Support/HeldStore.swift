@@ -58,6 +58,10 @@
       try await store.save(decision)
     }
 
+    func deleteDecisions(on photoIDs: [Set<Photo.ID>]) async throws {
+      try await store.deleteDecisions(on: photoIDs)
+    }
+
     func settings() async throws -> Settings? {
       try await store.settings()
     }

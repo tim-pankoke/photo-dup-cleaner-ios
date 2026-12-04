@@ -3,18 +3,39 @@ import SwiftUI
 
 /// The Photo Group screen, which a tap on a Photo Group in the list opens. It
 /// shows the Photo Group as the model groups it now, with the Decision that
-/// applies to it: of the model's Photo Groups, the one that shares the most
-/// Photos with the Photo Group it opened on (`sharingTheMostPhotos(with:)`),
-/// so that it follows that Photo Group through a Scan, and shows no Photo
-/// that is gone. Where none shares any, it says that the Photo Group is gone.
+/// applies to it (`FollowedPhotoGroup`).
 struct PhotoGroupView: View {
   /// The identifiers of the Photos of the Photo Group it opened on.
   let opened: PhotoGroup.ID
   let model: LibraryModel
+  /// Opens the Photo Group given in place of this screen, as Done and Keep
+  /// All do with the next one to review, or returns to the list where none is
+  /// given.
+  let openNext: (PhotoGroup?) -> Void
+
+  var body: some View {
+    FollowedPhotoGroup(opened: opened, model: model) { photoGroup in
+      PhotoGroupDetails(photoGroup: photoGroup, model: model, openNext: openNext)
+    }
+  }
+}
+
+/// The Photo Group that a screen opened on, as the model groups it now: of
+/// the model's Photo Groups, the one that shares the most Photos with it
+/// (`sharingTheMostPhotos(with:)`), so that the screen follows it through a
+/// Scan, and shows no Photo that is gone, with the Decision that applies to
+/// it, as the User toggles Keep. Where none shares any, it says that the
+/// Photo Group is gone. The Photo Group screen and the full-screen view show
+/// it alike.
+struct FollowedPhotoGroup<Content: View>: View {
+  /// The identifiers of the Photos of the Photo Group the screen opened on.
+  let opened: PhotoGroup.ID
+  let model: LibraryModel
+  @ViewBuilder let content: (PhotoGroup) -> Content
 
   var body: some View {
     if let photoGroup = model.photoGroups.sharingTheMostPhotos(with: opened) {
-      PhotoGroupDetails(photoGroup: photoGroup, model: model)
+      content(photoGroup)
     } else {
       ContentUnavailableView(
         "No Longer Similar", systemImage: "square.stack.3d.up.slash",
@@ -24,17 +45,31 @@ struct PhotoGroupView: View {
 }
 
 /// A Photo Group on its screen: its number of Photos in the title, the mark
-/// where it changed since the User's Decision, and a grid of its Photos,
-/// newest first, each with its Keeper badge where the Photo Group keeps it. A
-/// tap on the thumbnail of a Photo in the grid toggles its Keeper mark, and
-/// where the mark stays, an alert says why; a long press shows it full-screen
-/// (`FullScreenPhotoView`).
+/// where it changed since the User's Decision, and its Photos large, newest
+/// first, two side by side, each with when it was taken, its resolution, a
+/// heart where it is a favorite, and its Keep checkmark, marked where the
+/// Photo Group keeps it, as its Suggestion's Keepers are until the User
+/// decides. A tap on the checkmark toggles Keep, and where the mark stays,
+/// an alert says why. A tap on a Photo shows it full-screen
+/// (`FullScreenPhotoView`). Below the Photos, Keep All and Done review the
+/// Photo Group (`ReviewButtons`).
+///
+/// Two side by side, each Photo is about as large as its thumbnail shows
+/// sharply: a thumbnail is fitted into 512 × 512 pixels
+/// (`PixelSize.thumbnailSize`), 384 on the shorter side of a 4 : 3 Photo of
+/// an iPhone's camera, which its square here, some 160 points wide, shows at
+/// some 480 pixels on an iPhone's screen. One Photo across the screen would
+/// scale its thumbnail up twice as far again, to a blur; the full-screen
+/// view shows its Original for that.
 private struct PhotoGroupDetails: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
-  /// Why the mark of the Photo the User tapped last stayed, while the alert
+  let openNext: (PhotoGroup?) -> Void
+  /// Why the mark of the Photo the User toggled last stayed, while the alert
   /// says so.
   @State private var refusal: KeeperMarkRefusal?
+  /// The Photo the full-screen view shows first, while it shows.
+  @State private var shownFullScreen: ShownFullScreen?
 
   var body: some View {
     List {
@@ -53,8 +88,8 @@ private struct PhotoGroupDetails: View {
           columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 16
         ) {
           ForEach(photoGroup.photos) { photo in
-            PhotoCell(photo: photo, isKeeper: photoGroup.keeps(photo.id), model: model) {
-              Task { refusal = await model.toggleKeeper(photo.id, in: photoGroup.id) }
+            PhotoCell(photo: photo, photoGroup: photoGroup, model: model, refusal: $refusal) {
+              shownFullScreen = ShownFullScreen(id: photo.id)
             }
           }
         }
@@ -62,73 +97,119 @@ private struct PhotoGroupDetails: View {
         .accessibilityIdentifier("Grid")
       } footer: {
         Text(
-          "Tap a photo to keep it, or to stop keeping it. Touch and hold a photo to see it full-screen."
+          "Tap a photo to see it full-screen. Tap its checkmark to keep it, or to stop keeping it."
         )
       }
     }
     .navigationTitle(Text(numberOfPhotosIn: photoGroup))
     .navigationBarTitleDisplayMode(.inline)
-    .alert(
-      refusal?.title ?? "", isPresented: isRefused, presenting: refusal,
-      actions: { _ in Button("OK") {} }, message: { refusal in Text(refusal.message) })
-  }
-
-  /// Whether the alert says why a Photo's mark stayed; dismissing it ends
-  /// the refusal.
-  private var isRefused: Binding<Bool> {
-    Binding(get: { refusal != nil }, set: { if !$0 { refusal = nil } })
-  }
-}
-
-extension KeeperMarkRefusal {
-  /// The title of the alert that says why the mark stayed.
-  fileprivate var title: LocalizedStringKey {
-    switch self {
-    case .favorite: "Favorites Are Always Kept"
-    case .lastKeeper: "Keep at Least One Photo"
+    .safeAreaInset(edge: .bottom) {
+      ReviewButtons(photoGroup: photoGroup, model: model, openNext: openNext)
+    }
+    .keeperMarkRefusalAlert($refusal)
+    .fullScreenCover(item: $shownFullScreen) { shown in
+      FullScreenPhotoView(opened: photoGroup.id, showing: shown.id, model: model)
     }
   }
 
-  /// What the alert says of why the mark stayed, and what the User can do.
-  fileprivate var message: LocalizedStringKey {
-    switch self {
-    case .favorite:
-      "This photo is a favorite. To stop keeping it, remove it from your favorites in Photos first."
-    case .lastKeeper:
-      "This is the only photo here marked Keep. Mark another one first."
-    }
+  /// The Photo that the full-screen view shows first.
+  private struct ShownFullScreen: Identifiable {
+    let id: Photo.ID
   }
 }
 
-/// A Photo of the Photo Group screen's grid: its thumbnail, with the Keeper
-/// badge where its Photo Group keeps it; and whether it is a favorite or
-/// edited, which the Suggestion ranks first. A tap on its thumbnail runs
-/// `onTap`, and a long press shows the Photo full-screen.
+/// A Photo of the Photo Group screen's grid: its thumbnail, with its Keep
+/// checkmark (`KeepToggle`) and the heart of a favorite on it; below, when it
+/// was taken, its resolution, and whether it is edited, which the Suggestion
+/// ranks first. A tap on its thumbnail runs `showFullScreen`.
 private struct PhotoCell: View {
   let photo: Photo
-  let isKeeper: Bool
+  let photoGroup: PhotoGroup
   let model: LibraryModel
-  let onTap: () -> Void
+  @Binding var refusal: KeeperMarkRefusal?
+  let showFullScreen: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      KeeperBadgedThumbnail(photo: photo, isKeeper: isKeeper, model: model, namesTheKeeper: true)
+    VStack(alignment: .leading, spacing: 2) {
+      PhotoThumbnail(photo: photo, model: model)
         .aspectRatio(1, contentMode: .fit)
-        .onTapGesture(perform: onTap)
-        .showsFullScreenOnLongPress(photo, model: model)
-      if photo.isFavorite || photo.isEdited {
-        HStack(spacing: 8) {
+        .onTapGesture(perform: showFullScreen)
+        .overlay(alignment: .bottomLeading) {
           if photo.isFavorite {
-            Label("Favorite", systemImage: "heart.fill")
+            FavoriteHeart()
+              .font(.title3)
+              .padding(8)
+              .allowsHitTesting(false)
           }
-          if photo.isEdited {
-            Label("Edited", systemImage: "slider.horizontal.3")
-          }
+        }
+        .overlay(alignment: .bottomTrailing) {
+          KeepToggle(photo: photo.id, photoGroup: photoGroup, model: model, refusal: $refusal)
+            .font(.title2)
+            .buttonStyle(.borderless)
+        }
+        .padding(.bottom, 4)
+      Text(whenTaken: photo)
+        .font(.caption)
+        .accessibilityIdentifier("Date")
+      Text(resolutionOf: photo)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("Resolution")
+      if photo.isEdited {
+        // Not a Label, whose icon a list sets apart in a column of its own.
+        HStack(spacing: 4) {
+          Image(systemName: "slider.horizontal.3")
+            .accessibilityHidden(true)
+          Text("Edited")
         }
         .font(.caption)
       }
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("Grid Photo")
+  }
+}
+
+/// The buttons below a Photo Group's Photos that review it: Keep All, which
+/// keeps every one of its Photos (`LibraryModel.keepAll(_:)`), and Done,
+/// which confirms its Keepers as they are marked (`LibraryModel.confirm(_:)`).
+/// Either then opens the next Photo Group to review in place of the screen,
+/// or returns to the list where none is left
+/// (`LibraryModel.nextPhotoGroupToReview(after:)`).
+private struct ReviewButtons: View {
+  let photoGroup: PhotoGroup
+  let model: LibraryModel
+  let openNext: (PhotoGroup?) -> Void
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Button {
+        review(with: model.keepAll)
+      } label: {
+        Text("Keep All")
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.glass)
+      Button {
+        review(with: model.confirm)
+      } label: {
+        Text("Done")
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.glassProminent)
+    }
+    .controlSize(.large)
+    .padding(.horizontal, 20)
+    .padding(.vertical, 8)
+  }
+
+  /// Reviews the Photo Group with the model's function given, and once the
+  /// model holds the review, opens the next Photo Group to review.
+  private func review(with reviewing: @escaping @MainActor (PhotoGroup.ID) async -> Void) {
+    let photoGroupID = photoGroup.id
+    Task {
+      await reviewing(photoGroupID)
+      openNext(model.nextPhotoGroupToReview(after: photoGroupID))
+    }
   }
 }
