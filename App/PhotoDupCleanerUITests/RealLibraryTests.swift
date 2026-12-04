@@ -4,8 +4,10 @@ import XCTest
 /// (spec 0001, The photo library protocol), where iOS's own alert asks for
 /// Access (ADR 0003): the smoke test, which analyzes with the Stand-in
 /// analyzer, the app as the iPhone runs it, without a launch argument, iOS's
-/// alert denied, the Readout of the Seed, and the app changing nothing in
-/// the library, with the Seed in it too.
+/// alert denied, the Readout of the Seed, the app changing nothing in the
+/// library, with the Seed in it too, but for a deletion, and a deletion of
+/// Photos of the Seed, which iOS's alert allows, or not (spec 0002,
+/// Deletion).
 ///
 /// They run on the stock photos of a new simulator alone
 /// (`docs/research/vision-photokit-swiftdata-in-tests.md`), which only the
@@ -20,10 +22,11 @@ import XCTest
 /// library's photos, which are Apple's, and no photo enters the repo that is
 /// not generated or in the public domain (CLAUDE.md, Data and secrets). For
 /// the same reason, a test that scans the library keeps a screenshot of the
-/// Scan's counts alone, never of the Photo Groups below them. An alert left
-/// unanswered, as by a test that fails, would stay on the screen after the
-/// app, into every later test and run on the simulator; so each test answers
-/// it "Don’t Allow" once it is done.
+/// Scan's counts alone, never of the Photo Groups below them, and a test that
+/// deletes keeps one of what the deletion came to alone, and of the Readout,
+/// which shows no photo. An alert left unanswered, as by a test that fails,
+/// would stay on the screen after the app, into every later test and run on
+/// the simulator; so each test answers it "Don’t Allow" once it is done.
 final class RealLibraryTests: XCTestCase {
   /// The photos a new simulator's library holds.
   private static let stockPhotoCount = 6
@@ -242,16 +245,16 @@ final class RealLibraryTests: XCTestCase {
     }
   }
 
-  /// The app reads the library only, and changes nothing in it (spec 0001,
-  /// user story 66). The User does what the app offers, on the Photo Groups
-  /// screen that the Readout opens on the library with the Seed in it, which
-  /// so holds a Photo Group: the Seed's three Photos on either side of 512
-  /// pixels, which show one image. That screen reads the library through
-  /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
-  /// Scan, a Keeper marked, a Photo shown full-screen, the Photo Group
-  /// reviewed with Done, a deletion of the Photo it does not keep, which the
-  /// adapter reports as failed, as it deletes nothing yet, and "How similar"
-  /// moved on the Settings.
+  /// The app changes nothing in the library but for a deletion (spec 0002,
+  /// user story 63), which the tests below check. The User does all else
+  /// that the app offers, on the Photo Groups screen that the Readout opens
+  /// on the library with the Seed in it, which so holds a Photo Group: the
+  /// Seed's three Photos on either side of 512 pixels, which show one image.
+  /// That screen reads the library through the PhotoKit adapter, and
+  /// analyzes it with the Stand-in analyzer: a Scan, a Keeper marked, a
+  /// Photo shown full-screen, the Photo Group reviewed with Done, the
+  /// deletion's summary of the Photo it does not keep, cancelled, and "How
+  /// similar" moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -276,18 +279,11 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertEqual(before.filter { $0.name == "Not seeded" }.count, Self.stockPhotoCount)
     XCTAssertFalse(before.contains { $0.name == "hidden" })
 
-    app.buttons["Open the Similar Photos screen"].tap()
-
-    // The Readout has full Access already, so the Scan asks for nothing.
-    app.scanUntilItIsComplete(photos: photos)
+    scanTheLibraryWithTheSeed(in: app)
     screenshotOfTheCounts(
       "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
 
-    let photoGroup = app.photoGroups.firstMatch
-    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
-    assertPhotoGroup(photoGroup, photos: 3)
-    photoGroup.tap()
-    app.assertThePhotoGroupScreenShows(photos: 3)
+    openTheSeedsPhotoGroup(in: app)
     XCTAssertEqual(app.grid.keepMarks.count, 1)
     // The newest of the Photos the Suggestion does not keep.
     let notKept = try XCTUnwrap(
@@ -299,27 +295,15 @@ final class RealLibraryTests: XCTestCase {
     app.openFullScreen(photo: 2)
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.closeTheFullScreenView(photos: 3)
-    app.done.tap()
-    // Done opens the next Photo Group to review, where the stock photos form
-    // one, and otherwise returns to the list.
-    if !app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10) {
-      app.backToSimilarPhotos.tap()
-    }
+    reviewThePhotoGroupWithDone(in: app)
 
     // The Photo that is not a Keeper; the stock photos' Photo Group, where
-    // there is one, is not reviewed. The screenshot shows the deletion's
-    // text alone.
+    // there is one, is not reviewed. The summary shows text alone.
     app.assertTheDeleteButtonDeletes(photos: 1)
-    app.confirmTheDeletion()
-    app.assertTheDeletionCameTo("Could Not Delete")
-    XCTAssertTrue(
-      app.deletionResult.staticTexts["Photo Cleaner cannot delete from your photo library yet."]
-        .exists)
-    screenshot(
-      "6200-on-the-real-library-deleting-fails-as-the-photokit-adapter-deletes-nothing-yet",
-      of: app.deletionResult)
-    app.doneWithTheDeletion.tap()
-    XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
+    app.openTheDeletionSummary()
+    XCTAssertTrue(app.staticTexts["1 photo will be deleted"].exists)
+    app.navigationBars["Delete Photos"].buttons["Cancel"].tap()
+    XCTAssertTrue(app.confirmDeletion.waitForNonExistence(timeout: 10))
 
     openTheSettings(in: app)
     let howSimilar = app.howSimilar
@@ -329,13 +313,137 @@ final class RealLibraryTests: XCTestCase {
     closeTheSettings(in: app)
 
     XCTAssertFalse(XCUIApplication.iOSAlert.exists, "iOS asks about a change to the library")
-    app.buttons["Back to the Readout"].tap()
-
-    // The Readout reads the library again once the Photo Groups screen
-    // closes.
-    XCTAssertTrue(app.staticTexts["Asset 1"].waitForExistence(timeout: 120))
-    let after = app.readoutRows("Asset")
+    let after = libraryOnceBackInTheReadout(app)
     XCTAssertEqual(after.map(\.lines), before.map(\.lines))
+  }
+
+  /// A deletion on the real library (spec 0002, Deletion), of Photos of the
+  /// Seed alone: the two of its three Photos on either side of 512 pixels
+  /// that the Suggestion of their Photo Group does not keep, which the
+  /// Readout names before iOS asks, so that no stock photo is among them.
+  /// iOS asks once, and once allowed deletes them to Recently Deleted: the
+  /// Readout's Library tab, read without the adapter, lists every asset as
+  /// it was, less those two.
+  @MainActor
+  func testADeletionDeletesThePhotosOfTheSeedChosenAndChangesNothingElse() throws {
+    let app = try readoutOfTheSeed("--stand-in-analyzer")
+    app.buttons["Library"].tap()
+    let before = app.readoutRows("Asset")
+    let chosen = try reviewTheSeedsPhotoGroupForADeletion(in: app)
+
+    app.confirmTheDeletion()
+    iOSAsksToDelete(photos: chosen.count).answer("Delete")
+
+    app.assertTheDeletionCameTo("2 Photos Deleted")
+    screenshot(
+      "633-on-the-real-library-ios-deletes-the-photos-chosen-once-allowed", of: app.deletionResult)
+    app.doneWithTheDeletion.tap()
+    XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
+    XCTAssertEqual(app.staticTexts["To Delete"].label, "To delete: none")
+
+    let after = libraryOnceBackInTheReadout(app)
+    XCTAssertEqual(
+      after.map(\.withoutItsPosition),
+      before.filter { !chosen.contains($0.name) }.map(\.withoutItsPosition))
+    screenshot("634-the-readout-lists-the-library-as-it-was-less-the-photos-deleted")
+  }
+
+  /// "Don’t Allow" in iOS's question deletes nothing, and the app keeps the
+  /// review, as the Stand-ins' tests show of the Photo Groups.
+  @MainActor
+  func testDontAllowInIOSsQuestionDeletesNothing() throws {
+    let app = try readoutOfTheSeed("--stand-in-analyzer")
+    app.buttons["Library"].tap()
+    let before = app.readoutRows("Asset")
+    let chosen = try reviewTheSeedsPhotoGroupForADeletion(in: app)
+
+    app.confirmTheDeletion()
+    iOSAsksToDelete(photos: chosen.count).answer("Don’t Allow")
+
+    // Declined, and nothing came back for review: the deletion closes, and
+    // tells no failure.
+    XCTAssertTrue(app.navigationBars["Delete Photos"].waitForNonExistence(timeout: 30))
+    XCTAssertFalse(app.deletionResult.exists)
+    app.assertTheDeleteButtonDeletes(photos: chosen.count)
+
+    let after = libraryOnceBackInTheReadout(app)
+    XCTAssertEqual(after.map(\.lines), before.map(\.lines))
+    screenshot("635-after-dont-allow-in-ios-question-the-library-is-as-it-was")
+  }
+
+  /// Opens the Photo Groups screen on the library with the Seed, from the
+  /// Readout, and scans it until the Scan is complete. The Readout has full
+  /// Access already, so the Scan asks for nothing.
+  @MainActor
+  private func scanTheLibraryWithTheSeed(in app: XCUIApplication) {
+    app.buttons["Open the Similar Photos screen"].tap()
+    app.scanUntilItIsComplete(photos: Self.stockPhotoCount + 7)
+  }
+
+  /// Opens the Seed's Photo Group, the newest, of its three Photos on either
+  /// side of 512 pixels, on the Photo Groups screen.
+  @MainActor
+  private func openTheSeedsPhotoGroup(in app: XCUIApplication) {
+    let photoGroup = app.photoGroups.firstMatch
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
+    assertPhotoGroup(photoGroup, photos: 3)
+    photoGroup.tap()
+    app.assertThePhotoGroupScreenShows(photos: 3)
+  }
+
+  /// Taps Done on the Photo Group screen, and returns to the list: Done opens
+  /// the next Photo Group to review, where the stock photos form one, and
+  /// otherwise returns to the list itself.
+  @MainActor
+  private func reviewThePhotoGroupWithDone(in app: XCUIApplication) {
+    app.done.tap()
+    if !app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10) {
+      app.backToSimilarPhotos.tap()
+    }
+  }
+
+  /// Scans the library with the Seed, from the Readout, reviews the Seed's
+  /// Photo Group with Done, keeping its Suggestion's Keeper, and returns the
+  /// names in the Seed of the Photos a deletion would delete, as the Readout
+  /// names them below the Photo Groups screen: two of the Seed's three on
+  /// either side of 512 pixels, and no stock photo, since the stock photos'
+  /// Photo Group, where they form one, is not reviewed.
+  @MainActor
+  private func reviewTheSeedsPhotoGroupForADeletion(in app: XCUIApplication) throws -> [String] {
+    scanTheLibraryWithTheSeed(in: app)
+    openTheSeedsPhotoGroup(in: app)
+    reviewThePhotoGroupWithDone(in: app)
+    app.assertTheDeleteButtonDeletes(photos: 2)
+    let toDelete = app.staticTexts["To Delete"].label
+    let chosen = try XCTUnwrap(toDelete.wholeMatch(of: /To delete: (.+)/)).1
+      .components(separatedBy: ", ")
+    XCTAssertEqual(chosen.count, 2, toDelete)
+    XCTAssertTrue(
+      Set(chosen).isSubset(of: ["513 wide", "512 wide", "511 wide"]),
+      "Not the Seed's Photos alone: \(toDelete)")
+    return chosen
+  }
+
+  /// iOS's alert that asks to delete that many photos, once it has come,
+  /// with the app's name.
+  @MainActor
+  private func iOSAsksToDelete(photos: Int) -> XCUIElement {
+    let alert = XCUIApplication.iOSAlert
+    XCTAssertTrue(
+      alert.staticText(matching: "(?i).*delete \(photos) photos.*").waitForExistence(timeout: 30),
+      "iOS did not ask to delete \(photos) photos")
+    XCTAssertTrue(alert.staticText(matching: ".*“Photo Cleaner”.*").exists)
+    return alert
+  }
+
+  /// Returns from the Photo Groups screen to the Readout, and returns the
+  /// rows of its Library tab once it has read the library again, which it
+  /// does once the screen closes.
+  @MainActor
+  private func libraryOnceBackInTheReadout(_ app: XCUIApplication) -> [ReadoutRow] {
+    app.buttons["Back to the Readout"].tap()
+    XCTAssertTrue(app.staticTexts["Asset 1"].waitForExistence(timeout: 120))
+    return app.readoutRows("Asset")
   }
 
   /// Opens the Readout on the simulator's own library, with the launch
@@ -521,5 +629,11 @@ private struct ReadoutRow {
 
   var name: String {
     lines[0].split(separator: ". ", maxSplits: 1).last.map(String.init) ?? ""
+  }
+
+  /// Its lines, with its name in place of its position and name, so that
+  /// rows of two lists compare where a deletion moved them up.
+  var withoutItsPosition: [String] {
+    [name] + lines.dropFirst()
   }
 }

@@ -8,7 +8,9 @@
 # when the Swift code in the directories, by default App/ and Core/ of this
 # repo, uses one of the ways, outside comments, and names each one it finds as
 # <file>:<line>: <way>: <what it found>, then the rule. <ways> is awk code that
-# names each way with a call of way() in a BEGIN block: its table.
+# names each way with a call of way() in a BEGIN block: its table. A call of
+# exempt() there lets one use of a way pass in one file, as the one deletion
+# request in the PhotoKit adapter passes check-read-only.sh.
 #
 # With --simulator-code-passes, code that only builds for the simulator
 # compile passes: that of #if and #elseif targetEnvironment(simulator), also
@@ -56,6 +58,31 @@ check_swift_ways() {
     imported[ways] = modules
     named[ways] = names
     called[ways] = functions
+  }
+
+  # exempt(path, what, code, times) lets the way named what pass the first
+  # times it is found in the file whose path ends in path, at whole
+  # directories, where the code from the name found on matches the regex
+  # code, such as one call of a function: each use after them is reported.
+  function exempt(path, what, code, times) {
+    exempt_path[++exemptions] = path
+    exempt_way[exemptions] = what
+    exempt_code[exemptions] = code
+    exempt_times[exemptions] = times
+  }
+
+  # exempted(k, i) tells whether the use of way k that word[i] of the line is
+  # passes, as one that exempt() lets pass, and counts it.
+  function exempted(k, i,    e, file) {
+    file = "/" FILENAME
+    for (e = 1; e <= exemptions; e++) {
+      if (exempt_way[e] != label[k] || exempt_used[e] >= exempt_times[e]) continue
+      if (substr(file, length(file) - length(exempt_path[e])) != "/" exempt_path[e]) continue
+      if (substr(line, at[i]) !~ exempt_code[e]) continue
+      exempt_used[e]++
+      return 1
+    }
+    return 0
   }
 
   function report(what) { print FILENAME ":" FNR ": " what > "/dev/stderr"; found++ }
@@ -195,7 +222,7 @@ check_swift_ways() {
       }
       for (k = 1; k <= ways; k++)
         if ((named[k] != "" && word[i] ~ named[k]) || (called[k] != "" && word[i] ~ called[k] && free_call(i))) {
-          report(label[k] ": " word[i])
+          if (!exempted(k, i)) report(label[k] ": " word[i])
           break
         }
     }

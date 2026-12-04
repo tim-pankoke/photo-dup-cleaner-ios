@@ -18,8 +18,11 @@
   /// While the library holds the Seed, it opens the app's Photo Groups
   /// screen, the one given, once the User asks, and reads the library again
   /// once the User closes it, so that its UI test sees that what the User did
-  /// there changed nothing in it (spec 0001, user story 66). Until then it
-  /// lists nothing, so that a list it shows is one read after.
+  /// there changed nothing in it but what a deletion deleted (spec 0002, user
+  /// story 63). Until then it lists nothing, so that a list it shows is one
+  /// read after. Below that screen, it names the Photos a deletion would
+  /// delete now, by their names in the Seed, or "Not seeded", so that a UI
+  /// test checks before iOS asks that they are the Seed's alone.
   ///
   /// The adapter loads every image through an image manager that hands it
   /// PhotoKit's results off the main thread (`OffMainThreadImageManager`),
@@ -52,6 +55,9 @@
       case library = "Library"
     }
 
+    /// The model of the app's Photo Groups screen, whose Photos to delete
+    /// the Readout names.
+    private let model: LibraryModel
     /// The app's Photo Groups screen, which the Readout opens.
     private let photoGroups: PhotoGroups
     @State private var imageManager = OffMainThreadImageManager()
@@ -64,7 +70,8 @@
     @State private var tab = Tab.photos
     @State private var showsThePhotoGroups = false
 
-    init(@ViewBuilder photoGroups: () -> PhotoGroups) {
+    init(model: LibraryModel, @ViewBuilder photoGroups: () -> PhotoGroups) {
+      self.model = model
       self.photoGroups = photoGroups()
     }
 
@@ -102,16 +109,29 @@
       .sheet(isPresented: $showsThePhotoGroups, onDismiss: readAgain) {
         photoGroups
           .safeAreaInset(edge: .bottom) {
-            Button {
-              showsThePhotoGroups = false
-            } label: {
-              Text(verbatim: "Back to the Readout")
+            VStack(spacing: 8) {
+              Text(verbatim: "To delete: \(namesOfThePhotosToDelete)")
+                .font(.caption)
+                .accessibilityIdentifier("To Delete")
+              Button {
+                showsThePhotoGroups = false
+              } label: {
+                Text(verbatim: "Back to the Readout")
+              }
+              .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.borderedProminent)
           }
           // Only the button closes it, so that the Readout reads again.
           .interactiveDismissDisabled()
       }
+    }
+
+    /// The names in the Seed of the Photos a deletion would delete now, in
+    /// the model's order, or "Not seeded", such as "512 wide, 511 wide"; or
+    /// "none".
+    private var namesOfThePhotosToDelete: String {
+      let names = model.photosToDelete.map { seed?.name(of: $0.id) ?? "Not seeded" }
+      return names.isEmpty ? "none" : names.joined(separator: ", ")
     }
 
     @ViewBuilder

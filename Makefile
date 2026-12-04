@@ -20,7 +20,7 @@ XCODEBUILD := xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -derivedDa
 
 .PHONY: build check check-app check-core check-format check-no-network check-read-only check-scripts check-xcode deps e2e fmt run
 
-## check: the format lint, the no-network check, the read-only check, the package's unit tests, the app's build with warnings as errors, and the *_test.sh in .github/scripts/
+## check: the format lint, the no-network check, the check on changes, the package's unit tests, the app's build with warnings as errors, and the *_test.sh in .github/scripts/
 check: check-format check-no-network check-read-only check-core check-app check-scripts
 
 # deps switches on the git hooks in .githooks/. Every target that an agent
@@ -40,8 +40,9 @@ check-format: deps
 check-no-network: deps
 	bash .github/scripts/check-no-network.sh
 
-# The Swift code of App/ and Core/ changes nothing in the photo library,
-# outside builds for the simulator (CLAUDE.md, Conventions).
+# The check on changes: the Swift code of App/ and Core/ changes nothing in
+# the photo library, outside builds for the simulator, but for the one
+# deletion request in the PhotoKit adapter (CLAUDE.md, Conventions).
 check-read-only: deps
 	bash .github/scripts/check-read-only.sh
 

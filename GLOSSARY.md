@@ -105,7 +105,7 @@ Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Phot
 _Avoid_: Approved, processed, resolved
 
 **Deletion**:
-The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified, or became a favorite while it would be deleted: that group comes back for review. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos.
+The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified, or became a favorite while it would be deleted: that group comes back for review. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos. It is the one change the app makes to the library.
 _Avoid_: Purge, trashing, batch delete
 
 **Reclaimable Space**:
@@ -127,5 +127,5 @@ Photos generated in code, and a video, that the Readout adds to the simulator's 
 _Avoid_: Test photos, seed data
 
 **Readout**:
-A screen of debug builds for the simulator that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library. It also lists all that the library holds, as PhotoKit reports it, videos and every frame of a burst too, and opens the Similar Photos screen on the library with the Seed, so that a UI test checks that what the User does there changes nothing in the library.
+A screen of debug builds for the simulator that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library. It also lists all that the library holds, as PhotoKit reports it, videos and every frame of a burst too, and opens the Similar Photos screen on the library with the Seed, so that a UI test checks that what the User does there changes nothing in the library, and that a Deletion there deletes the Photos of the Seed chosen and nothing else.
 _Avoid_: Inspector, debug screen

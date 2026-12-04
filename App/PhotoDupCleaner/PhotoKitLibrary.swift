@@ -4,11 +4,12 @@ import UIKit
 
 /// The PhotoKit adapter of spec 0001: the real photo library behind Core's
 /// photo library protocol, which Core cannot read itself, since it builds for
-/// the Mac too (ADR 0002). It reads only, and changes nothing in the library.
+/// the Mac too (ADR 0002). It reads the library, and changes nothing in it but
+/// deleting the Photos the User confirmed, in its one deletion request
+/// (spec 0002, Deletion).
 ///
-/// - **Access**: it asks for full Access, to read and write, though it only
-///   reads, as iOS's alert offers it, and reports iOS's answer as the model
-///   expects it.
+/// - **Access**: it asks for full Access, to read and write, as iOS's alert
+///   offers it, and reports iOS's answer as the model expects it.
 /// - **Photos**: it fetches the library's Photos, which are its still images
 ///   and no video, hidden ones excluded, and of a burst only its key photo,
 ///   sorted by creation date.
@@ -25,24 +26,27 @@ import UIKit
 /// - **Photos by their identifiers**: it fetches those of the library's
 ///   still images that it holds, as the deletion reads them again right
 ///   before it asks iOS.
-/// - **Deletion**: not yet. It reports that deleting failed, and changes
-///   nothing in the library: the request to iOS comes with the ticket that
-///   lets the app delete from a real library (spec 0002, Deletion).
+/// - **Deletion**: it deletes the Photos by their identifiers, all in one
+///   block of changes, so that iOS asks the User once, and tells the User's
+///   "Don't Allow" from a failure, whose reason it hands on as iOS gives it.
 ///
-/// The Readout's UI test checks each on the Seed, in the simulator
-/// (`RealLibraryTests`). Another UI test there checks that the app changes
-/// nothing in the library, and `make check` fails where code outside debug
-/// builds would change it (`.github/scripts/check-read-only.sh`).
+/// The Readout's UI test checks each but the deletion on the Seed, in the
+/// simulator (`RealLibraryTests`). Other UI tests there delete Photos of the
+/// Seed, and answer "Don't Allow", and check that the app changes nothing
+/// else in the library, and `make check` fails where code outside builds for
+/// the simulator would change it otherwise
+/// (`.github/scripts/check-read-only.sh`).
 ///
 /// No PhotoKit callback runs code isolated to the main actor. The adapter is
-/// nonisolated, and so is every closure it hands PhotoKit, which calls some
-/// on queues of its own: a closure isolated to the main actor would crash
-/// there (`docs/research/vision-photokit-swiftdata-in-tests.md`, the Swift 6
-/// trap of `performChanges`). It asks for Access with PhotoKit's async API,
-/// which takes no closure of the app's. PhotoKit's image manager calls the
-/// handler on the main thread, where a handler isolated to the main actor
-/// would not crash; so the Readout runs the adapter on an image manager that
-/// calls it off the main thread (`OffMainThreadImageManager`).
+/// nonisolated, and so is every closure it hands PhotoKit, which calls some on
+/// queues of its own: a closure isolated to the main actor would crash there
+/// (`docs/research/vision-photokit-swiftdata-in-tests.md`, the Swift 6 trap of
+/// `performChanges`), as the block of the deletion would. It asks for Access
+/// with PhotoKit's async API, which takes no closure of the app's. PhotoKit's
+/// image manager calls the handler on the main thread, where a handler isolated
+/// to the main actor would not crash; so the Readout runs the adapter on an
+/// image manager that calls it off the main thread
+/// (`OffMainThreadImageManager`).
 nonisolated struct PhotoKitLibrary: PhotoLibrary {
   enum Error: Swift.Error {
     /// The library holds no Photo of the identifier, as once the User
@@ -87,10 +91,24 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
       .filter { $0.mediaType == .image && !$0.isHidden }.map(Photo.init)
   }
 
-  /// Deletes nothing yet, and says so: the app deletes from the Stand-ins
-  /// alone until a later ticket of spec 0002.
+  /// The app's one deletion request, which the check on changes lets pass
+  /// alone (`.github/scripts/check-read-only.sh`): it deletes the assets of
+  /// the identifiers in one block of changes, which is not isolated to the
+  /// main actor, as PhotoKit runs it on a queue of its own. iOS asks the User
+  /// first, and reports their "Don't Allow" as `PHPhotosError.userCancelled`.
   func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
-    .failed(reason: "\(Bundle.main.displayName) cannot delete from your photo library yet.")
+    let fetched = PHAsset.fetchAssets(withLocalIdentifiers: Array(photoIDs), options: nil)
+    let assets = fetched.objects(at: IndexSet(integersIn: 0..<fetched.count))
+    do {
+      try await PHPhotoLibrary.shared().performChanges { @Sendable in
+        PHAssetChangeRequest.deleteAssets(assets as NSArray)
+      }
+      return .deleted
+    } catch let error as PHPhotosError where error.code == .userCancelled {
+      return .declined
+    } catch {
+      return .failed(reason: error.localizedDescription)
+    }
   }
 
   /// The options of every fetch of the library's Photos: sorted by creation

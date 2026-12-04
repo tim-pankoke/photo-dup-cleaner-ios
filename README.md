@@ -16,12 +16,12 @@ Everything runs on the iPhone. The app opens no network connection of its own: o
 
 You need Xcode in the version `.xcode-version` names, and `jq`.
 
-| Command      | Does                                                                                                                       |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `make check` | the format lint, the no-network and read-only checks, the unit tests, the app's build with warnings as errors, the script tests |
-| `make e2e`   | the UI tests on an iPhone simulator; their screenshots land in `artifacts/e2e/`                                            |
-| `make run`   | builds the app and launches it on the simulator                                                                            |
-| `make fmt`   | formats the Swift code                                                                                                     |
+| Command      | Does                                                                                                                                      |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `make check` | the format lint, the no-network check and the check on changes, the unit tests, the app's build with warnings as errors, the script tests |
+| `make e2e`   | the UI tests on an iPhone simulator; their screenshots land in `artifacts/e2e/`                                                           |
+| `make run`   | builds the app and launches it on the simulator                                                                                           |
+| `make fmt`   | formats the Swift code                                                                                                                    |
 
 The app's logic is the Swift package in `Core/`, whose tests run on the Mac, with real Vision on generated images. `App/` holds the Xcode project with the SwiftUI app, its adapter to the photo library, and its UI tests, which run on Stand-ins for the photo library and for Vision. Open `App/PhotoDupCleaner.xcodeproj` in Xcode.
 

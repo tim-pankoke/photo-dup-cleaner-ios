@@ -25,7 +25,7 @@ struct PhotoDupCleanerApp: App {
       // for the iPhone holds none (CLAUDE.md, Conventions).
       #if DEBUG && targetEnvironment(simulator)
         if launch.showsTheReadout {
-          ReadoutView { photoGroupsScreen }
+          ReadoutView(model: launch.model) { photoGroupsScreen }
         } else {
           photoGroupsScreen
         }
