@@ -3,8 +3,8 @@ import XCTest
 /// Opening the app, at launch and on each return to the foreground (spec
 /// 0002, The Library Model): the Photo Groups the store kept show at once,
 /// while the app checks the library for Photos that are gone, and what the
-/// start screen says depends on that check, on how the last Scan ended and
-/// on the Access.
+/// start screen says depends on that library check, on how the last Scan
+/// ended and on the Access.
 final class OpeningTheAppTests: XCTestCase {
   /// How many seconds the Stand-ins take to hand out their Photos where a
   /// test watches the library check: long enough to see "Checking for
@@ -45,7 +45,7 @@ final class OpeningTheAppTests: XCTestCase {
     XCTAssertTrue(notKept?.keeperBadges.firstMatch.waitForExistence(timeout: 10) == true)
     screenshot("68-a-photo-group-opened-and-changed-while-the-app-checks-for-changes")
     app.backToSimilarPhotos.tap()
-    XCTAssertTrue(app.checkingForChanges.exists, "the check ended before the change")
+    XCTAssertTrue(app.checkingForChanges.exists, "the library check ended before the change")
 
     XCTAssertTrue(
       app.checkingForChanges.waitForNonExistence(timeout: TimeInterval(Self.readingPace * 3)))

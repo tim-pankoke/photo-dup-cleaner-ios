@@ -322,7 +322,7 @@
 
   /// A Scan that has not yet read the library, as the first Scan's tap
   /// before the app opened the model: its status shows in place of the
-  /// check's.
+  /// library check's.
   @MainActor @Test(.waitLimit)
   func whileAScanRunsTheScreenDoesNotSayCheckingForChanges() async throws {
     let library = HeldLibrary(InMemoryPhotoLibrary(Fixture.small.photos))

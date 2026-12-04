@@ -55,7 +55,7 @@ public final class LibraryModel {
   /// (`leaveTheForeground()`), so that the next `open()` is a return.
   private var hasLeftTheForeground = false
   /// The library checks, each after the one before.
-  private var checks = OneAfterTheOther()
+  private var libraryChecks = OneAfterTheOther()
 
   /// Whether the first Scan waits for the User's answer to its request for
   /// full Access, while iOS's alert, or the Stand-ins', asks them.
@@ -437,8 +437,9 @@ public final class LibraryModel {
   /// library check is checking until the last of them is done. Where two
   /// come at once, the second reads the library once the first has.
   ///
-  /// A paused Scan it resumes in place of the check, as `resume()` does, and
-  /// returns once that has stopped; while a Scan runs, it checks nothing.
+  /// A paused Scan it resumes in place of the library check, as `resume()`
+  /// does, and returns once that has stopped; while a Scan runs, it checks
+  /// nothing.
   ///
   /// Only the first opening and the first after each `leaveTheForeground()`
   /// open the model; any other returns at once, so that the app can open it
@@ -474,14 +475,14 @@ public final class LibraryModel {
     lastScanOutcome = outcome
   }
 
-  /// Checks the library, after any check under way, which read it before
-  /// the app last opened: until then, the library check is checking.
+  /// Checks the library, after any library check under way, which read it
+  /// before the app last opened: until then, the library check is checking.
   private func checkTheLibrary() async {
     libraryCheck = .checking
-    let check = checks.then { await self.dropThePhotosThatAreGone() }
-    await check.value
-    // A later check has its own end.
-    guard checks.last == check else { return }
+    let thisLibraryCheck = libraryChecks.then { await self.dropThePhotosThatAreGone() }
+    await thisLibraryCheck.value
+    // A later library check has its own end.
+    guard libraryChecks.last == thisLibraryCheck else { return }
     libraryCheck = .upToDate
   }
 
