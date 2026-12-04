@@ -6,7 +6,7 @@
   @Test(arguments: [
     "small", "large", "thousands", "empty", "limited", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "series-with-a-chain", "screenshots", "favorites-and-edited",
+    "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -42,7 +42,7 @@
   @Test(arguments: [
     "small", "large", "thousands", "empty", "failing-and-icloud", "copies-far-apart",
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "series-with-a-chain", "screenshots", "favorites-and-edited",
+    "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -240,6 +240,51 @@
     let copied = try #require(photos["series-1"])
     let copy = try #require(photos["series-copy"])
     #expect(copy.creationDate.timeIntervalSince(copied.creationDate) == 30 * 86_400)
+  }
+
+  @Test(arguments: Fixture.all.filter { $0.name != "series-changing-while-away" }.map(\.name))
+  func everyOtherFixtureHoldsTheSamePhotosOnceTheAppLeft(name: String) throws {
+    #expect(try #require(Fixture.named(name)).photosWhileAway == nil)
+  }
+
+  @Test func theSeriesChangingWhileAwayFixtureHoldsTheSeriesFixturesPhotosUntilTheAppLeaves() {
+    #expect(
+      Fixture.seriesChangingWhileAway.photos.map(\.photo) == Fixture.series.photos.map(\.photo))
+  }
+
+  @Test
+  func onceTheAppLeftTheSeriesChangingWhileAwayFixtureHoldsTheSeriesLessTheCopyAndTheSecondShot() {
+    let gone: Set = ["series-copy", "series-shot-2"]
+
+    #expect(
+      Fixture.seriesChangingWhileAway.photosWhileAway?.map(\.photo)
+        == Fixture.series.photos.map(\.photo).filter { !gone.contains($0.id) })
+  }
+
+  /// As the screens show it on a return to the foreground: the Photo Group
+  /// of the first Photo and its copy is gone, and the series' Photo Group
+  /// holds three shots.
+  @MainActor @Test(.waitLimit)
+  func onItsReturnToTheForegroundTheSeriesChangingWhileAwayFixtureLeavesOnePhotoGroupOfThreeShots()
+    async throws
+  {
+    let fixture = Fixture.seriesChangingWhileAway
+    let library = InMemoryPhotoLibrary(
+      fixture.photos, changingWhileTheAppIsAwayTo: fixture.photosWhileAway)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    await model.open()
+    await model.scan()
+    try #require(
+      model.photoGroups.map(\.id) == [
+        ["series-copy", "series-1"],
+        ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
+      ])
+
+    library.appLeftTheForeground()
+    await model.open()
+
+    #expect(model.photoGroups.map(\.id) == [["series-shot-4", "series-shot-3", "series-shot-1"]])
   }
 
   @Test

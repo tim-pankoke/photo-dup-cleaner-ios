@@ -613,4 +613,59 @@
 
     #expect(library.originalRequests == [])
   }
+
+  @Test func aLibraryWithAReadingPaceTakesItToHandOutItsPhotos() async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(2, idPrefix: "photo"), readingPace: .milliseconds(200))
+
+    let took = await ContinuousClock().measure {
+      #expect(await library.photos().count == 2)
+    }
+
+    #expect(took >= .milliseconds(200))
+  }
+
+  /// The Photos of a library that changes while the app is away: three, an
+  /// hour apart, of which the User deletes the second while the app is away,
+  /// and takes another an hour after the third.
+  private let beforeTheAppLeft = GeneratedPhoto.distinct(3, idPrefix: "photo")
+  private let onceTheAppLeft = [
+    beforeTheAppLeft[0], beforeTheAppLeft[2],
+    .taken(id: "added-1", at: GeneratedPhoto.firstDate + 3 * 3_600, image: GeneratedImage(seed: 4)),
+  ]
+
+  @Test func aLibraryThatChangesWhileTheAppIsAwayHoldsItsOwnPhotosUntilTheAppLeaves() async {
+    let library = InMemoryPhotoLibrary(
+      beforeTheAppLeft, changingWhileTheAppIsAwayTo: onceTheAppLeft)
+
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-2", "photo-3"])
+  }
+
+  @Test func aLibraryThatChangesWhileTheAppIsAwayHoldsTheOtherPhotosOnceTheAppLeft() async {
+    let library = InMemoryPhotoLibrary(
+      beforeTheAppLeft, changingWhileTheAppIsAwayTo: onceTheAppLeft)
+
+    library.appLeftTheForeground()
+
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-3", "added-1"])
+  }
+
+  @Test func aLibraryThatChangesWhileTheAppIsAwayChangesTheFirstTimeTheAppLeavesAlone() async {
+    let library = InMemoryPhotoLibrary(
+      beforeTheAppLeft, changingWhileTheAppIsAwayTo: onceTheAppLeft)
+    library.appLeftTheForeground()
+    library.change(to: beforeTheAppLeft)
+
+    library.appLeftTheForeground()
+
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-2", "photo-3"])
+  }
+
+  @Test func aLibraryWithoutPhotosForWhileTheAppIsAwayKeepsItsOwnOnceTheAppLeft() async {
+    let library = InMemoryPhotoLibrary(beforeTheAppLeft)
+
+    library.appLeftTheForeground()
+
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-2", "photo-3"])
+  }
 #endif

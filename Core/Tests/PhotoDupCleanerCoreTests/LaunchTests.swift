@@ -360,6 +360,70 @@
     }
   }
 
+  /// How long the Stand-ins of the launch given take to hand out their
+  /// Photos.
+  @MainActor
+  private func readingTime(of launch: Launch) async throws -> Duration {
+    let standIns = try #require(launch.standIns)
+    return await ContinuousClock().measure { _ = await standIns.photos() }
+  }
+
+  @MainActor @Test(.waitLimit)
+  func theReadingPaceArgumentHasTheStandInsTakeThatManySecondsToHandOutTheirPhotos() async throws {
+    let launch = try launch("--stand-ins", "small", "--reading-pace", "1")
+
+    #expect(try await readingTime(of: launch) >= .seconds(1))
+  }
+
+  @MainActor @Test(.waitLimit)
+  func withAReadingPaceOfZeroSecondsTheStandInsHandOutTheirPhotosAtOnce() async throws {
+    let launch = try launch("--stand-ins", "small", "--reading-pace", "0")
+
+    #expect(try await readingTime(of: launch) < .seconds(1))
+  }
+
+  @MainActor @Test(.waitLimit)
+  func withoutTheReadingPaceArgumentTheStandInsHandOutTheirPhotosAtOnce() async throws {
+    #expect(try await readingTime(of: launch("--stand-ins", "small")) < .seconds(1))
+  }
+
+  @MainActor @Test(.waitLimit)
+  func withoutTheStandInsArgumentTheReadingPaceArgumentChangesNothing() async throws {
+    let launch = try launch(
+      "--reading-pace", "2", "--stand-in-analyzer", library: libraryOfThreePhotos())
+
+    await launch.model.scan()
+
+    #expect(launch.standIns == nil)
+    #expect(launch.model.photosAnalyzed == 3)
+  }
+
+  @MainActor @Test func theReadingPaceArgumentWithoutSecondsStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.missingReadingPace) {
+      try launch("--stand-ins", "small", "--reading-pace")
+    }
+  }
+
+  @MainActor @Test(arguments: ["-1", "ten", "2.5", ""])
+  func theReadingPaceArgumentWithSecondsThatAreNoWholeNumberFromZeroOnStopsTheLaunch(
+    seconds: String
+  ) {
+    #expect(throws: LaunchArgumentError.invalidReadingPace(seconds)) {
+      try launch("--stand-ins", "small", "--reading-pace", seconds)
+    }
+  }
+
+  @MainActor @Test func theStandInsOfAFixtureThatChangesWhileTheAppIsAwayChangeOnceTheAppLeft()
+    async throws
+  {
+    let standIns = try #require(try launch("--stand-ins", "series-changing-while-away").standIns)
+
+    standIns.appLeftTheForeground()
+
+    let whileAway = try #require(Fixture.seriesChangingWhileAway.photosWhileAway)
+    #expect(Set(await standIns.photos().map(\.id)) == Set(whileAway.map(\.photo.id)))
+  }
+
   @MainActor @Test func theStandInsArgumentWithAnUnknownFixtureStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.unknownFixture("unknown")) {
       try launch("--stand-ins", "unknown")
@@ -401,6 +465,36 @@
 
     #expect(
       try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "kept-before")])
+  }
+
+  /// A store that a complete Scan left, in a directory of its own.
+  private func storeAfterACompleteScan() async throws -> URL {
+    let directory = temporaryDirectory()
+    let store = try SwiftDataStore(directory: directory)
+    try await store.save([analysis(of: "kept-before")])
+    try await store.save(ScanOutcome.complete)
+    return directory
+  }
+
+  @MainActor @Test
+  func theStoreOfSpec0001ArgumentErasesTheOutcomeAndThePhotoGroupsAndKeepsTheAnalyses()
+    async throws
+  {
+    let directory = try await storeAfterACompleteScan()
+
+    _ = try launch("--stand-ins", "small", "--store-of-spec-0001", storeDirectory: directory)
+
+    let store = try SwiftDataStore(directory: directory)
+    #expect(try await store.scanOutcome() == .noneYet)
+    #expect(try await store.analyses() == [analysis(of: "kept-before")])
+  }
+
+  @MainActor @Test func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheOutcome() async throws {
+    let directory = try await storeAfterACompleteScan()
+
+    _ = try launch("--stand-ins", "small", storeDirectory: directory)
+
+    #expect(try await SwiftDataStore(directory: directory).scanOutcome() == .complete)
   }
 
   @MainActor @Test func aScanOfTheStandInsSavesItsAnalysesInTheStoreDirectory() async throws {

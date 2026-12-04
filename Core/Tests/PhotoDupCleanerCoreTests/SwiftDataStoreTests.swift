@@ -444,3 +444,37 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
 
   #expect(try await store.scanOutcome() == .noneYet)
 }
+
+/// As a launch with `--store-of-spec-0001` opens it, so that a UI test sees
+/// the first launch after the update.
+@Test func aStoreOpenedAsOneOfSpec0001KeepsWhatThatKeptAndHoldsNoPhotoGroupsAndNoOutcome()
+  async throws
+{
+  let directory = temporaryDirectory()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"])
+  do {
+    let store = try SwiftDataStore(directory: directory)
+    try await store.save([analysis(of: "a"), analysis(of: "b")])
+    try await store.save(decision)
+    try await store.save(calibrated)
+    try await store.save(photoGroupsOfEveryKind)
+    try await store.save(ScanOutcome.complete)
+  }
+
+  let store = try SwiftDataStore(directory: directory, erasingWhatSpec0001DidNotKeep: true)
+
+  #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
+  #expect(try await store.decisions() == [decision])
+  #expect(try await store.settings() == calibrated)
+  #expect(try await store.photoGroups() == [])
+  #expect(try await store.scanOutcome() == .noneYet)
+}
+
+@Test func anEmptyStoreOpenedAsOneOfSpec0001HoldsNothing() async throws {
+  let store = try SwiftDataStore(
+    directory: temporaryDirectory(), erasingWhatSpec0001DidNotKeep: true)
+
+  #expect(try await store.analyses() == [])
+  #expect(try await store.photoGroups() == [])
+  #expect(try await store.scanOutcome() == .noneYet)
+}

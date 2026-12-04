@@ -1,8 +1,9 @@
 import Foundation
 import SwiftData
 
-/// Keeps the Analyses, the User's Decisions and the settings with SwiftData,
-/// in a file of its own or in memory.
+/// Keeps the Analyses, the User's Decisions, the settings, the Photo Groups
+/// and the last Scan's outcome with SwiftData, in a file of its own or in
+/// memory.
 public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
@@ -15,13 +16,18 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 
   /// The store in `directory`, which it creates where it is missing. Erasing
   /// deletes the store's files first, and nothing else in the directory.
+  /// Erasing what spec 0001 did not keep deletes the Photo Groups and the
+  /// last Scan's outcome, and keeps the rest, so that the app launches as it
+  /// does the first time after the update (`Launch`, `--store-of-spec-0001`).
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
   /// (spec 0001, story 65); a later Scan makes the Analyses again, and the
   /// Decisions and the settings stay behind with them. So `directory` is the
   /// store's own.
-  public init(directory: URL, erasing: Bool = false) throws {
+  public init(
+    directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false
+  ) throws {
     let fileName = "PhotoDupCleaner.store"
     if erasing {
       // SQLite's journal files beside the store hold changes not yet written
@@ -38,18 +44,28 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     outOfBackups.isExcludedFromBackup = true
     var excluded = directory
     try excluded.setResourceValues(outOfBackups)
-    try self.init(ModelConfiguration(url: directory.appending(path: fileName)))
+    try self.init(
+      ModelConfiguration(url: directory.appending(path: fileName)),
+      erasingWhatSpec0001DidNotKeep: erasingWhatSpec0001DidNotKeep)
   }
 
-  private init(_ configuration: ModelConfiguration) throws {
+  private init(
+    _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
+  ) throws {
     // A store of a version without Decisions, settings, Photo Groups or an
     // outcome gains them by SwiftData's lightweight migration, keeping what
     // it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
       StoredPhotoGroups.self, StoredScanOutcome.self, configurations: configuration)
+    let context = ModelContext(container)
+    if erasingWhatSpec0001DidNotKeep {
+      try context.delete(model: StoredPhotoGroups.self)
+      try context.delete(model: StoredScanOutcome.self)
+      try context.save()
+    }
     modelContainer = container
-    modelExecutor = DefaultSerialModelExecutor(modelContext: ModelContext(container))
+    modelExecutor = DefaultSerialModelExecutor(modelContext: context)
   }
 
   public func analyses() throws -> [Analysis] {

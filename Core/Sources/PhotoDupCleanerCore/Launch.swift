@@ -3,18 +3,20 @@ import Foundation
 /// What the app runs on, chosen by its launch arguments. Without one, it runs
 /// on the real library, which the app hands over (the PhotoKit adapter),
 /// analyzes it with the Vision analyzer, and keeps the Analyses, the User's
-/// Decisions and the settings in its store in `storeDirectory`, which is its
-/// own and kept out of backups (`SwiftDataStore`): the app's is
+/// Decisions, the settings, the Photo Groups and the last Scan's outcome in
+/// its store in `storeDirectory`, which is its own and kept out of backups (`SwiftDataStore`): the app's is
 /// `PhotoDupCleaner` in Application Support.
 ///
-/// Debug builds know six launch arguments, which UI tests pass; release
+/// Debug builds know eight launch arguments, which UI tests pass; release
 /// builds ignore them all:
 ///
 /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
 ///   in-memory library of the Fixture named, at the Fixture's pace, taking
-///   `Fixture.originalPace` for each Original, and with the Fixture's Access,
-///   and the Stand-in analyzer. Where the app asks for Access, the User
-///   answers in the Stand-ins' alert.
+///   `Fixture.originalPace` for each Original, with the Fixture's Access,
+///   and changing to the Fixture's Photos for while the app is away the
+///   first time it leaves the foreground, where it has some; and the
+///   Stand-in analyzer. Where the app asks for Access, the User answers in
+///   the Stand-ins' alert.
 /// - `--access <access>`, beside `--stand-ins`, starts the in-memory library
 ///   with another Access: `not-yet-asked`, `full`, `limited`, `denied` or
 ///   `restricted`.
@@ -26,19 +28,30 @@ import Foundation
 ///   device, until the User cancels it or the app leaves the foreground, and
 ///   the Scans after that stop run at the pace. Without `--stand-ins`, it
 ///   holds nothing.
+/// - `--reading-pace <seconds>` has the in-memory library take that many
+///   seconds, a whole number from 0 on, each time it hands out its Photos,
+///   so that the library check at launch and on each return to the
+///   foreground can be watched while it reads them. Without `--stand-ins`,
+///   it changes nothing.
 /// - `--stand-in-analyzer` analyzes the real library with the Stand-in
 ///   analyzer, since Vision gives no usable results in the simulator, as the
 ///   smoke test runs on the simulator's own library, and the test that the
 ///   app changes nothing in it, in the Readout. It keeps the Analyses
 ///   in a store in memory, which starts empty at every launch, so that they
 ///   never meet the Vision analyzer's in its store: a launch without the
-///   argument would take them as up to date. The User's Decisions and the
-///   settings changed on that launch stay in that store too, and so are gone
-///   at the next launch.
-///   So the store on disk stays as it is, `--empty-store` beside it too.
+///   argument would take them as up to date. The User's Decisions, the
+///   settings changed, the Photo Groups and the Scan's outcome of that launch
+///   stay in that store too, and so are gone at the next launch.
+///   So the store on disk stays as it is, `--empty-store` and
+///   `--store-of-spec-0001` beside it too.
 ///   Beside `--stand-ins`, whose analyzer it is already, it changes nothing.
 /// - `--empty-store` erases the store before the app opens it, its Analyses,
-///   its Decisions and its settings.
+///   its Decisions, its settings, its Photo Groups and its last Scan's
+///   outcome.
+/// - `--store-of-spec-0001` erases of the store what a store of spec 0001
+///   did not keep, the Photo Groups and the last Scan's outcome, and keeps
+///   its Analyses, its Decisions and its settings, so that the app launches
+///   as it does the first time after the update.
 /// - `--readout` shows the Readout in place of the Photo Groups screen: it
 ///   adds the Seed to the real library and lists what the PhotoKit adapter
 ///   hands out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built
@@ -70,13 +83,16 @@ public struct Launch {
     let options = try LaunchOptions(arguments)
     /// The app's store, which `--empty-store` erases first.
     func storeOnDisk() throws -> SwiftDataStore {
-      try SwiftDataStore(directory: storeDirectory, erasing: options.emptiesStore)
+      try SwiftDataStore(
+        directory: storeDirectory, erasing: options.emptiesStore,
+        erasingWhatSpec0001DidNotKeep: options.erasesWhatSpec0001DidNotKeep)
     }
     #if DEBUG
       showsTheReadout = options.showsTheReadout
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
-          fixture.photos, pace: fixture.pace, originalPace: Fixture.originalPace,
+          fixture.photos, changingWhileTheAppIsAwayTo: fixture.photosWhileAway,
+          readingPace: options.readingPace, pace: fixture.pace, originalPace: Fixture.originalPace,
           access: options.access ?? fixture.access, whenAsked: nil,
           holdingAfter: options.holdsAfter)
         self.standIns = standIns
@@ -111,18 +127,25 @@ public struct Launch {
     case missingHoldCount
     /// `--hold-after` gives no whole number from 0 on.
     case invalidHoldCount(String)
+    /// `--reading-pace` is the last argument.
+    case missingReadingPace
+    /// `--reading-pace` gives no whole number of seconds from 0 on.
+    case invalidReadingPace(String)
   }
 #endif
 
 /// What the launch arguments ask for. In a release build, nothing.
 private struct LaunchOptions {
   var emptiesStore = false
+  var erasesWhatSpec0001DidNotKeep = false
   #if DEBUG
     var fixture: Fixture?
     var access: LibraryAccess?
     /// How many Photos the Scan of the Stand-ins is done with before they
     /// hold it; nil where they hold none.
     var holdsAfter: Int?
+    /// How long the Stand-ins take each time they hand out their Photos.
+    var readingPace = Duration.zero
     /// Whether the real library is analyzed with the Stand-in analyzer.
     var analyzesWithTheStandIn = false
     var showsTheReadout = false
@@ -137,6 +160,7 @@ private struct LaunchOptions {
   init(_ arguments: [String]) throws {
     #if DEBUG
       emptiesStore = arguments.contains("--empty-store")
+      erasesWhatSpec0001DidNotKeep = arguments.contains("--store-of-spec-0001")
       analyzesWithTheStandIn = arguments.contains("--stand-in-analyzer")
       showsTheReadout = arguments.contains("--readout")
       if let count = try Self.value(of: "--hold-after", in: arguments, missing: .missingHoldCount) {
@@ -144,6 +168,14 @@ private struct LaunchOptions {
           throw LaunchArgumentError.invalidHoldCount(count)
         }
         holdsAfter = held
+      }
+      if let seconds = try Self.value(
+        of: "--reading-pace", in: arguments, missing: .missingReadingPace)
+      {
+        guard let pace = Int(seconds), pace >= 0 else {
+          throw LaunchArgumentError.invalidReadingPace(seconds)
+        }
+        readingPace = .seconds(pace)
       }
       if let name = try Self.value(of: "--stand-ins", in: arguments, missing: .missingFixture) {
         guard let fixture = Fixture.named(name) else {
