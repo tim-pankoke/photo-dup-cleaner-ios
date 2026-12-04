@@ -248,8 +248,8 @@ final class RealLibraryTests: XCTestCase {
   /// so holds a Photo Group: the Seed's three Photos on either side of 512
   /// pixels, which show one image. That screen reads the library through
   /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
-  /// Scan, a Keeper marked, a Photo shown full-screen, and a setting moved
-  /// on the Calibration panel.
+  /// Scan, a Keeper marked, a Photo shown full-screen, and "How similar"
+  /// moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -300,12 +300,12 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))
     app.backToSimilarPhotos.tap()
 
-    openTheCalibrationPanel(in: app)
-    let similarityThreshold = app.similarityThreshold
-    let unmoved = similarityThreshold.value as? String
-    similarityThreshold.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
-    XCTAssertNotEqual(similarityThreshold.value as? String, unmoved)
-    closeTheCalibrationPanel(in: app)
+    openTheSettings(in: app)
+    let howSimilar = app.howSimilar
+    let unmoved = howSimilar.value as? String
+    howSimilar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
+    XCTAssertNotEqual(howSimilar.value as? String, unmoved)
+    closeTheSettings(in: app)
 
     XCTAssertFalse(XCUIApplication.iOSAlert.exists, "iOS asks about a change to the library")
     app.buttons["Back to the Readout"].tap()
@@ -476,8 +476,8 @@ extension XCUIApplication {
 
   /// Closes the Photo Groups screen that the Readout opened, where it is
   /// open, with what a test that failed there left over it: the full-screen
-  /// view, which hides it, or the Calibration panel. It tells whether it
-  /// closed the screen.
+  /// view, which hides it, or the Settings. It tells whether it closed the
+  /// screen.
   @MainActor
   fileprivate func returnToTheReadout() -> Bool {
     var closed = false

@@ -2,8 +2,9 @@ import Foundation
 import PhotoDupCleanerCore
 import Testing
 
-// The settings (spec 0002, Settings): their defaults, and the ranges the
-// Calibration panel's sliders move them in.
+// The settings (spec 0002, Settings): their defaults, the ranges the
+// sliders of the Settings screen move them in, and where the similarity
+// threshold lies along its range, as "How similar" reads.
 
 @Test func byDefaultTheSettingsAreThoseOfSpec0002() {
   let settings = Settings()
@@ -26,6 +27,22 @@ func theSimilarityThresholdStaysFrom0Point10To0Point30(set: Distance, kept: Dist
   settings.similarityThreshold = set
 
   #expect(settings.similarityThreshold == kept)
+}
+
+/// "How similar" reads as how far along it lies, as a share of its way from
+/// stricter to looser, since the Settings show no number of the similarity
+/// threshold (spec 0002, user story 56): the default, 0.18, lies two fifths
+/// of the way from 0.10 to 0.30, and a step of 0.01 is a twentieth of it.
+@Test(
+  arguments: [
+    (0.0999, 0), (0.10, 0), (0.11, 0.05), (0.18, 0.4), (0.29, 0.95), (0.30, 1), (0.3001, 1),
+  ] as [(Distance, Double)])
+func theSimilarityThresholdLiesAlongItsRangeFrom0AtTheStrictestTo1AtTheLoosest(
+  threshold: Distance, position: Double
+) {
+  let settings = GroupingSettings(similarityThreshold: threshold)
+
+  #expect(abs(settings.similarityThresholdPosition - position) < 0.0001)
 }
 
 @Test(

@@ -23,7 +23,7 @@ set -euo pipefail
 # them launches it any other way, and that each class that launches it through
 # onStandIns alone is on the list. A class not listed, such as
 # RealLibraryTests, keeps its run's bundle out.
-stand_in_classes=(AccessScreenTests CalibrationTests DecisionsTests FullScreenViewTests HomeScreenTests PhotoGroupScreenTests PhotoGroupsScreenTests PlainWordsTests)
+stand_in_classes=(AccessScreenTests DecisionsTests FullScreenViewTests HomeScreenTests PhotoGroupScreenTests PhotoGroupsScreenTests PlainWordsTests SettingsTests)
 
 bundle=$1
 dir=$2

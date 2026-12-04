@@ -45,12 +45,12 @@ name_them() { bash "$here/retried-tests.sh" "$tmp/e2e.xcresult" >"$tmp/stdout" 2
 says_nothing() { test ! -s "$tmp/stdout"; }
 
 unset GITHUB_ACTIONS
-tests "$(passed 'PhotoGroupsScreenTests/testA()')" "$(retried 'CalibrationTests/testB()')" \
+tests "$(passed 'PhotoGroupsScreenTests/testA()')" "$(retried 'SettingsTests/testB()')" \
   "$(failed 'AccessScreenTests/testC()')" \
   "$(retried 'RealLibraryTests/testD()' $'XCTAssertTrue failed - the count\nis 7, not 100%' 'a second failure')"
 check "a run with tests that passed only on their retry" name_them
 check "says what that means" printed 'passed only on its retry, so it fails some of the time: fix it at its source'
-check "and names each, with how its first attempt failed" printed '  CalibrationTests/testB(), whose first attempt failed: Failed to terminate de.tim-pankoke.PhotoDupCleaner:4242'
+check "and names each, with how its first attempt failed" printed '  SettingsTests/testB(), whose first attempt failed: Failed to terminate de.tim-pankoke.PhotoDupCleaner:4242'
 check "the other too, its first failure on one line" printed '  RealLibraryTests/testD(), whose first attempt failed: XCTAssertTrue failed - the count is 7, not 100%'
 check "without the failures after it" fails printed 'a second failure'
 check "but no test that passed at once" fails printed 'testA'
@@ -59,7 +59,7 @@ check "and warns on GitHub Actions only" fails printed '::warning'
 
 export GITHUB_ACTIONS=true
 name_them
-check "where each is a warning on the run, with its failure" printed '::warning title=UI test passed only on its retry::CalibrationTests/testB() failed an attempt, then passed its retry: fix it at its source. It failed: Failed to terminate de.tim-pankoke.PhotoDupCleaner:4242'
+check "where each is a warning on the run, with its failure" printed '::warning title=UI test passed only on its retry::SettingsTests/testB() failed an attempt, then passed its retry: fix it at its source. It failed: Failed to terminate de.tim-pankoke.PhotoDupCleaner:4242'
 check "escaping a % as GitHub reads it" printed 'the count is 7, not 100%25'
 unset GITHUB_ACTIONS
 
