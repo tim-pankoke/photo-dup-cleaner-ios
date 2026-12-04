@@ -573,15 +573,12 @@ public final class LibraryModel {
   public func toggleKeeper(_ photoID: Photo.ID, in photoGroupID: PhotoGroup.ID) async
     -> KeeperMarkRefusal?
   {
-    guard let photoGroup = photoGroups.first(where: { $0.id == photoGroupID }),
-      let toggled = photoGroup.decisionToggling(photoID)
-    else { return nil }
+    guard let toggled = photoGroup(photoGroupID)?.decisionToggling(photoID) else { return nil }
     switch toggled {
     case .failure(let refusal):
       return refusal
     case .success(let decision):
-      decisions.insert(decision)
-      await save(decision)
+      await apply(decision)
       return nil
     }
   }
@@ -606,16 +603,20 @@ public final class LibraryModel {
     await review(photoGroupID, with: \.decisionKeepingAll)
   }
 
-  /// Saves the reviewed Decision that the Photo Group identified makes, as
-  /// `confirm(_:)` and `keepAll(_:)` do; where the model has no Photo Group
-  /// of exactly those Photos, it does nothing.
+  /// Applies and saves the reviewed Decision that the Photo Group identified
+  /// makes, as `confirm(_:)` and `keepAll(_:)` do; where the model has no
+  /// Photo Group of exactly those Photos, it does nothing.
   private func review(
     _ photoGroupID: PhotoGroup.ID, with reviewedDecision: (PhotoGroup) -> Decision
   ) async {
-    guard let photoGroup = photoGroups.first(where: { $0.id == photoGroupID }) else { return }
-    let decision = reviewedDecision(photoGroup)
-    decisions.insert(decision)
-    await save(decision)
+    guard let photoGroup = photoGroup(photoGroupID) else { return }
+    await apply(reviewedDecision(photoGroup))
+  }
+
+  /// Of `photoGroups`, the Photo Group of exactly the Photos identified; nil
+  /// where the model has none.
+  private func photoGroup(_ photoGroupID: PhotoGroup.ID) -> PhotoGroup? {
+    photoGroups.first { $0.id == photoGroupID }
   }
 
   /// A thumbnail of the Photo for the screens, as the library hands it to a
@@ -968,9 +969,11 @@ public final class LibraryModel {
     decisions = Decisions(stored).merging(decisions)
   }
 
-  /// Saves the Decision, after every Decision made before it, and returns
-  /// once the store has saved it, or could not.
-  private func save(_ decision: Decision) async {
+  /// Applies the User's Decision at once, as Done, Keep All and a toggle of
+  /// Keep make one, and saves it, after every Decision made before it:
+  /// returns once the store has saved it, or could not.
+  private func apply(_ decision: Decision) async {
+    decisions.insert(decision)
     let store = store
     // A Decision that cannot be saved still applies, until the app ends.
     await savingDecisions.then { try? await store.save(decision) }.value
