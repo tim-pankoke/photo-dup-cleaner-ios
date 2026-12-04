@@ -41,8 +41,9 @@
 
   @Test(arguments: [
     "small", "large", "thousands", "empty", "failing-and-icloud", "copies-far-apart",
-    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
+    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
+    "copies-far-apart-offline", "series", "series-changing-while-away", "series-with-a-chain",
+    "screenshots", "favorites-and-edited",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -206,6 +207,37 @@
     #expect(photos.allSatisfy { !$0.isEdited })
   }
 
+  @Test
+  func theCopiesFarApartOfflineFixtureHoldsTheCopiesFarApartFixturesPhotosTheNewestWithoutOriginal()
+  {
+    let photos = Fixture.copiesFarApartOffline.photos
+
+    #expect(photos.map(\.photo) == Fixture.copiesFarApart.photos.map(\.photo))
+    #expect(photos.allSatisfy { !$0.isHidden })
+    #expect(
+      photos.map(\.availability) == Array(repeating: .onTheIPhone, count: 7) + [
+        .originalUnavailable
+      ])
+    #expect(photos.last?.photo.id == "copies-far-apart-copy-2")
+  }
+
+  /// Every thumbnail comes, so that the full-screen view opens on the copy
+  /// whose Original does not.
+  @MainActor @Test
+  func aScanOfTheCopiesFarApartOfflineFixtureAnalyzesEveryPhotoAndGroupsTheSecondWithItsCopies()
+    async throws
+  {
+    let model = try model(of: Fixture.copiesFarApartOffline.photos)
+
+    await model.scan()
+
+    #expect(model.photosAnalyzed == 8)
+    #expect(
+      model.photoGroups.map(\.id) == [
+        ["copies-far-apart-copy-2", "copies-far-apart-copy-1", "copies-far-apart-2"]
+      ])
+  }
+
   /// The feature prints of the Fixture's Photos that can be analyzed, by
   /// their identifiers.
   private func featurePrintsByPhoto(of fixture: Fixture) async -> [Photo.ID: FeaturePrint] {
@@ -279,12 +311,9 @@
       library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
     await model.open()
     await model.scan()
-    try #require(
-      model.photoGroups.map(\.id) == [
-        ["series-copy", "series-1"],
-        ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
-      ])
+    try #require(model.photoGroups.map(\.id) == seriesPhotoGroups)
 
+    model.leaveTheForeground()
     library.appLeftTheForeground()
     await model.open()
 
@@ -321,6 +350,7 @@
     await model.scan()
     try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
+    model.leaveTheForeground()
     library.appLeftTheForeground()
     await model.open()
 
@@ -579,8 +609,9 @@
 
   @Test(arguments: [
     "small", "large", "thousands", "empty", "failing-and-icloud", "limited", "copies-far-apart",
-    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
-    "series-with-a-chain", "screenshots", "favorites-and-edited",
+    "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
+    "copies-far-apart-offline", "series", "series-with-a-chain", "screenshots",
+    "favorites-and-edited",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

@@ -13,16 +13,11 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   /// Suggestion: the one made while it held exactly its Photos. Nil where
   /// none does, and its Suggestion applies.
   public internal(set) var decision: Decision? {
-    didSet {
-      keepers =
-        decision.map { $0.keepers.union(photos.filter(\.isFavorite).map(\.id)) }
-        ?? suggestion.keepers
-    }
+    didSet { keepers = Self.keepers(of: photos, suggestion: suggestion, decision: decision) }
   }
-  /// The Photos it keeps, which the screens mark with the Keeper badge
-  /// (`keeps(_:)`): where a Decision applies, the Keepers the User chose, and
-  /// every favorite besides, also one marked since; otherwise its
-  /// Suggestion's.
+  /// The Photos it keeps, which the screens mark Keep (`keeps(_:)`): where
+  /// a Decision applies, the Keepers the User chose, and every favorite
+  /// besides, also one marked since; otherwise its Suggestion's.
   public private(set) var keepers: Set<Photo.ID>
   /// Whether it changed since the User's Decision: some Decision holds some
   /// of its Photos, and none holds exactly its Photos, so that its
@@ -41,19 +36,44 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     keepers = suggestion.keepers
   }
 
-  /// The Photo Group of the Photos its Suggestion ranks, as a store keeps it,
-  /// so that it shows at launch before any Analysis is read
-  /// (`PhotoGroupStore`).
-  init(suggestion: Suggestion) {
+  /// The Photo Group of the Photos its Suggestion ranks, with the Decision
+  /// that applied to it, and whether it changed since one, as a store keeps
+  /// it, so that it shows at launch as it showed, before any Analysis or
+  /// Decision is read (`PhotoGroupStore`).
+  init(suggestion: Suggestion, decision: Decision?, hasChangedSinceItsDecision: Bool) {
     photos = suggestion.rankedPhotos.map(\.photo).sorted(by: Photo.newestFirst)
     self.suggestion = suggestion
-    keepers = suggestion.keepers
+    self.decision = decision
+    keepers = Self.keepers(of: photos, suggestion: suggestion, decision: decision)
+    self.hasChangedSinceItsDecision = hasChangedSinceItsDecision
+  }
+
+  /// The Keepers of the Photos given: the Decision's, with every favorite
+  /// besides, where one applies, and otherwise the Suggestion's.
+  private static func keepers(
+    of photos: [Photo], suggestion: Suggestion, decision: Decision?
+  ) -> Set<Photo.ID> {
+    decision.map { $0.keepers.union(photos.filter(\.isFavorite).map(\.id)) } ?? suggestion.keepers
   }
 
   /// The identifiers of its Photos, newest first: no other Photo Group holds
   /// any of them.
   public var id: [Photo.ID] {
     photos.map(\.id)
+  }
+
+  /// Its date, as the Photo Groups list shows it: when its newest Photo was
+  /// taken, or saved again as a copy, by which the list orders it.
+  public var date: Date {
+    photos[0].creationDate
+  }
+
+  /// The Photo identified, where it is one of its Photos, or else its
+  /// newest: the Photo that the full-screen view shows of it, which goes on
+  /// showing the Photo the User swiped to while the Scan groups again, and
+  /// shows its newest once that Photo has left it.
+  public func photoOrItsNewest(_ photoID: Photo.ID) -> Photo {
+    photos.first { $0.id == photoID } ?? photos[0]
   }
 
   /// Whether it keeps the Photo identified: whether the Photo is one of its
@@ -63,13 +83,13 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     keepers.contains(photoID)
   }
 
-  /// What a toggle of the Keeper mark of the Photo identified makes, as the
-  /// User toggles it with a tap on the Photo Group screen: the User's
-  /// Decision on exactly its Photos, with its `keepers` and the Photo marked,
-  /// or unmarked, so that the first toggle where no Decision applies starts
-  /// from its Suggestion's. A favorite's mark stays, and so does that of its
-  /// last Keeper: the toggle fails with why. Nil where the Photo is none of
-  /// its Photos.
+  /// What a toggle of the Keep mark of the Photo identified makes, as the
+  /// User toggles it with its checkmark on the Photo Group screen or in the
+  /// full-screen view: the User's Decision on exactly its Photos, with its
+  /// `keepers` and the Photo marked, or unmarked, so that the first toggle
+  /// where no Decision applies starts from its Suggestion's. A favorite's
+  /// mark stays, and so does that of its last Keeper: the toggle fails with
+  /// why. Nil where the Photo is none of its Photos.
   public func decisionToggling(_ photoID: Photo.ID) -> Result<Decision, KeeperMarkRefusal>? {
     guard let photo = photos.first(where: { $0.id == photoID }) else { return nil }
     var keepers = keepers

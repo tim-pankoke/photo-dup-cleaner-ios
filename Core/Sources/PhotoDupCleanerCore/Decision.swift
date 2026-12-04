@@ -15,8 +15,9 @@ public struct Decision: Sendable, Hashable {
   }
 }
 
-/// Why a Photo's Keeper mark stays when the User taps it on the Photo Group
-/// screen (spec 0001, Decisions): what a toggle fails with
+/// Why a Photo's Keep mark stays when the User toggles it, with its
+/// checkmark on the Photo Group screen or in the full-screen view (spec 0001,
+/// Decisions; spec 0002, user stories 35 and 36): what a toggle fails with
 /// (`PhotoGroup.decisionToggling(_:)`).
 public enum KeeperMarkRefusal: Error, Sendable, Hashable {
   /// The Photo is a favorite, which its Photo Group always keeps: the User
@@ -57,13 +58,24 @@ struct Decisions {
   /// one on exactly its Photos, where there is one. A Photo Group without one
   /// has changed since its Decision where some Decision holds any of its
   /// Photos.
-  func applied(to photoGroups: [PhotoGroup]) -> [PhotoGroup] {
+  ///
+  /// Where these are not yet all the User's, as at launch, before the model
+  /// has read those the store keeps, a Photo Group that none of these
+  /// applies to keeps the Decision it carries, and whether it changed since
+  /// one, as the store kept it with the Photo Group
+  /// (`keepingThoseTheyCarry`).
+  func applied(to photoGroups: [PhotoGroup], keepingThoseTheyCarry: Bool = false)
+    -> [PhotoGroup]
+  {
     photoGroups.map { photoGroup in
       let photoIDs = Set(photoGroup.id)
+      let carried = keepingThoseTheyCarry ? photoGroup : nil
       var decided = photoGroup
-      decided.decision = byPhotos[photoIDs]
+      decided.decision = byPhotos[photoIDs] ?? carried?.decision
       decided.hasChangedSinceItsDecision =
-        decided.decision == nil && !decidedPhotos.isDisjoint(with: photoIDs)
+        decided.decision == nil
+        && (!decidedPhotos.isDisjoint(with: photoIDs)
+          || carried?.hasChangedSinceItsDecision == true)
       return decided
     }
   }

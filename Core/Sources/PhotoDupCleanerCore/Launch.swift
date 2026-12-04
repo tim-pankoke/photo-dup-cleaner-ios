@@ -4,8 +4,8 @@ import Foundation
 /// on the real library, which the app hands over (the PhotoKit adapter),
 /// analyzes it with the Vision analyzer, and keeps the Analyses, the User's
 /// Decisions, the settings, the Photo Groups and the last Scan's outcome in
-/// its store in `storeDirectory`, which is its own and kept out of backups (`SwiftDataStore`): the app's is
-/// `PhotoDupCleaner` in Application Support.
+/// its store in `storeDirectory`, which is its own and kept out of backups
+/// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
 ///
 /// Debug builds know eight launch arguments, which UI tests pass; release
 /// builds ignore them all:
@@ -37,15 +37,15 @@ import Foundation
 /// - `--stand-in-analyzer` analyzes the real library with the Stand-in
 ///   analyzer, since Vision gives no usable results in the simulator, as the
 ///   smoke test runs on the simulator's own library, and the test that the
-///   app changes nothing in it, in the Readout. It keeps the Analyses
-///   in a store in memory, which starts empty at every launch, so that they
-///   never meet the Vision analyzer's in its store: a launch without the
-///   argument would take them as up to date. The User's Decisions, the
-///   settings changed, the Photo Groups and the Scan's outcome of that launch
-///   stay in that store too, and so are gone at the next launch.
-///   So the store on disk stays as it is, `--empty-store` and
-///   `--store-of-spec-0001` beside it too.
-///   Beside `--stand-ins`, whose analyzer it is already, it changes nothing.
+///   app changes nothing in it, in the Readout. It keeps the Analyses in a
+///   store in memory, which starts empty at every launch, so that they never
+///   meet the Vision analyzer's in its store: a launch without the argument
+///   would take them as up to date. The User's Decisions, the settings
+///   changed, the Photo Groups and the Scan's outcome of that launch stay in
+///   that store too, and so are gone at the next launch. So the store on disk
+///   stays as it is, `--empty-store` and `--store-of-spec-0001` beside it
+///   too. Beside `--stand-ins`, whose analyzer it is already, it changes
+///   nothing.
 /// - `--empty-store` erases the store before the app opens it, its Analyses,
 ///   its Decisions, its settings, its Photo Groups and its last Scan's
 ///   outcome.
@@ -164,19 +164,14 @@ private struct LaunchOptions {
       erasesWhatSpec0001DidNotKeep = arguments.contains("--store-of-spec-0001")
       analyzesWithTheStandIn = arguments.contains("--stand-in-analyzer")
       showsTheReadout = arguments.contains("--readout")
-      if let count = try Self.value(of: "--hold-after", in: arguments, missing: .missingHoldCount) {
-        guard let held = Int(count), held >= 0 else {
-          throw LaunchArgumentError.invalidHoldCount(count)
-        }
-        holdsAfter = held
-      }
-      if let seconds = try Self.value(
-        of: "--reading-pace", in: arguments, missing: .missingReadingPace)
+      holdsAfter = try Self.wholeNumber(
+        after: "--hold-after", in: arguments, missing: .missingHoldCount,
+        invalid: LaunchArgumentError.invalidHoldCount)
+      if let seconds = try Self.wholeNumber(
+        after: "--reading-pace", in: arguments, missing: .missingReadingPace,
+        invalid: LaunchArgumentError.invalidReadingPace)
       {
-        guard let pace = Int(seconds), pace >= 0 else {
-          throw LaunchArgumentError.invalidReadingPace(seconds)
-        }
-        readingPace = .seconds(pace)
+        readingPace = .seconds(seconds)
       }
       if let name = try Self.value(of: "--stand-ins", in: arguments, missing: .missingFixture) {
         guard let fixture = Fixture.named(name) else {
@@ -203,6 +198,19 @@ private struct LaunchOptions {
       guard let index = arguments.firstIndex(of: flag) else { return nil }
       guard index + 1 < arguments.endIndex else { throw missing }
       return arguments[index + 1]
+    }
+
+    /// The whole number from 0 on that follows the flag given, or nil
+    /// without the flag. It throws the error given where the flag is the
+    /// last argument, and the one `invalid` makes of the argument that
+    /// follows it where that is no whole number from 0 on.
+    private static func wholeNumber(
+      after flag: String, in arguments: [String], missing: LaunchArgumentError,
+      invalid: (String) -> LaunchArgumentError
+    ) throws -> Int? {
+      guard let value = try value(of: flag, in: arguments, missing: missing) else { return nil }
+      guard let number = Int(value), number >= 0 else { throw invalid(value) }
+      return number
     }
   #endif
 }

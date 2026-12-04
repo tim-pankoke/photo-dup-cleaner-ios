@@ -22,12 +22,12 @@ _Avoid_: Analysis run, sync
 A Scan that the app starts by itself when it opens, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, and groups the Photos again. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
 _Avoid_: Auto scan, refresh, sync
 
-**Outcome**:
+**Scan outcome**:
 How the last Scan ended, which the app keeps across launches: none yet, complete, cancelled by the User, or unfinished, where a pause ended it as the User left the app, or the app ended while it ran. A running Scan counts as unfinished until it ends otherwise. When the app opens, an unfinished Scan resumes, a complete one is followed by a Check, and after one the User cancelled, or before the first, no Photo is analyzed until the User starts a Scan. "No similar photos found" shows only after a complete Scan.
-_Avoid_: Result, end state
+_Avoid_: Outcome alone, result, end state
 
 **Library check**:
-What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing. At launch, the Photo Groups the store kept show before it. Where the last Scan was complete, a Check follows it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; a pause leaves it checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed.
+What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing: a Photo edited since its Analysis, or marked a favorite, stays, until a Scan analyzes it again. Where the last Scan was complete, a Check follows it, which does. At launch, the Photo Groups the store kept show before it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; as the User leaves the app, it stays checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed, and the User can start a Scan, which takes the Check's place.
 _Avoid_: Refresh, sync, reload
 
 **Analysis**:
@@ -77,7 +77,7 @@ _Avoid_: Calibration, preferences
 ### Cleaning up
 
 **Keeper**:
-A Photo of a Photo Group that stays in the library.
+A Photo of a Photo Group that stays in the library. On the screens, it is marked "Keep", with a checkmark that the User toggles.
 _Avoid_: Best photo, winner, original
 
 **Suggestion**:
