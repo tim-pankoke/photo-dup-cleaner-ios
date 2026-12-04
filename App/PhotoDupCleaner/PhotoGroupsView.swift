@@ -17,15 +17,15 @@ import SwiftUI
 /// Access, a line above says so; without Access, the screen explains that
 /// the app cannot find similar photos.
 ///
-/// The Calibration button in the navigation bar opens the Calibration panel
-/// (`CalibrationView`), before the first Scan too.
+/// The Settings button in the navigation bar opens the Settings
+/// (`SettingsView`), before the first Scan too.
 ///
 /// Each Photo Group's link, which holds its `PhotoGroupRow`, carries the
 /// accessibility identifier "Photo Group", by which the UI tests count the
 /// Photo Groups and open them.
 struct PhotoGroupsView: View {
   @Bindable var model: LibraryModel
-  @State private var showsCalibration = false
+  @State private var showsSettings = false
 
   var body: some View {
     NavigationStack {
@@ -90,13 +90,13 @@ struct PhotoGroupsView: View {
       .navigationTitle("Similar Photos")
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
-          Button("Calibration", systemImage: "slider.horizontal.3") {
-            showsCalibration = true
+          Button("Settings", systemImage: "gearshape") {
+            showsSettings = true
           }
         }
       }
-      .sheet(isPresented: $showsCalibration) {
-        CalibrationView(model: model)
+      .sheet(isPresented: $showsSettings) {
+        SettingsView(model: model)
       }
     }
   }

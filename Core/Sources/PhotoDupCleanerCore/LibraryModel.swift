@@ -127,7 +127,7 @@ public final class LibraryModel {
   /// The settings grouping and ranking take (spec 0002, Settings): the
   /// defaults, until the model has read those its store keeps, as it checks
   /// the library at launch (`open()`) or with a Scan, or the User changes
-  /// one, in the Calibration panel.
+  /// one, on the Settings screen, or resets them all (`resetTheSettings()`).
   ///
   /// Each change groups and ranks the Photos grouped last again at once,
   /// without a Scan, from the Distances kept when they were grouped, off the
@@ -153,10 +153,27 @@ public final class LibraryModel {
       saveTheSettings()
     }
   }
+
+  /// Returns every setting to its default at once, those under Advanced too,
+  /// as "Reset to Defaults" on the Settings screen does once the User
+  /// confirmed it: a change of `settings`, which groups and ranks again and
+  /// is saved like any other. A reset before the model has read the settings
+  /// its store keeps takes their place, as a change does.
+  public func resetTheSettings() {
+    guard hasReadTheStoredSettings else {
+      // Until then the model holds the defaults already, which the settings
+      // the store keeps would replace once read.
+      hasReadTheStoredSettings = true
+      saveTheSettings()
+      return
+    }
+    settings = Settings()
+  }
+
   /// The settings grouping and ranking take now: `settings`.
   private var appliedSettings = Settings()
   /// Whether the model has read the settings the store keeps, or the User
-  /// changed one before it did.
+  /// changed one, or reset them all (`resetTheSettings()`), before it did.
   private var hasReadTheStoredSettings = false
   /// The settings the Photo Groups published were grouped with: the
   /// defaults before the first grouping.
@@ -784,8 +801,9 @@ public final class LibraryModel {
 
   /// Reads the settings the store keeps, once, before the model first groups
   /// with them; where it keeps none, the model keeps those it has. Where the
-  /// User changed one first, it reads none, and where the store cannot hand
-  /// them out, a later call reads them again.
+  /// User changed one, or reset them all (`resetTheSettings()`), first, it
+  /// reads none, and where the store cannot hand them out, a later call
+  /// reads them again.
   private func readTheStoredSettings() async {
     guard !hasReadTheStoredSettings else { return }
     let stored: Settings?

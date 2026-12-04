@@ -5,11 +5,11 @@
   import Testing
 
   // The settings on the Library Model (spec 0002, Settings), which the
-  // Calibration panel moves until the Settings screen takes its place: each
-  // change groups and ranks its Photos again at once, without a Scan, and
-  // its settings are kept in its store. Mostly on the series Fixture: a
-  // series of four shots, at the Distances that the doc comment of
-  // `Fixture.series` gives, and a Photo with its copy.
+  // Settings screen moves: each change groups and ranks its Photos again at
+  // once, without a Scan, a reset returns every setting to its default, and
+  // its settings are kept in its store, a reset too. Mostly on the series
+  // Fixture: a series of four shots, at the Distances that the doc comment
+  // of `Fixture.series` gives, and a Photo with its copy.
 
   /// The four shots of the series Fixture's series, newest first.
   private let shots = ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"]
@@ -200,15 +200,17 @@
   }
 
   /// The settings that the UI test of the settings kept across launches
-  /// moves on the Calibration panel, each to an end of its range away from
-  /// its default, on the favorites-and-edited Fixture. The three shots of its
-  /// series lie closer together than the default similarity threshold, and
-  /// so than the loosest too. With edited Photos not preferred and sharpness
-  /// counting for nothing, aesthetics alone ranks them, and the edited third
-  /// shot first: neither a face nor the pixel count, equal on every shot,
-  /// counts. The Fixture's second Photo and its edited copy score the same,
-  /// and so, with edited Photos not preferred, rank in creation order behind
-  /// the favorite copy: the edited copy, saved a week later, last.
+  /// moves on the Settings screen and under Advanced, each to an end of its
+  /// range away from its default, on the favorites-and-edited Fixture: "How
+  /// similar" to its looser end, the loosest similarity threshold. The three
+  /// shots of its series lie closer together than the default similarity
+  /// threshold, and so than the loosest too. With edited Photos not preferred
+  /// and sharpness counting for nothing, aesthetics alone ranks them, and the
+  /// edited third shot first: neither a face nor the pixel count, equal on
+  /// every shot, counts. The Fixture's second Photo and its edited copy score
+  /// the same, and so, with edited Photos not preferred, rank in creation
+  /// order behind the favorite copy: the edited copy, saved a week later,
+  /// last.
   @MainActor @Test func theKeptSettingsGroupAndRankThePhotoGroupsAtLaunch() async throws {
     let (model, _, _, store) = try await scanned(Fixture.favoritesAndEdited.photos)
     model.settings = Settings(
@@ -239,6 +241,53 @@
       launched.photoGroups[0].suggestion.rankedPhotos.map(\.id) == [
         "favorites-and-edited-favorite", "favorites-and-edited-2", "favorites-and-edited-edited",
       ])
+  }
+
+  @MainActor @Test func aResetReturnsEverySettingToItsDefaultAtOnceWithoutAScan() async throws {
+    let (model, library, analyzer, _) = try await scanned(Fixture.series.photos)
+    model.settings = everySettingChanged
+    await model.waitUntilTheSettingsApply()
+    try #require(model.photoGroups.map(\.id) == [copies, closerShots])
+    let (analyses, thumbnails) = (analyzer.calls, library.thumbnailRequests)
+
+    model.resetTheSettings()
+    await model.waitUntilTheSettingsApply()
+
+    #expect(model.settings == Settings())
+    #expect(model.photoGroups.map(\.id) == [copies, shots])
+    #expect(model.scanState == .complete)
+    #expect(analyzer.calls == analyses)
+    #expect(library.thumbnailRequests == thumbnails)
+  }
+
+  @MainActor @Test func aResetSurvivesANewModelOnTheSameStoreAtLaunch() async throws {
+    let (model, _, _, store) = try await scanned(Fixture.series.photos)
+    model.settings = everySettingChanged
+    await model.waitUntilTheSettingsApply()
+    model.resetTheSettings()
+    await model.waitUntilTheSettingsApply()
+
+    let launched = try PhotoDupCleanerCoreTests.model(of: Fixture.series.photos, store: store)
+    await launched.open()
+
+    #expect(launched.settings == Settings())
+    #expect(launched.photoGroups.map(\.id) == [copies, shots])
+  }
+
+  /// As where the User resets the settings while the store has not yet
+  /// handed out those it keeps, which then show their defaults: the reset is
+  /// what the User saw and chose, and stays.
+  @MainActor @Test func aResetBeforeTheStoredSettingsAreReadTakesTheirPlace() async throws {
+    let store = try SwiftDataStore()
+    try await store.save(everySettingChanged)
+    let launched = try model(of: Fixture.series.photos, store: store)
+
+    launched.resetTheSettings()
+    await launched.open()
+    await launched.waitUntilTheSettingsApply()
+
+    #expect(launched.settings == Settings())
+    #expect(try await store.settings() == Settings())
   }
 
   @MainActor @Test func aNewModelOnAStoreWithoutSettingsHasTheDefaultsAtLaunch() async throws {
