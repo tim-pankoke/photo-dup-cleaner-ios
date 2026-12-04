@@ -29,14 +29,15 @@
     /// How many of the Photos it hands out, in creation order, the library
     /// hands out the thumbnails of before it holds back the rest; nil where
     /// it holds back none, as once a request it held back was cancelled, or
-    /// the app left the foreground.
+    /// the app left the foreground while it held one back.
     private let holdsAfter: Mutex<Int?>
     /// The requests it holds back, by their turn, until their task is
-    /// cancelled or the app leaves the foreground.
+    /// cancelled or the app leaves the foreground after it held one back.
     private let held = Mutex(HeldRequests())
 
     /// The requests the library holds back.
     private struct HeldRequests {
+      /// How many requests it held back so far.
       var turns = 0
       var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
       /// Whether the app left the foreground, which ends every hold.
@@ -87,8 +88,8 @@
     /// out at the pace. So a Scan stops once it is done with n Photos and
     /// stays running, however slow the machine, until it is cancelled or
     /// paused, or goes on in the background. Once a request it held back was
-    /// cancelled, or the app left, the library holds back none, so that the
-    /// Scans after that run at the pace.
+    /// cancelled, or the app left while it held one back, the library holds
+    /// back none, so that the Scans after that run at the pace.
     public init(
       _ photos: [GeneratedPhoto],
       changingWhileTheAppIsAwayTo photosWhileAway: [GeneratedPhoto]? =
@@ -118,21 +119,24 @@
 
     /// Tells the library that the app left the foreground: the first time,
     /// it holds the Photos given for while the app is away, where some were
-    /// given; and it holds back no thumbnail from then on, and hands out
-    /// those it held back, at the pace, as a Scan that goes on in the
-    /// background asks for them. Later times change nothing.
+    /// given. Where it has held back a thumbnail, it holds back none from
+    /// then on, and hands out those it holds back, at the pace, as a Scan
+    /// that goes on in the background asks for them; a hold that held back
+    /// nothing yet holds on, for a Scan or Check after the app's return.
     public func appLeftTheForeground() {
       let whileAway = photosOnceTheAppLeft.withLock { photos in
         defer { photos = nil }
         return photos
       }
       if let whileAway { change(to: whileAway) }
-      holdsAfter.withLock { $0 = nil }
-      let waiting = held.withLock { held in
+      let waiting = held.withLock { held -> [CheckedContinuation<Void, Never>]? in
+        guard held.turns > 0, !held.areLetGo else { return nil }
         held.areLetGo = true
         defer { held.waiting = [:] }
-        return held.waiting.values
+        return Array(held.waiting.values)
       }
+      guard let waiting else { return }
+      holdsAfter.withLock { $0 = nil }
       for request in waiting {
         request.resume()
       }

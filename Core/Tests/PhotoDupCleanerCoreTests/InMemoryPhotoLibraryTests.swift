@@ -487,6 +487,26 @@
     #expect(pixels(of: third.image) == thumbnailPixels(of: generated[2]))
   }
 
+  /// So that a UI test can leave the app after a Scan that held nothing, and
+  /// see the Check on the return held. Unpaced, a thumbnail the library does
+  /// not hold comes long before the test cancels its request.
+  @Test(.waitLimit)
+  func aHoldingLibraryThatHeldNothingBackYetKeepsItsHoldAsTheAppLeavesTheForeground()
+    async throws
+  {
+    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated, holdingAfter: 1)
+    _ = try await library.thumbnail(of: generated[0].photo)
+
+    library.appLeftTheForeground()
+
+    let held = Task { try await library.thumbnail(of: generated[1].photo) }
+    #expect(await eventually { library.thumbnailRequests.count == 2 })
+    try await Task.sleep(for: .milliseconds(50))
+    held.cancel()
+    await #expect(throws: CancellationError.self) { try await held.value }
+  }
+
   /// As a UI test holds a Scan, to see it run and stop it however slow the
   /// runner.
   @MainActor @Test(.waitLimit)
