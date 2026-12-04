@@ -392,11 +392,48 @@ extension XCTestCase {
   @MainActor
   func sendToTheBackground(_ app: XCUIApplication) {
     XCUIDevice.shared.press(.home)
+    waitUntilItLeftTheForeground(app)
+  }
+
+  /// Brings the Settings app to the front, as the User does to use another
+  /// app meanwhile, and waits until XCTest knows that the app has left the
+  /// foreground, as `sendToTheBackground(_:)` does.
+  @MainActor
+  func bringAnotherAppToTheFront(over app: XCUIApplication) {
+    XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+    waitUntilItLeftTheForeground(app)
+  }
+
+  /// Waits until XCTest knows that the app has left the foreground, for up
+  /// to a minute (`sendToTheBackground(_:)`).
+  @MainActor
+  private func waitUntilItLeftTheForeground(_ app: XCUIApplication) {
     let left = expectation(
       for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
       evaluatedWith: app)
     wait(for: [left], timeout: 60)
   }
+
+  /// How many Photos of the library of that many the Scan shows as checked
+  /// so far, once it shows its count, within the time given: a running Scan
+  /// shows none until it has read the store and the library, and grouped the
+  /// Photos again.
+  @MainActor
+  func photosChecked(
+    in app: XCUIApplication, of photos: Int, within timeout: TimeInterval = 30,
+    file: StaticString = #filePath, line: UInt = #line
+  ) throws -> Int {
+    let count = app.photosChecked("[0-9]+", of: photos)
+    XCTAssertTrue(
+      count.waitForExistence(timeout: timeout), "the Scan shows no count", file: file, line: line)
+    return try XCTUnwrap(leadingNumber(of: count.label), file: file, line: line)
+  }
+}
+
+/// The number a label starts with, such as 42 of "42 of 100 photos checked",
+/// or of a bar's value, "33%".
+func leadingNumber(of label: String) -> Int? {
+  Int(label.prefix { $0.isNumber })
 }
 
 /// Asserts that the element shows the thumbnails of that many Photos, once

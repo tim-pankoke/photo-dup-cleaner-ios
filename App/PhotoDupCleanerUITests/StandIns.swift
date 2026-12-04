@@ -23,24 +23,30 @@ extension XCUIApplication {
 
   /// The app on the Stand-ins of ADR 0003, with the Fixture named and an
   /// empty store, with the Access named, such as `denied`, or else the
-  /// Fixture's, and with its Scan held after `holdingTheScanAfter` Photos as
-  /// `holdTheScan(after:)` holds it. Core reads these arguments in `Launch`.
+  /// Fixture's, with its Scan held after `holdingTheScanAfter` Photos as
+  /// `holdTheScan(after:)` holds it, and with the answer named to the
+  /// continued task of a Scan the User starts with a tap: `runs`, so that
+  /// the Scan goes on as the app leaves the foreground, or `refused`, as
+  /// without the answer, as the simulator refuses every task. Core reads
+  /// these arguments in `Launch`.
   @MainActor
   static func onStandIns(
-    fixture: String, access: String? = nil, holdingTheScanAfter photos: Int? = nil
+    fixture: String, access: String? = nil, holdingTheScanAfter photos: Int? = nil,
+    continuedTask answer: String? = nil
   ) -> XCUIApplication {
     let app = withItsLogOffStandardError()
     app.launchArguments = ["--stand-ins", fixture, "--empty-store"]
     if let access { app.launchArguments += ["--access", access] }
     if let photos { app.holdTheScan(after: photos) }
+    if let answer { app.launchArguments += ["--continued-task", answer] }
     return app
   }
 
   /// From the next launch on, the Stand-ins hold the Scan once it is done
   /// with the first `photos` Photos (`--hold-after`): it stays running at
   /// "n of m", however slow the runner, until the test cancels it or sends
-  /// the app to the background, and the Scans after that stop run at the
-  /// Fixture's pace. A Check at launch that comes to a later Photo is held so
+  /// the app to the background, and the Scans after that, and one that goes
+  /// on in the background, run at the Fixture's pace. A Check at launch that comes to a later Photo is held so
   /// too, until the app leaves the foreground.
   @MainActor
   func holdTheScan(after photos: Int) {
