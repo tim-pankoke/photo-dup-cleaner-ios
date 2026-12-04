@@ -360,31 +360,23 @@
     }
   }
 
-  /// How long the Stand-ins of the launch given take to hand out their
-  /// Photos.
-  @MainActor
-  private func readingTime(of launch: Launch) async throws -> Duration {
-    let standIns = try #require(launch.standIns)
-    return await ContinuousClock().measure { _ = await standIns.photos() }
-  }
-
-  @MainActor @Test(.waitLimit)
-  func theReadingPaceArgumentHasTheStandInsTakeThatManySecondsToHandOutTheirPhotos() async throws {
+  /// The Stand-ins' library takes its reading pace each time it hands out
+  /// its Photos (`InMemoryPhotoLibraryTests`).
+  @MainActor @Test
+  func theReadingPaceArgumentHasTheStandInsTakeThatManySecondsToHandOutTheirPhotos() throws {
     let launch = try launch("--stand-ins", "small", "--reading-pace", "1")
 
-    #expect(try await readingTime(of: launch) >= .seconds(1))
+    #expect(launch.standIns?.readingPace == .seconds(1))
   }
 
-  @MainActor @Test(.waitLimit)
-  func withAReadingPaceOfZeroSecondsTheStandInsHandOutTheirPhotosAtOnce() async throws {
+  @MainActor @Test func withAReadingPaceOfZeroSecondsTheStandInsHandOutTheirPhotosAtOnce() throws {
     let launch = try launch("--stand-ins", "small", "--reading-pace", "0")
 
-    #expect(try await readingTime(of: launch) < .seconds(1))
+    #expect(launch.standIns?.readingPace == .zero)
   }
 
-  @MainActor @Test(.waitLimit)
-  func withoutTheReadingPaceArgumentTheStandInsHandOutTheirPhotosAtOnce() async throws {
-    #expect(try await readingTime(of: launch("--stand-ins", "small")) < .seconds(1))
+  @MainActor @Test func withoutTheReadingPaceArgumentTheStandInsHandOutTheirPhotosAtOnce() throws {
+    #expect(try launch("--stand-ins", "small").standIns?.readingPace == .zero)
   }
 
   @MainActor @Test(.waitLimit)
