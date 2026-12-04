@@ -5,15 +5,14 @@
   import PhotoDupCleanerCore
   import SwiftUI
 
-  /// The Readout (GLOSSARY.md), which `--readout` shows in place of the
-  /// Photo Groups screen. It asks for full Access, adds the Seed to the
-  /// library and hides the Seed's hidden Photo, and lists what the PhotoKit
-  /// adapter hands out (`Readout.read(_:)`): each Photo, its thumbnail and
-  /// its Original, on a tab each, in the order the adapter hands out the
-  /// Photos, and the Photos of the Seed it does not hand out. A fourth tab,
-  /// Library, lists every asset of the library as PhotoKit holds it, read
-  /// without the adapter (`LibraryAsset`). Then it removes the Seed once the
-  /// User asks.
+  /// The Readout (GLOSSARY.md), which `--readout` shows in place of the Photo
+  /// Groups screen. It asks for full Access, adds the Seed to the library and
+  /// hides the Seed's hidden Photo, and lists what the PhotoKit adapter hands
+  /// out (`Readout.read(_:)`): each Photo with its size, its thumbnail and its
+  /// Original, on a tab each, in the order the adapter hands out the Photos,
+  /// and the Photos of the Seed it does not hand out. A fourth tab, Library,
+  /// lists every asset of the library as PhotoKit holds it, read without the
+  /// adapter (`LibraryAsset`). Then it removes the Seed once the User asks.
   ///
   /// While the library holds the Seed, it opens the app's Photo Groups
   /// screen, the one given, once the User asks, and reads the library again
@@ -203,7 +202,7 @@
     private var rows: [Row] {
       switch tab {
       case .photos:
-        entries.map { Row(kind: "Photo", id: $0.photo.id, lines: Self.photoLines(of: $0.photo)) }
+        entries.map { Row(kind: "Photo", id: $0.photo.id, lines: Self.photoLines(of: $0)) }
       case .thumbnails:
         entries.map {
           Row(kind: "Thumbnail", id: $0.photo.id, lines: [Self.thumbnailLine(of: $0)])
@@ -233,9 +232,11 @@
     }
 
     /// "4032 × 3024 · Favorite", where it is a favorite, edited or a
-    /// screenshot, "Created … · Modified …" to the second, and its
-    /// identifier.
-    private static func photoLines(of photo: Photo) -> [String] {
+    /// screenshot, "Created … · Modified …" to the second, its identifier,
+    /// and "Size 2345678 bytes", as the adapter hands it out, or "Size
+    /// unknown".
+    private static func photoLines(of entry: Readout.Entry) -> [String] {
+      let photo = entry.photo
       let statuses = [
         photo.isFavorite ? "Favorite" : nil, photo.isEdited ? "Edited" : nil,
         photo.isScreenshot ? "Screenshot" : nil,
@@ -243,7 +244,7 @@
       return [
         ([text(of: photo.pixelSize)] + statuses.compactMap { $0 }).joined(separator: " · "),
         "Created \(text(of: photo.creationDate)) · Modified \(text(of: photo.modificationDate))",
-        photo.id,
+        photo.id, entry.size.map { "Size \($0) bytes" } ?? "Size unknown",
       ]
     }
 

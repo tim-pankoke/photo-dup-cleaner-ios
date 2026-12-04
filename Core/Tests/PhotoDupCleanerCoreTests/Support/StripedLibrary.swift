@@ -42,6 +42,11 @@ struct StripedLibrary: PhotoLibrary {
     held.filter { photoIDs.contains($0.id) }
   }
 
+  /// It knows no size, as PhotoKit before iOS 27.
+  func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int] {
+    [:]
+  }
+
   /// It deletes nothing: the tests of release builds delete nothing.
   func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
     .failed(reason: "The striped library deletes nothing.")

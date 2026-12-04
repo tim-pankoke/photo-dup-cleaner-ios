@@ -181,6 +181,24 @@ final class RealLibraryTests: XCTestCase {
       app.scrollUp(to: app.buttons["Thumbnails"])
     }
 
+    try XCTContext.runActivity(
+      named: "The sizes: none before iOS 27, and from it on the sum of each Photo's resources"
+    ) { _ in
+      let photos = app.readoutRows("Photo")
+      let sizes = photos.map { $0.lines[4] }
+      if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 {
+        XCTAssertEqual(sizes, Array(repeating: "Size unknown", count: photos.count))
+      } else {
+        for photo in photos {
+          let line = photo.lines[4]
+          let bytes = try XCTUnwrap(
+            line.wholeMatch(of: /Size ([0-9]+) bytes/).flatMap { Int($0.1) }, line)
+          XCTAssertGreaterThan(bytes, 0, photo.name)
+        }
+      }
+      screenshot("636-the-adapter-hands-out-the-sizes-of-the-photos-it-knows-from-ios-27-on")
+    }
+
     XCTContext.runActivity(named: "The thumbnails: fitted into 512 × 512") { _ in
       app.buttons["Thumbnails"].tap()
       let thumbnails = app.readoutRows("Thumbnail")
@@ -253,7 +271,8 @@ final class RealLibraryTests: XCTestCase {
   /// That screen reads the library through the PhotoKit adapter, and
   /// analyzes it with the Stand-in analyzer: a Scan, a Keeper marked, a
   /// Photo shown full-screen, the Photo Group reviewed with Done, the
-  /// deletion's summary of the Photo it does not keep, cancelled, and "How
+  /// deletion's summary of the Photo it does not keep, cancelled, which
+  /// tells no space before iOS 27, as PhotoKit then tells no size, and "How
   /// similar" moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
@@ -302,6 +321,18 @@ final class RealLibraryTests: XCTestCase {
     app.assertTheDeleteButtonDeletes(photos: 1)
     app.openTheDeletionSummary()
     XCTAssertTrue(app.staticTexts["1 photo will be deleted"].exists)
+    let space = app.staticText(
+      matching: "Frees about [0-9.,]+ [kMG]?B once Recently Deleted is emptied")
+    if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 {
+      XCTAssertFalse(space.waitForExistence(timeout: 5), "a size before iOS 27")
+    } else {
+      XCTAssertTrue(space.waitForExistence(timeout: 10), "no size from iOS 27 on")
+    }
+    // Of the summary alone: the edge of the screen behind its sheet may show
+    // the stock photos.
+    screenshot(
+      "637-on-the-real-library-the-summary-tells-the-space-from-ios-27-on",
+      of: app.collectionViews.containing(.button, identifier: "Confirm Deletion").firstMatch)
     app.navigationBars["Delete Photos"].buttons["Cancel"].tap()
     XCTAssertTrue(app.confirmDeletion.waitForNonExistence(timeout: 10))
 

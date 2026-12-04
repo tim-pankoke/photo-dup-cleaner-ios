@@ -26,6 +26,9 @@ import UIKit
 /// - **Photos by their identifiers**: it fetches those of the library's
 ///   still images that it holds, as the deletion reads them again right
 ///   before it asks iOS.
+/// - **Sizes**: from iOS 27 on, the sum of the sizes of each Photo's
+///   resources, where PhotoKit knows every one, for the space a deletion
+///   frees; before, none.
 /// - **Deletion**: it deletes the Photos by their identifiers, all in one
 ///   block of changes, so that iOS asks the User once, and tells the User's
 ///   "Don't Allow" from a failure, whose reason it hands on as iOS gives it.
@@ -89,6 +92,23 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     // whatever the fetch by identifier makes of the options.
     return assets.objects(at: IndexSet(integersIn: 0..<assets.count))
       .filter { $0.mediaType == .image && !$0.isHidden }.map(Photo.init)
+  }
+
+  /// From iOS 27 on, the sum of the sizes of each asset's resources, where
+  /// PhotoKit knows every one; before, none, as PhotoKit then tells no size
+  /// without loading the data (`docs/research/background-scan-and-deletion.md`).
+  func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int] {
+    guard #available(iOS 27, *), !photoIDs.isEmpty else { return [:] }
+    let assets = PHAsset.fetchAssets(withLocalIdentifiers: Array(photoIDs), options: nil)
+    var sizes: [Photo.ID: Int] = [:]
+    for asset in assets.objects(at: IndexSet(integersIn: 0..<assets.count)) {
+      let resources = PHAssetResource.assetResources(for: asset)
+      let known = resources.compactMap(\.dataSize)
+      // A resource of an unknown size leaves the asset's unknown.
+      guard !known.isEmpty, known.count == resources.count else { continue }
+      sizes[asset.localIdentifier] = known.reduce(0, +)
+    }
+    return sizes
   }
 
   /// The app's one deletion request, which the check on changes lets pass

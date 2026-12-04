@@ -431,12 +431,42 @@
       },
       pace: reviewed.pace)
 
+    /// The reviewed Fixture, of whose Photos the library knows every size,
+    /// as PhotoKit may from iOS 27 on: the four that a deletion deletes take
+    /// 2.4, 3.1, 2.8 and 2.7 MB, so that the summary says that it frees about
+    /// 11 MB, and every other Photo takes 2 MB. The others know no size, as
+    /// PhotoKit before iOS 27.
+    public static let reviewedWithSizes = Fixture(
+      name: "reviewed-with-sizes",
+      photos: reviewed.photos.map { $0.sized(sizesToDelete[$0.photo.id] ?? 2_000_000) },
+      pace: reviewed.pace, decisions: reviewed.decisions)
+
+    /// The reviewed-with-sizes Fixture, of whose Photos the library does not
+    /// know the sizes of two of the four that a deletion deletes, the edited
+    /// copy of the second Photo and the second shot, so that the summary says
+    /// that it frees at least 5.2 MB, the sizes of the other two.
+    public static let reviewedWithSomeSizes = Fixture(
+      name: "reviewed-with-some-sizes",
+      photos: reviewedWithSizes.photos.map {
+        ["favorites-and-edited-edited", "favorites-and-edited-shot-2"].contains($0.photo.id)
+          ? $0.sized(nil) : $0
+      },
+      pace: reviewed.pace, decisions: reviewed.decisions)
+
+    /// The sizes in bytes of the four Photos a deletion deletes of the
+    /// reviewed Fixture, where the library knows them.
+    private static let sizesToDelete = [
+      "favorites-and-edited-2": 2_400_000, "favorites-and-edited-edited": 3_100_000,
+      "favorites-and-edited-shot-1": 2_800_000, "favorites-and-edited-shot-2": 2_700_000,
+    ]
+
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
       copiesFarApartWithAnotherCopy, copiesFarApartGainingACopyWhileAway,
       copiesFarApartWithAFavorite, copiesFarApartOffline, series, seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
-      reviewedAllChangingBeforeDeleting, reviewedOnceDeleted,
+      reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithSizes,
+      reviewedWithSomeSizes,
     ]
 
     public static func named(_ name: String) -> Fixture? {

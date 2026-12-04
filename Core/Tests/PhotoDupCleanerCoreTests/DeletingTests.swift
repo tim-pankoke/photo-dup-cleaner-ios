@@ -507,4 +507,87 @@
     #expect(await deleting.value?.answer == .declined)
     #expect(!model.suggestsALaunch(at: since + 60))
   }
+
+  // The space it frees (spec 0002, Deletion): the sizes of the Photos to
+  // delete, which the library knows from iOS 27 on, and not always.
+
+  /// The reviewed Fixture's Photos, of which the library knows the sizes
+  /// given, in bytes, and no other.
+  private func reviewedPhotos(sized sizes: [Photo.ID: Int]) -> [GeneratedPhoto] {
+    Fixture.reviewed.photos.map { $0.sized(sizes[$0.photo.id]) }
+  }
+
+  /// The sizes of the four Photos a deletion deletes, of 11 MB together, and
+  /// of the two that stay, which count for nothing.
+  private let sizesOfTheReviewedPhotos = [
+    "favorites-and-edited-2": 2_400_000, "favorites-and-edited-edited": 3_100_000,
+    "favorites-and-edited-favorite": 2_000_000, "favorites-and-edited-shot-1": 2_800_000,
+    "favorites-and-edited-shot-2": 2_700_000, "favorites-and-edited-shot-3": 2_900_000,
+  ]
+
+  @MainActor @Test func whereTheLibraryKnowsTheSizeOfEveryPhotoToDeleteItFreesAboutTheirSum()
+    async throws
+  {
+    let (model, library, _) = try await scanned()
+    library.change(to: reviewedPhotos(sized: sizesOfTheReviewedPhotos))
+
+    #expect(await model.reclaimableSpace() == .about(bytes: 11_000_000))
+  }
+
+  /// Either side of the edge where the library knows every size: one of the
+  /// four unknown, and three.
+  @MainActor
+  @Test(arguments: [
+    (["favorites-and-edited-edited"], 7_900_000),
+    (
+      ["favorites-and-edited-2", "favorites-and-edited-edited", "favorites-and-edited-shot-1"],
+      2_700_000
+    ),
+  ])
+  func whereItDoesNotKnowTheSizeOfSomePhotosToDeleteItFreesAtLeastTheSumOfTheOthers(
+    unknown: [Photo.ID], bytes: Int
+  ) async throws {
+    let (model, library, _) = try await scanned()
+    library.change(
+      to: reviewedPhotos(sized: sizesOfTheReviewedPhotos.filter { !unknown.contains($0.key) }))
+
+    #expect(await model.reclaimableSpace() == .atLeast(bytes: bytes))
+  }
+
+  /// As before iOS 27, where PhotoKit knows no size: the summary shows none.
+  /// The Keepers' sizes count for nothing.
+  @MainActor @Test func whereItKnowsTheSizeOfNoPhotoToDeleteThereIsNoSpaceToShow() async throws {
+    let (model, library, _) = try await scanned()
+    library.change(
+      to: reviewedPhotos(sized: [
+        "favorites-and-edited-favorite": 2_000_000, "favorites-and-edited-shot-3": 2_900_000,
+      ]))
+
+    #expect(await model.reclaimableSpace() == nil)
+  }
+
+  @MainActor @Test func withoutPhotosToDeleteThereIsNoSpaceToShow() async throws {
+    let library = InMemoryPhotoLibrary(reviewedPhotos(sized: sizesOfTheReviewedPhotos))
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    await model.scan()
+    try #require(model.photosToDelete.isEmpty)
+
+    #expect(await model.reclaimableSpace() == nil)
+  }
+
+  /// The reviewed Fixtures with sizes, on which the UI tests keep a
+  /// screenshot of the summary.
+  @MainActor
+  @Test(arguments: [
+    (Fixture.reviewedWithSizes, ReclaimableSpace?.some(.about(bytes: 11_000_000))),
+    (.reviewedWithSomeSizes, .atLeast(bytes: 5_200_000)), (.reviewed, nil),
+  ])
+  func theReviewedFixturesFreeWhatTheirSizesSay(fixture: Fixture, space: ReclaimableSpace?)
+    async throws
+  {
+    let (model, _, _) = try await scanned(fixture)
+
+    #expect(await model.reclaimableSpace() == space)
+  }
 #endif

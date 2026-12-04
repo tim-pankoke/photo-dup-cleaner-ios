@@ -109,7 +109,7 @@ The one request to iOS to delete, of every reviewed Photo Group, the Photos that
 _Avoid_: Purge, trashing, batch delete
 
 **Reclaimable Space**:
-The storage that deleting the Photos of the reviewed Photo Groups that are not their Keepers would free, once Recently Deleted is emptied.
+The storage that deleting the Photos of the reviewed Photo Groups that are not their Keepers would free, once Recently Deleted is emptied: the sum of their sizes, each the sum of a Photo's resources, such as its edited version or the video of a Live Photo. The summary of a Deletion says "about" it, where the library knows every one of those sizes, "at least" the sum of those it knows, where it does not know some, and nothing where it knows none, as before iOS 27.
 _Avoid_: Savings, freeable space
 
 ### Testing

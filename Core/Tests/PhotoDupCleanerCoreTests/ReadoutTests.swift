@@ -24,6 +24,13 @@
     #expect(entries.map { try? $0.original.get() } == [full, full, nil])
   }
 
+  @Test func theReadoutListsEachPhotosSizeWhereTheLibraryKnowsIt() async {
+    let photos = GeneratedPhoto.distinct(2, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary([photos[0].sized(2_345_678), photos[1]])
+
+    #expect(await Readout.read(library).map(\.size) == [2_345_678, nil])
+  }
+
   @Test func theReadoutOfAnEmptyLibraryListsNothing() async {
     #expect(await Readout.read(InMemoryPhotoLibrary([])).isEmpty)
   }

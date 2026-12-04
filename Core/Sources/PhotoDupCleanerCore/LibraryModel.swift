@@ -189,6 +189,20 @@ public final class LibraryModel {
     reviewedPhotoGroups.reduce(0) { $0 + $1.photos.count } - photosToDelete.count
   }
 
+  /// The Reclaimable Space of a deletion of `photosToDelete`, as the
+  /// summary says, from their sizes, which it reads from the library
+  /// (`PhotoLibrary.sizes(of:)`): about their sum, where the library knows
+  /// every one; at least the sum of those it knows, where it does not know
+  /// some; and nil where it knows none, as before iOS 27, and where there
+  /// are no Photos to delete (spec 0002, Deletion).
+  public func reclaimableSpace() async -> ReclaimableSpace? {
+    let photoIDs = Set(photosToDelete.map(\.id))
+    let sizes = await library.sizes(of: photoIDs).filter { photoIDs.contains($0.key) }
+    guard !sizes.isEmpty else { return nil }
+    let bytes = sizes.values.reduce(0, +)
+    return sizes.count == photoIDs.count ? .about(bytes: bytes) : .atLeast(bytes: bytes)
+  }
+
   /// Whether `delete()` starts a deletion, and so whether the Delete button
   /// and the summary's confirm button can be tapped: where there are Photos
   /// to delete, once the library check is up to date, while no Scan runs,

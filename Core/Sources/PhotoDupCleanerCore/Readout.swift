@@ -1,10 +1,10 @@
 #if DEBUG
   /// What the Readout lists of a photo library (GLOSSARY.md): each Photo the
   /// library hands out, in its order, with the thumbnail and the Original the
-  /// library hands out of it. The app's Readout reads the simulator's own
-  /// library through the PhotoKit adapter, with the Seed in it, so that a UI
-  /// test checks the adapter (`App/PhotoDupCleaner/ReadoutView.swift`). Debug
-  /// builds alone contain it.
+  /// library hands out of it, and its size, where the library knows it. The
+  /// app's Readout reads the simulator's own library through the PhotoKit
+  /// adapter, with the Seed in it, so that a UI test checks the adapter
+  /// (`App/PhotoDupCleaner/ReadoutView.swift`). Debug builds alone contain it.
   public enum Readout {
     /// One Photo, as the library hands it out.
     public struct Entry: Sendable, Hashable {
@@ -14,6 +14,9 @@
       public let thumbnail: Result<ThumbnailSize, Failure>
       /// The size of the Photo's Original, or why none came.
       public let original: Result<PixelSize, Failure>
+      /// The Photo's size in bytes, as the library hands it out
+      /// (`PhotoLibrary.sizes(of:)`); nil where it does not know it.
+      public let size: Int?
     }
 
     /// The size of a thumbnail the library handed out, and whether it came
@@ -34,18 +37,21 @@
     }
 
     /// Each Photo the library hands out, in its order, with its thumbnail and
-    /// its Original, which it asks for one after the other. None for a
-    /// library that hands out none.
+    /// its Original, which it asks for one after the other, and its size. None
+    /// for a library that hands out none.
     public static func read(_ library: some PhotoLibrary) async -> [Entry] {
       var entries: [Entry] = []
-      for photo in await library.photos() {
+      let photos = await library.photos()
+      let sizes = await library.sizes(of: Set(photos.map(\.id)))
+      for photo in photos {
         let thumbnail = await result {
           let thumbnail = try await library.thumbnail(of: photo)
           return ThumbnailSize(
             size: PixelSize(of: thumbnail.image), fetchedFromICloud: thumbnail.fetchedFromICloud)
         }
         let original = await result { PixelSize(of: try await library.original(of: photo)) }
-        entries.append(Entry(photo: photo, thumbnail: thumbnail, original: original))
+        entries.append(
+          Entry(photo: photo, thumbnail: thumbnail, original: original, size: sizes[photo.id]))
       }
       return entries
     }

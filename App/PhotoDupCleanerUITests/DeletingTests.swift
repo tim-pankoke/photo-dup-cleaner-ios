@@ -41,6 +41,54 @@ final class DeletingTests: XCTestCase {
     app.assertTheDeleteButtonDeletes(photos: 4)
   }
 
+  // The space a deletion frees, from the sizes of the Photos it deletes,
+  // which the library knows from iOS 27 on, and not always.
+
+  /// The reviewed-with-sizes Fixture: the library knows the size of every
+  /// Photo, and the four the deletion deletes take 11 MB together. The
+  /// sizes are written as in the locale of the United States, as the
+  /// simulator's own may write "5,2 MB".
+  @MainActor
+  func testWhereTheLibraryKnowsEverySizeTheSummarySaysAboutHowMuchSpaceItFrees() {
+    let app = launchedOnTheReviewedPhotoGroups(
+      fixture: "reviewed-with-sizes", inTheLocale: "en_US")
+
+    app.openTheDeletionSummary()
+
+    XCTAssertTrue(
+      app.staticTexts["Frees about 11 MB once Recently Deleted is emptied"]
+        .waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["4 photos will be deleted"].exists)
+    screenshot("630-the-summary-says-about-how-much-space-the-deletion-frees")
+  }
+
+  /// The reviewed-with-some-sizes Fixture: the library does not know the
+  /// sizes of two of the four Photos, and the other two take 5.2 MB.
+  @MainActor
+  func testWhereTheLibraryDoesNotKnowSomeSizesTheSummarySaysAtLeastTheSpaceOfTheOthers() {
+    let app = launchedOnTheReviewedPhotoGroups(
+      fixture: "reviewed-with-some-sizes", inTheLocale: "en_US")
+
+    app.openTheDeletionSummary()
+
+    XCTAssertTrue(
+      app.staticTexts["Frees at least 5.2 MB once Recently Deleted is emptied"]
+        .waitForExistence(timeout: 10))
+    screenshot("631-where-some-sizes-are-unknown-the-summary-says-at-least-the-space-it-frees")
+  }
+
+  /// The reviewed Fixture, as on iOS 26, where PhotoKit tells no size.
+  @MainActor
+  func testWhereTheLibraryKnowsNoSizeTheSummarySaysNothingOfTheSpace() {
+    let app = launchedOnTheReviewedPhotoGroups()
+
+    app.openTheDeletionSummary()
+
+    XCTAssertTrue(app.staticTexts["4 photos will be deleted"].exists)
+    XCTAssertFalse(app.staticText(matching: "Frees .*").waitForExistence(timeout: 5))
+    screenshot("632-where-no-size-is-known-the-summary-says-nothing-of-the-space")
+  }
+
   @MainActor
   func testIOSAsksOnceForAllThePhotosAndOnceDeletedTheirPhotoGroupsAreGone() {
     let app = launchedOnTheReviewedPhotoGroups()
@@ -185,16 +233,17 @@ final class DeletingTests: XCTestCase {
 
   /// The app launched on the Stand-ins with the reviewed Fixture named, or
   /// one of its kin, on an empty store that holds its Decisions, answering
-  /// a deletion as `--deletion` names, where given, once its Scan is
-  /// complete, on the list of its three Photo Groups, one to review and two
-  /// reviewed.
+  /// a deletion as `--deletion` names, where given, and in the locale named,
+  /// such as `en_US`, or else the simulator's, once its Scan is complete, on
+  /// the list of its three Photo Groups, one to review and two reviewed.
   @MainActor
   private func launchedOnTheReviewedPhotoGroups(
     fixture: String = "reviewed", answeringTheDeletion deletion: String? = nil,
-    file: StaticString = #filePath, line: UInt = #line
+    inTheLocale locale: String? = nil, file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = XCUIApplication.onStandIns(fixture: fixture)
     if let deletion { app.launchArguments += ["--deletion", deletion] }
+    if let locale { app.launchArguments += ["-AppleLocale", locale] }
     app.launch()
     app.scanUntilItIsComplete(photos: 13, file: file, line: line)
     app.assertTheList(toReview: [3], reviewed: [3, 3], file: file, line: line)

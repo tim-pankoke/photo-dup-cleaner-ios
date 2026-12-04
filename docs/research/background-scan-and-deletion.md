@@ -25,7 +25,7 @@ The other way, `BGProcessingTask`, needs no tap. iOS runs it only while the iPho
 - **Where they go**: Recently Deleted, as the simulator showed (`vision-photokit-swiftdata-in-tests.md`).
 - **When the User declines**: `PHPhotosErrorUserCancelled`, 3072 (`PHError.h`), by a developer's report, and so it was in the simulator under iOS 26.3.1, where the app's deletion ran (`vision-photokit-swiftdata-in-tests.md`).
 - **A known fault**: developers report, on iOS 18.5 to 27.0, that deleting 48 MP ProRAW Photos sometimes shows no alert and never calls back, and that every later change then waits until the app is launched again. Apple knows of it (FB18720533), and fixed one case of it, deletion shortly after capture, in a beta of iOS 27 ([806349][never-called], [840122][proraw]).
-- **How much space a Photo takes**: `PHAssetResource.dataSize`, in bytes, new in iOS 27. It may be unknown. In iOS 26 there is no public way to ask without loading the Photo's data (`PHAssetResource.h`).
+- **How much space a Photo takes**: `PHAssetResource.dataSize`, in bytes, new in iOS 27, which Swift sees as `Int?`. It may be unknown, "until a resource has finished being generated or processed and some resources never report one" (`PHAssetResource.h`, the Swift interface of Photos). In iOS 26 there is no public way to ask without loading the Photo's data (`PHAssetResource.h`). Not run: no simulator with iOS 27 was installed when the app came to read it.
 
 [guide]: https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados
 [expiring]: https://developer.apple.com/forums/thread/805554
