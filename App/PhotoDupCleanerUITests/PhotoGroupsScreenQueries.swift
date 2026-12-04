@@ -6,8 +6,8 @@ import XCTest
 // the Calibration panel and move its sliders, the points on the screen they
 // tap and drag to, and how they leave the app: the Photo Groups the list
 // shows, which the tests on the Stand-ins count and open, and what it shows
-// of a Scan, which those tests and the tests on the simulator's own library
-// share.
+// of a Scan and of the library check, which those tests and the tests on the
+// simulator's own library share.
 
 extension XCUIApplication {
   /// The Photo Groups the screen lists, in their order.
@@ -76,10 +76,37 @@ extension XCUIApplication {
     staticTexts["Cancelled"]
   }
 
-  /// The title of the start screen's empty state, before the first Scan.
+  /// The title of the start screen's empty state, before the first complete
+  /// Scan, once the app has checked the library.
   @MainActor
   var noSimilarPhotosYet: XCUIElement {
     staticTexts["No Similar Photos Yet"]
+  }
+
+  /// What the start screen says once the last Scan was complete and found
+  /// no Photo Group, while it does not check the library.
+  @MainActor
+  var noSimilarPhotosFound: XCUIElement {
+    staticTexts["No similar photos found"]
+  }
+
+  /// What the start screen says while the app checks the library, at launch
+  /// and on each return to the foreground.
+  @MainActor
+  var checkingForChanges: XCUIElement {
+    staticTexts["Checking for changes…"]
+  }
+
+  /// Waits until the screen lists that many Photo Groups, as once the
+  /// library check has dropped the Photos that are gone.
+  @MainActor
+  func assertTheScreenLists(
+    photoGroups count: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let counted = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "count == %d", count), object: photoGroups)
+    _ = XCTWaiter.wait(for: [counted], timeout: 30)
+    XCTAssertEqual(photoGroups.count, count, "Photo Groups", file: file, line: line)
   }
 
   /// The title of the screen under denied or restricted Access.
@@ -126,14 +153,15 @@ extension XCUIApplication {
   }
 
   /// Asserts that no Scan has run since the app launched, on the Fixture of
-  /// that many Photos: the button that starts one shows, and neither a
-  /// running Scan nor a Scan's count.
+  /// that many Photos: the button that starts one shows, once the app has
+  /// checked the library, and neither a running Scan nor a Scan's count.
   @MainActor
   func assertNoScanRanSinceTheLaunch(
     of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      findSimilarPhotos.exists, "no button that starts a Scan", file: file, line: line)
+      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
+      line: line)
     XCTAssertFalse(lookingThroughThePhotos.exists, "a Scan runs", file: file, line: line)
     XCTAssertFalse(
       photosChecked("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)

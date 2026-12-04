@@ -27,7 +27,7 @@ How the last Scan ended, which the app keeps across launches: none yet, complete
 _Avoid_: Result, end state
 
 **Library check**:
-What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone, without analyzing anything. At launch, the Photo Groups the store kept show before it. It is checking until it is done, and up to date after, as after a Scan that has read the library. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed.
+What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing. At launch, the Photo Groups the store kept show before it. It is checking until it is done, and up to date after, as after a Scan that has read the library. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed.
 _Avoid_: Refresh, sync, reload
 
 **Analysis**:

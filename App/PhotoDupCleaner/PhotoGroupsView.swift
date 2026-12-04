@@ -2,17 +2,20 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// The app's first screen, titled "Similar Photos": the Scan's status at the
-/// top, with the button that starts one, and below it the Photo Groups,
+/// top, and the library check's while it checks, with the button that starts
+/// a Scan once it is up to date, and below it the Photo Groups,
 /// newest first by their newest Photo, each with its number of Photos, the
 /// mark where it changed since the User's Decision, and their thumbnails with
 /// its Keepers first. A tap on a Photo Group opens its Photo Group screen.
 /// Photo Groups of a Scan that stopped before it was done with every Photo
 /// are marked as partial, with how many Photos it analyzed out of how many.
-/// Before the first Scan, and until the Photo Groups of the last one show at
-/// launch, an empty state says what the app does, by its name, and offers the
-/// Scan instead, whose first tap asks for Access. Under limited Access, a
-/// line above says so; without Access, the screen explains that the app
-/// cannot find similar photos.
+/// Once the last Scan was complete and found none, the screen says "No
+/// similar photos found", but never while it checks the library. Before the
+/// first complete Scan, where no Photo Group shows once the library check
+/// is up to date, an empty state says what the app does, by its name, and
+/// offers the Scan instead, whose first tap asks for Access. Under limited
+/// Access, a line above says so; without Access, the screen explains that
+/// the app cannot find similar photos.
 ///
 /// The Calibration button in the navigation bar opens the Calibration panel
 /// (`CalibrationView`), before the first Scan too.
@@ -39,6 +42,11 @@ struct PhotoGroupsView: View {
             if !model.showsEmptyState {
               Section {
                 ScanStatus(model: model)
+              }
+            }
+            if model.showsNoSimilarPhotosFound {
+              Section {
+                Label("No similar photos found", systemImage: "checkmark.circle")
               }
             }
             if !model.photoGroups.isEmpty {
@@ -97,7 +105,9 @@ struct PhotoGroupsView: View {
 /// A running Scan's progress and counts, and its cancel button; a paused or
 /// cancelled Scan's state and its counts so far; once a Scan is complete, its
 /// counts; before a Scan, nothing, as while the Photo Groups of the last one
-/// show at launch. Below them, the button that starts the next Scan.
+/// show at launch. Below them, while no Scan runs, "Checking for changes…"
+/// while the model checks the library, and the button that starts the next
+/// Scan.
 private struct ScanStatus: View {
   let model: LibraryModel
 
@@ -129,7 +139,22 @@ private struct ScanStatus: View {
     case .idle:
       EmptyView()
     }
+    if model.scanState != .running, model.libraryCheck == .checking {
+      CheckingForChanges()
+    }
     FindSimilarPhotosButton(model: model)
+  }
+}
+
+/// "Checking for changes…", with a spinner, while the model reads the
+/// library to drop the Photos that are gone from the Photo Groups shown.
+private struct CheckingForChanges: View {
+  var body: some View {
+    HStack(spacing: 12) {
+      ProgressView()
+      Text("Checking for changes…")
+        .foregroundStyle(.secondary)
+    }
   }
 }
 
@@ -179,12 +204,12 @@ extension Text {
   }
 }
 
-/// The button that starts a Scan, while the model can start one.
+/// The button that starts a Scan, while the model offers one.
 private struct FindSimilarPhotosButton: View {
   let model: LibraryModel
 
   var body: some View {
-    if model.canStartScan {
+    if model.offersAScan {
       Button("Find Similar Photos") {
         Task { await model.scan() }
       }
