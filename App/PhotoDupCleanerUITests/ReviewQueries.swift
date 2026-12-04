@@ -26,9 +26,10 @@ extension XCUIApplication {
     staticTexts["Reviewed"]
   }
 
-  /// What the list says once every Photo Group it shows is reviewed.
+  /// What the list says once every Photo Group it shows is reviewed: "All
+  /// groups reviewed".
   @MainActor
-  var allGroupsReviewed: XCUIElement {
+  var allPhotoGroupsReviewed: XCUIElement {
     staticTexts["All groups reviewed"]
   }
 

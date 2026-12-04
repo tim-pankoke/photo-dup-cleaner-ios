@@ -23,7 +23,7 @@ final class ReviewingTests: XCTestCase {
     app.backToSimilarPhotos.tap()
     app.assertTheList(toReview: [4], reviewed: [2])
     XCTAssertEqual(app.photoGroups.element(boundBy: 1).keepMarks.count, 1)
-    XCTAssertFalse(app.allGroupsReviewed.exists)
+    XCTAssertFalse(app.allPhotoGroupsReviewed.exists)
     screenshot(
       "611-the-list-shows-the-photo-groups-to-review-first-and-the-reviewed-ones-at-its-end")
   }
@@ -79,7 +79,7 @@ final class ReviewingTests: XCTestCase {
 
     app.done.tap()
 
-    XCTAssertTrue(app.allGroupsReviewed.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
     XCTAssertTrue(app.backToSimilarPhotos.waitForNonExistence(timeout: 10))
     app.assertTheList(toReview: [], reviewed: [2, 4])
     screenshot("615-once-every-photo-group-is-reviewed-the-list-says-all-groups-reviewed")
@@ -112,7 +112,7 @@ final class ReviewingTests: XCTestCase {
     app.keepAll.tap()
     app.assertThePhotoGroupScreenShows(photos: 2)
     app.done.tap()
-    XCTAssertTrue(app.allGroupsReviewed.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
 
     sendToTheBackground(app)
     app.activate()
@@ -125,7 +125,7 @@ final class ReviewingTests: XCTestCase {
     assertPhotoGroup(photoGroup, photos: 3)
     XCTAssertTrue(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keepMarks.count, 1)
-    XCTAssertFalse(app.allGroupsReviewed.exists)
+    XCTAssertFalse(app.allPhotoGroupsReviewed.exists)
     screenshot("617-a-reviewed-photo-group-whose-photos-changed-is-to-review-again")
   }
 
