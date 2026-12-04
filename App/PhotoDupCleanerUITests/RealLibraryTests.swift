@@ -248,8 +248,8 @@ final class RealLibraryTests: XCTestCase {
   /// so holds a Photo Group: the Seed's three Photos on either side of 512
   /// pixels, which show one image. That screen reads the library through
   /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
-  /// Scan, a Keeper marked, a Photo shown full-screen, and "How similar"
-  /// moved on the Settings.
+  /// Scan, a Keeper marked, a Photo shown full-screen, the Photo Group
+  /// reviewed with Done, and "How similar" moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -297,7 +297,12 @@ final class RealLibraryTests: XCTestCase {
     app.openFullScreen(photo: 2)
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.closeTheFullScreenView(photos: 3)
-    app.backToSimilarPhotos.tap()
+    app.done.tap()
+    // Done opens the next Photo Group to review, where the stock photos form
+    // one, and otherwise returns to the list.
+    if !app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10) {
+      app.backToSimilarPhotos.tap()
+    }
 
     openTheSettings(in: app)
     let howSimilar = app.howSimilar

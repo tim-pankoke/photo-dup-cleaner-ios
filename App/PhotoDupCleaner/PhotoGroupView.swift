@@ -8,10 +8,14 @@ struct PhotoGroupView: View {
   /// The identifiers of the Photos of the Photo Group it opened on.
   let opened: PhotoGroup.ID
   let model: LibraryModel
+  /// Opens the Photo Group given in place of this screen, as Done and Keep
+  /// All do with the next one to review, or returns to the list where none is
+  /// given.
+  let openNext: (PhotoGroup?) -> Void
 
   var body: some View {
     FollowedPhotoGroup(opened: opened, model: model) { photoGroup in
-      PhotoGroupDetails(photoGroup: photoGroup, model: model)
+      PhotoGroupDetails(photoGroup: photoGroup, model: model, openNext: openNext)
     }
   }
 }
@@ -47,7 +51,8 @@ struct FollowedPhotoGroup<Content: View>: View {
 /// Photo Group keeps it, as its Suggestion's Keepers are until the User
 /// decides. A tap on the checkmark toggles Keep, and where the mark stays,
 /// an alert says why. A tap on a Photo shows it full-screen
-/// (`FullScreenPhotoView`).
+/// (`FullScreenPhotoView`). Below the Photos, Keep All and Done review the
+/// Photo Group (`ReviewButtons`).
 ///
 /// Two side by side, each Photo is about as large as its thumbnail shows
 /// sharply: a thumbnail is fitted into 512 × 512 pixels
@@ -59,6 +64,7 @@ struct FollowedPhotoGroup<Content: View>: View {
 private struct PhotoGroupDetails: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
+  let openNext: (PhotoGroup?) -> Void
   /// Why the mark of the Photo the User toggled last stayed, while the alert
   /// says so.
   @State private var refusal: KeeperMarkRefusal?
@@ -97,6 +103,9 @@ private struct PhotoGroupDetails: View {
     }
     .navigationTitle(Text(numberOfPhotosIn: photoGroup))
     .navigationBarTitleDisplayMode(.inline)
+    .safeAreaInset(edge: .bottom) {
+      ReviewButtons(photoGroup: photoGroup, model: model, openNext: openNext)
+    }
     .keeperMarkRefusalAlert($refusal)
     .fullScreenCover(item: $shownFullScreen) { shown in
       FullScreenPhotoView(opened: photoGroup.id, showing: shown.id, model: model)
@@ -158,5 +167,49 @@ private struct PhotoCell: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("Grid Photo")
+  }
+}
+
+/// The buttons below a Photo Group's Photos that review it: Keep All, which
+/// keeps every one of its Photos (`LibraryModel.keepAll(_:)`), and Done,
+/// which confirms its Keepers as they are marked (`LibraryModel.confirm(_:)`).
+/// Either then opens the next Photo Group to review in place of the screen,
+/// or returns to the list where none is left
+/// (`LibraryModel.nextPhotoGroupToReview(after:)`).
+private struct ReviewButtons: View {
+  let photoGroup: PhotoGroup
+  let model: LibraryModel
+  let openNext: (PhotoGroup?) -> Void
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Button {
+        review(with: model.keepAll)
+      } label: {
+        Text("Keep All")
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.glass)
+      Button {
+        review(with: model.confirm)
+      } label: {
+        Text("Done")
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.glassProminent)
+    }
+    .controlSize(.large)
+    .padding(.horizontal, 20)
+    .padding(.vertical, 8)
+  }
+
+  /// Reviews the Photo Group with the model's function given, and once the
+  /// model holds the review, opens the next Photo Group to review.
+  private func review(with reviewing: @escaping @MainActor (PhotoGroup.ID) async -> Void) {
+    let photoGroupID = photoGroup.id
+    Task {
+      await reviewing(photoGroupID)
+      openNext(model.nextPhotoGroupToReview(after: photoGroupID))
+    }
   }
 }

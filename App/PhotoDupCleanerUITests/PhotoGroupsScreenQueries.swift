@@ -43,6 +43,20 @@ extension XCUIApplication {
     XCTAssertEqual(gridPhotos.count, photos, file: file, line: line)
   }
 
+  /// Taps the Photo Group at the position given in the list, from 0, once it
+  /// shows, and waits until its screen shows its Photos, as many as given.
+  /// The list shows the Photo Groups to review first, newest first, and then
+  /// those reviewed.
+  @MainActor
+  func openPhotoGroup(
+    _ index: Int, photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let photoGroup = photoGroups.element(boundBy: index)
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
+    photoGroup.tap()
+    assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
+  }
+
   /// The count of a Scan, running or not, "n of m photos checked", where
   /// `checked` is a regular expression that matches n, such as "12". The Scan
   /// of the thousands Fixture groups its digits, as "3,000 of 8,000", so its

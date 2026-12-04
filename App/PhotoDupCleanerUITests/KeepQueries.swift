@@ -65,19 +65,6 @@ extension XCUIApplication {
     assertKeepers([0, 1], of: 3, in: app, file: file, line: line)
     return app
   }
-
-  /// Taps the Photo Group at the position given in the list, newest first
-  /// from 0, once it shows, and waits until its screen shows its Photos, as
-  /// many as given.
-  @MainActor
-  private func openPhotoGroup(
-    _ index: Int, photos: Int, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let photoGroup = photoGroups.element(boundBy: index)
-    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
-    photoGroup.tap()
-    assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
-  }
 }
 
 /// Asserts that the Photo Group screen's grid shows `count` Photos, and the
