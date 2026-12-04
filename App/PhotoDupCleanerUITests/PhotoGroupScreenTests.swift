@@ -123,7 +123,8 @@ final class PhotoGroupScreenTests: XCTestCase {
         "Photo \(index + 1) is not large")
     }
     screenshot(
-      "44-a-groups-screen-shows-its-photos-large-with-dates-resolutions-and-the-favorites-heart")
+      "44-a-photo-group-screen-shows-its-photos-large-with-dates-resolutions-and-the-favorites-heart"
+    )
   }
 
   /// The oldest of the three Photo Groups of the favorites-and-edited

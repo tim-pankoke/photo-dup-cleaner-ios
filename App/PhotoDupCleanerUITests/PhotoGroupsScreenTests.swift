@@ -309,7 +309,8 @@ final class PhotoGroupsScreenTests: XCTestCase {
       }
     }
     screenshot(
-      "38-the-list-shows-each-groups-date-number-of-photos-and-thumbnails-keepers-marked-keep")
+      "38-the-list-shows-each-photo-groups-date-number-of-photos-and-thumbnails-keepers-marked-keep"
+    )
   }
 
   /// The Stand-ins hold the Scan of the series Fixture once it is done with

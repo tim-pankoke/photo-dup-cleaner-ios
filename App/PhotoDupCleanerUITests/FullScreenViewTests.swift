@@ -71,12 +71,12 @@ final class FullScreenViewTests: XCTestCase {
     app.swipeLeft()
 
     assertFullScreenShowsTheCopies(photo: 2, in: app)
-    screenshot("63-a-swipe-shows-the-next-photo-of-the-group")
+    screenshot("63-a-swipe-shows-the-next-photo-of-the-photo-group")
 
     app.swipeLeft()
 
     assertFullScreenShowsTheCopies(photo: 2, in: app)
-    screenshot("64-at-the-last-photo-of-the-group-a-swipe-shows-no-other")
+    screenshot("64-at-the-last-photo-of-the-photo-group-a-swipe-shows-no-other")
 
     app.swipeRight()
     assertFullScreenShowsTheCopies(photo: 1, in: app)
@@ -86,7 +86,7 @@ final class FullScreenViewTests: XCTestCase {
     app.swipeRight()
 
     assertFullScreenShowsTheCopies(photo: 0, in: app)
-    screenshot("65-at-the-first-photo-of-the-group-a-swipe-back-shows-no-other")
+    screenshot("65-at-the-first-photo-of-the-photo-group-a-swipe-back-shows-no-other")
   }
 
   /// The Keep button of the full-screen view marks the newest copy, which is
@@ -115,7 +115,7 @@ final class FullScreenViewTests: XCTestCase {
     app.closeTheFullScreenView(photos: 3)
 
     assertKeepers([0], of: 3, in: app)
-    screenshot("67-the-group-screen-shows-keep-as-toggled-in-full-screen")
+    screenshot("67-the-photo-group-screen-shows-keep-as-toggled-in-full-screen")
   }
 
   /// The second Photo, the oldest, is its Photo Group's only Keeper.
