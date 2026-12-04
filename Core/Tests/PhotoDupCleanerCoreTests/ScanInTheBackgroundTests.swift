@@ -33,6 +33,29 @@
     #expect(continuedTasks.submissions == 1)
   }
 
+  @MainActor @Test(.waitLimit)
+  func aScanThatGoesOnWhileTheAppIsAwayKeepsGoingAsItReturnsAndLeavesAgain() async throws {
+    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
+      continuedTasks: continuedTasks)
+    let task = try #require(continuedTasks.tasks.first)
+    model.pause()
+
+    await model.open()
+    #expect(model.scanState == .running)
+    model.pause()
+
+    #expect(model.scanState == .running)
+    analyzer.letGo()
+    await scan.value
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 12)
+    #expect(await eventually { !task.endings.isEmpty })
+    #expect(task.endings == [.complete])
+    #expect(continuedTasks.submissions == 1)
+  }
+
   /// The Scan continues where a complete one of the first five Photos
   /// stopped, and the last Photo fails: each counts as done, as the screen's
   /// bar counts them.
