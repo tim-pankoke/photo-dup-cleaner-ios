@@ -172,18 +172,26 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// its Photos, and whether the User reviewed it with that Decision; and
   /// whether it changed since a Decision. Its Photos newest first are those,
   /// sorted, and the Keepers it shows come from these.
+  ///
+  /// A version before reviewing encoded no review: its Photo Groups come
+  /// back with their Decisions unreviewed, as the Decisions it stored do
+  /// (`StoredDecision`), rather than fail to decode, which would leave the
+  /// first launch after the update without the Photo Groups it showed.
   private struct Encoded: Codable {
     let rankedPhotos: [RankedPhoto]
     let keepers: [Photo.ID]
     let decisionKeepers: [Photo.ID]?
-    let isReviewed: Bool
+    /// Nil where no Decision applies, and where a version before reviewing
+    /// encoded the Photo Group; read only beside `decisionKeepers`, so that
+    /// no Photo Group comes back reviewed without a Decision.
+    let decisionIsReviewed: Bool?
     let hasChangedSinceItsDecision: Bool
 
     init(_ photoGroup: PhotoGroup) {
       rankedPhotos = photoGroup.suggestion.rankedPhotos.map(RankedPhoto.init)
       keepers = photoGroup.suggestion.keepers.sorted()
       decisionKeepers = photoGroup.decision?.keepers.sorted()
-      isReviewed = photoGroup.isReviewed
+      decisionIsReviewed = photoGroup.decision?.isReviewed
       hasChangedSinceItsDecision = photoGroup.hasChangedSinceItsDecision
     }
 
@@ -192,7 +200,9 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
       return PhotoGroup(
         suggestion: Suggestion(rankedPhotos: ranked, keepers: Set(keepers)),
         decision: decisionKeepers.map {
-          Decision(photoIDs: Set(ranked.map(\.id)), keepers: Set($0), isReviewed: isReviewed)
+          Decision(
+            photoIDs: Set(ranked.map(\.id)), keepers: Set($0),
+            isReviewed: decisionIsReviewed ?? false)
         },
         hasChangedSinceItsDecision: hasChangedSinceItsDecision)
     }

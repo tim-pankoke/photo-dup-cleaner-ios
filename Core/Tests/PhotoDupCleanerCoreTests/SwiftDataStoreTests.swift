@@ -404,6 +404,43 @@ func aStoreOfSpec0001KeepsItsWeightsAndSwitchesAndStartsTheSimilarityThresholdAt
   #expect(try await store.photoGroups() == [])
 }
 
+/// The Photo Groups that a version before reviewing stored show at the first
+/// launch after the update, as they showed (spec 0002, The Library Model),
+/// each with its Decision unreviewed, as its Decision in the store is
+/// (spec 0002, Suggestion and Decisions): that version encoded no review.
+@Test func photoGroupsStoredBeforeReviewingComeBackWithTheirDecisionsUnreviewed() async throws {
+  let directory = temporaryDirectory()
+  // Two Photo Groups as that version encoded them: the first with the
+  // User's Decision, the second changed since one. Dates count seconds since
+  // 2001.
+  try StoreBeforeReviewing.write(
+    to: directory,
+    photoGroups: """
+      [{"rankedPhotos":[\
+      {"id":"a","creationDate":800000060,"modificationDate":800000060,"width":4032,\
+      "height":3024,"isFavorite":false,"isEdited":false,"isScreenshot":false,"score":0.75},\
+      {"id":"b","creationDate":800000000,"modificationDate":800000000,"width":4032,\
+      "height":3024,"isFavorite":false,"isEdited":false,"isScreenshot":false,"score":0.25}],\
+      "keepers":["a"],"decisionKeepers":["b"],"hasChangedSinceItsDecision":false},\
+      {"rankedPhotos":[\
+      {"id":"c","creationDate":700000060,"modificationDate":700000060,"width":1600,\
+      "height":1200,"isFavorite":false,"isEdited":false,"isScreenshot":false,"score":0.5},\
+      {"id":"d","creationDate":700000000,"modificationDate":700000000,"width":1600,\
+      "height":1200,"isFavorite":false,"isEdited":false,"isScreenshot":false,"score":0.5}],\
+      "keepers":["c"],"hasChangedSinceItsDecision":true}]
+      """)
+
+  let photoGroups = try await SwiftDataStore(directory: directory).photoGroups()
+
+  #expect(photoGroups.map(\.id) == [["a", "b"], ["c", "d"]])
+  #expect(
+    photoGroups.map(\.decision) == [
+      Decision(photoIDs: ["a", "b"], keepers: ["b"], isReviewed: false), nil,
+    ])
+  #expect(photoGroups.map(\.keepers) == [["b"], ["c"]])
+  #expect(photoGroups.map(\.hasChangedSinceItsDecision) == [false, true])
+}
+
 @Test(arguments: ScanOutcome.allCases)
 func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws {
   let store = try SwiftDataStore()
