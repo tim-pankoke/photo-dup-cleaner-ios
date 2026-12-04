@@ -238,6 +238,22 @@
     return store
   }
 
+  @MainActor @Test func theStoreKeepsThePhotoGroupsForTheLaunchWithTheirReviews() async throws {
+    let store = try SwiftDataStore()
+    let model = try model(of: Fixture.series.photos, store: store)
+    await model.scan()
+    await model.confirm(seriesPhotoGroups[0])
+    let series = try #require(model.photoGroups.last)
+    let unmarked = try #require(series.photos.first { !series.keeps($0.id) })
+    try #require(await model.toggleKeeper(unmarked.id, in: series.id) == nil)
+
+    await model.waitUntilTheStoreKeepsWhatItShows()
+
+    let stored = try await store.photoGroups()
+    #expect(stored.map(\.isReviewed) == [true, false])
+    #expect(stored == model.photoGroups)
+  }
+
   @MainActor @Test func reviewsAreKeptAcrossTheScansOfTheModel() async throws {
     let model = try model(of: Fixture.series.photos)
     await model.scan()

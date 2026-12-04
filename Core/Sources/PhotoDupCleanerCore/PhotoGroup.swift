@@ -13,11 +13,7 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   /// Suggestion: the one made while it held exactly its Photos. Nil where
   /// none does, and its Suggestion applies.
   public internal(set) var decision: Decision? {
-    didSet {
-      keepers =
-        decision.map { $0.keepers.union(photos.filter(\.isFavorite).map(\.id)) }
-        ?? suggestion.keepers
-    }
+    didSet { keepers = Self.keepers(of: photos, suggestion: suggestion, decision: decision) }
   }
   /// The Photos it keeps, which the screens mark Keep (`keeps(_:)`): where
   /// a Decision applies, the Keepers the User chose, and every favorite
@@ -40,13 +36,24 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     keepers = suggestion.keepers
   }
 
-  /// The Photo Group of the Photos its Suggestion ranks, as a store keeps it,
-  /// so that it shows at launch before any Analysis is read
-  /// (`PhotoGroupStore`).
-  init(suggestion: Suggestion) {
+  /// The Photo Group of the Photos its Suggestion ranks, with the Decision
+  /// that applied to it, and whether it changed since one, as a store keeps
+  /// it, so that it shows at launch as it showed, before any Analysis or
+  /// Decision is read (`PhotoGroupStore`).
+  init(suggestion: Suggestion, decision: Decision?, hasChangedSinceItsDecision: Bool) {
     photos = suggestion.rankedPhotos.map(\.photo).sorted(by: Photo.newestFirst)
     self.suggestion = suggestion
-    keepers = suggestion.keepers
+    self.decision = decision
+    keepers = Self.keepers(of: photos, suggestion: suggestion, decision: decision)
+    self.hasChangedSinceItsDecision = hasChangedSinceItsDecision
+  }
+
+  /// The Keepers of the Photos given: the Decision's, with every favorite
+  /// besides, where one applies, and otherwise the Suggestion's.
+  private static func keepers(
+    of photos: [Photo], suggestion: Suggestion, decision: Decision?
+  ) -> Set<Photo.ID> {
+    decision.map { $0.keepers.union(photos.filter(\.isFavorite).map(\.id)) } ?? suggestion.keepers
   }
 
   /// The identifiers of its Photos, newest first: no other Photo Group holds

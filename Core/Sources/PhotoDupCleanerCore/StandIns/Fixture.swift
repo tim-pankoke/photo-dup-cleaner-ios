@@ -343,8 +343,7 @@
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
       copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, copiesFarApartOffline, series,
-      seriesChangingWhileAway,
-      seriesWithAChain, screenshots, favoritesAndEdited,
+      seriesChangingWhileAway, seriesWithAChain, screenshots, favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {

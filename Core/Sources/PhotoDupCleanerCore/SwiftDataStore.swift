@@ -52,9 +52,9 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   private init(
     _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
-    // A store of a version without Decisions, settings, Photo Groups or an
-    // outcome gains them by SwiftData's lightweight migration, keeping what
-    // it holds.
+    // A store of a version without Decisions, settings, Photo Groups or a
+    // Scan outcome gains them by SwiftData's lightweight migration, keeping
+    // what it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
       StoredPhotoGroups.self, StoredScanOutcome.self, configurations: configuration)
@@ -131,10 +131,10 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 }
 
 /// The last Scan's outcome as SwiftData keeps it: one row, whose unique key
-/// makes a newer outcome replace the older.
+/// makes a newer Scan outcome replace the older.
 @Model final class StoredScanOutcome {
   @Attribute(.unique) var key: String
-  /// The outcome's raw value.
+  /// The Scan outcome's raw value.
   var outcome: String
 
   init(_ outcome: ScanOutcome) {
@@ -142,8 +142,8 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     self.outcome = outcome.rawValue
   }
 
-  /// The outcome; none yet for a raw value of no outcome, which the store
-  /// never writes.
+  /// The Scan outcome; none yet for a raw value of no Scan outcome, which
+  /// the store never writes.
   var scanOutcome: ScanOutcome {
     ScanOutcome(rawValue: outcome) ?? .noneYet
   }
@@ -167,21 +167,34 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   }
 
   /// A Photo Group as the store encodes it: its Suggestion's Photos in rank
-  /// order, each with its score, and the Suggestion's Keepers. Its Photos
-  /// newest first are those, sorted.
+  /// order, each with its score, and the Suggestion's Keepers; the Keepers
+  /// of the User's Decision that applies to it, where one does, on exactly
+  /// its Photos, and whether the User reviewed it with that Decision; and
+  /// whether it changed since a Decision. Its Photos newest first are those,
+  /// sorted, and the Keepers it shows come from these.
   private struct Encoded: Codable {
     let rankedPhotos: [RankedPhoto]
     let keepers: [Photo.ID]
+    let decisionKeepers: [Photo.ID]?
+    let isReviewed: Bool
+    let hasChangedSinceItsDecision: Bool
 
     init(_ photoGroup: PhotoGroup) {
       rankedPhotos = photoGroup.suggestion.rankedPhotos.map(RankedPhoto.init)
       keepers = photoGroup.suggestion.keepers.sorted()
+      decisionKeepers = photoGroup.decision?.keepers.sorted()
+      isReviewed = photoGroup.isReviewed
+      hasChangedSinceItsDecision = photoGroup.hasChangedSinceItsDecision
     }
 
     var photoGroup: PhotoGroup {
-      PhotoGroup(
-        suggestion: Suggestion(
-          rankedPhotos: rankedPhotos.map(\.rankedPhoto), keepers: Set(keepers)))
+      let ranked = rankedPhotos.map(\.rankedPhoto)
+      return PhotoGroup(
+        suggestion: Suggestion(rankedPhotos: ranked, keepers: Set(keepers)),
+        decision: decisionKeepers.map {
+          Decision(photoIDs: Set(ranked.map(\.id)), keepers: Set($0), isReviewed: isReviewed)
+        },
+        hasChangedSinceItsDecision: hasChangedSinceItsDecision)
     }
 
     struct RankedPhoto: Codable {
