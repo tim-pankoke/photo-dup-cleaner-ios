@@ -40,7 +40,7 @@ final class OpeningTheAppTests: XCTestCase {
     app.assertThePhotoGroupScreenShows(photos: 2)
     XCTAssertEqual(app.grid.keepMarks.count, 1)
     let notKept = app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 }
-    notKept?.thumbnails.firstMatch.tap()
+    notKept?.keepToggle.tap()
     XCTAssertTrue(notKept?.keepMarks.firstMatch.waitForExistence(timeout: 10) == true)
     screenshot("68-a-photo-group-opened-and-changed-while-the-app-checks-for-changes")
     app.backToSimilarPhotos.tap()
