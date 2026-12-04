@@ -363,7 +363,7 @@ func aStoreOfSpec0001KeepsItsWeightsAndSwitchesAndStartsTheSimilarityThresholdAt
   #expect(try await store.photoGroups() == [])
 }
 
-@Test(arguments: [ScanOutcome.noneYet, .complete, .cancelledByTheUser, .unfinished])
+@Test(arguments: ScanOutcome.allCases)
 func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws {
   let store = try SwiftDataStore()
 
