@@ -279,7 +279,8 @@ public final class LibraryModel {
   /// while no Scan runs and none is paused, since the app's return resumes a
   /// paused one, and while the Access lets a Scan read the library or the
   /// User has not yet been asked, but not while they are. The library check
-  /// does not hold it back: only Delete waits for that (spec 0002, story 52).
+  /// does not hold it back (spec 0002, story 19): of what the User does,
+  /// only Delete is to wait for that (story 52).
   public var canStartScan: Bool {
     scanState != .running && scanState != .paused && !isAskingForAccess && !isWithoutAccess
   }
