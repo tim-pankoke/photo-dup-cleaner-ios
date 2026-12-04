@@ -154,13 +154,18 @@ extension XCUIApplication {
     XCTAssertTrue(findSimilarPhotos.waitForExistence(timeout: 30), file: file, line: line)
   }
 
-  /// Asserts that no Scan has run since the app launched, on the Fixture of
+  /// Waits until the app has checked the library, with the Check that
+  /// follows a complete Scan, so that the screen shows what they found, and
+  /// asserts that no Scan has run since the app launched, on the Fixture of
   /// that many Photos: the button that starts one shows, and neither a
   /// running Scan nor a Scan's count.
   @MainActor
   func assertNoScanRanSinceTheLaunch(
     of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
+    XCTAssertTrue(
+      checkingForChanges.waitForNonExistence(timeout: 30), "the app still checks the library",
+      file: file, line: line)
     XCTAssertTrue(
       findSimilarPhotos.exists, "no button that starts a Scan", file: file, line: line)
     XCTAssertFalse(lookingThroughThePhotos.exists, "a Scan runs", file: file, line: line)

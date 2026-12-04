@@ -176,7 +176,6 @@ final class OpeningTheAppTests: XCTestCase {
     app.assertTheScreenLists(photoGroups: 1)
     XCTAssertTrue(app.photoGroups.firstMatch.staticTexts["4 photos"].waitForExistence(timeout: 30))
     assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
-    XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
     app.assertNoScanRanSinceTheLaunch(of: 9)
     screenshot("100-a-photo-new-to-the-library-joins-its-photo-group-at-the-next-launch")
   }
