@@ -245,11 +245,12 @@ final class RealLibraryTests: XCTestCase {
   /// The app reads the library only, and changes nothing in it (spec 0001,
   /// user story 66). The User does what the app offers, on the Photo Groups
   /// screen that the Readout opens on the library with the Seed in it, which
-  /// so holds a Photo Group: the Seed's three Photos on either side of 512
-  /// pixels, which show one image. That screen reads the library through
-  /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
-  /// Scan, a Keeper marked, a Photo shown full-screen, the Photo Group
-  /// reviewed with Done, and "How similar" moved on the Settings.
+  /// so holds one Photo Group: the Seed's three Photos on either side of 512
+  /// pixels, which show one image; the stock photos form none. That screen
+  /// reads the library through the PhotoKit adapter, and analyzes it with
+  /// the Stand-in analyzer: a Scan, a Keeper marked, a Photo shown
+  /// full-screen, the Photo Group reviewed with Done, which returns to the
+  /// list, and "How similar" moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -281,8 +282,9 @@ final class RealLibraryTests: XCTestCase {
     screenshotOfTheCounts(
       "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
 
+    // The Seed's Photo Group alone: the stock photos form none.
+    app.assertTheList(toReview: [3], reviewed: [])
     let photoGroup = app.photoGroups.firstMatch
-    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertPhotoGroup(photoGroup, photos: 3)
     photoGroup.tap()
     app.assertThePhotoGroupScreenShows(photos: 3)
@@ -298,11 +300,9 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.closeTheFullScreenView(photos: 3)
     app.done.tap()
-    // Done opens the next Photo Group to review, where the stock photos form
-    // one, and otherwise returns to the list.
-    if !app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10) {
-      app.backToSimilarPhotos.tap()
-    }
+    // No other Photo Group is left to review, so Done returns to the list.
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    app.assertTheList(toReview: [], reviewed: [3])
 
     openTheSettings(in: app)
     let howSimilar = app.howSimilar
