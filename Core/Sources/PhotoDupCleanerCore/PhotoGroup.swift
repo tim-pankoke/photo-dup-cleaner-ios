@@ -52,6 +52,14 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     photos[0].creationDate
   }
 
+  /// The Photo identified, where it is one of its Photos, or else its
+  /// newest: the Photo that the full-screen view shows of it, which goes on
+  /// showing the Photo the User swiped to while the Scan groups again, and
+  /// shows its newest once that Photo has left it.
+  public func photoOrItsNewest(_ photoID: Photo.ID) -> Photo {
+    photos.first { $0.id == photoID } ?? photos[0]
+  }
+
   /// Whether it keeps the Photo identified: whether the Photo is one of its
   /// `keepers`, which are its Suggestion's unless a Decision applies. False
   /// for a Photo that is none of its Photos.

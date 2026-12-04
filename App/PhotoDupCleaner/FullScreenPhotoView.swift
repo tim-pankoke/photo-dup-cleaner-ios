@@ -47,10 +47,10 @@ struct FullScreenPhotoView: View {
   }
 
   /// A page for each Photo of the Photo Group, each with its Original, and
-  /// the details and the Keep button of the Photo shown: of a Photo gone
-  /// from the Photo Group since, its newest.
+  /// the details and the Keep button of the Photo shown, or of its newest
+  /// where the Photo shown has left it since (`photoOrItsNewest(_:)`).
   private func pages(of photoGroup: PhotoGroup) -> some View {
-    let shownPhoto = photoGroup.photos.first { $0.id == shown } ?? photoGroup.photos[0]
+    let shownPhoto = photoGroup.photoOrItsNewest(shown)
     return TabView(selection: $shown) {
       ForEach(photoGroup.photos) { photo in
         OriginalPage(photo: photo, model: model)
@@ -61,9 +61,7 @@ struct FullScreenPhotoView: View {
     .background(.black)
     // So that the page, its details and its Keep button are of one Photo.
     .onChange(of: photoGroup.id) {
-      if !photoGroup.photos.contains(where: { $0.id == shown }) {
-        shown = photoGroup.photos[0].id
-      }
+      shown = photoGroup.photoOrItsNewest(shown).id
     }
     .navigationTitle(Text(whenTaken: shownPhoto))
     .navigationSubtitle(Text(resolutionOf: shownPhoto))

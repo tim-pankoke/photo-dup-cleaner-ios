@@ -537,3 +537,19 @@ private func photoGroupsOfCopies(_ photoGroupPhotos: [[Photo.ID]]) -> [PhotoGrou
 @Test func noPhotoGroupSharesTheMostPhotosWithAPhotoGroupWhereThereIsNone() {
   #expect([PhotoGroup]().sharingTheMostPhotos(with: ["a-copy", "a"]) == nil)
 }
+
+// The Photo that the full-screen view shows of the Photo Group it follows:
+// the one the User swiped to, or the Photo Group's newest once that one has
+// left it.
+
+@Test func ofAPhotoGroupThePhotoOrItsNewestIsThePhotoWhereItIsOneOfItsPhotos() throws {
+  let photoGroup = try #require(photoGroupsOfCopies([["a", "a-copy-1", "a-copy-2"]]).first)
+
+  #expect(photoGroup.photoOrItsNewest("a").id == "a")
+}
+
+@Test func ofAPhotoGroupThePhotoOrItsNewestIsItsNewestWhereThePhotoIsNoneOfItsPhotos() throws {
+  let photoGroup = try #require(photoGroupsOfCopies([["a", "a-copy-1", "a-copy-2"]]).first)
+
+  #expect(photoGroup.photoOrItsNewest("a-copy-3").id == "a-copy-2")
+}
