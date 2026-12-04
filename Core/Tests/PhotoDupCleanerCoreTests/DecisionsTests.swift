@@ -178,7 +178,7 @@
 
     let launched = try PhotoDupCleanerCoreTests.model(
       of: Fixture.copiesFarApart.photos, store: store)
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
 
     let decided = try #require(launched.photoGroups.first)
     #expect(decided.decision == Decision(photoIDs: copies, keepers: [copied, firstCopy]))
@@ -346,7 +346,7 @@
     let analyzer = WatchedAnalyzer(letThrough: 0)
     let (launched, library) = try modelAndLibrary(
       of: Fixture.copiesFarApart.photos, analyzer: analyzer, store: store)
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
 
     library.change(to: Fixture.copiesFarApartWithAnotherCopy.photos)
     let scan = Task { await launched.scan() }

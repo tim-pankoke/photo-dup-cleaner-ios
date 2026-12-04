@@ -181,7 +181,7 @@
     await model.waitUntilTheSettingsApply()
 
     let launched = try PhotoDupCleanerCoreTests.model(of: Fixture.series.photos, store: store)
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
 
     #expect(launched.settings == everySettingChanged)
     #expect(launched.photoGroups.map(\.id) == [copies, closerShots])
@@ -225,7 +225,7 @@
 
     let launched = try PhotoDupCleanerCoreTests.model(
       of: Fixture.favoritesAndEdited.photos, store: store)
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
 
     try #require(launched.photoGroups.count == 3)
     let series = launched.photoGroups[2]
@@ -268,7 +268,7 @@
     await model.waitUntilTheSettingsApply()
 
     let launched = try PhotoDupCleanerCoreTests.model(of: Fixture.series.photos, store: store)
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
 
     #expect(launched.settings == Settings())
     #expect(launched.photoGroups.map(\.id) == [copies, shots])
@@ -283,7 +283,7 @@
     let launched = try model(of: Fixture.series.photos, store: store)
 
     launched.resetTheSettings()
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
     await launched.waitUntilTheSettingsApply()
 
     #expect(launched.settings == Settings())
@@ -294,7 +294,7 @@
     let (_, _, _, store) = try await scanned(Fixture.series.photos)
 
     let launched = try PhotoDupCleanerCoreTests.model(of: Fixture.series.photos, store: store)
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
 
     #expect(launched.settings == Settings())
     #expect(launched.photoGroups.map(\.id) == [copies, shots])
@@ -308,7 +308,7 @@
     try await store.save(everySettingChanged)
 
     let launched = try model(of: Fixture.series.photos, access: access, store: store)
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
 
     #expect(launched.settings == everySettingChanged)
   }
@@ -320,7 +320,7 @@
     let launched = try model(of: Fixture.series.photos, store: store)
 
     launched.settings.grouping.similarityThreshold = 0.2
-    await launched.groupThePhotosFromTheStoredAnalyses()
+    await launched.open()
     await launched.waitUntilTheSettingsApply()
 
     #expect(launched.settings == Settings(grouping: GroupingSettings(similarityThreshold: 0.2)))

@@ -31,9 +31,19 @@ extension XCUIApplication {
   ) -> XCUIApplication {
     let app = withItsLogOffStandardError()
     app.launchArguments = ["--stand-ins", fixture, "--empty-store"]
-    if let access { app.launchArguments += ["--access", access] }
+    if let access { app.setLaunchArgument("--access", to: access) }
     if let photos { app.holdTheScan(after: photos) }
     return app
+  }
+
+  /// From the next launch on, the app has the launch argument given, with
+  /// the value given in place of any it had.
+  @MainActor
+  func setLaunchArgument(_ flag: String, to value: String) {
+    if let index = launchArguments.firstIndex(of: flag) {
+      launchArguments.removeSubrange(index...index + 1)
+    }
+    launchArguments += [flag, value]
   }
 
   /// From the next launch on, the Stand-ins hold the Scan once it is done
@@ -43,10 +53,27 @@ extension XCUIApplication {
   /// Fixture's pace.
   @MainActor
   func holdTheScan(after photos: Int) {
-    if let flag = launchArguments.firstIndex(of: "--hold-after") {
-      launchArguments.removeSubrange(flag...flag + 1)
-    }
-    launchArguments += ["--hold-after", "\(photos)"]
+    setLaunchArgument("--hold-after", to: "\(photos)")
+  }
+
+  /// From the next launch on, the Stand-ins take that many seconds each time
+  /// they hand out their Photos (`--reading-pace`), so that the library
+  /// check at launch, and on each return to the foreground, says "Checking
+  /// for changes…" long enough for a test to see it, and to open a Photo
+  /// Group meanwhile, on a slow runner too.
+  @MainActor
+  func readTheLibrary(takingSeconds seconds: Int) {
+    setLaunchArgument("--reading-pace", to: "\(seconds)")
+  }
+
+  /// Launches the app again on the store it left, as `launchAgainOnItsStore()`
+  /// does, as the first launch after the update from spec 0001 finds it
+  /// (`--store-of-spec-0001`): with the Analyses, without the Photo Groups
+  /// and the last Scan's outcome, which spec 0001 did not keep.
+  @MainActor
+  func launchAgainAsTheFirstTimeAfterTheUpdate() {
+    launchArguments.append("--store-of-spec-0001")
+    launchAgainOnItsStore()
   }
 
   /// Launches the app again on the store it left, as the User does after
@@ -63,9 +90,7 @@ extension XCUIApplication {
   /// as with a Photo saved, or deleted.
   @MainActor
   func launchAgainOnItsStore(onFixture fixture: String) {
-    if let flag = launchArguments.firstIndex(of: "--stand-ins") {
-      launchArguments[flag + 1] = fixture
-    }
+    setLaunchArgument("--stand-ins", to: fixture)
     launchAgainOnItsStore()
   }
 }

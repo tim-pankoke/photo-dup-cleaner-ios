@@ -5,22 +5,8 @@
   import PhotoDupCleanerCore
   import Testing
 
-  /// The Photo Group of the copies-far-apart Fixture, newest first: the
-  /// copies saved again a year and three months later, and its second Photo.
-  private let copiesFarApart = [
-    "copies-far-apart-copy-2", "copies-far-apart-copy-1", "copies-far-apart-2",
-  ]
-
-  /// The Photo Group of the copies-far-apart Fixture without its first copy,
-  /// newest first.
-  private let copiesFarApartLessTheFirstCopy = ["copies-far-apart-copy-2", "copies-far-apart-2"]
-
   @MainActor @Test func beforeTheFirstScanTheModelHasNoPhotoGroups() throws {
     #expect(try model(of: Fixture.copiesFarApart.photos).photoGroups.isEmpty)
-  }
-
-  @MainActor @Test func beforeTheFirstScanTheScreenShowsItsEmptyState() throws {
-    #expect(try model(of: Fixture.copiesFarApart.photos).showsEmptyState)
   }
 
   @MainActor @Test(.waitLimit) func aRunningScanTakesThePlaceOfTheEmptyState() async throws {
@@ -52,14 +38,6 @@
 
     #expect(model.photoGroups.map(\.id) == [copiesFarApart])
   }
-
-  /// The Photo Groups of the series Fixture, newest first, and the Photos of
-  /// each newest first: its first Photo with its copy saved a month later,
-  /// and its series of four shots.
-  private let seriesPhotoGroups = [
-    ["series-copy", "series-1"],
-    ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
-  ]
 
   @MainActor @Test
   func aScanGroupsASeriesOfShotsAndACopyIntoPhotoGroupsNewestFirst() async throws {
@@ -256,14 +234,6 @@
     #expect(await model.thumbnail(of: unavailable.photo) == nil)
   }
 
-  /// A store in memory that holds the Analyses of a Scan of the Photos.
-  @MainActor
-  private func storeScanned(_ photos: [GeneratedPhoto]) async throws -> SwiftDataStore {
-    let store = try SwiftDataStore()
-    try await model(of: photos, store: store).scan()
-    return store
-  }
-
   @MainActor @Test func atLaunchTheModelGroupsTheLibrarysPhotosFromTheStoredAnalysesWithoutAScan()
     async throws
   {
@@ -272,7 +242,7 @@
     let (model, library) = try modelAndLibrary(
       of: photos, analyzer: analyzer, store: try await storeScanned(photos))
 
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
 
     #expect(model.photoGroups.map(\.id) == [copiesFarApart])
     #expect(model.scanState == .idle)
@@ -286,7 +256,7 @@
     let photos = Fixture.copiesFarApart.photos
     let model = try model(of: photos, store: try await storeScanned(photos))
 
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
 
     #expect(model.scanState == .idle)
     #expect(!model.showsEmptyState)
@@ -295,28 +265,15 @@
   @MainActor @Test func atLaunchAnEmptyStoreLeavesTheEmptyState() async throws {
     let model = try model(of: Fixture.copiesFarApart.photos)
 
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
 
     #expect(model.showsEmptyState)
-  }
-
-  @MainActor @Test func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyPhotoGroup()
-    async throws
-  {
-    let photos = Fixture.copiesFarApart.photos
-    let store = try await storeScanned(photos)
-    let edited = photos.map { $0.photo.id == "copies-far-apart-copy-1" ? $0.edited() : $0 }
-    let model = try model(of: edited, store: store)
-
-    await model.groupThePhotosFromTheStoredAnalyses()
-
-    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
   }
 
   @MainActor @Test func atLaunchAnEmptyStoreGroupsNoPhotoGroup() async throws {
     let model = try model(of: Fixture.copiesFarApart.photos)
 
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
 
     #expect(model.photoGroups.isEmpty)
   }
@@ -330,7 +287,7 @@
     let (model, library) = try modelAndLibrary(
       of: photos, access: access, store: try await storeScanned(photos))
 
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
 
     #expect(model.photoGroups.isEmpty)
     #expect(model.access == access)
@@ -342,7 +299,7 @@
     let photos = Fixture.copiesFarApart.photos
     let store = StoreHeldAfterItsFirstReading(try await storeScanned(photos))
     let (model, library) = try modelAndLibrary(of: photos, store: store)
-    let launch = Task { await model.groupThePhotosFromTheStoredAnalyses() }
+    let launch = Task { await model.open() }
     try #require(await eventually { store.isHolding })
 
     // The launch read the store before the copy was deleted.
@@ -366,7 +323,7 @@
     let analyzer = WatchedAnalyzer(letThrough: 0)
     let (model, library) = try modelAndLibrary(
       of: photos, analyzer: analyzer, store: try await storeScanned(photos))
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
     try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
     library.change(to: changed + Fixture.small.photos)
@@ -412,7 +369,7 @@
     let library = HeldLibrary(inMemory, letThrough: 1)
     let model = LibraryModel(
       library: library, analyzer: StandInAnalyzer(), store: try await storeScanned(photos))
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
     try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
     inMemory.change(to: photos.filter { $0.photo.id != "copies-far-apart-copy-1" })
@@ -440,7 +397,7 @@
     let analyzer = WatchedAnalyzer(letThrough: 0)
     let (model, library) = try modelAndLibrary(
       of: shots, analyzer: analyzer, store: try await storeScanned(shots))
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
     try #require(model.photoGroups.map(\.id) == [["shot-2", "shot-1"]])
 
     // Twenty Photos taken between the shots, new to the library, so that the
@@ -492,7 +449,7 @@
     let (model, library) = try modelAndLibrary(
       of: photos, holdingAfter: photos.count, analyzer: analyzer,
       store: try await storeScanned(photos))
-    await model.groupThePhotosFromTheStoredAnalyses()
+    await model.open()
     try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
     // Cropped so heavily that it shows what no Photo of the Fixture shows.

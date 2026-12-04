@@ -12,7 +12,7 @@
   }
 
   /// A store that can read, save and delete nothing: no Analysis, no
-  /// Decision, and no settings.
+  /// Decision, no settings, no Photo Group, and no Scan outcome.
   struct FailingStore: LibraryModelStore {
     func analyses() async throws -> [Analysis] {
       throw Failure()
@@ -39,6 +39,22 @@
     }
 
     func save(_ settings: Settings) async throws {
+      throw Failure()
+    }
+
+    func photoGroups() async throws -> [PhotoGroup] {
+      throw Failure()
+    }
+
+    func save(_ photoGroups: [PhotoGroup]) async throws {
+      throw Failure()
+    }
+
+    func scanOutcome() async throws -> ScanOutcome {
+      throw Failure()
+    }
+
+    func save(_ outcome: ScanOutcome) async throws {
       throw Failure()
     }
   }

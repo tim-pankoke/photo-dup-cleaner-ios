@@ -1,8 +1,9 @@
 import Foundation
 import SwiftData
 
-/// Keeps the Analyses, the User's Decisions and the settings with SwiftData,
-/// in a file of its own or in memory.
+/// Keeps the Analyses, the User's Decisions, the settings, the Photo Groups
+/// and the last Scan's outcome with SwiftData, in a file of its own or in
+/// memory.
 public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
@@ -15,13 +16,18 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 
   /// The store in `directory`, which it creates where it is missing. Erasing
   /// deletes the store's files first, and nothing else in the directory.
+  /// Erasing what spec 0001 did not keep deletes the Photo Groups and the
+  /// last Scan's outcome, and keeps the rest, so that the app launches as it
+  /// does the first time after the update (`Launch`, `--store-of-spec-0001`).
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
   /// (spec 0001, story 65); a later Scan makes the Analyses again, and the
   /// Decisions and the settings stay behind with them. So `directory` is the
   /// store's own.
-  public init(directory: URL, erasing: Bool = false) throws {
+  public init(
+    directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false
+  ) throws {
     let fileName = "PhotoDupCleaner.store"
     if erasing {
       // SQLite's journal files beside the store hold changes not yet written
@@ -38,17 +44,28 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     outOfBackups.isExcludedFromBackup = true
     var excluded = directory
     try excluded.setResourceValues(outOfBackups)
-    try self.init(ModelConfiguration(url: directory.appending(path: fileName)))
+    try self.init(
+      ModelConfiguration(url: directory.appending(path: fileName)),
+      erasingWhatSpec0001DidNotKeep: erasingWhatSpec0001DidNotKeep)
   }
 
-  private init(_ configuration: ModelConfiguration) throws {
-    // A store of a version without Decisions or settings gains them by
-    // SwiftData's lightweight migration, keeping what it holds.
+  private init(
+    _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
+  ) throws {
+    // A store of a version without Decisions, settings, Photo Groups or a
+    // Scan outcome gains them by SwiftData's lightweight migration, keeping
+    // what it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
-      configurations: configuration)
+      StoredPhotoGroups.self, StoredScanOutcome.self, configurations: configuration)
+    let context = ModelContext(container)
+    if erasingWhatSpec0001DidNotKeep {
+      try context.delete(model: StoredPhotoGroups.self)
+      try context.delete(model: StoredScanOutcome.self)
+      try context.save()
+    }
     modelContainer = container
-    modelExecutor = DefaultSerialModelExecutor(modelContext: ModelContext(container))
+    modelExecutor = DefaultSerialModelExecutor(modelContext: context)
   }
 
   public func analyses() throws -> [Analysis] {
@@ -92,6 +109,124 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public func save(_ settings: Settings) throws {
     modelContext.insert(StoredSettings(settings))
     try modelContext.save()
+  }
+
+  public func photoGroups() throws -> [PhotoGroup] {
+    try modelContext.fetch(FetchDescriptor<StoredPhotoGroups>()).first?.photoGroups() ?? []
+  }
+
+  public func save(_ photoGroups: [PhotoGroup]) throws {
+    modelContext.insert(try StoredPhotoGroups(photoGroups))
+    try modelContext.save()
+  }
+
+  public func scanOutcome() throws -> ScanOutcome {
+    try modelContext.fetch(FetchDescriptor<StoredScanOutcome>()).first?.scanOutcome ?? .noneYet
+  }
+
+  public func save(_ outcome: ScanOutcome) throws {
+    modelContext.insert(StoredScanOutcome(outcome))
+    try modelContext.save()
+  }
+}
+
+/// The last Scan's outcome as SwiftData keeps it: one row, whose unique key
+/// makes a newer Scan outcome replace the older.
+@Model final class StoredScanOutcome {
+  @Attribute(.unique) var key: String
+  /// The Scan outcome's raw value.
+  var outcome: String
+
+  init(_ outcome: ScanOutcome) {
+    key = "scanOutcome"
+    self.outcome = outcome.rawValue
+  }
+
+  /// The Scan outcome; none yet for a raw value of no Scan outcome, which
+  /// the store never writes.
+  var scanOutcome: ScanOutcome {
+    ScanOutcome(rawValue: outcome) ?? .noneYet
+  }
+}
+
+/// The Photo Groups as SwiftData keeps them: one row, whose unique key makes
+/// those saved later replace the earlier, and which holds them all in one
+/// value, in their order, since they are saved and read all at once.
+@Model final class StoredPhotoGroups {
+  @Attribute(.unique) var key: String
+  /// The Photo Groups as JSON (`Encoded`).
+  var encoded: Data
+
+  init(_ photoGroups: [PhotoGroup]) throws {
+    key = "photoGroups"
+    encoded = try JSONEncoder().encode(photoGroups.map(Encoded.init))
+  }
+
+  func photoGroups() throws -> [PhotoGroup] {
+    try JSONDecoder().decode([Encoded].self, from: encoded).map(\.photoGroup)
+  }
+
+  /// A Photo Group as the store encodes it: its Suggestion's Photos in rank
+  /// order, each with its score, and the Suggestion's Keepers; the Keepers
+  /// of the User's Decision that applies to it, where one does, on exactly
+  /// its Photos; and whether it changed since a Decision. Its Photos newest
+  /// first are those, sorted, and the Keepers it shows come from these.
+  private struct Encoded: Codable {
+    let rankedPhotos: [RankedPhoto]
+    let keepers: [Photo.ID]
+    let decisionKeepers: [Photo.ID]?
+    let hasChangedSinceItsDecision: Bool
+
+    init(_ photoGroup: PhotoGroup) {
+      rankedPhotos = photoGroup.suggestion.rankedPhotos.map(RankedPhoto.init)
+      keepers = photoGroup.suggestion.keepers.sorted()
+      decisionKeepers = photoGroup.decision?.keepers.sorted()
+      hasChangedSinceItsDecision = photoGroup.hasChangedSinceItsDecision
+    }
+
+    var photoGroup: PhotoGroup {
+      let ranked = rankedPhotos.map(\.rankedPhoto)
+      return PhotoGroup(
+        suggestion: Suggestion(rankedPhotos: ranked, keepers: Set(keepers)),
+        decision: decisionKeepers.map {
+          Decision(photoIDs: Set(ranked.map(\.id)), keepers: Set($0))
+        },
+        hasChangedSinceItsDecision: hasChangedSinceItsDecision)
+    }
+
+    struct RankedPhoto: Codable {
+      let id: Photo.ID
+      let creationDate: Date
+      let modificationDate: Date
+      let width: Int
+      let height: Int
+      let isFavorite: Bool
+      let isEdited: Bool
+      let isScreenshot: Bool
+      let score: Double
+
+      init(_ ranked: Suggestion.RankedPhoto) {
+        let photo = ranked.photo
+        id = photo.id
+        creationDate = photo.creationDate
+        modificationDate = photo.modificationDate
+        width = photo.pixelSize.width
+        height = photo.pixelSize.height
+        isFavorite = photo.isFavorite
+        isEdited = photo.isEdited
+        isScreenshot = photo.isScreenshot
+        score = ranked.score.value
+      }
+
+      var rankedPhoto: Suggestion.RankedPhoto {
+        Suggestion.RankedPhoto(
+          photo: Photo(
+            id: id, creationDate: creationDate, modificationDate: modificationDate,
+            pixelSize: PixelSize(width: width, height: height), isFavorite: isFavorite,
+            isEdited: isEdited, isScreenshot: isScreenshot),
+          score: Score(score))
+      }
+    }
   }
 }
 

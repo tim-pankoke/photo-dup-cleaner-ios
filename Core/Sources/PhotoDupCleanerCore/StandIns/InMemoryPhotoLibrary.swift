@@ -18,6 +18,12 @@
     }
 
     private let generatedPhotos: Mutex<[GeneratedPhoto]>
+    /// The Photos the library holds once the app first left the foreground,
+    /// until then; nil once it did, or where it never changes so.
+    private let photosOnceTheAppLeft: Mutex<[GeneratedPhoto]?>
+    /// How long the library takes each time it hands out its Photos, so
+    /// that a test can tell what the launch arguments chose.
+    public let readingPace: Duration
     private let pace: Duration
     private let originalPace: Duration
     private let thumbnailsAskedFor = Mutex<[Request]>([])
@@ -50,6 +56,15 @@
     /// iCloud Photos; one that never comes takes it before it fails, and one
     /// whose task is cancelled ends at once, as once the view closes.
     ///
+    /// It takes `readingPace` each time it hands out its Photos, so that the
+    /// app's library check can be watched while it reads them, as it can on
+    /// a large library.
+    ///
+    /// Where `photosWhileAway` are given, the library holds them, in place of
+    /// those given first, from the first time the app leaves the foreground
+    /// (`appLeftTheForeground()`), as where the User deletes, edits or adds
+    /// Photos in Photos while the app is away.
+    ///
     /// It starts with the Access given. Where that is not yet asked, the User
     /// grants `whenAsked` at once when the app asks for full Access, or,
     /// where that is nil, whatever they answer with `answer(_:)`, as in the
@@ -63,11 +78,15 @@
     /// back was cancelled, the library holds back none, so that the Scans
     /// after that stop run at the pace.
     public init(
-      _ photos: [GeneratedPhoto], pace: Duration = .zero, originalPace: Duration = .zero,
+      _ photos: [GeneratedPhoto],
+      changingWhileTheAppIsAwayTo photosWhileAway: [GeneratedPhoto]? =
+        nil, readingPace: Duration = .zero, pace: Duration = .zero, originalPace: Duration = .zero,
       access: LibraryAccess = .full, whenAsked: LibraryAccess? = .full,
       holdingAfter held: Int? = nil
     ) {
       generatedPhotos = Mutex(photos)
+      photosOnceTheAppLeft = Mutex(photosWhileAway)
+      self.readingPace = readingPace
       self.pace = pace
       self.originalPace = originalPace
       holdsAfter = Mutex(held)
@@ -83,6 +102,17 @@
     /// limited Access hands out those selected that it still holds.
     public func change(to photos: [GeneratedPhoto]) {
       generatedPhotos.withLock { $0 = photos }
+    }
+
+    /// Tells the library that the app left the foreground: the first time,
+    /// it holds the Photos given for while the app is away, where some were
+    /// given. Later times change nothing.
+    public func appLeftTheForeground() {
+      let whileAway = photosOnceTheAppLeft.withLock { photos in
+        defer { photos = nil }
+        return photos
+      }
+      if let whileAway { change(to: whileAway) }
     }
 
     public var access: LibraryAccess {
@@ -174,8 +204,11 @@
       }
     }
 
+    /// The Photos the Access lets the app read, after the reading pace; at
+    /// once where the task is cancelled.
     public func photos() async -> [Photo] {
-      handedOut()
+      if readingPace > .zero { try? await Task.sleep(for: readingPace) }
+      return handedOut()
     }
 
     /// The Photos the Access lets the app read, as PhotoKit hands them out:

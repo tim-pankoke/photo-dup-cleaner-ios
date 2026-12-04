@@ -5,10 +5,11 @@ import XCTest
 // start, whether one ran since the launch, how they open, pull up and close
 // the Settings, open Advanced, ask to reset the settings and answer, and
 // move the sliders, the points on the screen they tap and drag to, and how
-// they leave the app: the Photo Groups the list shows, which the tests on
-// the Stand-ins count and open, and what it shows of a Scan, which those
-// tests and the tests on the simulator's own library share. The full-screen
-// view's are in FullScreenViewQueries.swift, and Keep's in KeepQueries.swift.
+// they leave the app: the Photo Groups the list shows, which the tests on the
+// Stand-ins count and open, and what it shows of a Scan and of the library
+// check, which those tests and the tests on the simulator's own library
+// share. The full-screen view's are in FullScreenViewQueries.swift, and
+// Keep's in KeepQueries.swift.
 
 extension XCUIApplication {
   /// The Photo Groups the screen lists, in their order.
@@ -77,10 +78,37 @@ extension XCUIApplication {
     staticTexts["Cancelled"]
   }
 
-  /// The title of the start screen's empty state, before the first Scan.
+  /// The title of the start screen's empty state, before the first complete
+  /// Scan, once the app has checked the library.
   @MainActor
   var noSimilarPhotosYet: XCUIElement {
     staticTexts["No Similar Photos Yet"]
+  }
+
+  /// What the start screen says once the last Scan was complete and found
+  /// no Photo Group, while it does not check the library.
+  @MainActor
+  var noSimilarPhotosFound: XCUIElement {
+    staticTexts["No similar photos found"]
+  }
+
+  /// What the start screen says while the app checks the library, at launch
+  /// and on each return to the foreground.
+  @MainActor
+  var checkingForChanges: XCUIElement {
+    staticTexts["Checking for changes…"]
+  }
+
+  /// Waits until the screen lists that many Photo Groups, as once the
+  /// library check has dropped the Photos that are gone.
+  @MainActor
+  func assertTheScreenLists(
+    photoGroups count: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let counted = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "count == %d", count), object: photoGroups)
+    _ = XCTWaiter.wait(for: [counted], timeout: 30)
+    XCTAssertEqual(photoGroups.count, count, "Photo Groups", file: file, line: line)
   }
 
   /// The title of the screen under denied or restricted Access.

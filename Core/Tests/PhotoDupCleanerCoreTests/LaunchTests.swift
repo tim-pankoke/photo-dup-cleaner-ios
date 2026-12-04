@@ -360,6 +360,62 @@
     }
   }
 
+  /// The Stand-ins' library takes its reading pace each time it hands out
+  /// its Photos (`InMemoryPhotoLibraryTests`).
+  @MainActor @Test
+  func theReadingPaceArgumentHasTheStandInsTakeThatManySecondsToHandOutTheirPhotos() throws {
+    let launch = try launch("--stand-ins", "small", "--reading-pace", "1")
+
+    #expect(launch.standIns?.readingPace == .seconds(1))
+  }
+
+  @MainActor @Test func withAReadingPaceOfZeroSecondsTheStandInsHandOutTheirPhotosAtOnce() throws {
+    let launch = try launch("--stand-ins", "small", "--reading-pace", "0")
+
+    #expect(launch.standIns?.readingPace == .zero)
+  }
+
+  @MainActor @Test func withoutTheReadingPaceArgumentTheStandInsHandOutTheirPhotosAtOnce() throws {
+    #expect(try launch("--stand-ins", "small").standIns?.readingPace == .zero)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func withoutTheStandInsArgumentTheReadingPaceArgumentChangesNothing() async throws {
+    let launch = try launch(
+      "--reading-pace", "2", "--stand-in-analyzer", library: libraryOfThreePhotos())
+
+    await launch.model.scan()
+
+    #expect(launch.standIns == nil)
+    #expect(launch.model.photosAnalyzed == 3)
+  }
+
+  @MainActor @Test func theReadingPaceArgumentWithoutSecondsStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.missingReadingPace) {
+      try launch("--stand-ins", "small", "--reading-pace")
+    }
+  }
+
+  @MainActor @Test(arguments: ["-1", "ten", "2.5", ""])
+  func theReadingPaceArgumentWithSecondsThatAreNoWholeNumberFromZeroOnStopsTheLaunch(
+    seconds: String
+  ) {
+    #expect(throws: LaunchArgumentError.invalidReadingPace(seconds)) {
+      try launch("--stand-ins", "small", "--reading-pace", seconds)
+    }
+  }
+
+  @MainActor @Test func theStandInsOfAFixtureThatChangesWhileTheAppIsAwayChangeOnceTheAppLeft()
+    async throws
+  {
+    let standIns = try #require(try launch("--stand-ins", "series-changing-while-away").standIns)
+
+    standIns.appLeftTheForeground()
+
+    let whileAway = try #require(Fixture.seriesChangingWhileAway.photosWhileAway)
+    #expect(Set(await standIns.photos().map(\.id)) == Set(whileAway.map(\.photo.id)))
+  }
+
   @MainActor @Test func theStandInsArgumentWithAnUnknownFixtureStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.unknownFixture("unknown")) {
       try launch("--stand-ins", "unknown")
@@ -401,6 +457,44 @@
 
     #expect(
       try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "kept-before")])
+  }
+
+  /// A store as a complete Scan leaves it, in a directory of its own: with
+  /// an Analysis, Photo Groups and the Scan's outcome.
+  private func storeAfterACompleteScan() async throws -> URL {
+    let directory = temporaryDirectory()
+    let store = try SwiftDataStore(directory: directory)
+    try await store.save([analysis(of: "kept-before")])
+    try await store.save(photoGroupsOfEveryKind)
+    try await store.save(ScanOutcome.complete)
+    return directory
+  }
+
+  @MainActor @Test
+  func theStoreOfSpec0001ArgumentErasesTheScanOutcomeAndThePhotoGroupsAndKeepsTheAnalyses()
+    async throws
+  {
+    let directory = try await storeAfterACompleteScan()
+
+    _ = try launch("--stand-ins", "small", "--store-of-spec-0001", storeDirectory: directory)
+
+    let store = try SwiftDataStore(directory: directory)
+    #expect(try await store.scanOutcome() == .noneYet)
+    #expect(try await store.photoGroups() == [])
+    #expect(try await store.analyses() == [analysis(of: "kept-before")])
+  }
+
+  @MainActor @Test
+  func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheScanOutcomeAndThePhotoGroups()
+    async throws
+  {
+    let directory = try await storeAfterACompleteScan()
+
+    _ = try launch("--stand-ins", "small", storeDirectory: directory)
+
+    let store = try SwiftDataStore(directory: directory)
+    #expect(try await store.scanOutcome() == .complete)
+    #expect(try await store.photoGroups() == photoGroupsOfEveryKind)
   }
 
   @MainActor @Test func aScanOfTheStandInsSavesItsAnalysesInTheStoreDirectory() async throws {

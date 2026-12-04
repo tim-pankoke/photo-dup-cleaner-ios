@@ -1,0 +1,20 @@
+// The Photo Groups that a Scan of a Fixture finds, by the identifiers of
+// their Photos, which the tests of the Library Model share.
+
+/// The Photo Group of the copies-far-apart Fixture, newest first: the
+/// copies saved again a year and three months later, and its second Photo.
+let copiesFarApart = [
+  "copies-far-apart-copy-2", "copies-far-apart-copy-1", "copies-far-apart-2",
+]
+
+/// The Photo Group of the copies-far-apart Fixture without its first copy,
+/// newest first.
+let copiesFarApartLessTheFirstCopy = ["copies-far-apart-copy-2", "copies-far-apart-2"]
+
+/// The Photo Groups of the series Fixture, newest first, and the Photos of
+/// each newest first: its first Photo with its copy saved a month later,
+/// and its series of four shots.
+let seriesPhotoGroups = [
+  ["series-copy", "series-1"],
+  ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
+]
