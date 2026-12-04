@@ -19,9 +19,9 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
         ?? suggestion.keepers
     }
   }
-  /// The Photos it keeps, which the screens mark Keep (`keeps(_:)`): where a Decision applies, the Keepers the User chose, and
-  /// every favorite besides, also one marked since; otherwise its
-  /// Suggestion's.
+  /// The Photos it keeps, which the screens mark Keep (`keeps(_:)`): where
+  /// a Decision applies, the Keepers the User chose, and every favorite
+  /// besides, also one marked since; otherwise its Suggestion's.
   public private(set) var keepers: Set<Photo.ID>
   /// Whether it changed since the User's Decision: some Decision holds some
   /// of its Photos, and none holds exactly its Photos, so that its
@@ -69,12 +69,11 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
 
   /// What a toggle of the Keep mark of the Photo identified makes, as the
   /// User toggles it with its checkmark on the Photo Group screen or in the
-  /// full-screen view: the User's
-  /// Decision on exactly its Photos, with its `keepers` and the Photo marked,
-  /// or unmarked, so that the first toggle where no Decision applies starts
-  /// from its Suggestion's. A favorite's mark stays, and so does that of its
-  /// last Keeper: the toggle fails with why. Nil where the Photo is none of
-  /// its Photos.
+  /// full-screen view: the User's Decision on exactly its Photos, with its
+  /// `keepers` and the Photo marked, or unmarked, so that the first toggle
+  /// where no Decision applies starts from its Suggestion's. A favorite's
+  /// mark stays, and so does that of its last Keeper: the toggle fails with
+  /// why. Nil where the Photo is none of its Photos.
   public func decisionToggling(_ photoID: Photo.ID) -> Result<Decision, KeeperMarkRefusal>? {
     guard let photo = photos.first(where: { $0.id == photoID }) else { return nil }
     var keepers = keepers

@@ -94,8 +94,9 @@ final class PhotoGroupScreenTests: XCTestCase {
   /// later, smaller, and marked a favorite, a copy saved again a week later
   /// and edited, and the second Photo, taken on 1 June 2026 at 11:00 UTC.
   /// The favorite is the Keeper, though it is the smallest, and is marked
-  /// Keep at once. Each Photo shows large, half as wide as the screen or
-  /// more, with when it was taken and its resolution.
+  /// Keep at once. Each Photo shows large, two side by side across the
+  /// screen, its square at least 0.4 of the screen's width, with when it
+  /// was taken and its resolution.
   @MainActor
   func testAPhotoGroupsScreenShowsItsPhotosLargeWithTheirDatesResolutionsAndAHeartOnTheFavorite() {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")

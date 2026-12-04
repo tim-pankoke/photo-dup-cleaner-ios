@@ -48,6 +48,14 @@ struct FollowedPhotoGroup<Content: View>: View {
 /// decides. A tap on the checkmark toggles Keep, and where the mark stays,
 /// an alert says why. A tap on a Photo shows it full-screen
 /// (`FullScreenPhotoView`).
+///
+/// Two side by side, each Photo is about as large as its thumbnail shows
+/// sharply: a thumbnail is fitted into 512 × 512 pixels
+/// (`PixelSize.thumbnailSize`), 384 on the shorter side of a 4 : 3 Photo of
+/// an iPhone's camera, which its square here, some 160 points wide, shows at
+/// some 480 pixels on an iPhone's screen. One Photo across the screen would
+/// scale its thumbnail up twice as far again, to a blur; the full-screen
+/// view shows its Original for that.
 private struct PhotoGroupDetails: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
