@@ -275,11 +275,7 @@
       library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
     await model.open()
     await model.scan()
-    try #require(
-      model.photoGroups.map(\.id) == [
-        ["series-copy", "series-1"],
-        ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
-      ])
+    try #require(model.photoGroups.map(\.id) == seriesPhotoGroups)
 
     model.leaveTheForeground()
     library.appLeftTheForeground()
