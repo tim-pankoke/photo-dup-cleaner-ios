@@ -65,15 +65,18 @@
   /// Starts a Scan of the in-memory library of the Photos given, unpaced,
   /// on the store given or a new one in memory, and returns it once it has
   /// analyzed `analyzed` Photos, where its analyzer holds it back: until the
-  /// Scan stops, or, `holdingThroughAStop`, until the test lets them go.
+  /// Scan stops, or, `holdingThroughAStop`, until the test lets them go. The
+  /// Scan is the User's tap, and is submitted to `continuedTasks` where they
+  /// are given; without them, it runs as one whose continued task iOS
+  /// refused.
   @MainActor
   func scanCaught(
     after analyzed: Int, of photos: [GeneratedPhoto], store: (any LibraryModelStore)? = nil,
-    holdingThroughAStop: Bool = false
+    holdingThroughAStop: Bool = false, continuedTasks: (any ContinuedTaskScheduler)? = nil
   ) async throws -> CaughtScan {
     try await scanCaught(
       after: analyzed, in: InMemoryPhotoLibrary(photos), store: store,
-      holdingThroughAStop: holdingThroughAStop)
+      holdingThroughAStop: holdingThroughAStop, continuedTasks: continuedTasks)
   }
 
   /// Starts a Scan of the library given, as `scanCaught(after:of:store:)`
@@ -81,11 +84,12 @@
   @MainActor
   func scanCaught(
     after analyzed: Int, in library: any PhotoLibrary, store: (any LibraryModelStore)? = nil,
-    holdingThroughAStop: Bool = false
+    holdingThroughAStop: Bool = false, continuedTasks: (any ContinuedTaskScheduler)? = nil
   ) async throws -> CaughtScan {
     let analyzer = WatchedAnalyzer(letThrough: analyzed, holdingThroughAStop: holdingThroughAStop)
     let model = LibraryModel(
-      library: library, analyzer: analyzer, store: try store ?? SwiftDataStore())
+      library: library, analyzer: analyzer, store: try store ?? SwiftDataStore(),
+      continuedTasks: continuedTasks)
     let scan = Task { await model.scan() }
     try #require(await eventually { model.photosAnalyzed == analyzed })
     return (model, analyzer, scan)

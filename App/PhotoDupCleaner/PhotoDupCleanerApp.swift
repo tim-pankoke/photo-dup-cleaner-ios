@@ -10,7 +10,8 @@ struct PhotoDupCleanerApp: App {
     do {
       _launch = State(
         initialValue: try Launch(
-          arguments: ProcessInfo.processInfo.arguments, library: PhotoKitLibrary()))
+          arguments: ProcessInfo.processInfo.arguments, library: PhotoKitLibrary(),
+          continuedTasks: BackgroundTasksScheduler()))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown Fixture learns it at once.
@@ -64,14 +65,18 @@ private struct AccessFollowsSettings: ViewModifier {
 }
 
 /// Binds the model to the app's life (spec 0001, The Scan; spec 0002, The
-/// Library Model): leaving the foreground pauses the Scan, or the Check, and
-/// each return to the foreground opens the model again, which resumes the
-/// paused Scan, or else checks the library, and after a complete Scan
-/// continues the Check (`LibraryModel.open()`); and the screen stays awake
-/// while the model asks for it, which it never does for a Check. Leaving the
-/// foreground, the app keeps running until the paused Scan, or Check, has
-/// saved what it analyzed, and the store the settings changed last, the
-/// Photo Groups and the Scan's outcome.
+/// Library Model, The Scan in the background): leaving the foreground pauses
+/// the Scan, or the Check, but for a Scan that goes on in the continued task
+/// iOS runs for it (`LibraryModel.pause()`), and each return to the
+/// foreground opens the model again, which resumes the paused Scan, or else
+/// checks the library, and after a complete Scan continues the Check
+/// (`LibraryModel.open()`); and the screen stays awake while the model asks
+/// for it, which it never does for a Check. Leaving the foreground, the app
+/// keeps running until the Scan, or Check, has stopped and saved what it
+/// analyzed, and the store the settings changed last, the Photo Groups and
+/// the Scan's outcome: UIKit grants it some time for that, and a Scan that
+/// goes on has its continued task besides, which the model ends once it has
+/// stopped.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
 /// in the background, the store keeps the Scan's outcome unfinished, and the
@@ -92,7 +97,7 @@ private struct ModelFollowsTheApp: ViewModifier {
           hasLeftTheForeground = true
           model.pause()
           // iOS may suspend the app soon after it leaves the foreground.
-          keepRunning(while: "Pausing the Scan or the Check, and saving what the screen shows") {
+          keepRunning(while: "Stopping the Scan or the Check, and saving what the screen shows") {
             await model.waitUntilTheScanStops()
             await model.waitUntilTheSettingsApply()
             await model.waitUntilTheStoreKeepsWhatItShows()

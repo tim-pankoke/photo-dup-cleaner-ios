@@ -48,3 +48,7 @@ _Not checked yet._
 ## The full-screen view
 
 _Not checked yet._
+
+## The Scan in the background
+
+_Not checked yet._

@@ -15,15 +15,19 @@ What the User lets the app read of the photo library: not yet asked, full, limit
 _Avoid_: Authorization, permission
 
 **Scan**:
-One pass over the library that analyzes every Photo whose Analysis is missing or out of date, forgets the Analyses of Photos that are gone, and then groups the Photos into Photo Groups. The User starts it with a tap, and it goes on when they leave the app.
+One pass over the library that analyzes every Photo whose Analysis is missing or out of date, forgets the Analyses of Photos that are gone, and then groups the Photos into Photo Groups. The User starts it with a tap, and it goes on when they leave the app while iOS runs its continued task.
 _Avoid_: Analysis run, sync
+
+**Continued task**:
+iOS's task in which a Scan that the User started with a tap goes on once they leave the app, with its progress in a Live Activity, where they can cancel it. iOS may refuse it as the Scan starts, or end it at any time, and the Scan then pauses as the User leaves the app, as one without it does; a resumed Scan and a Check have none.
+_Avoid_: Background task, background job
 
 **Check**:
 A Scan that the app starts by itself when it opens, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, and groups the Photos again. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
 _Avoid_: Auto scan, refresh, sync
 
 **Outcome**:
-How the last Scan ended, which the app keeps across launches: none yet, complete, cancelled by the User, or unfinished, where a pause ended it as the User left the app, or the app ended while it ran. A running Scan counts as unfinished until it ends otherwise. When the app opens, an unfinished Scan resumes, a complete one is followed by a Check, and after one the User cancelled, or before the first, no Photo is analyzed until the User starts a Scan. "No similar photos found" shows only after a complete Scan.
+How the last Scan ended, which the app keeps across launches: none yet, complete, cancelled by the User, or unfinished, where a pause ended it, as the User left the app or iOS ended its continued task while they were away, or the app ended while it ran. A running Scan counts as unfinished until it ends otherwise. When the app opens, an unfinished Scan resumes, a complete one is followed by a Check, and after one the User cancelled, or before the first, no Photo is analyzed until the User starts a Scan. "No similar photos found" shows only after a complete Scan.
 _Avoid_: Result, end state
 
 **Library check**:

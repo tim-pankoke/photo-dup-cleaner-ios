@@ -7,16 +7,18 @@
   import Testing
 
   /// A release build's launch with the arguments given, after its own path,
-  /// on the library given in place of the real one, and with its store in
-  /// the directory given, or else in one of its own.
+  /// on the library given in place of the real one, with the scheduler of
+  /// continued tasks given in place of iOS's, and with its store in the
+  /// directory given, or else in one of its own.
   @MainActor
   private func launch(
     _ arguments: String..., library: any PhotoLibrary = StripedLibrary(2),
+    continuedTasks: any ContinuedTaskScheduler = CountedContinuedTasks(),
     storeDirectory: URL = temporaryDirectory()
   ) throws -> Launch {
     try Launch(
       arguments: ["PhotoDupCleaner"] + arguments, library: library,
-      storeDirectory: storeDirectory)
+      continuedTasks: continuedTasks, storeDirectory: storeDirectory)
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentAndRunsOnTheRealLibrary()
@@ -65,6 +67,23 @@
 
     #expect(model.scanState == .complete)
     #expect(model.photosInLibrary == 2)
+  }
+
+  @MainActor @Test func aReleaseBuildIgnoresTheContinuedTaskArgumentAndSubmitsTheScanToIOS()
+    async throws
+  {
+    let iOS = CountedContinuedTasks()
+    let model = try launch("--stand-ins", "small", "--continued-task", "runs", continuedTasks: iOS)
+      .model
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(iOS.submissions == 1)
+  }
+
+  @MainActor @Test func aReleaseBuildIgnoresTheContinuedTaskArgumentEvenWithoutAnAnswer() throws {
+    _ = try launch("--continued-task")
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheStoreOfSpec0001Argument() async throws {

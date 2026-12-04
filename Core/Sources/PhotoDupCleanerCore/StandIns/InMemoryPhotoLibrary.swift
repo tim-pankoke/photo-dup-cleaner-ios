@@ -28,8 +28,20 @@
     private let originalsAskedFor = Mutex<[Photo.ID]>([])
     /// How many of the Photos it hands out, in creation order, the library
     /// hands out the thumbnails of before it holds back the rest; nil where
-    /// it holds back none, as once a request it held back was cancelled.
+    /// it holds back none, as once a request it held back was cancelled, or
+    /// the app left the foreground.
     private let holdsAfter: Mutex<Int?>
+    /// The requests it holds back, by their turn, until their task is
+    /// cancelled or the app leaves the foreground.
+    private let held = Mutex(HeldRequests())
+
+    /// The requests the library holds back.
+    private struct HeldRequests {
+      var turns = 0
+      var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
+      /// Whether the app left the foreground, which ends every hold.
+      var areLetGo = false
+    }
     /// The Access the User grants at once when the app asks, or nil where
     /// they answer only with `answer(_:)`.
     private let answerWhenAsked: LibraryAccess?
@@ -70,11 +82,13 @@
     ///
     /// `holdingAfter` n, it hands out the thumbnails of the first n Photos,
     /// in creation order, and holds back the request of every later Photo
-    /// until its task is cancelled, which then ends without one. So a Scan
-    /// stops once it is done with n Photos and stays running, however slow
-    /// the machine, until it is cancelled or paused. Once a request it held
-    /// back was cancelled, the library holds back none, so that the Scans
-    /// after that stop run at the pace.
+    /// until its task is cancelled, which then ends without one, or until the
+    /// app leaves the foreground (`appLeftTheForeground()`), which hands it
+    /// out at the pace. So a Scan stops once it is done with n Photos and
+    /// stays running, however slow the machine, until it is cancelled or
+    /// paused, or goes on in the background. Once a request it held back was
+    /// cancelled, or the app left, the library holds back none, so that the
+    /// Scans after that run at the pace.
     public init(
       _ photos: [GeneratedPhoto],
       changingWhileTheAppIsAwayTo photosWhileAway: [GeneratedPhoto]? =
@@ -104,13 +118,24 @@
 
     /// Tells the library that the app left the foreground: the first time,
     /// it holds the Photos given for while the app is away, where some were
-    /// given. Later times change nothing.
+    /// given; and it holds back no thumbnail from then on, and hands out
+    /// those it held back, at the pace, as a Scan that goes on in the
+    /// background asks for them. Later times change nothing.
     public func appLeftTheForeground() {
       let whileAway = photosOnceTheAppLeft.withLock { photos in
         defer { photos = nil }
         return photos
       }
       if let whileAway { change(to: whileAway) }
+      holdsAfter.withLock { $0 = nil }
+      let waiting = held.withLock { held in
+        held.areLetGo = true
+        defer { held.waiting = [:] }
+        return held.waiting.values
+      }
+      for request in waiting {
+        request.resume()
+      }
     }
 
     public var access: LibraryAccess {
@@ -228,9 +253,11 @@
         record(photo.id, networkAccessAllowed: networkAccessAllowed)
         guard let generated else { throw Error.noSuchPhoto(photo.id) }
         if !networkAccessAllowed, holds(photo) {
-          await untilCancelled()
-          holdsAfter.withLock { $0 = nil }
-          throw CancellationError()
+          await untilCancelledOrLetGo()
+          if Task.isCancelled {
+            holdsAfter.withLock { $0 = nil }
+            throw CancellationError()
+          }
         }
         try await Task.sleep(for: pace)
         let comes =
@@ -267,6 +294,27 @@
     private func generated(_ photo: Photo) -> GeneratedPhoto? {
       generatedPhotos.withLock { photos in
         photos.first { $0.photo.id == photo.id }
+      }
+    }
+
+    /// Returns once its task is cancelled, or once the app has left the
+    /// foreground: at once, where either came already.
+    private func untilCancelledOrLetGo() async {
+      let turn = held.withLock { held in
+        held.turns += 1
+        return held.turns
+      }
+      await withTaskCancellationHandler {
+        await withCheckedContinuation { request in
+          let goesOn = held.withLock { held in
+            guard !held.areLetGo, !Task.isCancelled else { return true }
+            held.waiting[turn] = request
+            return false
+          }
+          if goesOn { request.resume() }
+        }
+      } onCancel: {
+        held.withLock { $0.waiting.removeValue(forKey: turn) }?.resume()
       }
     }
 

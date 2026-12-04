@@ -11,9 +11,10 @@ public enum ScanOutcome: String, Sendable, Hashable, CaseIterable {
   /// until the User starts the next Scan.
   case cancelledByTheUser
   /// The last Scan ended before it was complete, and not by the User's
-  /// cancel: a pause ended it as the app left the foreground, or the app
-  /// ended while it ran, as when iOS ended it. A running Scan counts so too,
-  /// until it ends otherwise. Opening the app resumes it.
+  /// cancel: a pause ended it as the app left the foreground, or as iOS
+  /// ended its continued task while the app was away, or the app ended while
+  /// it ran, as when iOS ended it. A running Scan counts so too, until it
+  /// ends otherwise. Opening the app resumes it.
   case unfinished
 }
 
