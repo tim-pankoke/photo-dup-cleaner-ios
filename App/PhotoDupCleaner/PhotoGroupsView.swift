@@ -139,7 +139,7 @@ private struct ScanStatus: View {
     case .idle:
       EmptyView()
     }
-    if model.scanState != .running, model.libraryCheck == .checking {
+    if model.showsCheckingForChanges {
       CheckingForChanges()
     }
     FindSimilarPhotosButton(model: model)

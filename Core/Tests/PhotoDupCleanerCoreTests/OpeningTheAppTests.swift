@@ -186,6 +186,42 @@
     #expect(model.libraryCheck == .upToDate)
   }
 
+  @MainActor @Test(.waitLimit)
+  func whileTheModelChecksTheLibraryTheScreenSaysCheckingForChangesUntilItIsUpToDate()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let library = HeldLibrary(InMemoryPhotoLibrary(photos))
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try await storeScanned(photos))
+
+    let opening = Task { await model.open() }
+    try #require(await eventually { library.isHolding })
+
+    #expect(model.showsCheckingForChanges)
+    library.letGo()
+    await opening.value
+    #expect(!model.showsCheckingForChanges)
+  }
+
+  /// A Scan that has not yet read the library, as the first Scan's tap
+  /// before the app opened the model: its status shows in place of the
+  /// check's.
+  @MainActor @Test(.waitLimit)
+  func whileAScanRunsTheScreenDoesNotSayCheckingForChanges() async throws {
+    let library = HeldLibrary(InMemoryPhotoLibrary(Fixture.small.photos))
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+
+    let scan = Task { await model.scan() }
+    try #require(await eventually { library.isHolding })
+
+    #expect(model.libraryCheck == .checking)
+    #expect(!model.showsCheckingForChanges)
+    library.letGo()
+    await scan.value
+  }
+
   @MainActor @Test func aScanThatHasReadTheLibraryLeavesTheModelUpToDate() async throws {
     let model = try model(of: Fixture.copiesFarApart.photos)
 

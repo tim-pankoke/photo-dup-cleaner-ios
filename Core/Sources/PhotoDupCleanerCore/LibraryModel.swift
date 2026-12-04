@@ -28,7 +28,7 @@ public final class LibraryModel {
     /// The Photo Groups shown may hold Photos that are gone from the
     /// library: from the model's start, and each time the app opens, until
     /// the model has read the library and dropped them. The screen says
-    /// "Checking for changes…".
+    /// "Checking for changes…" (`showsCheckingForChanges`).
     case checking
     /// The Photo Groups shown hold only Photos the library held when the
     /// model, or a Scan, read it last.
@@ -234,6 +234,12 @@ public final class LibraryModel {
   /// (`showsTheLastCompleteScan`).
   public var showsNoSimilarPhotosFound: Bool {
     showsTheLastCompleteScan && photoGroups.isEmpty && libraryCheck == .upToDate
+  }
+
+  /// Whether the screen says "Checking for changes…": while the library
+  /// check is checking, and no Scan runs, whose status shows in its place.
+  public var showsCheckingForChanges: Bool {
+    libraryCheck == .checking && scanState != .running
   }
 
   /// Whether the last Scan was complete, and the screen shows what it found:
