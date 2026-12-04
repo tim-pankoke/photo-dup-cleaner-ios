@@ -66,8 +66,7 @@ public struct Suggestion: Sendable, Hashable {
 
   /// The Photos it keeps: every favorite, or, where there is none, the
   /// first-ranked Photo. Its Photo Group keeps these unless a Decision
-  /// applies (`PhotoGroup.keeps(_:)`), which is what the screens mark with
-  /// the Keeper badge.
+  /// applies (`PhotoGroup.keeps(_:)`), which is what the screens mark Keep.
   public let keepers: Set<Photo.ID>
 
   /// What a Photo's score is made of: a component, of which the Photo has a

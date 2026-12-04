@@ -69,7 +69,7 @@ _Avoid_: Calibration, preferences
 ### Cleaning up
 
 **Keeper**:
-A Photo of a Photo Group that stays in the library.
+A Photo of a Photo Group that stays in the library. On the screens, it is marked "Keep", with a checkmark that the User toggles.
 _Avoid_: Best photo, winner, original
 
 **Suggestion**:

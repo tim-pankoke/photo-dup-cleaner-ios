@@ -19,8 +19,8 @@
     /// runs on any Fixture, as iOS takes a while to fetch one from iCloud
     /// Photos, so that a person, or a UI test, sees the full-screen view's
     /// progress while it loads: long enough for a UI test to find it after
-    /// its long press of a second and keep a screenshot, on a slow CI runner
-    /// too, and short enough to wait for.
+    /// its tap and keep a screenshot, on a slow CI runner too, and short
+    /// enough to wait for, at each swipe to another Photo.
     public static let originalPace = Duration.seconds(5)
     /// The Access the app starts with on the Fixture, unless a launch
     /// argument chooses another.
@@ -149,6 +149,20 @@
       name: "copies-far-apart-with-a-favorite",
       photos: copiesFarApart.photos.enumerated().map { index, photo in
         index == 1 ? photo.changed(isFavorite: true) : photo
+      },
+      pace: .seconds(1))
+
+    /// The Photos of the copies-far-apart Fixture while the iPhone is
+    /// offline: it holds the copy saved a year later only as its thumbnail,
+    /// as with "Optimize iPhone Storage", and iCloud Photos alone its
+    /// Original, which so never comes. A Scan analyzes every Photo and groups
+    /// them as of the copies-far-apart Fixture, that copy first, whose
+    /// Original the full-screen view then fails to load. In the app, a Scan
+    /// of them takes about two seconds.
+    public static let copiesFarApartOffline = Fixture(
+      name: "copies-far-apart-offline",
+      photos: copiesFarApart.photos.map { photo in
+        photo.photo.id == "copies-far-apart-copy-2" ? photo.originalUnavailable() : photo
       },
       pace: .seconds(1))
 
@@ -305,8 +319,8 @@
 
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
-      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, series, seriesWithAChain,
-      screenshots, favoritesAndEdited,
+      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, copiesFarApartOffline, series,
+      seriesWithAChain, screenshots, favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {
