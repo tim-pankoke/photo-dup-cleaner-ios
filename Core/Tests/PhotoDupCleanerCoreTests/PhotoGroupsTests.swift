@@ -270,19 +270,6 @@
     #expect(model.showsEmptyState)
   }
 
-  @MainActor @Test func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyPhotoGroup()
-    async throws
-  {
-    let photos = Fixture.copiesFarApart.photos
-    let store = try await storeScanned(photos)
-    let edited = photos.map { $0.photo.id == "copies-far-apart-copy-1" ? $0.edited() : $0 }
-    let model = try model(of: edited, store: store)
-
-    await model.open()
-
-    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
-  }
-
   @MainActor @Test func atLaunchAnEmptyStoreGroupsNoPhotoGroup() async throws {
     let model = try model(of: Fixture.copiesFarApart.photos)
 

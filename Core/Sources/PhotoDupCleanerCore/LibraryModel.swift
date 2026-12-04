@@ -105,15 +105,14 @@ public final class LibraryModel {
   /// it has read the library, those grouped from the stored Analyses
   /// (`open()`). None before either. On each return to the foreground, they
   /// are grouped again from the Distances kept, less every Photo that is
-  /// gone or was edited since (`open()`). From when a Scan has read the
-  /// library until it is complete or has stopped, they are grouped again
-  /// from the Distances kept when they were grouped last, among the Photos
-  /// that Scan read: less every Photo that is gone or was edited since. A
-  /// Scan that stops before it is complete groups the Photos it has Analyses
-  /// of, those it found up to date and those it analyzed, so that they show
-  /// what it analyzed (`isPartial`). A changed setting groups the Photos
-  /// grouped last again from the Distances kept, without a Scan
-  /// (`settings`).
+  /// gone (`open()`). From when a Scan has read the library until it is
+  /// complete or has stopped, they are grouped again from the Distances kept
+  /// when they were grouped last, among the Photos that Scan read: less
+  /// every Photo that is gone or was edited since. A Scan that stops before
+  /// it is complete groups the Photos it has Analyses of, those it found up
+  /// to date and those it analyzed, so that they show what it analyzed
+  /// (`isPartial`). A changed setting groups the Photos grouped last again
+  /// from the Distances kept, without a Scan (`settings`).
   ///
   /// They are `grouped` with the Decisions applied, and only
   /// `applyTheDecisions()` sets them: after each grouping, and after each
@@ -234,11 +233,23 @@ public final class LibraryModel {
   /// Whether the screen says "No similar photos found": once the last Scan
   /// was complete and no Photo Group shows, and only while the library check
   /// is up to date, since while it checks, the Photo Groups may still change;
-  /// and only under Access that lets a Scan read the library
-  /// (`showsTheLastCompleteScan`).
+  /// only under Access that lets a Scan read the library
+  /// (`showsTheLastCompleteScan`); and only while the Photo Groups leave out
+  /// no Photo the library holds of those that Scan analyzed, which they do
+  /// where its Analyses carry another version
+  /// (`leavesOutPhotosOfAnotherVersion`).
   public var showsNoSimilarPhotosFound: Bool {
     showsTheLastCompleteScan && photoGroups.isEmpty && libraryCheck == .upToDate
+      && !leavesOutPhotosOfAnotherVersion
   }
+
+  /// Whether the Photo Groups leave out Photos the library holds whose
+  /// Analyses the store keeps carry another version than the model analyzes
+  /// with, as after an update that raised `Analysis.currentVersion`: the
+  /// Distances of those to the others cannot be measured, so the library
+  /// check at launch leaves them out, until a complete Scan has analyzed
+  /// them again.
+  private var leavesOutPhotosOfAnotherVersion = false
 
   /// Whether the screen says "Checking for changes…": while the library
   /// check is checking, and no Scan runs, whose status shows in its place.
@@ -410,15 +421,16 @@ public final class LibraryModel {
   /// Then, and on each return, it reads the Access again, as
   /// `refreshAccess()` does, and checks the library: while it checks, the
   /// Photo Groups can be opened and changed. It reads the library's Photos
-  /// and drops those that are gone from the Photo Groups, and those edited
-  /// since their Analyses, without analyzing anything: it groups the Photos
-  /// grouped last again from the Distances kept, or, where it has kept none
-  /// since launch, the library's Photos from the Analyses the store keeps,
-  /// those that describe them as they are, so that a Photo Group left with
-  /// one Photo is gone. Where the Access lets a Scan read nothing, or the User
-  /// has not yet been asked, it reads the settings alone, and asks nothing.
-  /// Where a Scan groups the Photos before it ends, it publishes nothing:
-  /// the Scan read the library itself.
+  /// and drops those that are gone from the Photo Groups, without analyzing
+  /// anything, so that a Photo Group left with one Photo is gone: it groups
+  /// the Photos grouped last again from the Distances kept, or, where it has
+  /// kept none since launch, the library's Photos from the Analyses the store
+  /// keeps of the version it analyzes with. A Photo edited since its
+  /// Analysis, or marked a favorite, stays, as the library holds it, with its
+  /// Analysis as it was, until a Scan analyzes it again. Where the Access
+  /// lets a Scan read nothing, or the User has not yet been asked, it reads
+  /// the settings alone, and asks nothing. Where a Scan groups the Photos
+  /// before it ends, it publishes nothing: the Scan read the library itself.
   ///
   /// Each opening checks the library after the one before it, and the
   /// library check is checking until the last of them is done. Where two
@@ -478,7 +490,12 @@ public final class LibraryModel {
   }
 
   /// Reads the library's Photos, and groups them again without those that
-  /// are gone, as `open()` checks the library.
+  /// are gone, as `open()` checks the library: every other Photo takes part
+  /// as the library holds it now, with its Analysis as it was, even where it
+  /// was edited since, until a Scan analyzes it again. Where the model has
+  /// grouped none since launch, it groups them from the Analyses the store
+  /// keeps of the version it analyzes with; the Photos of the others it
+  /// leaves out (`leavesOutPhotosOfAnotherVersion`).
   private func dropThePhotosThatAreGone() async {
     await readTheStoredSettings()
     guard access.letsAScanRead else { return }
@@ -486,16 +503,22 @@ public final class LibraryModel {
     let photos = await library.photos()
     await readTheStoredDecisions()
     guard kept > 0 else {
-      await publishPhotoGroups(
-        of: photos, from: analyses(describing: photos, in: await storedAnalyses()),
-        unless: { groupingsKept != kept })
+      let stored = await storedAnalyses()
+      let ofThisVersion = photos.compactMap { stored[$0.id] }.filter {
+        $0.version == analysisVersion
+      }
+      // Set before the Photo Groups show, as with them: a Scan that groups
+      // the Photos first is complete only once it analyzed them again.
+      leavesOutPhotosOfAnotherVersion =
+        ofThisVersion.count < photos.count { stored[$0.id] != nil }
+      await publishPhotoGroups(of: photos, from: ofThisVersion, unless: { groupingsKept != kept })
       return
     }
-    let amongThem = lastGrouping.among(photos)
+    let stillThere = lastGrouping.amongThoseStillThere(photos)
     let settings = settings
-    let regrouped = await amongThem.grouped(with: settings)
+    let regrouped = await stillThere.grouped(with: settings)
     guard groupingsKept == kept else { return }
-    publish(regrouped, of: amongThem, groupedWith: settings)
+    publish(regrouped, of: stillThere, groupedWith: settings)
   }
 
   /// Toggles the Keeper mark of the Photo in the Photo Group, as the User
@@ -732,6 +755,8 @@ public final class LibraryModel {
     guard !Task.isCancelled else { return }
     progress = nil
     scanState = .complete
+    // It analyzed again every Photo whose Analysis carried another version.
+    leavesOutPhotosOfAnotherVersion = false
     keep(.complete)
   }
 
@@ -904,8 +929,10 @@ public final class LibraryModel {
     /// The Photos, in creation order, as the library handed them out.
     private let photos: [Photo]
     private let distances: KeptDistances
-    /// The Analyses, by their Photos' identifiers. Every Analysis the model
-    /// groups carries the version it analyzes with.
+    /// The Analyses the Distances were computed from, by their Photos'
+    /// identifiers, of the Photos that take part: a Photo without one takes
+    /// none. Every Analysis the model groups carries the version it analyzes
+    /// with.
     private let analyses: [Photo.ID: Analysis]
 
     /// None, as before the model has grouped.
@@ -929,28 +956,37 @@ public final class LibraryModel {
 
     /// Its Distances and Analyses, among the Photos given in place of its
     /// own, as a Scan read them: a Photo whose Distances these are not takes
-    /// no part, as one without an Analysis takes none; a pair of a Photo not
-    /// given joins nothing.
+    /// no part, as one edited since its Analysis, whose Distances are those
+    /// of how it looked before, even once a later Analysis describes it, and
+    /// as one without an Analysis takes none; a pair of a Photo not given
+    /// joins nothing.
     func among(_ photos: [Photo]) -> LastGrouping {
-      LastGrouping(photos: photos, distances: distances, analyses: analyses)
+      let editedSince = Set(
+        photos.filter { photo in
+          analyses[photo.id].map { $0.photoModificationDate != photo.modificationDate } ?? false
+        }.map(\.id))
+      return LastGrouping(
+        photos: photos, distances: distances,
+        analyses: analyses.filter { !editedSince.contains($0.key) })
     }
 
-    /// Whether its Distances are those of the Photo as it is: computed from
-    /// an Analysis made since its last edit. They are not those of a Photo
-    /// edited since, even once a later Analysis describes it: they are those
-    /// of how it looked before.
-    func isOf(_ photo: Photo) -> Bool {
-      analyses[photo.id]?.photoModificationDate == photo.modificationDate
+    /// Its Distances and Analyses, among the Photos given in place of its
+    /// own, as the library check read them: every Photo that took part and
+    /// that the library still holds takes part, as the library holds it,
+    /// even one edited since its Analysis, until a Scan analyzes it again; a
+    /// pair of a Photo that is gone joins nothing.
+    func amongThoseStillThere(_ photos: [Photo]) -> LastGrouping {
+      LastGrouping(photos: photos, distances: distances, analyses: analyses)
     }
 
     /// The Photo Groups of its Photos, grouped again from its Distances with
     /// the settings given and ranked from its Analyses' findings, off the
     /// caller's actor, since the more pairs it keeps, the longer it takes. A
-    /// Photo whose Distances these are not takes no part.
+    /// Photo without an Analysis here takes no part.
     @concurrent
     func grouped(with settings: Settings) async -> [PhotoGroup] {
-      let asTheyAre = Set(photos.filter(isOf).map(\.id))
-      let findings = analyses.filter { asTheyAre.contains($0.key) }.mapValues(\.findings)
+      let given = Set(photos.map(\.id))
+      let findings = analyses.filter { given.contains($0.key) }.mapValues(\.findings)
       return Grouping.photoGroups(
         of: photos, findings: findings, distances: distances, settings: settings)
     }

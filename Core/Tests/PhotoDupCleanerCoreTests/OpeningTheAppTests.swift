@@ -1,6 +1,7 @@
 // The Library Model under test runs on the Stand-ins, which exist in debug
 // builds only.
 #if DEBUG
+  import Foundation
   import PhotoDupCleanerCore
   import Testing
 
@@ -362,89 +363,153 @@
     Fixture.copiesFarApart.photos.filter { !gone.contains($0.photo.id) }
   }
 
-  /// The Photo Groups the model shows once the app has launched on the
-  /// store of a Scan of the copies-far-apart Fixture, after the User deleted
-  /// the Photos identified, and whether it analyzed or asked for a thumbnail.
+  /// When the app opens the model in a test.
+  enum Opening: CaseIterable {
+    /// At launch, on the store a complete Scan left.
+    case atLaunch
+    /// On its return to the foreground, after a complete Scan.
+    case onItsReturn
+  }
+
+  /// The model once the app has opened it as given, after a complete Scan of
+  /// the Photos given, where the library holds those given second in their
+  /// place, as the User changed it in Photos meanwhile, and whether it
+  /// analyzed anything or asked for a thumbnail since that Scan.
   @MainActor
-  private func photoGroupsAtLaunch(afterDeleting gone: Set<Photo.ID>) async throws -> (
-    photoGroups: [[Photo.ID]], analyzedAnything: Bool
-  ) {
+  private func opened(
+    _ opening: Opening, afterAScanOf scanned: [GeneratedPhoto], changedTo changed: [GeneratedPhoto]
+  ) async throws -> (model: LibraryModel, analyzedAnything: Bool) {
     let analyzer = WatchedAnalyzer()
     let (model, library) = try modelAndLibrary(
-      of: copiesFarApart(lessThose: gone), analyzer: analyzer,
-      store: try await storeScanned(Fixture.copiesFarApart.photos))
+      of: scanned, analyzer: analyzer,
+      store: opening == .atLaunch ? try await storeScanned(scanned) : nil)
+    if opening == .onItsReturn {
+      await model.open()
+      await model.scan()
+      model.leaveTheForeground()
+    }
+    let (analyzed, thumbnails) = (analyzer.calls, library.thumbnailRequests.count)
 
+    library.change(to: changed)
     await model.open()
 
     try #require(model.libraryCheck == .upToDate)
     return (
-      model.photoGroups.map(\.id), analyzer.calls > 0 || !library.thumbnailRequests.isEmpty
+      model, analyzer.calls > analyzed || library.thumbnailRequests.count > thumbnails
     )
   }
 
-  @MainActor @Test func atLaunchAPhotoGoneMeanwhileDropsFromItsPhotoGroupWithoutAnalyzingAnything()
+  @MainActor @Test(arguments: Opening.allCases)
+  func aPhotoGoneMeanwhileDropsFromItsPhotoGroupWithoutAnalyzingAnything(_ opening: Opening)
     async throws
   {
-    let (photoGroups, analyzedAnything) = try await photoGroupsAtLaunch(
-      afterDeleting: ["copies-far-apart-copy-1"])
+    let (model, analyzedAnything) = try await opened(
+      opening, afterAScanOf: Fixture.copiesFarApart.photos,
+      changedTo: copiesFarApart(lessThose: ["copies-far-apart-copy-1"]))
 
-    #expect(photoGroups == [copiesFarApartLessTheFirstCopy])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
     #expect(!analyzedAnything)
   }
 
-  @MainActor @Test func atLaunchAPhotoGroupLeftWithOnePhotoIsGone() async throws {
-    let (photoGroups, analyzedAnything) = try await photoGroupsAtLaunch(
-      afterDeleting: ["copies-far-apart-copy-1", "copies-far-apart-copy-2"])
+  @MainActor @Test(arguments: Opening.allCases)
+  func aPhotoGroupLeftWithOnePhotoIsGone(_ opening: Opening) async throws {
+    let (model, analyzedAnything) = try await opened(
+      opening, afterAScanOf: Fixture.copiesFarApart.photos,
+      changedTo: copiesFarApart(lessThose: ["copies-far-apart-copy-1", "copies-far-apart-copy-2"]))
 
-    #expect(photoGroups.isEmpty)
+    #expect(model.photoGroups.isEmpty)
     #expect(!analyzedAnything)
   }
 
-  /// The Photo Groups the model shows once the app returned to the
-  /// foreground after a Scan of the copies-far-apart Fixture, during which
-  /// the User deleted the Photos identified, and how many Photos the model
-  /// analyzed since the Scan.
-  @MainActor
-  private func photoGroupsOnTheReturn(afterDeleting gone: Set<Photo.ID>) async throws -> (
-    photoGroups: [[Photo.ID]], analyzed: Int
-  ) {
-    let (model, library, analyzer, _) = try await scanned(Fixture.copiesFarApart.photos)
-    let analyzedByTheScan = analyzer.calls
+  @MainActor @Test(arguments: Opening.allCases)
+  func anUnchangedLibraryLeavesThePhotoGroupsAsTheyWere(_ opening: Opening) async throws {
+    let photos = Fixture.copiesFarApart.photos
 
-    model.leaveTheForeground()
-    library.change(to: copiesFarApart(lessThose: gone))
-    await model.open()
+    let (model, analyzedAnything) = try await opened(
+      opening, afterAScanOf: photos, changedTo: photos)
 
-    try #require(model.libraryCheck == .upToDate)
-    return (model.photoGroups.map(\.id), analyzer.calls - analyzedByTheScan)
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
+    #expect(!analyzedAnything)
+  }
+
+  /// The library check drops only the Photos that are gone: one edited
+  /// stays, as its Analysis describes it, until a Scan analyzes it again.
+  @MainActor @Test(arguments: Opening.allCases)
+  func aPhotoEditedMeanwhileStaysInItsPhotoGroupWithoutAnalyzingAnything(_ opening: Opening)
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+
+    let (model, analyzedAnything) = try await opened(
+      opening, afterAScanOf: photos,
+      changedTo: photos.map { $0.photo.id == "copies-far-apart-copy-1" ? $0.edited() : $0 })
+
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
+    #expect(!analyzedAnything)
+  }
+
+  /// A Photo Group of two Photos, one of which the User marked a favorite in
+  /// Photos since, which changes its modification date
+  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`): the Photo
+  /// Group stays, with the favorite among its Keepers, as the library holds
+  /// it now, and the screen never says "No similar photos found".
+  @MainActor @Test(arguments: Opening.allCases)
+  func aPhotoMarkedAFavoriteMeanwhileStaysInItsPhotoGroupAsAKeeper(_ opening: Opening)
+    async throws
+  {
+    let twoCopies = copiesFarApart(lessThose: ["copies-far-apart-copy-1"])
+    let favorite = "copies-far-apart-copy-2"
+
+    let (model, _) = try await opened(
+      opening, afterAScanOf: twoCopies,
+      changedTo: twoCopies.map {
+        $0.photo.id == favorite
+          ? $0.changed(modificationDate: $0.photo.modificationDate + 60, isFavorite: true) : $0
+      })
+
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
+    #expect(model.photoGroups.first?.keeps(favorite) == true)
+    #expect(!model.showsNoSimilarPhotosFound)
+  }
+
+  /// As after an update that raised `Analysis.currentVersion`: the store
+  /// keeps the Analyses of the version before, whose Distances to those the
+  /// model makes cannot be measured, so the library check leaves their
+  /// Photos out, and the app no longer knows that no Photo Group is left.
+  /// The Fixtures are one in which the complete Scan found no Photo Group,
+  /// and one in which it found one.
+  @MainActor @Test(arguments: [Fixture.small.name, Fixture.copiesFarApart.name])
+  func atLaunchAfterAnUpdateThatRaisedTheAnalysisVersionTheScreenDoesNotSayNoSimilarPhotosFound(
+    _ fixture: String
+  ) async throws {
+    let photos = try #require(Fixture.named(fixture)).photos
+    let launched = LibraryModel(
+      library: InMemoryPhotoLibrary(photos), analyzer: StandInAnalyzer(),
+      store: try await storeScanned(photos), analysisVersion: Analysis.currentVersion + 1)
+
+    await launched.open()
+    #expect(launched.lastScanOutcome == .complete)
+    #expect(launched.photoGroups.isEmpty)
+    #expect(!launched.showsNoSimilarPhotosFound)
+    launched.leaveTheForeground()
+    await launched.open()
+
+    #expect(!launched.showsNoSimilarPhotosFound)
   }
 
   @MainActor @Test
-  func onItsReturnToTheForegroundAPhotoGoneMeanwhileDropsFromItsPhotoGroupWithoutAnalyzingAnything()
+  func aCompleteScanAfterAnUpdateThatRaisedTheAnalysisVersionSaysNoSimilarPhotosFoundAgain()
     async throws
   {
-    let (photoGroups, analyzed) = try await photoGroupsOnTheReturn(
-      afterDeleting: ["copies-far-apart-copy-1"])
+    let photos = Fixture.small.photos
+    let launched = LibraryModel(
+      library: InMemoryPhotoLibrary(photos), analyzer: StandInAnalyzer(),
+      store: try await storeScanned(photos), analysisVersion: Analysis.currentVersion + 1)
+    await launched.open()
 
-    #expect(photoGroups == [copiesFarApartLessTheFirstCopy])
-    #expect(analyzed == 0)
-  }
+    await launched.scan()
 
-  @MainActor @Test func onItsReturnToTheForegroundAPhotoGroupLeftWithOnePhotoIsGone() async throws {
-    let (photoGroups, analyzed) = try await photoGroupsOnTheReturn(
-      afterDeleting: ["copies-far-apart-copy-1", "copies-far-apart-copy-2"])
-
-    #expect(photoGroups.isEmpty)
-    #expect(analyzed == 0)
-  }
-
-  @MainActor @Test func onItsReturnToTheForegroundAnUnchangedLibraryLeavesThePhotoGroupsAsTheyWere()
-    async throws
-  {
-    let (photoGroups, analyzed) = try await photoGroupsOnTheReturn(afterDeleting: [])
-
-    #expect(photoGroups == [copiesFarApart])
-    #expect(analyzed == 0)
+    #expect(launched.showsNoSimilarPhotosFound)
   }
 
   /// At launch, without Access, the model grouped nothing to group again on
