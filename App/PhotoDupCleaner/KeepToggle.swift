@@ -8,7 +8,7 @@ import SwiftUI
 /// view on its Keep button, which `KeepToggle` makes of it on both.
 ///
 /// VoiceOver reads it as "Keep", selected where the Photo stays, by which the
-/// UI tests find it too.
+/// UI tests find it too (`keepMarkAccessibility(isKept:)`).
 struct KeepCheckmark: View {
   let isKept: Bool
 
@@ -20,9 +20,7 @@ struct KeepCheckmark: View {
         Circle().fill(isKept ? AnyShapeStyle(.white) : AnyShapeStyle(.black.opacity(0.25)))
       )
       .shadow(color: .black.opacity(0.3), radius: 1)
-      .accessibilityLabel("Keep")
-      .accessibilityIdentifier("Keep")
-      .accessibilityAddTraits(isKept ? .isSelected : [])
+      .keepMarkAccessibility(isKept: isKept)
   }
 }
 
@@ -64,13 +62,21 @@ struct KeepToggle: View {
           .contentShape(.rect)
       }
     }
-    .accessibilityLabel("Keep")
-    .accessibilityIdentifier("Keep")
-    .accessibilityAddTraits(isKept ? .isSelected : [])
+    .keepMarkAccessibility(isKept: isKept)
   }
 }
 
 extension View {
+  /// How VoiceOver reads a Photo's Keep mark, and how the UI tests find it:
+  /// "Keep", selected where the Photo stays (`isKept`). The checkmark alone,
+  /// as on the Photo Groups list, and the button that toggles it, as on the
+  /// Photo Group screen and in the full-screen view, read alike.
+  fileprivate func keepMarkAccessibility(isKept: Bool) -> some View {
+    accessibilityLabel("Keep")
+      .accessibilityIdentifier("Keep")
+      .accessibilityAddTraits(isKept ? .isSelected : [])
+  }
+
   /// Says why the Keep mark of the Photo the User toggled last stayed, in an
   /// alert, while `refusal` holds why; dismissing the alert ends the
   /// refusal.
