@@ -712,7 +712,7 @@ public final class LibraryModel {
       // stop that it had not yet taken, and those of the analyses under way
       // that end with one all the same.
       for await step in group {
-        guard case .analyzed(let outcome) = step else {
+        guard case .analyzed(let attempt) = step else {
           await save(unsaved)
           unsaved = []
           continue
@@ -720,7 +720,7 @@ public final class LibraryModel {
         underWay -= 1
         analyzeNext()
         if underWay == 0 { group.cancelAll() }
-        switch outcome {
+        switch attempt {
         case .analyzed(let analysis):
           unsaved.append(analysis)
           made.append(analysis)
@@ -981,7 +981,7 @@ public final class LibraryModel {
   /// What a task of a Scan's task group ends with: an analysis, or the watch
   /// for the Scan's stop.
   private enum Step: Sendable {
-    case analyzed(Outcome)
+    case analyzed(AnalysisAttempt)
     case stopped
   }
 
@@ -1006,7 +1006,7 @@ public final class LibraryModel {
   }
 
   /// What analyzing one Photo came to.
-  private enum Outcome: Sendable {
+  private enum AnalysisAttempt: Sendable {
     /// The Photo got its Analysis.
     case analyzed(Analysis)
     /// The Photo got no Analysis, since its thumbnail did not come even with
@@ -1022,7 +1022,7 @@ public final class LibraryModel {
   /// carries the version given.
   private nonisolated static func analyze(
     _ photo: Photo, library: any PhotoLibrary, analyzer: any PhotoAnalyzer, version: Int
-  ) async -> Outcome {
+  ) async -> AnalysisAttempt {
     guard let thumbnail = try? await library.thumbnail(of: photo),
       let findings = try? await analyzer.analyze(thumbnail.image)
     else {
