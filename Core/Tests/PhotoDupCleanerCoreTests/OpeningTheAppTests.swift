@@ -462,6 +462,27 @@
     #expect(model.offersAScan)
   }
 
+  /// As where the User reset the iPhone's privacy settings since a complete
+  /// Scan, of a Fixture in which it found no Photo Group, or one: iOS asks
+  /// for Access again, and the app has read nothing of the library under it,
+  /// so the screen is the one before the first Scan.
+  @MainActor @Test(arguments: [Fixture.small.name, Fixture.copiesFarApart.name])
+  func atLaunchWithAccessNotYetAskedAfterACompleteScanTheScreenSaysWhatTheAppDoes(
+    _ fixture: String
+  ) async throws {
+    let photos = try #require(Fixture.named(fixture)).photos
+    let launched = try model(
+      of: photos, access: .notYetAsked, store: try await storeScanned(photos))
+
+    await launched.open()
+
+    #expect(launched.lastScanOutcome == .complete)
+    #expect(launched.photoGroups.isEmpty)
+    #expect(launched.showsEmptyState)
+    #expect(!launched.showsNoSimilarPhotosFound)
+    #expect(launched.offersAScan)
+  }
+
   /// A Scan the User cancelled, or that the app ended, before it found any.
   @MainActor @Test(.waitLimit, arguments: [ScanEnding.cancelledByTheUser, .endedWithTheApp])
   func atLaunchAfterAScanThatEndedBeforeItWasCompleteWithoutAPhotoGroupTheScreenSaysWhatTheAppDoes(

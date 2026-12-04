@@ -219,17 +219,31 @@ public final class LibraryModel {
   /// Groups: before the first complete Scan, while no Scan has run since the
   /// app started and no Photo Groups show, once the library check is up to
   /// date, so that it never shows while the Photo Groups of the last Scan
-  /// may still be formed.
+  /// may still be formed. Under Access that lets a Scan read nothing, as
+  /// where iOS asks for it again since a complete Scan, it counts as before
+  /// the first (`showsTheLastCompleteScan`).
   public var showsEmptyState: Bool {
     scanState == .idle && photoGroups.isEmpty && libraryCheck == .upToDate
-      && lastScanOutcome != .complete
+      && !showsTheLastCompleteScan
   }
 
   /// Whether the screen says "No similar photos found": once the last Scan
   /// was complete and no Photo Group shows, and only while the library check
-  /// is up to date, since while it checks, the Photo Groups may still change.
+  /// is up to date, since while it checks, the Photo Groups may still change;
+  /// and only under Access that lets a Scan read the library
+  /// (`showsTheLastCompleteScan`).
   public var showsNoSimilarPhotosFound: Bool {
-    lastScanOutcome == .complete && photoGroups.isEmpty && libraryCheck == .upToDate
+    showsTheLastCompleteScan && photoGroups.isEmpty && libraryCheck == .upToDate
+  }
+
+  /// Whether the last Scan was complete, and the screen shows what it found:
+  /// under Access that lets a Scan read the library, as the model publishes
+  /// the Photo Groups the store keeps only then. Where iOS asks for Access
+  /// again, as after the User reset the iPhone's privacy settings, the app
+  /// knows nothing of the library as it is, and says so by the screen before
+  /// the first Scan, whose "Find Similar Photos" asks for Access.
+  private var showsTheLastCompleteScan: Bool {
+    lastScanOutcome == .complete && access.letsAScanRead
   }
 
   /// Whether the screen offers the Scan with "Find Similar Photos": where

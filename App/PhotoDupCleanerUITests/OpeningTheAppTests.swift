@@ -3,7 +3,8 @@ import XCTest
 /// Opening the app, at launch and on each return to the foreground (spec
 /// 0002, The Library Model): the Photo Groups the store kept show at once,
 /// while the app checks the library for Photos that are gone, and what the
-/// start screen says depends on that check and on how the last Scan ended.
+/// start screen says depends on that check, on how the last Scan ended and
+/// on the Access.
 final class OpeningTheAppTests: XCTestCase {
   /// How many seconds the Stand-ins take to hand out their Photos where a
   /// test watches the library check: long enough to see "Checking for
@@ -104,6 +105,28 @@ final class OpeningTheAppTests: XCTestCase {
     XCTAssertFalse(app.checkingForChanges.exists)
     XCTAssertTrue(app.findSimilarPhotos.exists)
     screenshot("69-once-the-app-has-checked-for-changes-it-says-no-similar-photos-found-again")
+  }
+
+  /// As where the User reset the iPhone's privacy settings since a complete
+  /// Scan of the small Fixture, which found nothing: iOS asks for Access
+  /// again, and the app, which has read nothing of the library under it,
+  /// shows the screen before the first Scan in place of "No similar photos
+  /// found".
+  @MainActor
+  func testWithAccessNotYetAskedAgainAfterACompleteScanTheScreenSaysWhatTheAppDoes() {
+    let app = XCUIApplication.onStandIns(fixture: "small")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 12)
+    XCTAssertTrue(app.noSimilarPhotosFound.waitForExistence(timeout: 10))
+    app.terminate()
+    app.launchArguments += ["--access", "not-yet-asked"]
+
+    app.launchAgainOnItsStore()
+
+    XCTAssertTrue(app.noSimilarPhotosYet.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.findSimilarPhotos.exists)
+    XCTAssertFalse(app.noSimilarPhotosFound.exists)
+    screenshot("49-with-access-not-yet-asked-again-the-screen-is-the-one-before-the-first-scan")
   }
 
   /// A store that spec 0001 left holds the Analyses of the last Scan, and
