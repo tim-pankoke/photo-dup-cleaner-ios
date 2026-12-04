@@ -560,16 +560,22 @@
   }
 
   /// Runs a Scan of the small Fixture on the store given until it ends as
-  /// given, and returns its model, once the store keeps what it shows.
+  /// given, and once the store keeps what it shows, runs the body given with
+  /// its model. A Scan that ended with the app is held meanwhile, as in the
+  /// app it ran no further, so that it changes nothing in the store while
+  /// the body reads it; it goes on only once the body has run, and is done
+  /// before the test is.
   @MainActor
-  private func scan(endingAs ending: ScanEnding, on store: SwiftDataStore) async throws
-    -> LibraryModel
-  {
+  private func afterAScan(
+    endingAs ending: ScanEnding, on store: SwiftDataStore,
+    _ body: (LibraryModel) async throws -> Void
+  ) async throws {
     guard ending != .complete else {
       let model = try model(of: Fixture.small.photos, store: store)
       await model.scan()
       await model.waitUntilTheStoreKeepsWhatItShows()
-      return model
+      try await body(model)
+      return
     }
     let (model, analyzer, scan) = try await scanCaught(
       after: 1, of: Fixture.small.photos, store: store)
@@ -579,28 +585,32 @@
     case .complete, .endedWithTheApp: break
     }
     await model.waitUntilTheStoreKeepsWhatItShows()
-    // The Scan that ended with the app runs on, unwatched, until it is done.
+    if ending != .endedWithTheApp {
+      analyzer.letGo()
+      await scan.value
+    }
+    try await body(model)
     analyzer.letGo()
-    if ending != .endedWithTheApp { await scan.value }
-    return model
+    await scan.value
   }
 
   @MainActor @Test(.waitLimit, arguments: ScanEnding.allCases)
   func theLastScansOutcomeShowsAsItEnds(_ ending: ScanEnding) async throws {
-    let model = try await scan(endingAs: ending, on: try SwiftDataStore())
-
-    #expect(model.lastScanOutcome == ending.outcome)
+    try await afterAScan(endingAs: ending, on: try SwiftDataStore()) { model in
+      #expect(model.lastScanOutcome == ending.outcome)
+    }
   }
 
   @MainActor @Test(.waitLimit, arguments: ScanEnding.allCases)
   func theLastScansOutcomeIsKeptAcrossALaunch(_ ending: ScanEnding) async throws {
     let store = try SwiftDataStore()
-    _ = try await scan(endingAs: ending, on: store)
 
-    let launched = try model(of: Fixture.small.photos, store: store)
-    await launched.open()
+    try await afterAScan(endingAs: ending, on: store) { _ in
+      let launched = try model(of: Fixture.small.photos, store: store)
+      await launched.open()
 
-    #expect(launched.lastScanOutcome == ending.outcome)
+      #expect(launched.lastScanOutcome == ending.outcome)
+    }
   }
 
   // The start screen.
@@ -653,11 +663,11 @@
   func aScanThatEndedBeforeItWasCompleteWithoutAPhotoGroupDoesNotSayNoSimilarPhotosFound(
     _ ending: ScanEnding
   ) async throws {
-    let model = try await scan(endingAs: ending, on: try SwiftDataStore())
-
-    #expect(model.photoGroups.isEmpty)
-    #expect(!model.showsNoSimilarPhotosFound)
-    #expect(!model.showsEmptyState)
+    try await afterAScan(endingAs: ending, on: try SwiftDataStore()) { model in
+      #expect(model.photoGroups.isEmpty)
+      #expect(!model.showsNoSimilarPhotosFound)
+      #expect(!model.showsEmptyState)
+    }
   }
 
   @MainActor @Test(.waitLimit)
@@ -710,13 +720,14 @@
     _ ending: ScanEnding
   ) async throws {
     let store = try SwiftDataStore()
-    _ = try await scan(endingAs: ending, on: store)
 
-    let launched = try model(of: Fixture.small.photos, store: store)
-    await launched.open()
+    try await afterAScan(endingAs: ending, on: store) { _ in
+      let launched = try model(of: Fixture.small.photos, store: store)
+      await launched.open()
 
-    #expect(launched.showsEmptyState)
-    #expect(!launched.showsNoSimilarPhotosFound)
+      #expect(launched.showsEmptyState)
+      #expect(!launched.showsNoSimilarPhotosFound)
+    }
   }
 
   @MainActor @Test(.waitLimit) func whileAScanRunsTheScreenOffersNoOtherScan() async throws {
