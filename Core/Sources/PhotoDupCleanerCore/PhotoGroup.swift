@@ -117,6 +117,35 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     Decision(photoIDs: Set(id), keepers: Set(id), isReviewed: true)
   }
 
+  /// The unreviewed Decision that sends it back for review, where one of its
+  /// Photos changed right before a deletion: on exactly its Photos, with its
+  /// `keepers` as they are.
+  var decisionSendingItBackForReview: Decision {
+    Decision(photoIDs: Set(id), keepers: keepers)
+  }
+
+  /// Whether one of its Photos changed since the model read it, as the
+  /// library holds the Photos given now, by their identifiers: one is gone,
+  /// one was modified, or one it would delete became a favorite. A deletion
+  /// then leaves it out, and it comes back for review (spec 0002, Deletion).
+  func hasChanged(asTheLibraryHolds photosNow: [Photo.ID: Photo]) -> Bool {
+    let toDelete = Set(photosToDelete.map(\.id))
+    return photos.contains { photo in
+      guard let now = photosNow[photo.id] else { return true }
+      return now.modificationDate != photo.modificationDate
+        || (toDelete.contains(photo.id) && now.isFavorite)
+    }
+  }
+
+  /// Its Photos that a deletion deletes (spec 0002, Deletion), newest first:
+  /// where it is reviewed, those that are not its Keepers, never a favorite;
+  /// none where it would keep none of its Photos, since a Photo Group keeps
+  /// at least one; and none where it is to review.
+  var photosToDelete: [Photo] {
+    guard isReviewed, photos.contains(where: { keeps($0.id) }) else { return [] }
+    return photos.filter { !keeps($0.id) && !$0.isFavorite }
+  }
+
   /// Its Photos as its Suggestion ranks them, but its Keepers ahead of the
   /// rest, each in rank order, as the Photo Groups list shows their
   /// thumbnails. Without a Decision, the Suggestion's Keepers rank first, and

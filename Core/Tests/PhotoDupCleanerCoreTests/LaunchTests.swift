@@ -424,6 +424,98 @@
     #expect(Set(await standIns.photos().map(\.id)) == Set(whileAway.map(\.photo.id)))
   }
 
+  @MainActor @Test(.waitLimit) func onTheStandInsADeletionWaitsForTheAnswerInTheirQuestion()
+    async throws
+  {
+    let standIns = try #require(try launch("--stand-ins", "small").standIns)
+    #expect(standIns.showsTheQuestionToDelete)
+    let deleting = Task { await standIns.delete(["small-1"]) }
+    try #require(await eventually { standIns.isAskingToDelete })
+
+    standIns.answerTheQuestionToDelete(allowing: true)
+
+    #expect(await deleting.value == .deleted)
+    #expect(await standIns.photos().count == 11)
+  }
+
+  @MainActor @Test(.waitLimit) func theDeletionFailsArgumentHasTheStandInsFailOnceAllowed()
+    async throws
+  {
+    let standIns = try #require(try launch("--stand-ins", "small", "--deletion", "fails").standIns)
+    #expect(standIns.showsTheQuestionToDelete)
+    let deleting = Task { await standIns.delete(["small-1"]) }
+    try #require(await eventually { standIns.isAskingToDelete })
+
+    standIns.answerTheQuestionToDelete(allowing: true)
+
+    guard case .failed(let reason) = await deleting.value else {
+      Issue.record("The Stand-ins deleted, or the User declined")
+      return
+    }
+    #expect(!reason.isEmpty)
+    #expect(await standIns.photos().count == 12)
+  }
+
+  @MainActor @Test func theDeletionNeverAsksArgumentHasTheStandInsNeverShowTheirQuestion() throws {
+    let standIns = try #require(
+      try launch("--stand-ins", "small", "--deletion", "never-asks").standIns)
+
+    #expect(!standIns.showsTheQuestionToDelete)
+  }
+
+  @MainActor @Test func theDeletionArgumentWithAnUnknownDeletionStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.unknownDeletion("succeeds")) {
+      try launch("--stand-ins", "small", "--deletion", "succeeds")
+    }
+  }
+
+  @MainActor @Test func theDeletionArgumentWithoutADeletionStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.missingDeletion) {
+      try launch("--stand-ins", "small", "--deletion")
+    }
+  }
+
+  @MainActor @Test func theDeletionArgumentWithoutTheStandInsStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.deletionWithoutStandIns) {
+      try launch("--deletion", "fails")
+    }
+  }
+
+  @MainActor @Test func onTheStandInsOfTheReviewedFixtureAnEmptyStoreHoldsItsDecisions()
+    async throws
+  {
+    let model = try launch("--stand-ins", "reviewed", "--empty-store").model
+
+    await model.scan()
+
+    #expect(model.reviewedPhotoGroups.count == 2)
+    #expect(model.photosToDelete.count == 4)
+  }
+
+  /// As a UI test launches the app again on the store it left, where a
+  /// deletion deleted the Decisions the Fixture gave it.
+  @MainActor @Test func withoutTheEmptyStoreArgumentTheStoreHoldsNoneOfTheFixturesDecisions()
+    async throws
+  {
+    let directory = temporaryDirectory()
+    _ = try launch("--stand-ins", "small", "--empty-store", storeDirectory: directory)
+
+    _ = try launch("--stand-ins", "reviewed", storeDirectory: directory)
+
+    #expect(try await SwiftDataStore(directory: directory).decisions() == [])
+  }
+
+  @MainActor @Test func theStandInsOfAFixtureThatChangesRightBeforeDeletingChangeThen()
+    async throws
+  {
+    let standIns = try #require(
+      try launch("--stand-ins", "reviewed-changing-before-deleting").standIns)
+
+    let read = await standIns.photos(identifiedBy: ["favorites-and-edited-2"])
+
+    #expect(read.map(\.isFavorite) == [true])
+  }
+
   @MainActor @Test func theStandInsArgumentWithAnUnknownFixtureStopsTheLaunch() {
     #expect(throws: LaunchArgumentError.unknownFixture("unknown")) {
       try launch("--stand-ins", "unknown")

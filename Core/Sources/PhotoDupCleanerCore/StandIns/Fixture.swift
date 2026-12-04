@@ -30,16 +30,30 @@
     /// in Photos while the app is away; nil where it holds `photos` all
     /// along.
     public let photosWhileAway: [GeneratedPhoto]?
+    /// The Photos the in-memory library holds in place of those it holds
+    /// once the app reads Photos by their identifiers, which it does only
+    /// right before it asks to delete Photos, as where the User changes the
+    /// library in Photos after the app last read it; nil where it holds them
+    /// all along.
+    public let photosBeforeDeleting: [GeneratedPhoto]?
+    /// The User's Decisions that the app's store holds when the app launches
+    /// on the Fixture with an empty store (`--empty-store`), so that the
+    /// Photo Groups of its first Scan show as the User reviewed them; none
+    /// for most.
+    public let decisions: [Decision]
 
     init(
       name: String, photos: [GeneratedPhoto], pace: Duration, access: LibraryAccess = .full,
-      photosWhileAway: [GeneratedPhoto]? = nil
+      photosWhileAway: [GeneratedPhoto]? = nil, photosBeforeDeleting: [GeneratedPhoto]? = nil,
+      decisions: [Decision] = []
     ) {
       self.name = name
       self.photos = photos
       self.pace = pace
       self.access = access
       self.photosWhileAway = photosWhileAway
+      self.photosBeforeDeleting = photosBeforeDeleting
+      self.decisions = decisions
     }
 
     /// Twelve different Photos, an hour apart, and two hidden ones. In the
@@ -340,11 +354,76 @@
       return Fixture(name: "series-with-a-chain", photos: photos + shots, pace: .seconds(1))
     }()
 
+    /// The favorites-and-edited Fixture's Photos, of whose three Photo
+    /// Groups the User reviewed two with Done, which the store holds as
+    /// their Decisions: the newest, of the second Photo and its two copies,
+    /// keeping its favorite copy alone, and the oldest, of the series of
+    /// three shots, keeping its edited shot alone, as their Suggestions do.
+    /// The User has yet to review the Photo Group of the first Photo and
+    /// its two favorite copies. A deletion deletes four Photos, the second
+    /// Photo, its edited copy and the first two shots, and two stay: the
+    /// favorite copy and the edited shot. In the app, a Scan of them takes
+    /// about four seconds.
+    public static let reviewed = Fixture(
+      name: "reviewed", photos: favoritesAndEdited.photos, pace: favoritesAndEdited.pace,
+      decisions: [
+        Decision(
+          photoIDs: [
+            "favorites-and-edited-2", "favorites-and-edited-edited",
+            "favorites-and-edited-favorite",
+          ],
+          keepers: ["favorites-and-edited-favorite"], isReviewed: true),
+        Decision(
+          photoIDs: [
+            "favorites-and-edited-shot-1", "favorites-and-edited-shot-2",
+            "favorites-and-edited-shot-3",
+          ],
+          keepers: ["favorites-and-edited-shot-3"], isReviewed: true),
+      ])
+
+    /// The reviewed Fixture, whose second Photo the User marks a favorite
+    /// after the app last read the library, so that right before it asks to
+    /// delete, the app finds that a Photo it would delete became a favorite:
+    /// it leaves the newest Photo Group out, which comes back for review, and
+    /// deletes the first two shots of the series alone.
+    public static let reviewedChangingBeforeDeleting = Fixture(
+      name: "reviewed-changing-before-deleting", photos: reviewed.photos, pace: reviewed.pace,
+      photosBeforeDeleting: reviewed.photos.map { photo in
+        photo.photo.id == "favorites-and-edited-2" ? photo.changed(isFavorite: true) : photo
+      },
+      decisions: reviewed.decisions)
+
+    /// The reviewed-changing-before-deleting Fixture, whose first shot the
+    /// User deletes in Photos besides, so that right before it asks to
+    /// delete, the app leaves both reviewed Photo Groups out, which come back
+    /// for review, and finds nothing left to delete.
+    public static let reviewedAllChangingBeforeDeleting = Fixture(
+      name: "reviewed-all-changing-before-deleting", photos: reviewed.photos, pace: reviewed.pace,
+      photosBeforeDeleting: reviewedChangingBeforeDeleting.photosBeforeDeleting?.filter {
+        $0.photo.id != "favorites-and-edited-shot-1"
+      },
+      decisions: reviewed.decisions)
+
+    /// The reviewed Fixture's Photos less the four that a deletion deletes:
+    /// the library once the User deleted them in the app, on which a UI test
+    /// launches the app again, on the store the deletion left, since the
+    /// in-memory library of a new launch holds its Fixture's Photos again.
+    public static let reviewedOnceDeleted = Fixture(
+      name: "reviewed-once-deleted",
+      photos: reviewed.photos.filter {
+        ![
+          "favorites-and-edited-2", "favorites-and-edited-edited", "favorites-and-edited-shot-1",
+          "favorites-and-edited-shot-2",
+        ].contains($0.photo.id)
+      },
+      pace: reviewed.pace)
+
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
       copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, copiesFarApartOffline, series,
       seriesChangingWhileAway,
-      seriesWithAChain, screenshots, favoritesAndEdited,
+      seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
+      reviewedAllChangingBeforeDeleting, reviewedOnceDeleted,
     ]
 
     public static func named(_ name: String) -> Fixture? {

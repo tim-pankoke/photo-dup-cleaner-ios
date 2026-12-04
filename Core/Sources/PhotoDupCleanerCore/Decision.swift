@@ -54,6 +54,13 @@ struct Decisions {
     decidedPhotos.formUnion(decision.photoIDs)
   }
 
+  /// Takes away the Decision on exactly the Photos identified, where there
+  /// is one.
+  mutating func remove(on photoIDs: Set<Photo.ID>) {
+    byPhotos[photoIDs] = nil
+    decidedPhotos = Set(byPhotos.keys.joined())
+  }
+
   /// These Decisions, with those given in place of any on the same Photos.
   func merging(_ newer: Decisions) -> Decisions {
     Decisions(Array(byPhotos.values) + Array(newer.byPhotos.values))
@@ -83,6 +90,12 @@ public protocol DecisionStore: Sendable {
 
   /// Keeps the Decision, in place of any earlier one on the same Photos.
   func save(_ decision: Decision) async throws
+
+  /// Deletes the Decision on exactly the Photos of each Photo Group given,
+  /// by their identifiers, where it keeps one, and keeps every other, as
+  /// once a deletion deleted Photos of those Photo Groups (spec 0002,
+  /// Deletion).
+  func deleteDecisions(on photoIDs: [Set<Photo.ID>]) async throws
 }
 
 /// Where the Library Model keeps what outlives the app: the Analyses, the

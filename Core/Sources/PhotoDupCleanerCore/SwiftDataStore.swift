@@ -8,10 +8,11 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
 
-  /// A store in memory, which holds nothing until something is saved and
-  /// shares nothing with any other store.
-  public init() throws {
-    try self.init(ModelConfiguration(UUID().uuidString, isStoredInMemoryOnly: true))
+  /// A store in memory, which shares nothing with any other store, and holds
+  /// nothing until something is saved but the Decisions given.
+  public init(holding decisions: [Decision] = []) throws {
+    try self.init(
+      ModelConfiguration(UUID().uuidString, isStoredInMemoryOnly: true), holding: decisions)
   }
 
   /// The store in `directory`, which it creates where it is missing. Erasing
@@ -19,6 +20,9 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// Erasing what spec 0001 did not keep deletes the Photo Groups and the
   /// last Scan's outcome, and keeps the rest, so that the app launches as it
   /// does the first time after the update (`Launch`, `--store-of-spec-0001`).
+  /// Then it holds the Decisions given, each in place of any it kept on the
+  /// same Photos, as the app's store holds a Fixture's on the Stand-ins
+  /// (`Fixture.decisions`).
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
@@ -26,7 +30,8 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// Decisions and the settings stay behind with them. So `directory` is the
   /// store's own.
   public init(
-    directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false
+    directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false,
+    holding decisions: [Decision] = []
   ) throws {
     let fileName = "PhotoDupCleaner.store"
     if erasing {
@@ -46,11 +51,12 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     try excluded.setResourceValues(outOfBackups)
     try self.init(
       ModelConfiguration(url: directory.appending(path: fileName)),
-      erasingWhatSpec0001DidNotKeep: erasingWhatSpec0001DidNotKeep)
+      erasingWhatSpec0001DidNotKeep: erasingWhatSpec0001DidNotKeep, holding: decisions)
   }
 
   private init(
-    _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
+    _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false,
+    holding decisions: [Decision]
   ) throws {
     // A store of a version without Decisions, settings, Photo Groups or an
     // outcome gains them by SwiftData's lightweight migration, keeping what
@@ -62,6 +68,12 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     if erasingWhatSpec0001DidNotKeep {
       try context.delete(model: StoredPhotoGroups.self)
       try context.delete(model: StoredScanOutcome.self)
+      try context.save()
+    }
+    if !decisions.isEmpty {
+      for decision in decisions {
+        context.insert(try StoredDecision(decision))
+      }
       try context.save()
     }
     modelContainer = container
@@ -99,6 +111,16 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 
   public func save(_ decision: Decision) throws {
     modelContext.insert(try StoredDecision(decision))
+    try modelContext.save()
+  }
+
+  public func deleteDecisions(on photoIDs: [Set<Photo.ID>]) throws {
+    let keys = Set(try photoIDs.map(StoredDecision.key(of:)))
+    guard !keys.isEmpty else { return }
+    for stored in try modelContext.fetch(FetchDescriptor<StoredDecision>())
+    where keys.contains(stored.photos) {
+      modelContext.delete(stored)
+    }
     try modelContext.save()
   }
 
@@ -278,9 +300,15 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   var isReviewed = false
 
   init(_ decision: Decision) throws {
-    photos = String(decoding: try JSONEncoder().encode(decision.photoIDs.sorted()), as: UTF8.self)
+    photos = try Self.key(of: decision.photoIDs)
     keepers = decision.keepers.sorted()
     isReviewed = decision.isReviewed
+  }
+
+  /// The unique key of a Decision on the Photos identified: their
+  /// identifiers, sorted, as a JSON array.
+  static func key(of photoIDs: Set<Photo.ID>) throws -> String {
+    String(decoding: try JSONEncoder().encode(photoIDs.sorted()), as: UTF8.self)
   }
 
   var decision: Decision {

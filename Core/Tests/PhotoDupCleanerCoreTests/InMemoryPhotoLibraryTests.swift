@@ -689,4 +689,121 @@
 
     #expect(await library.photos().map(\.id) == ["photo-1", "photo-2", "photo-3"])
   }
+
+  // Deleting (spec 0002, Deletion), and reading the Photos again right before.
+
+  @Test func theInMemoryLibraryHandsOutThePhotosIdentifiedThatItHoldsInCreationOrder() async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(3, idPrefix: "photo")
+        + GeneratedPhoto.distinct(1, idPrefix: "hidden").map { $0.hidden() })
+
+    #expect(
+      await library.photos(identifiedBy: ["photo-3", "photo-1", "hidden-1", "gone"]).map(\.id) == [
+        "photo-1", "photo-3",
+      ])
+  }
+
+  @Test func theInMemoryLibraryHandsOutNoPhotoWhereNoneIsIdentified() async {
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(2, idPrefix: "photo"))
+
+    #expect(await library.photos(identifiedBy: []) == [])
+  }
+
+  @Test func underLimitedAccessTheInMemoryLibraryHandsOutOnlyTheSelectedOfThePhotosIdentified()
+    async
+  {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(
+      [photos[0].selected(), photos[1], photos[2].selected()], access: .limited)
+
+    #expect(
+      await library.photos(identifiedBy: ["photo-1", "photo-2"]).map(\.id) == ["photo-1"])
+  }
+
+  @Test func whereTheUserAllowsItTheInMemoryLibraryDeletesThePhotosInOneRequest() async {
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(3, idPrefix: "photo"))
+
+    #expect(await library.delete(["photo-1", "photo-3"]) == .deleted)
+
+    #expect(await library.photos().map(\.id) == ["photo-2"])
+    #expect(library.deletionRequests == [["photo-1", "photo-3"]])
+  }
+
+  @Test func whereTheUserDeclinesTheInMemoryLibraryDeletesNothing() async {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(3, idPrefix: "photo"), deleting: .answeredAtOnce(allowing: false))
+
+    #expect(await library.delete(["photo-1"]) == .declined)
+
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-2", "photo-3"])
+    #expect(library.deletionRequests == [["photo-1"]])
+  }
+
+  @MainActor @Test(.waitLimit)
+  func anInMemoryLibraryThatAsksWaitsForTheUsersAnswerInTheStandInsQuestion() async throws {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(2, idPrefix: "photo"), deleting: .asks)
+    let deleting = Task { await library.delete(["photo-2"]) }
+    try #require(await eventually { library.isAskingToDelete })
+    #expect(await library.photos().count == 2)
+
+    library.answerTheQuestionToDelete(allowing: true)
+
+    #expect(await deleting.value == .deleted)
+    #expect(!library.isAskingToDelete)
+    #expect(await library.photos().map(\.id) == ["photo-1"])
+  }
+
+  @MainActor @Test(.waitLimit)
+  func anInMemoryLibraryThatAsksDeletesNothingWhereTheUserAnswersDontAllow() async throws {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(2, idPrefix: "photo"), deleting: .asks)
+    let deleting = Task { await library.delete(["photo-2"]) }
+    try #require(await eventually { library.isAskingToDelete })
+
+    library.answerTheQuestionToDelete(allowing: false)
+
+    #expect(await deleting.value == .declined)
+    #expect(await library.photos().count == 2)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func anInMemoryLibraryThatFailsOnceAllowedGivesItsReasonAndDeletesNothing() async throws {
+    let library = InMemoryPhotoLibrary(
+      GeneratedPhoto.distinct(2, idPrefix: "photo"), deleting: .failsOnceAllowed(reason: "Busy"))
+    let deleting = Task { await library.delete(["photo-2"]) }
+    try #require(await eventually { library.isAskingToDelete })
+
+    library.answerTheQuestionToDelete(allowing: true)
+
+    #expect(await deleting.value == .failed(reason: "Busy"))
+    #expect(await library.photos().count == 2)
+  }
+
+  @Test(arguments: [
+    (InMemoryPhotoLibrary.Deleting.asks, true),
+    (.failsOnceAllowed(reason: "Busy"), true),
+    (.neverAsks, false),
+    (.answeredAtOnce(allowing: true), false),
+  ])
+  func theStandInsQuestionShowsWhereTheInMemoryLibraryAsks(
+    deleting: InMemoryPhotoLibrary.Deleting, shows: Bool
+  ) {
+    #expect(InMemoryPhotoLibrary([], deleting: deleting).showsTheQuestionToDelete == shows)
+  }
+
+  @Test func theInMemoryLibraryChangesRightBeforeDeletingOnceTheAppReadsPhotosByIdentifier()
+    async
+  {
+    let photos = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let changed = [photos[0], photos[1].changed(isFavorite: true)]
+    let library = InMemoryPhotoLibrary(photos, changingRightBeforeDeletingTo: changed)
+    #expect(await library.photos().count == 3)
+
+    let read = await library.photos(identifiedBy: ["photo-2", "photo-3"])
+
+    #expect(read.map(\.id) == ["photo-2"])
+    #expect(read.first?.isFavorite == true)
+    #expect(await library.photos().map(\.id) == ["photo-1", "photo-2"])
+  }
 #endif
