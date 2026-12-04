@@ -120,7 +120,7 @@ final class OpeningTheAppTests: XCTestCase {
     app.scanUntilItIsComplete(photos: 12)
     XCTAssertTrue(app.noSimilarPhotosFound.waitForExistence(timeout: 10))
     app.terminate()
-    app.launchArguments += ["--access", "not-yet-asked"]
+    app.setLaunchArgument("--access", to: "not-yet-asked")
 
     app.launchAgainOnItsStore()
 

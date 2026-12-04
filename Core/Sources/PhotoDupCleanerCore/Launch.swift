@@ -163,19 +163,14 @@ private struct LaunchOptions {
       erasesWhatSpec0001DidNotKeep = arguments.contains("--store-of-spec-0001")
       analyzesWithTheStandIn = arguments.contains("--stand-in-analyzer")
       showsTheReadout = arguments.contains("--readout")
-      if let count = try Self.value(of: "--hold-after", in: arguments, missing: .missingHoldCount) {
-        guard let held = Int(count), held >= 0 else {
-          throw LaunchArgumentError.invalidHoldCount(count)
-        }
-        holdsAfter = held
-      }
-      if let seconds = try Self.value(
-        of: "--reading-pace", in: arguments, missing: .missingReadingPace)
+      holdsAfter = try Self.wholeNumber(
+        after: "--hold-after", in: arguments, missing: .missingHoldCount,
+        invalid: LaunchArgumentError.invalidHoldCount)
+      if let seconds = try Self.wholeNumber(
+        after: "--reading-pace", in: arguments, missing: .missingReadingPace,
+        invalid: LaunchArgumentError.invalidReadingPace)
       {
-        guard let pace = Int(seconds), pace >= 0 else {
-          throw LaunchArgumentError.invalidReadingPace(seconds)
-        }
-        readingPace = .seconds(pace)
+        readingPace = .seconds(seconds)
       }
       if let name = try Self.value(of: "--stand-ins", in: arguments, missing: .missingFixture) {
         guard let fixture = Fixture.named(name) else {
@@ -202,6 +197,19 @@ private struct LaunchOptions {
       guard let index = arguments.firstIndex(of: flag) else { return nil }
       guard index + 1 < arguments.endIndex else { throw missing }
       return arguments[index + 1]
+    }
+
+    /// The whole number from 0 on that follows the flag given, or nil
+    /// without the flag. It throws the error given where the flag is the
+    /// last argument, and the one `invalid` makes of the argument that
+    /// follows it where that is no whole number from 0 on.
+    private static func wholeNumber(
+      after flag: String, in arguments: [String], missing: LaunchArgumentError,
+      invalid: (String) -> LaunchArgumentError
+    ) throws -> Int? {
+      guard let value = try value(of: flag, in: arguments, missing: missing) else { return nil }
+      guard let number = Int(value), number >= 0 else { throw invalid(value) }
+      return number
     }
   #endif
 }
