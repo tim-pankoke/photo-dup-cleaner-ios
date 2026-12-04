@@ -47,15 +47,15 @@ public final class LibraryModel {
   public private(set) var lastScanOutcome = ScanOutcome.noneYet
   /// The saving of the last Scan's outcome, each after the one before, so
   /// that the store keeps the last.
-  private var savingOutcome: Task<Void, Never>?
+  private var savingOutcome = OneAfterTheOther()
   /// The reading of what the store keeps for the launch, which the first
   /// `open()` starts.
   private var readingTheStore: Task<Void, Never>?
   /// Whether the app left the foreground since it last opened the model
   /// (`leaveTheForeground()`), so that the next `open()` is a return.
   private var hasLeftTheForeground = false
-  /// The library check under way, or the last one.
-  private var checking: Task<Void, Never>?
+  /// The library checks, each after the one before.
+  private var checks = OneAfterTheOther()
 
   /// Whether the first Scan waits for the User's answer to its request for
   /// full Access, while iOS's alert, or the Stand-ins', asks them.
@@ -186,7 +186,7 @@ public final class LibraryModel {
   private var regrouping: Task<Void, Never>?
   /// The saving of the settings, each change after the one before, so that
   /// the store keeps the last.
-  private var savingSettings: Task<Void, Never>?
+  private var savingSettings = OneAfterTheOther()
   /// The Photo Groups published last that are yet to be saved, where they
   /// wait for the saving of those published before.
   private var photoGroupsToSave: [PhotoGroup]?
@@ -299,7 +299,7 @@ public final class LibraryModel {
   private var hasReadTheStoredDecisions = false
   /// The saving of the Decisions made, each after the one made before, so
   /// that the store keeps the last one made on the same Photos.
-  private var savingDecisions: Task<Void, Never>?
+  private var savingDecisions = OneAfterTheOther()
 
   /// A model of the library, which analyzes with the analyzer and keeps the
   /// Analyses, the User's Decisions and the settings in the store. Its
@@ -477,15 +477,10 @@ public final class LibraryModel {
   /// the app last opened: until then, the library check is checking.
   private func checkTheLibrary() async {
     libraryCheck = .checking
-    let earlier = checking
-    let check = Task {
-      await earlier?.value
-      await dropThePhotosThatAreGone()
-    }
-    checking = check
+    let check = checks.then { await self.dropThePhotosThatAreGone() }
     await check.value
-    guard checking == check else { return }
-    checking = nil
+    // A later check has its own end.
+    guard checks.last == check else { return }
     libraryCheck = .upToDate
   }
 
@@ -577,11 +572,11 @@ public final class LibraryModel {
   /// saved them.
   public func waitUntilTheSettingsApply() async {
     while true {
-      let (regrouping, savingSettings) = (regrouping, savingSettings)
+      let (regrouping, savingSettings) = (regrouping, savingSettings.last)
       await regrouping?.value
       await savingSettings?.value
       // A change made meanwhile has its own.
-      if regrouping == self.regrouping && savingSettings == self.savingSettings { return }
+      if regrouping == self.regrouping && savingSettings == self.savingSettings.last { return }
     }
   }
 
@@ -594,7 +589,7 @@ public final class LibraryModel {
     while let saving = savingPhotoGroups {
       await saving.value
     }
-    await savingOutcome?.value
+    await savingOutcome.last?.value
   }
 
   /// Returns once the running Scan, or the last one, has stopped, as
@@ -635,12 +630,9 @@ public final class LibraryModel {
   /// taken before, so that the store keeps the last.
   private func keep(_ outcome: ScanOutcome) {
     lastScanOutcome = outcome
-    let (earlier, store) = (savingOutcome, store)
-    savingOutcome = Task {
-      await earlier?.value
-      // An outcome that cannot be saved still shows, until the app ends.
-      try? await store.save(outcome)
-    }
+    let store = store
+    // An outcome that cannot be saved still shows, until the app ends.
+    savingOutcome.then { try? await store.save(outcome) }
   }
 
   /// The Scan of `scan()`, in its task, which a stop cancels. Once
@@ -816,7 +808,10 @@ public final class LibraryModel {
   }
 
   /// Saves the Photo Groups, after those published before, which it saves
-  /// only where none were published since, so that the store keeps the last.
+  /// only where none were published since, so that the store keeps the last:
+  /// unlike the saves `OneAfterTheOther` runs, it skips those that wait,
+  /// since each saving holds every Photo Group, and they change as often as
+  /// the User moves a slider.
   private func save(_ photoGroups: [PhotoGroup]) {
     photoGroupsToSave = photoGroups
     guard savingPhotoGroups == nil else { return }
@@ -877,12 +872,9 @@ public final class LibraryModel {
   /// Saves the settings as they are, after the settings changed before, so
   /// that the store keeps the last.
   private func saveTheSettings() {
-    let (earlier, store, settings) = (savingSettings, store, settings)
-    savingSettings = Task {
-      await earlier?.value
-      // Settings that cannot be saved still apply, until the app ends.
-      try? await store.save(settings)
-    }
+    let (store, settings) = (store, settings)
+    // Settings that cannot be saved still apply, until the app ends.
+    savingSettings.then { try? await store.save(settings) }
   }
 
   /// Publishes `grouped` as `photoGroups`, each with the Decision that
@@ -910,15 +902,9 @@ public final class LibraryModel {
   /// Saves the Decision, after every Decision made before it, and returns
   /// once the store has saved it, or could not.
   private func save(_ decision: Decision) async {
-    let earlier = savingDecisions
     let store = store
-    let saving = Task {
-      await earlier?.value
-      // A Decision that cannot be saved still applies, until the app ends.
-      try? await store.save(decision)
-    }
-    savingDecisions = saving
-    await saving.value
+    // A Decision that cannot be saved still applies, until the app ends.
+    await savingDecisions.then { try? await store.save(decision) }.value
   }
 
   /// What the model keeps of the Photos it last grouped: the Photos, the
