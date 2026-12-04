@@ -650,12 +650,21 @@ public final class LibraryModel {
   /// Returns once the running Scan, or the last one, has stopped, as
   /// `scan()` does: a paused or cancelled one once its analyses under way
   /// have ended, after saving what it analyzed and grouping the Photos it
-  /// has Analyses of; and so has the library check under way, with its Check,
-  /// which leaving the foreground stops as it pauses a Scan. Without either,
-  /// it returns at once. The app waits with it in the background, where iOS
-  /// would otherwise suspend it before a paused Scan, or Check, has saved.
+  /// has Analyses of. Without a Scan, it returns at once. The app waits with
+  /// it in the background, where iOS would otherwise suspend it before a
+  /// paused Scan has saved.
   public func waitUntilTheScanStops() async {
     await scanTask?.value
+  }
+
+  /// Returns once the last library check has stopped, or is done: one that
+  /// leaving the foreground stopped once it has read the library, and its
+  /// Check, where it runs one, once its analyses under way have ended, after
+  /// saving what it analyzed and grouping the Photos it has Analyses of.
+  /// Without a library check, it returns at once. The app waits with it in
+  /// the background, where iOS would otherwise suspend it before a paused
+  /// Check has saved.
+  public func waitUntilTheLibraryCheckStops() async {
     await libraryChecks.last?.value
   }
 

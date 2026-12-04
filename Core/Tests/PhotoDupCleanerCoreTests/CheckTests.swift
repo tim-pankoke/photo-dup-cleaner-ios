@@ -115,6 +115,26 @@
     return (model, library, analyzer, store, opening)
   }
 
+  /// The Check of `checkCaught()`, once the app left the foreground, which
+  /// paused it after it had analyzed one of the Photos `added`, and it has
+  /// stopped: the model, its library, its analyzer, which holds back every
+  /// later analysis until the test lets them go, its store, and the Photo
+  /// the Check analyzed.
+  @MainActor
+  private func checkPaused() async throws -> (
+    model: LibraryModel, library: InMemoryPhotoLibrary, analyzer: WatchedAnalyzer,
+    store: SwiftDataStore, analyzedByTheCheck: Set<Photo.ID>
+  ) {
+    let (model, library, analyzer, store, opening) = try await checkCaught()
+    model.leaveTheForeground()
+    await opening.value
+    await model.waitUntilTheLibraryCheckStops()
+    let analyzedByTheCheck = Set(try await store.analyses().map(\.photoID)).subtracting(
+      analyzedBefore.map(\.photo.id))
+    try #require(analyzedByTheCheck.count == 1)
+    return (model, library, analyzer, store, analyzedByTheCheck)
+  }
+
   /// The User can start a Scan while the Check runs, which takes its place
   /// (spec 0002, story 19).
   @MainActor @Test(.waitLimit)
@@ -141,16 +161,9 @@
   func aCheckPausedAsTheAppLeavesStopsAfterSavingWhatItAnalyzedAndTheNextOpeningContinuesIt()
     async throws
   {
-    let (model, library, analyzer, store, opening) = try await checkCaught()
-
-    model.leaveTheForeground()
-    await opening.value
-    await model.waitUntilTheScanStops()
+    let (model, library, analyzer, store, analyzedByTheCheck) = try await checkPaused()
 
     #expect(model.libraryCheck == .checking)
-    let analyzedByTheCheck = Set(try await store.analyses().map(\.photoID)).subtracting(
-      analyzedBefore.map(\.photo.id))
-    try #require(analyzedByTheCheck.count == 1)
     let requestedByTheCheck = library.thumbnailRequests.count
     analyzer.letGo()
     await model.open()
@@ -166,13 +179,7 @@
   /// paused.
   @MainActor @Test(.waitLimit)
   func aCheckPausedAsTheAppLeavesContinuesAtTheNextLaunch() async throws {
-    let (paused, _, _, store, opening) = try await checkCaught()
-    paused.leaveTheForeground()
-    await opening.value
-    await paused.waitUntilTheScanStops()
-    let analyzedByTheCheck = Set(try await store.analyses().map(\.photoID)).subtracting(
-      analyzedBefore.map(\.photo.id))
-    try #require(analyzedByTheCheck.count == 1)
+    let (_, _, _, store, analyzedByTheCheck) = try await checkPaused()
     let analyzer = WatchedAnalyzer()
     let (launched, library) = try modelAndLibrary(
       of: analyzedBefore + added, analyzer: analyzer, store: store)

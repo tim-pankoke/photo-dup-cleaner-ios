@@ -70,9 +70,9 @@ private struct AccessFollowsSettings: ViewModifier {
 /// the paused Scan, or else checks the library, and after a complete Scan
 /// continues the Check (`LibraryModel.open()`); and the screen stays awake
 /// while the model asks for it, which it never does for a Check. Leaving the
-/// foreground, the app keeps running until the paused Scan, or Check, has
-/// saved what it analyzed, and the store the settings changed last, the
-/// Photo Groups and the Scan outcome.
+/// foreground, the app keeps running until the paused Scan, and the paused
+/// Check, have saved what they analyzed, and the store the settings changed
+/// last, the Photo Groups and the Scan outcome.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
 /// in the background, the store keeps its Scan outcome unfinished, and the
@@ -90,6 +90,7 @@ private struct ModelFollowsTheApp: ViewModifier {
           // iOS may suspend the app soon after it leaves the foreground.
           keepRunning(while: "Pausing the Scan or the Check, and saving what the screen shows") {
             await model.waitUntilTheScanStops()
+            await model.waitUntilTheLibraryCheckStops()
             await model.waitUntilTheSettingsApply()
             await model.waitUntilTheStoreKeepsWhatItShows()
           }
