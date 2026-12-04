@@ -54,10 +54,10 @@ final class PlainWordsTests: XCTestCase {
 
     // The User tries to stop keeping the only Keeper, the second Photo, the
     // oldest, last of the three, and keeps a second one.
-    app.gridPhotos.element(boundBy: 2).keepCheckmark.tap()
+    app.gridPhotos.element(boundBy: 2).keepToggle.tap()
     try assertPlainWords(showing: app.alerts["Keep at Least One Photo"], in: app)
     app.alerts.buttons["OK"].tap()
-    app.gridPhotos.element(boundBy: 1).keepCheckmark.tap()
+    app.gridPhotos.element(boundBy: 1).keepToggle.tap()
     XCTAssertTrue(
       app.gridPhotos.element(boundBy: 1).keepMarks.firstMatch.waitForExistence(timeout: 10))
 

@@ -290,7 +290,7 @@ final class RealLibraryTests: XCTestCase {
     // The newest of the Photos the Suggestion does not keep.
     let notKept = try XCTUnwrap(
       app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 })
-    notKept.keepCheckmark.tap()
+    notKept.keepToggle.tap()
     XCTAssertTrue(notKept.keepMarks.firstMatch.waitForExistence(timeout: 10))
     XCTAssertEqual(app.grid.keepMarks.count, 2)
 

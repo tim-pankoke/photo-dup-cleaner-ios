@@ -23,7 +23,7 @@ final class DecisionsTests: XCTestCase {
       app.gridPhotos.element(boundBy: Self.copied).images["Favorite"].exists,
       "the first-ranked Photo is a favorite")
 
-    app.gridPhotos.element(boundBy: Self.copied).keepCheckmark.tap()
+    app.gridPhotos.element(boundBy: Self.copied).keepToggle.tap()
 
     assertKeepers([1], of: 3, in: app)
     XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
@@ -46,16 +46,16 @@ final class DecisionsTests: XCTestCase {
     XCTAssertFalse(app.lookingThroughThePhotos.exists)
     screenshot("54-after-a-relaunch-the-photo-groups-list-shows-the-keepers-of-the-decision")
     photoGroup.tap()
-    openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
+    app.assertThePhotoGroupScreenShows(photos: 3)
     assertKeepers([1, 2], of: 3, in: app)
     screenshot("55-after-a-relaunch-the-photo-group-screen-shows-the-keepers-of-the-decision")
   }
 
   @MainActor
   func testTappingTheLastKeeperOfAPhotoGroupLeavesItMarkedAndTheScreenSaysWhy() {
-    let app = launchAndOpenThePhotoGroupOfTheCopies()
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies()
 
-    app.gridPhotos.element(boundBy: Self.copied).keepCheckmark.tap()
+    app.gridPhotos.element(boundBy: Self.copied).keepToggle.tap()
 
     assertTheLastKeeperStays(
       screenshot: "56-the-last-keeper-of-a-photo-group-stays-and-the-screen-says-why", in: app)
@@ -67,15 +67,9 @@ final class DecisionsTests: XCTestCase {
   /// favorites, which are its two Keepers, and the first Photo.
   @MainActor
   func testTappingAFavoriteLeavesItAKeeperAndTheScreenSaysWhy() {
-    let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
-    app.launch()
-    app.scanUntilItIsComplete(photos: 13)
-    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
-    app.photoGroups.element(boundBy: 1).tap()
-    app.assertThePhotoGroupScreenShows(photos: 3)
-    assertKeepers([0, 1], of: 3, in: app)
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheFavorites()
 
-    app.gridPhotos.element(boundBy: 1).keepCheckmark.tap()
+    app.gridPhotos.element(boundBy: 1).keepToggle.tap()
 
     assertTheFavoriteStays(
       screenshot: "57-a-favorite-stays-a-keeper-and-the-screen-says-why", in: app)
@@ -92,7 +86,7 @@ final class DecisionsTests: XCTestCase {
     let app = launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked()
     // The Decision keeps the second-ranked Photo alone, and not the copied
     // one, which ranks first.
-    app.gridPhotos.element(boundBy: Self.copied).keepCheckmark.tap()
+    app.gridPhotos.element(boundBy: Self.copied).keepToggle.tap()
     assertKeepers([1], of: 3, in: app)
     app.terminate()
 
@@ -106,7 +100,7 @@ final class DecisionsTests: XCTestCase {
     XCTAssertFalse(photoGroup.changedSinceTheDecision.exists)
     XCTAssertEqual(photoGroup.keepMarks.count, 2)
     photoGroup.tap()
-    openThePhotoGroupOfTheCopies(in: app, photos: 3, tapping: false)
+    app.assertThePhotoGroupScreenShows(photos: 3)
     XCTAssertTrue(app.gridPhotos.element(boundBy: Self.copied).images["Favorite"].exists)
     assertKeepers([1, 2], of: 3, in: app)
     screenshot("61-a-decision-keeps-a-photo-marked-a-favorite-since-beside-its-own-keepers")
@@ -136,7 +130,7 @@ final class DecisionsTests: XCTestCase {
     screenshot("58-a-photo-group-that-gained-a-copy-is-marked-as-changed-since-the-users-choice")
     photoGroup.tap()
     // The third copy, saved two years later, is the newest.
-    openThePhotoGroupOfTheCopies(in: app, photos: 4, tapping: false)
+    app.assertThePhotoGroupScreenShows(photos: 4)
     XCTAssertTrue(app.changedSinceTheDecision.exists)
     assertKeepers([3], of: 4, in: app)
     screenshot("59-the-photo-group-screen-marks-the-change-and-shows-the-suggestion")
@@ -158,21 +152,6 @@ final class DecisionsTests: XCTestCase {
   private static let copied = 2
 
   /// Launches the app on the copies-far-apart Fixture, scans it, opens its
-  /// one Photo Group, and asserts that the Photo Group keeps its first-ranked
-  /// Photo alone, the copied one, as its Suggestion does.
-  @MainActor
-  private func launchAndOpenThePhotoGroupOfTheCopies(
-    file: StaticString = #filePath, line: UInt = #line
-  ) -> XCUIApplication {
-    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
-    app.launch()
-    app.scanUntilItIsComplete(photos: 8, file: file, line: line)
-    openThePhotoGroupOfTheCopies(in: app, photos: 3, file: file, line: line)
-    assertKeepers([Self.copied], of: 3, in: app, file: file, line: line)
-    return app
-  }
-
-  /// Launches the app on the copies-far-apart Fixture, scans it, opens its
   /// one Photo Group, taps the checkmark of its second-ranked Photo, the copy
   /// saved three months later, in the middle of the grid, which is no Keeper
   /// yet, and asserts that the tap marked it Keep beside the first-ranked
@@ -181,25 +160,9 @@ final class DecisionsTests: XCTestCase {
   private func launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked(
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
-    let app = launchAndOpenThePhotoGroupOfTheCopies(file: file, line: line)
-    app.gridPhotos.element(boundBy: 1).keepCheckmark.tap()
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies(file: file, line: line)
+    app.gridPhotos.element(boundBy: 1).keepToggle.tap()
     assertKeepers([1, Self.copied], of: 3, in: app, file: file, line: line)
     return app
-  }
-
-  /// Opens the one Photo Group of the copies-far-apart Fixture from the list,
-  /// where `tapping`, and waits until its screen shows its Photos, as many
-  /// as given.
-  @MainActor
-  private func openThePhotoGroupOfTheCopies(
-    in app: XCUIApplication, photos: Int, tapping: Bool = true, file: StaticString = #filePath,
-    line: UInt = #line
-  ) {
-    if tapping {
-      XCTAssertTrue(
-        app.photoGroups.firstMatch.waitForExistence(timeout: 10), file: file, line: line)
-      app.photoGroups.firstMatch.tap()
-    }
-    app.assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
   }
 }

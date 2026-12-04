@@ -64,7 +64,7 @@ final class FullScreenViewTests: XCTestCase {
   /// right shows no other.
   @MainActor
   func testASwipeShowsTheNextOrThePreviousPhotoOfThePhotoGroupAndEndsAtItsFirstAndItsLast() {
-    let app = launchAndOpenThePhotoGroupOfTheCopies()
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies()
     app.openFullScreen(photo: 1)
     assertFullScreenShowsTheCopies(photo: 1, in: app)
 
@@ -95,12 +95,12 @@ final class FullScreenViewTests: XCTestCase {
   /// Photo Group screen shows the same once the view closes.
   @MainActor
   func testKeepToggledInFullScreenShowsOnThePhotoGroupScreenAfterwards() {
-    let app = launchAndOpenThePhotoGroupOfTheCopies()
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies()
     app.openFullScreen(photo: 0)
     assertFullScreenShowsTheCopies(photo: 0, in: app)
-    XCTAssertFalse(app.belowThePhoto.keepCheckmark.isSelected)
+    XCTAssertFalse(app.belowThePhoto.keepToggle.isSelected)
 
-    app.belowThePhoto.keepCheckmark.tap()
+    app.belowThePhoto.keepToggle.tap()
 
     assertTheKeepButton(isSelected: true, in: app)
     screenshot("66-keep-toggled-in-full-screen")
@@ -109,7 +109,7 @@ final class FullScreenViewTests: XCTestCase {
     app.swipeLeft()
     assertFullScreenShowsTheCopies(photo: 2, in: app)
     assertTheKeepButton(isSelected: true, in: app)
-    app.belowThePhoto.keepCheckmark.tap()
+    app.belowThePhoto.keepToggle.tap()
     assertTheKeepButton(isSelected: false, in: app)
     XCTAssertFalse(app.alerts.firstMatch.exists, "an alert says why the Keeper stayed")
     app.closeTheFullScreenView(photos: 3)
@@ -121,11 +121,11 @@ final class FullScreenViewTests: XCTestCase {
   /// The second Photo, the oldest, is its Photo Group's only Keeper.
   @MainActor
   func testInFullScreenTheLastKeeperStaysAndTheScreenSaysWhy() {
-    let app = launchAndOpenThePhotoGroupOfTheCopies()
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies()
     app.openFullScreen(photo: 2)
     assertFullScreenShowsTheCopies(photo: 2, in: app)
 
-    app.belowThePhoto.keepCheckmark.tap()
+    app.belowThePhoto.keepToggle.tap()
 
     assertTheLastKeeperStays(
       screenshot: "69-in-full-screen-the-last-keeper-stays-and-the-screen-says-why", in: app)
@@ -140,19 +140,14 @@ final class FullScreenViewTests: XCTestCase {
   /// the first Photo, at 4032 × 3024, and the first Photo.
   @MainActor
   func testInFullScreenAFavoriteStaysAndTheScreenSaysWhy() {
-    let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
-    app.launch()
-    app.scanUntilItIsComplete(photos: 13)
-    XCTAssertTrue(app.photoGroups.element(boundBy: 1).waitForExistence(timeout: 10))
-    app.photoGroups.element(boundBy: 1).tap()
-    app.assertThePhotoGroupScreenShows(photos: 3)
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheFavorites()
     app.openFullScreen(photo: 1)
     app.assertFullScreenShows(
       photo: 1, of: 3, taken: Date(timeIntervalSince1970: 1_780_394_400),
       resolution: "4032 × 3024")
     XCTAssertTrue(app.belowThePhoto.images["Favorite"].exists, "no heart of a favorite")
 
-    app.belowThePhoto.keepCheckmark.tap()
+    app.belowThePhoto.keepToggle.tap()
 
     assertTheFavoriteStays(
       screenshot: "68-in-full-screen-a-favorite-stays-kept-and-the-screen-says-why", in: app)
@@ -170,7 +165,7 @@ final class FullScreenViewTests: XCTestCase {
   /// (`PhotoThumbnail`).
   @MainActor
   func testATapNearTheEdgeOfAPhotoShowsThatPhotoFullScreen() {
-    let app = launchAndOpenThePhotoGroupOfTheCopies()
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies()
 
     tap(photo: 0, insideItsEdge: .right, in: app)
     assertFullScreenShowsTheCopies(photo: 0, in: app)
@@ -197,23 +192,6 @@ final class FullScreenViewTests: XCTestCase {
     (taken: Date(timeIntervalSince1970: 1_780_311_600), resolution: "4032 × 3024"),
   ]
 
-  /// Launches the app on the copies-far-apart Fixture, scans it, opens its
-  /// one Photo Group, and asserts that it keeps its oldest Photo alone, as
-  /// its Suggestion does.
-  @MainActor
-  private func launchAndOpenThePhotoGroupOfTheCopies(
-    file: StaticString = #filePath, line: UInt = #line
-  ) -> XCUIApplication {
-    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
-    app.launch()
-    app.scanUntilItIsComplete(photos: 8, file: file, line: line)
-    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10), file: file, line: line)
-    app.photoGroups.firstMatch.tap()
-    app.assertThePhotoGroupScreenShows(photos: 3, file: file, line: line)
-    assertKeepers([2], of: 3, in: app, file: file, line: line)
-    return app
-  }
-
   /// Asserts that the full-screen view shows the Photo of the copies-far-apart
   /// Fixture's Photo Group at the position given, newest first from 0.
   @MainActor
@@ -226,14 +204,15 @@ final class FullScreenViewTests: XCTestCase {
       file: file, line: line)
   }
 
-  /// Asserts that the full-screen view's Keep button reads "Keep", and is
+  /// Asserts that the full-screen view's Keep button (`keepToggle`) reads
+  /// "Keep", and is
   /// selected, as for a Photo that stays, where `isSelected`, once a tap on
   /// it has toggled it in a task of its own.
   @MainActor
   private func assertTheKeepButton(
     isSelected: Bool, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    let keep = app.belowThePhoto.keepCheckmark
+    let keep = app.belowThePhoto.keepToggle
     let toggled = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "selected == %@", NSNumber(value: isSelected)), object: keep)
     _ = XCTWaiter.wait(for: [toggled], timeout: 10)
