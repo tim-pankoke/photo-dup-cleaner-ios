@@ -24,6 +24,10 @@ import SwiftUI
 /// Access, a line above says so; without Access, the screen explains that
 /// the app cannot find similar photos.
 ///
+/// At the bottom of the list, the Delete button says how many Photos of the
+/// reviewed Photo Groups the deletion deletes, and opens its summary and the
+/// deletion (`DeleteButtonSection`, `DeletionView`).
+///
 /// The Settings button in the navigation bar opens the Settings
 /// (`SettingsView`), before the first Scan too.
 ///
@@ -33,6 +37,8 @@ import SwiftUI
 struct PhotoGroupsView: View {
   @Bindable var model: LibraryModel
   @State private var showsSettings = false
+  /// Whether the deletion's summary, or the deletion under way, shows.
+  @State private var showsTheDeletion = false
   /// The Photo Group screen shown over the list, where one is.
   @State private var opened: [PhotoGroup] = []
 
@@ -84,6 +90,12 @@ struct PhotoGroupsView: View {
                 .textCase(nil)
               }
             }
+            DeleteButtonSection(model: model) {
+              showsTheDeletion = true
+            }
+          }
+          .sheet(isPresented: $showsTheDeletion) {
+            DeletionView(model: model)
           }
           .overlay {
             if model.showsEmptyState {

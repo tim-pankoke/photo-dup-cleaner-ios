@@ -249,7 +249,9 @@ final class RealLibraryTests: XCTestCase {
   /// pixels, which show one image. That screen reads the library through
   /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
   /// Scan, a Keeper marked, a Photo shown full-screen, the Photo Group
-  /// reviewed with Done, and "How similar" moved on the Settings.
+  /// reviewed with Done, a deletion of the Photo it does not keep, which the
+  /// adapter reports as failed, as it deletes nothing yet, and "How similar"
+  /// moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -303,6 +305,21 @@ final class RealLibraryTests: XCTestCase {
     if !app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10) {
       app.backToSimilarPhotos.tap()
     }
+
+    // The Photo that is not a Keeper; the stock photos' Photo Group, where
+    // there is one, is not reviewed. The screenshot shows the deletion's
+    // text alone.
+    app.assertTheDeleteButtonDeletes(photos: 1)
+    app.confirmTheDeletion()
+    app.assertTheDeletionCameTo("Could Not Delete")
+    XCTAssertTrue(
+      app.deletionResult.staticTexts["Photo Cleaner cannot delete from your photo library yet."]
+        .exists)
+    screenshot(
+      "6200-on-the-real-library-deleting-fails-as-the-photokit-adapter-deletes-nothing-yet",
+      of: app.deletionResult)
+    app.doneWithTheDeletion.tap()
+    XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
 
     openTheSettings(in: app)
     let howSimilar = app.howSimilar
