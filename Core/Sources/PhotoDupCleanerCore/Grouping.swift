@@ -26,6 +26,17 @@ public struct GroupingSettings: Sendable, Hashable {
   /// Where they do not, as by default, they join no Photo Group.
   public var groupsScreenshots: Bool
 
+  /// How far the similarity threshold lies along `similarityThresholds`,
+  /// from 0 at the strictest to 1 at the loosest: what "How similar" on the
+  /// Settings screen reads as, in place of the similarity threshold, of which
+  /// the Settings show no number (spec 0002, user story 56).
+  public var similarityThresholdPosition: Double {
+    let thresholds = Self.similarityThresholds
+    return Double(
+      (similarityThreshold.value - thresholds.lowerBound.value)
+        / (thresholds.upperBound.value - thresholds.lowerBound.value))
+  }
+
   /// The settings given, each within its range, by default those of spec
   /// 0002: a similarity threshold of 0.18, and screenshots left out.
   public init(similarityThreshold: Distance = 0.18, groupsScreenshots: Bool = false) {
