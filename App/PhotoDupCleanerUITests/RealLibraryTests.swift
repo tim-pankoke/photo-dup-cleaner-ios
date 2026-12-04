@@ -480,12 +480,14 @@ extension XCUIApplication {
 
   /// Closes the Photo Groups screen that the Readout opened, where it is
   /// open, with what a test that failed there left over it: the full-screen
-  /// view, which hides it, or the Settings. It tells whether it closed the
-  /// screen.
+  /// view, which hides it, or the Settings, by their own Done. The Photo
+  /// Group screen's Done it leaves alone, since it would review the Photo
+  /// Group, and open the next one: its button "Back to the Readout" closes
+  /// the screen from there too. It tells whether it closed the screen.
   @MainActor
   fileprivate func returnToTheReadout() -> Bool {
     var closed = false
-    for close in [buttons["Close"], buttons["Done"]] where close.exists {
+    for close in [buttons["Close"], doneOnTheSettings] where close.exists {
       close.tap()
       closed = true
     }

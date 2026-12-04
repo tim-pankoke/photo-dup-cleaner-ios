@@ -202,6 +202,14 @@ extension XCUIApplication {
     navigationBars["Advanced"]
   }
 
+  /// The button that closes the Settings, on their bar or on Advanced's: a
+  /// Done in a bar, apart from the Photo Group screen's Done below its
+  /// Photos, which reviews it (`done`).
+  @MainActor
+  var doneOnTheSettings: XCUIElement {
+    navigationBars.buttons["Done"]
+  }
+
   /// The button at the end of the Settings that resets every setting, once
   /// the User has answered its question.
   @MainActor
@@ -379,7 +387,7 @@ extension XCTestCase {
   func closeTheSettings(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    app.buttons["Done"].tap()
+    app.doneOnTheSettings.tap()
     XCTAssertTrue(
       app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10),
       file: file, line: line)
