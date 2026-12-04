@@ -51,6 +51,9 @@ public final class LibraryModel {
   /// The reading of what the store keeps for the launch, which the first
   /// `open()` starts.
   private var readingTheStore: Task<Void, Never>?
+  /// Whether the app left the foreground since it last opened the model
+  /// (`leaveTheForeground()`), so that the next `open()` is a return.
+  private var hasLeftTheForeground = false
   /// The library check under way, or the last one.
   private var checking: Task<Void, Never>?
 
@@ -354,17 +357,26 @@ public final class LibraryModel {
     stop(as: .cancelled)
   }
 
-  /// Pauses the running Scan, as the app does when it leaves the foreground:
-  /// it stops as `cancel()` stops it, but its state is paused, so that
-  /// `resume()` starts it again. Without a running Scan, it does nothing.
+  /// Pauses the running Scan, as leaving the foreground does
+  /// (`leaveTheForeground()`): it stops as `cancel()` stops it, but its state
+  /// is paused, so that `resume()` starts it again. Without a running Scan,
+  /// it does nothing.
   public func pause() {
     stop(as: .paused)
   }
 
-  /// Resumes a paused Scan, as the app does when it returns to the
-  /// foreground: it runs a Scan, which continues where the paused one
-  /// stopped, and returns once that has stopped. Without a paused Scan, it
-  /// does nothing.
+  /// Leaves the foreground, as the app does each time it goes to the
+  /// background: it pauses the running Scan, as `pause()` does, and the next
+  /// `open()` checks the library again, as the app's return opens the model.
+  public func leaveTheForeground() {
+    hasLeftTheForeground = true
+    pause()
+  }
+
+  /// Resumes a paused Scan, as opening the model does on the app's return to
+  /// the foreground (`open()`): it runs a Scan, which continues where the
+  /// paused one stopped, and returns once that has stopped. Without a paused
+  /// Scan, it does nothing.
   ///
   /// It first reads the Access again, as `refreshAccess()` does, since the
   /// User may have changed it in Settings while the app was away. Where that
@@ -413,7 +425,15 @@ public final class LibraryModel {
   ///
   /// A paused Scan it resumes in place of the check, as `resume()` does, and
   /// returns once that has stopped; while a Scan runs, it checks nothing.
+  ///
+  /// Only the first opening and the first after each `leaveTheForeground()`
+  /// open the model; any other returns at once, so that the app can open it
+  /// each time its scene turns active: at launch, beside the launch's own
+  /// opening, and where it never left the foreground, as once the User
+  /// answered iOS's alert for Access.
   public func open() async {
+    guard readingTheStore == nil || hasLeftTheForeground else { return }
+    hasLeftTheForeground = false
     let reading = readingTheStore ?? Task { await publishWhatTheStoreKeeps() }
     readingTheStore = reading
     await reading.value

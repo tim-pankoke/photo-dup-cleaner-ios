@@ -281,6 +281,7 @@
         ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
       ])
 
+    model.leaveTheForeground()
     library.appLeftTheForeground()
     await model.open()
 

@@ -152,6 +152,7 @@
       library: library, analyzer: StandInAnalyzer(), store: try await storeScanned(photos))
     await model.open()
 
+    model.leaveTheForeground()
     let returning = Task { await model.open() }
     try #require(await eventually { library.isHolding })
 
@@ -160,6 +161,50 @@
     library.letGo()
     await returning.value
     #expect(model.libraryCheck == .upToDate)
+  }
+
+  /// As where the scene turns active at launch beside the launch's own
+  /// opening, or once iOS's alert for Access is answered: the app has not
+  /// left the foreground, and the model checks nothing again.
+  @MainActor @Test
+  func anOpeningWithoutALeaveOfTheForegroundSinceTheLastOneChecksNothing() async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let (model, library) = try modelAndLibrary(of: photos, store: try await storeScanned(photos))
+    await model.open()
+
+    library.change(to: copiesFarApart(lessThose: ["copies-far-apart-copy-1"]))
+    await model.open()
+
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  @MainActor @Test func onceTheAppLeftTheForegroundTheNextOpeningChecksTheLibraryAgain()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let (model, library) = try modelAndLibrary(of: photos, store: try await storeScanned(photos))
+    await model.open()
+
+    model.leaveTheForeground()
+    library.change(to: copiesFarApart(lessThose: ["copies-far-apart-copy-1"]))
+    await model.open()
+
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
+  }
+
+  @MainActor @Test(.waitLimit)
+  func leavingTheForegroundPausesTheRunningScanWhichTheNextOpeningResumes() async throws {
+    let (model, analyzer, scan) = try await scanCaught(after: 1, of: Fixture.small.photos)
+
+    model.leaveTheForeground()
+    await scan.value
+    #expect(model.scanState == .paused)
+    analyzer.letGo()
+    await model.open()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == model.photosInLibrary)
   }
 
   /// As where the app returns to the foreground while it still checks the
@@ -177,6 +222,7 @@
     let first = Task { await model.open() }
     try #require(await eventually { library.isHolding })
     inMemory.change(to: copiesFarApart(lessThose: ["copies-far-apart-copy-1"]))
+    model.leaveTheForeground()
     let second = Task { await model.open() }
     library.letGo()
     await first.value
@@ -296,6 +342,7 @@
     let (model, library, analyzer, _) = try await scanned(Fixture.copiesFarApart.photos)
     let analyzedByTheScan = analyzer.calls
 
+    model.leaveTheForeground()
     library.change(to: copiesFarApart(lessThose: gone))
     await model.open()
 
@@ -343,6 +390,7 @@
     await model.open()
     try #require(model.photoGroups.isEmpty)
 
+    model.leaveTheForeground()
     library.changeAccess(to: .full)
     await model.open()
 
