@@ -29,17 +29,18 @@ extension XCUIElement {
 }
 
 extension XCUIApplication {
-  /// The app launched on the Stand-ins with the copies-far-apart Fixture,
-  /// once its Scan is complete, on the screen of its one Photo Group, of
-  /// three Photos newest first: the copies of its second Photo saved again a
-  /// year and three months later, each smaller, and the second Photo, the
-  /// largest, which ranks first. It asserts that the Photo Group keeps that
-  /// oldest Photo alone, as its Suggestion does.
+  /// The app launched on the Stand-ins with the copies-far-apart Fixture, or
+  /// the Fixture named that holds its Photos, such as
+  /// copies-far-apart-offline, once its Scan is complete, on the screen of
+  /// its one Photo Group, of three Photos newest first: the copies of its
+  /// second Photo saved again a year and three months later, each smaller,
+  /// and the second Photo, the largest, which ranks first. It asserts that
+  /// the Photo Group keeps that oldest Photo alone, as its Suggestion does.
   @MainActor
   static func launchedOnThePhotoGroupOfTheCopies(
-    file: StaticString = #filePath, line: UInt = #line
+    fixture: String = "copies-far-apart", file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
-    let app = onStandIns(fixture: "copies-far-apart")
+    let app = onStandIns(fixture: fixture)
     app.launch()
     app.scanUntilItIsComplete(photos: 8, file: file, line: line)
     app.openPhotoGroup(0, photos: 3, file: file, line: line)

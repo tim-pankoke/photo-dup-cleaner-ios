@@ -46,12 +46,13 @@ extension XCUIApplication {
   /// newest first from 0, of a Photo Group of `count` Photos: its dots say
   /// which, its title says when the Photo was taken, as `taken` gives it, as
   /// the full-screen view writes it: "Jun 1, 2026 at 11:00 AM" in the United
-  /// States, beneath it its resolution, and its Original shows, once it has
-  /// loaded, which takes the Stand-ins five seconds (`Fixture.originalPace`).
+  /// States, beneath it its resolution, and, `withItsOriginal`, its Original
+  /// shows, once it has loaded, which takes the Stand-ins five seconds
+  /// (`Fixture.originalPace`).
   @MainActor
   func assertFullScreenShows(
     photo index: Int, of count: Int, taken: Date, resolution: String,
-    file: StaticString = #filePath, line: UInt = #line
+    withItsOriginal: Bool = true, file: StaticString = #filePath, line: UInt = #line
   ) {
     let page = "page \(index + 1) of \(count)"
     let turned = XCTNSPredicateExpectation(
@@ -64,6 +65,7 @@ extension XCUIApplication {
       line: line)
     XCTAssertTrue(
       title.staticTexts[resolution].exists, "no resolution \(resolution)", file: file, line: line)
+    guard withItsOriginal else { return }
     let loaded = XCTNSPredicateExpectation(
       predicate: NSPredicate { app, _ in (app as? XCUIApplication)?.shownOriginal != nil },
       object: self)

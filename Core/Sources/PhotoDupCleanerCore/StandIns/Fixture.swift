@@ -152,6 +152,20 @@
       },
       pace: .seconds(1))
 
+    /// The Photos of the copies-far-apart Fixture while the iPhone is
+    /// offline: it holds the copy saved a year later only as its thumbnail,
+    /// as with "Optimize iPhone Storage", and iCloud Photos alone its
+    /// Original, which so never comes. A Scan analyzes every Photo and groups
+    /// them as of the copies-far-apart Fixture, that copy first, whose
+    /// Original the full-screen view then fails to load. In the app, a Scan
+    /// of them takes about two seconds.
+    public static let copiesFarApartOffline = Fixture(
+      name: "copies-far-apart-offline",
+      photos: copiesFarApart.photos.map { photo in
+        photo.photo.id == "copies-far-apart-copy-2" ? photo.originalUnavailable() : photo
+      },
+      pace: .seconds(1))
+
     /// Six different Photos, an hour apart; between the third and the
     /// fourth, ten minutes after the third, a series of four shots of one
     /// scene, taken half a minute apart, with a ball rolling across it; a
@@ -305,8 +319,8 @@
 
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
-      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, series, seriesWithAChain,
-      screenshots, favoritesAndEdited,
+      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, copiesFarApartOffline, series,
+      seriesWithAChain, screenshots, favoritesAndEdited,
     ]
 
     public static func named(_ name: String) -> Fixture? {

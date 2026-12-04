@@ -6,18 +6,26 @@
   /// where the library finds its thumbnail, and whether the User selected it
   /// for limited Access.
   public struct GeneratedPhoto: Sendable {
-    /// Where the in-memory library finds a Photo's thumbnail, as PhotoKit
-    /// finds a real one on the iPhone or in iCloud Photos.
+    /// Where the in-memory library finds a Photo's thumbnail and its
+    /// Original, as PhotoKit finds a real one on the iPhone or in iCloud
+    /// Photos.
     public enum Availability: Sendable, Hashable {
-      /// On the iPhone: its thumbnail comes with or without network access.
+      /// On the iPhone: its thumbnail comes with or without network access,
+      /// and so does its Original.
       case onTheIPhone
       /// Only in iCloud Photos, as with "Optimize iPhone Storage": its
-      /// thumbnail comes only with network access.
+      /// thumbnail comes only with network access, and its Original, which
+      /// the library asks for with network access allowed, comes.
       case onlyInICloud
       /// Nowhere the library can reach: its thumbnail does not come, even
-      /// with network access, as for a Photo only in iCloud while the iPhone
-      /// is offline.
+      /// with network access, nor does its Original, as for a Photo only in
+      /// iCloud while the iPhone is offline.
       case unavailable
+      /// On the iPhone only as its thumbnail, as with "Optimize iPhone
+      /// Storage", and its Original only in iCloud Photos while the iPhone is
+      /// offline: its thumbnail comes without network access, and its
+      /// Original never.
+      case originalUnavailable
     }
 
     public let photo: Photo
@@ -63,6 +71,12 @@
     /// The same Photo, with a thumbnail that never comes.
     public func unavailable() -> GeneratedPhoto {
       with(.unavailable)
+    }
+
+    /// The same Photo, with a thumbnail that comes and an Original that never
+    /// comes.
+    public func originalUnavailable() -> GeneratedPhoto {
+      with(.originalUnavailable)
     }
 
     /// The same Photo, as the library hands it out once the User changed it,

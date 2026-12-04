@@ -89,6 +89,42 @@ final class FullScreenViewTests: XCTestCase {
     screenshot("65-at-the-first-photo-of-the-photo-group-a-swipe-back-shows-no-other")
   }
 
+  /// The copies-far-apart-offline Fixture's Photo Group holds the Photos of
+  /// the copies-far-apart Fixture's, of which the newest, the copy saved a
+  /// year later, has an Original that never comes, as one only in iCloud
+  /// Photos while the iPhone is offline: the full-screen view shows its
+  /// progress, and then says that the photo did not load, with its title and
+  /// Keep button as for any other. A swipe shows the next Photo with its
+  /// Original all the same.
+  @MainActor
+  func testAPhotoWhoseOriginalDoesNotComeShowsItsProgressAndThenSaysItDidNotLoad() {
+    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies(
+      fixture: "copies-far-apart-offline")
+    app.openFullScreen(photo: 0)
+
+    // At once, since the Stand-ins take five seconds before the Original
+    // fails, as long as they take before one comes.
+    let loading = app.activityIndicators.firstMatch
+    XCTAssertTrue(
+      loading.exists || loading.waitForExistence(timeout: 3), "no progress while the Original loads"
+    )
+    let notLoaded = app.staticTexts["Photo Not Loaded"]
+    XCTAssertTrue(
+      notLoaded.waitForExistence(timeout: 30), "the view does not say that the photo did not load")
+    XCTAssertTrue(app.staticTexts["This photo did not load."].exists)
+    XCTAssertTrue(loading.waitForNonExistence(timeout: 10), "the progress does not end")
+    assertFullScreenShowsTheCopies(photo: 0, withItsOriginal: false, in: app)
+    XCTAssertNil(app.shownOriginal, "an Original shows")
+    XCTAssertTrue(app.belowThePhoto.keepToggle.exists, "no Keep button")
+    screenshot("49-full-screen-says-that-a-photo-whose-original-does-not-come-did-not-load")
+
+    app.swipeLeft()
+
+    assertFullScreenShowsTheCopies(photo: 1, in: app)
+    XCTAssertFalse(
+      notLoaded.exists && notLoaded.isHittable, "the next Photo says that it did not load")
+  }
+
   /// The Keep button of the full-screen view marks the newest copy, which is
   /// no Keeper, and after a swipe to the oldest Photo, the Suggestion's
   /// Keeper, unmarks that, which the newest copy now keeps company: the
@@ -193,15 +229,17 @@ final class FullScreenViewTests: XCTestCase {
   ]
 
   /// Asserts that the full-screen view shows the Photo of the copies-far-apart
-  /// Fixture's Photo Group at the position given, newest first from 0.
+  /// Fixture's Photo Group at the position given, newest first from 0, and,
+  /// `withItsOriginal`, its Original.
   @MainActor
   private func assertFullScreenShowsTheCopies(
-    photo index: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    photo index: Int, withItsOriginal: Bool = true, in app: XCUIApplication,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
     let photo = Self.copies[index]
     app.assertFullScreenShows(
       photo: index, of: Self.copies.count, taken: photo.taken, resolution: photo.resolution,
-      file: file, line: line)
+      withItsOriginal: withItsOriginal, file: file, line: line)
   }
 
   /// Asserts that the full-screen view's Keep button (`keepToggle`) reads
