@@ -4,7 +4,9 @@ import XCTest
 /// 0002, The Library Model): the Photo Groups the store kept show at once,
 /// while the app checks the library for Photos that are gone, and what the
 /// start screen says depends on that check, on how the last Scan ended and
-/// on the Access.
+/// on the Access. After a complete Scan, the check is a Check, which
+/// analyzes the Photos new to the library; after a cancelled one, the app
+/// analyzes nothing until the User starts a Scan.
 final class OpeningTheAppTests: XCTestCase {
   /// How many seconds the Stand-ins take to hand out their Photos where a
   /// test watches the library check: long enough to see "Checking for
@@ -153,6 +155,96 @@ final class OpeningTheAppTests: XCTestCase {
     // No outcome is kept, which counts as before the first Scan.
     app.assertNoScanRanSinceTheLaunch(of: 12)
     screenshot("48-the-first-launch-after-the-update-offers-a-scan-beside-the-photo-groups")
+  }
+
+  /// The copies-far-apart-with-another-copy Fixture is the library once the
+  /// User saved a third copy of the second Photo of the copies-far-apart
+  /// Fixture while the app was away: the Check at the next launch analyzes
+  /// it, and it joins the Photo Group of the second Photo and its copies.
+  @MainActor
+  func testAPhotoNewToTheLibraryJoinsItsPhotoGroupAtTheNextLaunchWithoutAScan() {
+    let app = XCUIApplication.onStandIns(fixture: "copies-far-apart")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 3)
+    app.terminate()
+
+    app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-another-copy")
+
+    app.assertTheScreenLists(photoGroups: 1)
+    XCTAssertTrue(app.photoGroups.firstMatch.staticTexts["4 photos"].waitForExistence(timeout: 30))
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
+    XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
+    app.assertNoScanRanSinceTheLaunch(of: 9)
+    screenshot("100-a-photo-new-to-the-library-joins-its-photo-group-at-the-next-launch")
+  }
+
+  /// The copies-far-apart-gaining-a-copy-while-away Fixture gains a third
+  /// copy of its second Photo as the app first leaves the foreground, and
+  /// the Stand-ins hold back its thumbnail, the ninth Photo's, until the app
+  /// leaves again, which pauses the Check.
+  @MainActor
+  func testACheckOnTheReturnSaysCheckingForChangesPausesAsTheAppLeavesAndContinuesOnItsReturn() {
+    let app = XCUIApplication.onStandIns(
+      fixture: "copies-far-apart-gaining-a-copy-while-away", holdingTheScanAfter: 8)
+    app.launch()
+    app.scanUntilItIsComplete(photos: 8)
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 3)
+
+    sendToTheBackground(app)
+    app.activate()
+
+    // The Check runs, held at the third copy: no Scan runs, and none can
+    // start.
+    XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 30))
+    XCTAssertTrue(app.photosChecked("8", of: 9).waitForExistence(timeout: 30))
+    XCTAssertFalse(app.lookingThroughThePhotos.exists)
+    XCTAssertFalse(app.buttons["Cancel"].exists)
+    XCTAssertFalse(app.findSimilarPhotos.exists)
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 3)
+    screenshot(
+      "101-a-check-on-the-return-says-checking-for-changes-while-it-looks-at-the-new-photo")
+
+    sendToTheBackground(app)
+    app.activate()
+
+    XCTAssertTrue(app.photoGroups.firstMatch.staticTexts["4 photos"].waitForExistence(timeout: 30))
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
+    XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
+    XCTAssertTrue(app.photosChecked("9", of: 9).exists)
+    XCTAssertFalse(app.lookingThroughThePhotos.exists)
+    XCTAssertTrue(app.findSimilarPhotos.exists)
+    screenshot("102-the-check-continued-on-the-next-return-adds-the-new-photo-to-its-photo-group")
+  }
+
+  /// The Stand-ins hold the Scan of the series Fixture after its first
+  /// seven Photos, the four shots of its series among them, and hold
+  /// nothing at the next launch.
+  @MainActor
+  func testACancelledScanStaysCancelledAtTheNextLaunchUntilTheUserStartsAScan() {
+    let app = XCUIApplication.onStandIns(fixture: "series", holdingTheScanAfter: 7)
+    app.launch()
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("7", of: 12).waitForExistence(timeout: 30))
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    app.terminate()
+    app.holdTheScan(after: 12)
+
+    app.launchAgainOnItsStore()
+
+    // The Photo Group of the shots shows, and no Scan starts by itself.
+    app.assertTheScreenLists(photoGroups: 1)
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
+    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 30))
+    XCTAssertFalse(app.lookingThroughThePhotos.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.checkingForChanges.exists)
+    screenshot("103-a-cancelled-scan-stays-cancelled-at-the-next-launch")
+
+    app.scanUntilItIsComplete(photos: 12)
+
+    assertTheSeriesPhotoGroups(in: app)
+    screenshot("104-the-users-tap-scans-the-photos-the-cancelled-scan-left")
   }
 
   /// Asserts that the screen lists the series Fixture's two Photo Groups,

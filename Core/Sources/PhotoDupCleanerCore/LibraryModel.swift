@@ -6,6 +6,8 @@ import Observation
 /// analyzer and a store, so that tests and the Stand-ins can replace each.
 @MainActor @Observable
 public final class LibraryModel {
+  /// The state of the Scan, which a Check leaves as it is: a Check shows only
+  /// as the library check checking.
   public enum ScanState: Sendable, Hashable {
     /// No Scan has run since the app started.
     case idle
@@ -13,8 +15,8 @@ public final class LibraryModel {
     /// The app left the foreground during the Scan, which stopped after
     /// saving what it analyzed. The app's return resumes it. The state lives
     /// in memory only: a launch after iOS terminated the app starts idle,
-    /// with the last Scan's outcome unfinished, and the next Scan continues
-    /// where this one stopped.
+    /// with the last Scan's outcome unfinished, and resumes the Scan, which
+    /// continues where this one stopped (`open()`).
     case paused
     /// The User cancelled the Scan, which stopped after saving what it
     /// analyzed. The next Scan continues where it stopped.
@@ -27,11 +29,15 @@ public final class LibraryModel {
   public enum LibraryCheck: Sendable, Hashable {
     /// The Photo Groups shown may hold Photos that are gone from the
     /// library: from the model's start, and each time the app opens, until
-    /// the model has read the library and dropped them. The screen says
-    /// "Checking for changes…".
+    /// the model has read the library and dropped them; and, where the last
+    /// Scan was complete, may lack Photos new to the library or edited,
+    /// until the Check has analyzed them and grouped the Photos again. The
+    /// screen says "Checking for changes…". A pause leaves it checking, until
+    /// the app opens again.
     case checking
     /// The Photo Groups shown hold only Photos the library held when the
-    /// model, or a Scan, read it last.
+    /// model, or a Scan, read it last; and, after a Check, every Photo it
+    /// could analyze.
     case upToDate
   }
 
@@ -51,19 +57,22 @@ public final class LibraryModel {
   /// The reading of what the store keeps for the launch, which the first
   /// `open()` starts.
   private var readingTheStore: Task<Void, Never>?
-  /// The library check under way, or the last one.
+  /// The library check under way, or the last one, which runs the Check
+  /// where the last Scan was complete.
   private var checking: Task<Void, Never>?
+  /// Whether the library check under way runs a Check.
+  private var isRunningACheck = false
 
   /// Whether the first Scan waits for the User's answer to its request for
   /// full Access, while iOS's alert, or the Stand-ins', asks them.
   public private(set) var isAskingForAccess = false
 
   public private(set) var scanState = ScanState.idle
-  /// The Photos the library handed out when a Scan last read it: the running
-  /// one, or, until that has read the library, the last one. None until a
-  /// Scan has read the library. Their favorite, edited and screenshot status
-  /// and their pixel size are the library's at that Scan, since an Analysis
-  /// holds none of them.
+  /// The Photos the library handed out when a Scan, or a Check, last read it:
+  /// the running one, or, until that has read the library, the last one.
+  /// None until either has read the library. Their favorite, edited and
+  /// screenshot status and their pixel size are the library's at that read,
+  /// since an Analysis holds none of them.
   public private(set) var photos: [Photo] = []
   /// How many `photos` there are.
   public var photosInLibrary: Int {
@@ -87,8 +96,9 @@ public final class LibraryModel {
   /// How far the running Scan has come, from 0 to 1: the share of the
   /// library's Photos that it is done with, `photosDone`, so that a Scan that
   /// continues where the last one stopped starts where that one was. Nil
-  /// while no Scan runs, and while the running one has not yet read the
-  /// library and so cannot know how many Photos there are.
+  /// while no Scan runs, as while a Check runs, which shows no progress, and
+  /// while the running one has not yet read the library and so cannot know
+  /// how many Photos there are.
   public private(set) var progress: Double?
 
   /// The Photo Groups of the library's Photos, newest first by their newest
@@ -101,15 +111,19 @@ public final class LibraryModel {
   /// once it has read the library, those grouped from the stored Analyses
   /// (`open()`). None before either. On each return to the foreground, they
   /// are grouped again from the Distances kept, less every Photo that is
-  /// gone or was edited since (`open()`). From when a Scan has read the
-  /// library until it is complete or has stopped, they are grouped again
-  /// from the Distances kept when they were grouped last, among the Photos
-  /// that Scan read: less every Photo that is gone or was edited since. A
-  /// Scan that stops before it is complete groups the Photos it has Analyses
-  /// of, those it found up to date and those it analyzed, so that they show
-  /// what it analyzed (`isPartial`). A changed setting groups the Photos
-  /// grouped last again from the Distances kept, without a Scan
-  /// (`settings`).
+  /// gone or was edited since (`open()`). From when a Scan, or a Check, has
+  /// read the library until it is complete or has stopped, they are grouped
+  /// again from the Distances kept when they were grouped last, among the
+  /// Photos it read: less every Photo that is gone or was edited since; or,
+  /// where the model has grouped none since launch, as where it resumes a
+  /// Scan or runs a Check as the app launches, from the stored Analyses that
+  /// describe those Photos as they are. A Scan, or a Check, groups the
+  /// Photos it has Analyses of once it is complete, and so does one that
+  /// stops before, those it found up to date and those it analyzed, so that
+  /// they show what it analyzed (`isPartial`); where it analyzed none, they
+  /// stay as it grouped them once it had read the library. A changed setting
+  /// groups the Photos grouped last again from the Distances kept, without a
+  /// Scan (`settings`).
   ///
   /// They are `grouped` with the Decisions applied, and only
   /// `applyTheDecisions()` sets them: after each grouping, and after each
@@ -209,7 +223,8 @@ public final class LibraryModel {
   private var groupingsKept = 0
 
   /// Whether the app keeps the screen from locking: while a Scan runs, and
-  /// only then, so that the Scan keeps going while the User watches it.
+  /// only then, so that the Scan keeps going while the User watches it. A
+  /// Check keeps no screen awake.
   public var keepsScreenAwake: Bool {
     scanState == .running
   }
@@ -334,6 +349,9 @@ public final class LibraryModel {
   /// from its start, then complete, cancelled by the User, or unfinished
   /// where it paused. Once it has read the library, the library check is up
   /// to date.
+  ///
+  /// A Check under way stops, as a pause stops it, and the Scan reads the
+  /// store once it has saved what it analyzed.
   public func scan() async {
     guard canStartScan else { return }
     if access == .notYetAsked {
@@ -356,9 +374,16 @@ public final class LibraryModel {
 
   /// Pauses the running Scan, as the app does when it leaves the foreground:
   /// it stops as `cancel()` stops it, but its state is paused, so that
-  /// `resume()` starts it again. Without a running Scan, it does nothing.
+  /// `resume()` starts it again. Without a running Scan, it does nothing to
+  /// the Scan.
+  ///
+  /// It pauses the library check under way too, and so the Check it runs,
+  /// which stops as a Scan stops, after saving what it analyzed: the library
+  /// check stays checking, and the next opening checks the library again,
+  /// so that its Check continues where this one stopped (`open()`).
   public func pause() {
     stop(as: .paused)
+    checking?.cancel()
   }
 
   /// Resumes a paused Scan, as the app does when it returns to the
@@ -386,7 +411,7 @@ public final class LibraryModel {
 
   /// Opens the model, as the app does at launch and on each return to the
   /// foreground (spec 0002, The Library Model), and returns once the library
-  /// check is up to date.
+  /// check is up to date, or a pause stopped it.
   ///
   /// At launch, it first publishes the last Scan's outcome and the Photo
   /// Groups the store keeps, with the Decisions it keeps, before it reads
@@ -407,12 +432,25 @@ public final class LibraryModel {
   /// Where a Scan groups the Photos before it ends, it publishes nothing:
   /// the Scan read the library itself.
   ///
+  /// Where the last Scan was complete, the library check is a Check (spec
+  /// 0002, The Scan in the background): once it has dropped the Photos that
+  /// are gone, it analyzes the Photos new to the library and those edited
+  /// since their Analyses, as a Scan does, and groups the Photos again, and
+  /// is checking until then. An unchanged library it analyzes nothing of. It
+  /// shows only as the library check checking: the Scan's state, its
+  /// progress and its outcome stay as they are, and it keeps no screen
+  /// awake. A pause stops it, and the next opening continues it. After a
+  /// Scan the User cancelled, and before the first, it analyzes nothing.
+  ///
   /// Each opening checks the library after the one before it, and the
   /// library check is checking until the last of them is done. Where two
   /// come at once, the second reads the library once the first has.
   ///
   /// A paused Scan it resumes in place of the check, as `resume()` does, and
-  /// returns once that has stopped; while a Scan runs, it checks nothing.
+  /// returns once that has stopped; and so it does at launch with a Scan the
+  /// store keeps unfinished, which a pause stopped before iOS terminated the
+  /// app, or which ran as the app ended, under Access that lets a Scan read
+  /// the library. While a Scan runs, it checks nothing.
   public func open() async {
     let reading = readingTheStore ?? Task { await publishWhatTheStoreKeeps() }
     readingTheStore = reading
@@ -421,8 +459,21 @@ public final class LibraryModel {
     switch scanState {
     case .running: return
     case .paused: await resume()
+    // The store keeps a Scan unfinished that a pause stopped before iOS
+    // terminated the app, or that ran as the app ended.
+    case .idle where lastScanOutcome == .unfinished && access.letsAScanRead: await start()
     case .idle, .cancelled, .complete: await checkTheLibrary()
     }
+  }
+
+  /// What `run(_:)` runs.
+  private enum Run {
+    /// A Scan, which shows as running, with its progress, and keeps its
+    /// outcome.
+    case scan
+    /// A Check, which the library check runs, and which shows only as the
+    /// library check checking.
+    case check
   }
 
   /// Publishes what the store keeps for the launch, as the app does at
@@ -444,17 +495,29 @@ public final class LibraryModel {
   }
 
   /// Checks the library, after any check under way, which read it before
-  /// the app last opened: until then, the library check is checking.
+  /// the app last opened: until then, the library check is checking. Where
+  /// the last Scan was complete, it runs a Check; otherwise it drops the
+  /// Photos that are gone alone. A check that a pause stops leaves the library
+  /// check checking.
   private func checkTheLibrary() async {
     libraryCheck = .checking
     let earlier = checking
     let check = Task {
       await earlier?.value
-      await dropThePhotosThatAreGone()
+      // Paused before it started.
+      guard !Task.isCancelled else { return }
+      guard lastScanOutcome == .complete, access.letsAScanRead else {
+        await dropThePhotosThatAreGone()
+        return
+      }
+      isRunningACheck = true
+      await run(.check)
+      isRunningACheck = false
     }
     checking = check
     await check.value
-    guard checking == check else { return }
+    // A check that a pause stopped is not done.
+    guard checking == check, !check.isCancelled else { return }
     checking = nil
     libraryCheck = .upToDate
   }
@@ -559,24 +622,32 @@ public final class LibraryModel {
   /// Returns once the running Scan, or the last one, has stopped, as
   /// `scan()` does: a paused or cancelled one once its analyses under way
   /// have ended, after saving what it analyzed and grouping the Photos it
-  /// has Analyses of. Without a Scan, it returns at once. The app waits with
-  /// it in the background, where iOS would otherwise suspend it before a
-  /// paused Scan has saved.
+  /// has Analyses of; and so has the library check under way, with its Check,
+  /// which a pause stops as it stops a Scan. Without either, it returns at
+  /// once. The app waits with it in the background, where iOS would otherwise
+  /// suspend it before a paused Scan, or Check, has saved.
   public func waitUntilTheScanStops() async {
     await scanTask?.value
+    await checking?.value
   }
 
-  /// Runs the Scan of `scan()` and `resume()`.
+  /// Runs the Scan of `scan()` and `resume()`, and of `open()` where it
+  /// resumes one.
   private func start() async {
     scanState = .running
     // Until it ends otherwise, as where the app ends while it runs.
     keep(.unfinished)
     let stopped = scanTask
+    // A Check under way stops, as a pause stops it: this Scan takes its
+    // place.
+    let check = isRunningACheck ? checking : nil
+    check?.cancel()
     let task = Task {
-      // A stopped Scan saves what it analyzed before this one reads the
-      // store.
+      // A stopped Scan, or Check, saves what it analyzed before this one
+      // reads the store.
       await stopped?.value
-      await run()
+      await check?.value
+      await run(.scan)
     }
     scanTask = task
     await task.value
@@ -602,13 +673,16 @@ public final class LibraryModel {
     }
   }
 
-  /// The Scan of `scan()`, in its task, which a stop cancels. Once
-  /// cancelled, it changes no state of the model but its Photos, its counts
-  /// and its Photo Groups as what it read from the library and the store
-  /// gives them, where it stopped before it published them, the counts of the
-  /// analyses under way that end all the same, and the Photo Groups it groups
-  /// once it has stopped.
-  private func run() async {
+  /// The Scan of `scan()`, in its task, which a stop cancels; or the Check of
+  /// `open()`, in the library check's task, which a pause, or a Scan that
+  /// starts, cancels. Once cancelled, it changes no state of the model but
+  /// its Photos, its counts and its Photo Groups as what it read from the
+  /// library and the store gives them, where it stopped before it published
+  /// them, the counts of the analyses under way that end all the same, and
+  /// the Photo Groups it groups once it has stopped. A Check changes neither
+  /// the Scan's state, nor its progress, nor its outcome, nor the library
+  /// check, which the library check sets once the Check is done.
+  private func run(_ run: Run) async {
     await readTheStoredSettings()
     let photos = await library.photos()
     // Without the store's Analyses, every Photo is analyzed again.
@@ -621,8 +695,15 @@ public final class LibraryModel {
     // that is gone (spec 0001, user story 15), and less every Photo edited
     // since, whose kept Distances are not those of its feature print as it is
     // (spec 0002, Grouping): grouped again from the kept Distances, among the
-    // Photos this Scan read.
-    let amongThem = lastGrouping.among(photos)
+    // Photos this Scan read. Where the model has grouped none since launch,
+    // as where the app resumes a Scan or runs a Check as it launches, they
+    // are grouped from the stored Analyses that describe the Photos as they
+    // are.
+    let groupedFromTheStore = groupingsKept == 0
+    let amongThem =
+      groupedFromTheStore
+      ? LastGrouping(await Grouping.keptDistances(of: upToDate), of: photos, from: upToDate)
+      : lastGrouping.among(photos)
     let settings = settings
     let regrouped = await amongThem.grouped(with: settings)
     await readTheStoredDecisions()
@@ -634,13 +715,14 @@ public final class LibraryModel {
     // Those not analyzed are tried again, and so counted afresh.
     photosNotAnalyzed = 0
     publish(regrouped, of: amongThem, groupedWith: settings)
-    // They hold no Photo that is gone, as a library check would leave them.
-    libraryCheck = .upToDate
+    // They hold no Photo that is gone, as a library check would leave them. A
+    // Check is the library check's own, which checks until it is done.
+    if run == .scan { libraryCheck = .upToDate }
     guard !Task.isCancelled else {
-      await publishPhotoGroups(of: photos, from: upToDate)
+      if !groupedFromTheStore { await publishPhotoGroups(of: photos, from: upToDate) }
       return
     }
-    progress = share(photosDone, of: photosInLibrary)
+    if run == .scan { progress = share(photosDone, of: photosInLibrary) }
     // Every Analysis but those that still describe their Photo: those of the
     // Photos that are gone, and of those to analyze, so that one that fails
     // keeps none of how it looked before. Deleted before the Scan saves any
@@ -697,7 +779,7 @@ public final class LibraryModel {
         case .cutShort:
           break
         }
-        if !Task.isCancelled {
+        if run == .scan, !Task.isCancelled {
           progress = share(photosDone, of: photosInLibrary)
         }
         if unsaved.count == Self.batchSize {
@@ -709,9 +791,11 @@ public final class LibraryModel {
       return made
     }
     // Grouped even once the Scan has stopped, before or while it groups, so
-    // that the Photo Groups show the Photos it has Analyses of.
-    await publishPhotoGroups(of: photos, from: upToDate + made)
-    guard !Task.isCancelled else { return }
+    // that the Photo Groups show the Photos it has Analyses of. Where it
+    // analyzed none, those published once it read the library are grouped
+    // from their Analyses already.
+    if !made.isEmpty { await publishPhotoGroups(of: photos, from: upToDate + made) }
+    guard !Task.isCancelled, run == .scan else { return }
     progress = nil
     scanState = .complete
     keep(.complete)

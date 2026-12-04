@@ -82,16 +82,16 @@ final class PhotoGroupsScreenTests: XCTestCase {
     XCTAssertFalse(app.staticText(matching: ".*iCloud.*").exists)
     screenshot("12-a-complete-scan-with-photos-that-could-not-be-checked")
 
-    // The next Scan tries the two that failed again: held before it looks at
-    // a Photo, it counts neither as one that could not be checked.
+    // The Check at the next launch tries the two that failed again, as a Scan
+    // would: held before it looks at a Photo, it shows only that it checks
+    // for changes, and counts neither as one that could not be checked.
     app.terminate()
     app.holdTheScan(after: 0)
     app.launchAgainOnItsStore()
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("10", of: 12).waitForExistence(timeout: 30))
-    XCTAssertTrue(app.lookingThroughThePhotos.exists)
+    XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 30))
+    XCTAssertFalse(app.lookingThroughThePhotos.exists)
     XCTAssertFalse(app.notChecked(matching: ".*").exists)
-    screenshot("13-the-next-scan-tries-the-photos-that-could-not-be-checked-again")
+    screenshot("13-the-check-at-the-next-launch-tries-the-photos-that-could-not-be-checked-again")
   }
 
   /// The Stand-ins hold the Scan once it is done with the Fixture's first
@@ -170,9 +170,9 @@ final class PhotoGroupsScreenTests: XCTestCase {
   /// that kept running in the background would have saved nothing; what the
   /// Scan analyzed before the app left the foreground survives only where
   /// the pause saved it. The next launch holds its Scan before it analyzes a
-  /// Photo, so that Scan shows exactly what the store kept.
+  /// Photo, so that the Scan it resumes shows exactly what the store kept.
   @MainActor
-  func testAScanPausedInTheBackgroundKeepsWhatItAnalyzedWhereIOSTerminatesTheApp() throws {
+  func testAScanPausedInTheBackgroundResumesAtTheNextLaunchWhereIOSTerminatedTheApp() throws {
     let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
     startAHeldScan(in: app)
@@ -185,13 +185,14 @@ final class PhotoGroupsScreenTests: XCTestCase {
     app.holdTheScan(after: 0)
     app.launchAgainOnItsStore()
 
-    // The paused Scan lived in memory, so the app starts idle.
-    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.noSimilarPhotosYet.exists)
-    screenshot("10-the-app-launched-again-after-ios-terminated-it-in-the-background")
-    app.startAScan()
+    // The store kept the Scan unfinished, so the launch resumes it, from
+    // what the pause saved, without the User's tap.
+    XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 10))
     XCTAssertEqual(try photosChecked(in: app), Self.heldAfter)
-    screenshot("11-the-next-scan-continues-from-what-the-paused-one-saved")
+    XCTAssertTrue(app.buttons["Cancel"].exists)
+    XCTAssertFalse(app.findSimilarPhotos.exists)
+    XCTAssertFalse(app.noSimilarPhotosYet.exists)
+    screenshot("10-a-scan-paused-in-the-background-resumes-at-the-next-launch")
   }
 
   /// The copies of the copies-far-apart Fixture were saved three months and

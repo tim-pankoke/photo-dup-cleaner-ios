@@ -31,8 +31,8 @@ final class PlainWordsTests: XCTestCase {
   /// On the copies-far-apart Fixture, whose one Photo Group is its second
   /// Photo and two copies of it, and then on the library with a third copy
   /// (`Fixture.copiesFarApartWithAnotherCopy`), which changes that Photo Group
-  /// since the User's Decision. The Stand-ins hold each launch's first Scan
-  /// once it is done with four Photos.
+  /// since the User's Decision. The Stand-ins hold each launch's first Scan,
+  /// or Check, once it is done with four Photos.
   @MainActor
   func testNoScreenShowsATechnicalWordOrNumber() throws {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", holdingTheScanAfter: 4)
@@ -82,10 +82,11 @@ final class PlainWordsTests: XCTestCase {
     app.terminate()
 
     app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-another-copy")
-    app.startAScan()
-    XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 10))
-    app.buttons["Cancel"].tap()
-    app.scanUntilItIsComplete(photos: 9)
+    // The Check at launch, held at the third copy, until the trip to the
+    // background pauses it and ends the hold, and the return continues it.
+    try assertPlainWords(showing: app.checkingForChanges, in: app)
+    sendToTheBackground(app)
+    app.activate()
     try assertPlainWords(showing: app.changedSinceTheDecision, in: app)
     app.photoGroups.firstMatch.tap()
     app.assertThePhotoGroupScreenShows(photos: 4)

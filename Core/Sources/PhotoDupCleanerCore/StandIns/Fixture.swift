@@ -145,6 +145,19 @@
         pace: .seconds(1))
     }()
 
+    /// The copies-far-apart Fixture's Photos, until the app first leaves the
+    /// foreground; from then on, those of the copies-far-apart-with-another-
+    /// copy Fixture, as where the User saves a third copy of the second Photo
+    /// while the app is away. After a complete Scan, the app's return finds
+    /// the third copy, which the Check analyzes alone, at the Fixture's
+    /// pace, and which joins the Photo Group of the second Photo and its
+    /// copies. Held after the first eight Photos, with `--hold-after 8`, the
+    /// Scan analyzes all of the eight, and the Check holds the third copy
+    /// until the app leaves again.
+    public static let copiesFarApartGainingACopyWhileAway = Fixture(
+      name: "copies-far-apart-gaining-a-copy-while-away", photos: copiesFarApart.photos,
+      pace: copiesFarApart.pace, photosWhileAway: copiesFarApartWithAnotherCopy.photos)
+
     /// The Photos of the copies-far-apart Fixture, its second Photo, the one
     /// copied, marked a favorite: the library once the User marked it a
     /// favorite in Photos, which leaves its modification date, and so its
@@ -328,7 +341,8 @@
 
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
-      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, series, seriesChangingWhileAway,
+      copiesFarApartWithAnotherCopy, copiesFarApartGainingACopyWhileAway,
+      copiesFarApartWithAFavorite, series, seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited,
     ]
 

@@ -40,7 +40,8 @@ extension XCUIApplication {
   /// with the first `photos` Photos (`--hold-after`): it stays running at
   /// "n of m", however slow the runner, until the test cancels it or sends
   /// the app to the background, and the Scans after that stop run at the
-  /// Fixture's pace.
+  /// Fixture's pace. A Check at launch that comes to a later Photo is held so
+  /// too, until the app leaves the foreground.
   @MainActor
   func holdTheScan(after photos: Int) {
     if let flag = launchArguments.firstIndex(of: "--hold-after") {

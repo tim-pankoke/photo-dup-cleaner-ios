@@ -270,17 +270,25 @@
     #expect(model.showsEmptyState)
   }
 
-  @MainActor @Test func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyPhotoGroup()
+  /// The edit leaves the Photo's image as it was, so that it joins its
+  /// Photo Group again once the Check has analyzed it again.
+  @MainActor @Test(.waitLimit)
+  func atLaunchAPhotoEditedSinceItsAnalysisTakesNoPartInAnyPhotoGroupUntilTheCheckAnalyzesItAgain()
     async throws
   {
     let photos = Fixture.copiesFarApart.photos
     let store = try await storeScanned(photos)
     let edited = photos.map { $0.photo.id == "copies-far-apart-copy-1" ? $0.edited() : $0 }
-    let model = try model(of: edited, store: store)
+    let analyzer = WatchedAnalyzer(letThrough: 0)
+    let model = try model(of: edited, analyzer: analyzer, store: store)
 
-    await model.open()
+    let opening = Task { await model.open() }
+    try #require(await eventually { analyzer.calls == 1 })
 
     #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
+    analyzer.letGo()
+    await opening.value
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
   }
 
   @MainActor @Test func atLaunchAnEmptyStoreGroupsNoPhotoGroup() async throws {
@@ -471,7 +479,12 @@
         $0.photo.id == cropped ? $0.edited().changed(image: GeneratedImage(seed: 101)) : $0
       } + [takenSince])
     let stopped = Task { await model.scan() }
-    try #require(await eventually { model.photosAnalyzed == photos.count })
+    // Once the Scan has read the library, as the Check at launch counted
+    // every Photo of the Fixture analyzed, and analyzed the cropped copy.
+    try #require(
+      await eventually {
+        model.photosInLibrary == photos.count + 1 && model.photosAnalyzed == photos.count
+      })
     if state == .paused { model.pause() } else { model.cancel() }
     await stopped.value
     #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])

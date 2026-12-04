@@ -26,8 +26,9 @@ import Foundation
 ///   pace, and holds back the request of every later Photo until its task is
 ///   cancelled. So the Scan stays running at "n of m", however slow the
 ///   device, until the User cancels it or the app leaves the foreground, and
-///   the Scans after that stop run at the pace. Without `--stand-ins`, it
-///   holds nothing.
+///   the Scans after that stop run at the pace. A Check that comes to a
+///   later Photo before any request was cancelled is held so too, until the
+///   app leaves the foreground. Without `--stand-ins`, it holds nothing.
 /// - `--reading-pace <seconds>` has the in-memory library take that many
 ///   seconds, a whole number from 0 on, each time it hands out its Photos,
 ///   so that the library check at launch and on each return to the

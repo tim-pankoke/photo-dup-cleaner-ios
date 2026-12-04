@@ -1,0 +1,346 @@
+// The Library Model under test runs on the Stand-ins, which exist in debug
+// builds only.
+#if DEBUG
+  import PhotoDupCleanerCore
+  import Testing
+
+  // What opening the app analyzes, at launch and on each return to the
+  // foreground, after each outcome of the last Scan (spec 0002, The Library
+  // Model): a Check after a complete Scan, the Scan resumed after an
+  // unfinished one, and nothing after a cancelled one or before the first.
+  // The library's requests of thumbnails tell which Photos the analyzer was
+  // asked to analyze, and its calls how many.
+
+  /// The library after a complete Scan of the copies-far-apart Fixture, once
+  /// the User saved a third copy of its second Photo and edited its third
+  /// Photo: a Photo new to the library and a Photo edited since its
+  /// Analysis.
+  private let copiesFarApartWithANewAndAnEditedPhoto = Fixture.copiesFarApartWithAnotherCopy.photos
+    .map { $0.photo.id == "copies-far-apart-3" ? $0.edited() : $0 }
+
+  @MainActor @Test
+  func atLaunchAfterACompleteScanACheckAnalyzesTheNewAndEditedPhotosAndThenGroups() async throws {
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: copiesFarApartWithANewAndAnEditedPhoto, analyzer: analyzer,
+      store: try await storeScanned(Fixture.copiesFarApart.photos))
+
+    await model.open()
+
+    #expect(analyzer.calls == 2)
+    #expect(Set(library.thumbnailRequests) == ["copies-far-apart-copy-3", "copies-far-apart-3"])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartWithAnotherCopy])
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  @MainActor @Test
+  func onItsReturnAfterACompleteScanACheckAnalyzesTheNewAndEditedPhotosAndThenGroups()
+    async throws
+  {
+    let (model, library, analyzer, _) = try await scanned(Fixture.copiesFarApart.photos)
+    let requestedByTheScan = library.thumbnailRequests.count
+
+    library.change(to: copiesFarApartWithANewAndAnEditedPhoto)
+    await model.open()
+
+    #expect(analyzer.calls == requestedByTheScan + 2)
+    #expect(
+      Set(library.thumbnailRequests.dropFirst(requestedByTheScan)) == [
+        "copies-far-apart-copy-3", "copies-far-apart-3",
+      ])
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartWithAnotherCopy])
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  @MainActor @Test func atLaunchAfterACompleteScanAnUnchangedLibraryAnalyzesNothing() async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: photos, analyzer: analyzer, store: try await storeScanned(photos))
+
+    await model.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  /// The Photos a complete Scan analyzed before a Check, and the three Photos
+  /// the library gained since.
+  private let analyzedBefore = GeneratedPhoto.distinct(4, idPrefix: "photo")
+  private let added = GeneratedPhoto.distinct(3, idPrefix: "added", firstSeed: 11)
+
+  /// A Check that a test caught mid-way, at launch after a complete Scan of
+  /// `analyzedBefore`, of the library with the Photos `added` since: the
+  /// model, its library, its analyzer, which holds back every analysis after
+  /// the first until the Check stops or the test lets them go, its store,
+  /// and the task of the opening.
+  @MainActor
+  private func checkCaught() async throws -> (
+    model: LibraryModel, library: InMemoryPhotoLibrary, analyzer: WatchedAnalyzer,
+    store: SwiftDataStore, opening: Task<Void, Never>
+  ) {
+    let store = try await storeScanned(analyzedBefore)
+    let analyzer = WatchedAnalyzer(letThrough: 1)
+    let (model, library) = try modelAndLibrary(
+      of: analyzedBefore + added, analyzer: analyzer, store: store)
+    let opening = Task { await model.open() }
+    try #require(await eventually { analyzer.finished == 1 && analyzer.calls == added.count })
+    return (model, library, analyzer, store, opening)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func whileACheckRunsTheScreenSaysCheckingForChangesAndNeitherAScanRunsNorTheScreenStaysAwake()
+    async throws
+  {
+    let (model, _, analyzer, _, opening) = try await checkCaught()
+
+    #expect(model.libraryCheck == .checking)
+    #expect(model.scanState == .idle)
+    #expect(model.progress == nil)
+    #expect(!model.keepsScreenAwake)
+    #expect(!model.offersAScan)
+    #expect(model.lastScanOutcome == .complete)
+    analyzer.letGo()
+    await opening.value
+    #expect(model.libraryCheck == .upToDate)
+    #expect(model.scanState == .idle)
+    #expect(model.lastScanOutcome == .complete)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func aCheckPausedAsTheAppLeavesStopsAfterSavingWhatItAnalyzedAndTheNextOpeningContinuesIt()
+    async throws
+  {
+    let (model, library, analyzer, store, opening) = try await checkCaught()
+
+    model.pause()
+    await opening.value
+    await model.waitUntilTheScanStops()
+
+    #expect(model.libraryCheck == .checking)
+    let analyzedByTheCheck = Set(try await store.analyses().map(\.photoID)).subtracting(
+      analyzedBefore.map(\.photo.id))
+    try #require(analyzedByTheCheck.count == 1)
+    let requestedByTheCheck = library.thumbnailRequests.count
+    analyzer.letGo()
+    await model.open()
+    #expect(
+      Set(library.thumbnailRequests.dropFirst(requestedByTheCheck))
+        == Set(added.map(\.photo.id)).subtracting(analyzedByTheCheck))
+    #expect(analyzer.calls == added.count + 2)
+    #expect(try await store.analyses().count == analyzedBefore.count + added.count)
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  /// As where iOS terminated the app in the background after the Check
+  /// paused.
+  @MainActor @Test(.waitLimit)
+  func aCheckPausedAsTheAppLeavesContinuesAtTheNextLaunch() async throws {
+    let (paused, _, _, store, opening) = try await checkCaught()
+    paused.pause()
+    await opening.value
+    await paused.waitUntilTheScanStops()
+    let analyzedByTheCheck = Set(try await store.analyses().map(\.photoID)).subtracting(
+      analyzedBefore.map(\.photo.id))
+    try #require(analyzedByTheCheck.count == 1)
+    let analyzer = WatchedAnalyzer()
+    let (launched, library) = try modelAndLibrary(
+      of: analyzedBefore + added, analyzer: analyzer, store: store)
+
+    await launched.open()
+
+    #expect(
+      Set(library.thumbnailRequests) == Set(added.map(\.photo.id)).subtracting(analyzedByTheCheck))
+    #expect(analyzer.calls == 2)
+    #expect(launched.scanState == .idle)
+    #expect(launched.lastScanOutcome == .complete)
+    #expect(launched.libraryCheck == .upToDate)
+  }
+
+  /// The small Fixture's Photos, of which a Scan analyzed some before the
+  /// app left the foreground, which paused it, and iOS terminated the app.
+  @MainActor @Test(.waitLimit)
+  func atLaunchAfterAnUnfinishedScanTheModelResumesItWithoutAnalyzingAgainWhatItAnalyzed()
+    async throws
+  {
+    let photos = Fixture.small.photos
+    let store = try SwiftDataStore()
+    let (paused, pausedAnalyzer, scan) = try await scanCaught(after: 3, of: photos, store: store)
+    paused.pause()
+    pausedAnalyzer.letGo()
+    await scan.value
+    await paused.waitUntilTheStoreKeepsWhatItShows()
+    let analyzedBefore = Set(try await store.analyses().map(\.photoID))
+    try #require(analyzedBefore.count == 3)
+    let analyzer = WatchedAnalyzer(letThrough: 0)
+    let (launched, library) = try modelAndLibrary(of: photos, analyzer: analyzer, store: store)
+
+    let opening = Task { await launched.open() }
+
+    // It runs as the Scan it resumes, which keeps the screen awake.
+    #expect(await eventually { analyzer.calls > 0 })
+    #expect(launched.scanState == .running)
+    #expect(launched.keepsScreenAwake)
+    #expect(launched.photosAnalyzed == 3)
+    analyzer.letGo()
+    await opening.value
+    #expect(launched.scanState == .complete)
+    #expect(launched.lastScanOutcome == .complete)
+    #expect(analyzer.calls == 9)
+    #expect(Set(library.thumbnailRequests).isDisjoint(with: analyzedBefore))
+    #expect(launched.photosAnalyzed == 12)
+  }
+
+  /// The series Fixture, of which a Scan analyzed the first seven Photos,
+  /// the four shots of its series among them, before the app left the
+  /// foreground, and iOS terminated the app; meanwhile the User deleted the
+  /// second shot.
+  @MainActor @Test(.waitLimit)
+  func aScanResumedAtLaunchShowsThePhotoGroupsOfWhatWasAnalyzedLessThePhotosGoneWhileItRuns()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let (paused, _) = try modelAndLibrary(
+      of: Fixture.series.photos, holdingAfter: 7, store: store)
+    let scan = Task { await paused.scan() }
+    try #require(await eventually { paused.photosAnalyzed == 7 })
+    paused.pause()
+    await scan.value
+    await paused.waitUntilTheStoreKeepsWhatItShows()
+    try #require(paused.photoGroups.map(\.id) == [seriesPhotoGroups[1]])
+    let analyzer = WatchedAnalyzer(letThrough: 0)
+    let launched = try model(
+      of: Fixture.series.photos.filter { $0.photo.id != "series-shot-2" }, analyzer: analyzer,
+      store: store)
+
+    let opening = Task { await launched.open() }
+
+    #expect(await eventually { analyzer.calls > 0 })
+    #expect(
+      launched.photoGroups.map(\.id) == [["series-shot-4", "series-shot-3", "series-shot-1"]])
+    analyzer.letGo()
+    await opening.value
+    #expect(launched.photoGroups.count == 2)
+  }
+
+  /// The library holds back the thumbnail of the third copy, the last Photo
+  /// of the nine, until its request is cancelled.
+  @MainActor @Test(.waitLimit)
+  func aScanStartedWhileACheckRunsTakesItsPlaceOnceItHasStopped() async throws {
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: Fixture.copiesFarApartWithAnotherCopy.photos, holdingAfter: 8, analyzer: analyzer,
+      store: try await storeScanned(Fixture.copiesFarApart.photos))
+    let opening = Task { await model.open() }
+    try #require(await eventually { library.thumbnailRequests == ["copies-far-apart-copy-3"] })
+
+    await model.scan()
+    await opening.value
+
+    #expect(model.scanState == .complete)
+    #expect(model.lastScanOutcome == .complete)
+    #expect(model.libraryCheck == .upToDate)
+    #expect(analyzer.calls == 1)
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartWithAnotherCopy])
+  }
+
+  /// The series Fixture less its second shot, which the User deleted, and
+  /// with a Photo they took since.
+  private let seriesChanged =
+    Fixture.series.photos.filter { $0.photo.id != "series-shot-2" }
+    + GeneratedPhoto.distinct(1, idPrefix: "taken-since", firstSeed: 70)
+
+  /// The series Fixture's Photo Group of its shots, less the second.
+  private let theShotsLessTheSecond = [["series-shot-4", "series-shot-3", "series-shot-1"]]
+
+  /// A Scan of the series Fixture on the store given, which the User
+  /// cancelled once it had analyzed its first seven Photos, the four shots of
+  /// its series among them: its model, and its library, which a test
+  /// changes.
+  @MainActor
+  private func scanOfTheSeriesCancelledAfterItsShots(on store: SwiftDataStore) async throws
+    -> (model: LibraryModel, library: InMemoryPhotoLibrary, analyzer: WatchedAnalyzer)
+  {
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: Fixture.series.photos, holdingAfter: 7, analyzer: analyzer, store: store)
+    let scan = Task { await model.scan() }
+    try #require(await eventually { model.photosAnalyzed == 7 })
+    model.cancel()
+    await scan.value
+    await model.waitUntilTheStoreKeepsWhatItShows()
+    try #require(model.photoGroups.map(\.id) == [seriesPhotoGroups[1]])
+    return (model, library, analyzer)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func atLaunchAfterACancelledScanNoPhotoIsAnalyzedUntilTheUserStartsOneButThePhotosGoneDrop()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    _ = try await scanOfTheSeriesCancelledAfterItsShots(on: store)
+    let analyzer = WatchedAnalyzer()
+    let (launched, library) = try modelAndLibrary(
+      of: seriesChanged, analyzer: analyzer, store: store)
+
+    await launched.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(launched.photoGroups.map(\.id) == theShotsLessTheSecond)
+    #expect(launched.libraryCheck == .upToDate)
+    #expect(launched.lastScanOutcome == .cancelledByTheUser)
+    #expect(launched.offersAScan)
+    await launched.scan()
+    #expect(Set(library.thumbnailRequests).contains("taken-since-1"))
+    #expect(launched.lastScanOutcome == .complete)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func onItsReturnAfterACancelledScanNoPhotoIsAnalyzedButThePhotosGoneDrop() async throws {
+    let (model, library, analyzer) = try await scanOfTheSeriesCancelledAfterItsShots(
+      on: try SwiftDataStore())
+    let (calls, requests) = (analyzer.calls, library.thumbnailRequests.count)
+
+    library.change(to: seriesChanged)
+    await model.open()
+
+    #expect(analyzer.calls == calls)
+    #expect(library.thumbnailRequests.count == requests)
+    #expect(model.photoGroups.map(\.id) == theShotsLessTheSecond)
+    #expect(model.libraryCheck == .upToDate)
+    #expect(model.scanState == .cancelled)
+  }
+
+  @MainActor @Test func beforeTheFirstScanOpeningTheAppAnalyzesNothing() async throws {
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(of: Fixture.series.photos, analyzer: analyzer)
+
+    await model.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  /// A store that a version before this one left after a complete Scan of
+  /// the series Fixture: its Analyses alone, without an outcome, which counts
+  /// as none yet.
+  @MainActor @Test
+  func atTheFirstLaunchAfterTheUpdateOpeningTheAppAnalyzesNoPhotoNewToTheLibrary() async throws {
+    let store = try SwiftDataStore()
+    try await store.save(try await storeScanned(Fixture.series.photos).analyses())
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: seriesChanged, analyzer: analyzer, store: store)
+
+    await model.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(model.lastScanOutcome == .noneYet)
+    #expect(model.photoGroups.map(\.id) == [seriesPhotoGroups[0]] + theShotsLessTheSecond)
+  }
+#endif

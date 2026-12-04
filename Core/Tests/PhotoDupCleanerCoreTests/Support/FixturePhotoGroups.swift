@@ -11,6 +11,11 @@ let copiesFarApart = [
 /// newest first.
 let copiesFarApartLessTheFirstCopy = ["copies-far-apart-copy-2", "copies-far-apart-2"]
 
+/// The Photo Group of the copies-far-apart-with-another-copy Fixture, newest
+/// first: the three copies of the second Photo, saved two years, a year and
+/// three months later, and the second Photo.
+let copiesFarApartWithAnotherCopy = ["copies-far-apart-copy-3"] + copiesFarApart
+
 /// The Photo Groups of the series Fixture, newest first, and the Photos of
 /// each newest first: its first Photo with its copy saved a month later,
 /// and its series of four shots.

@@ -360,9 +360,11 @@
     case .complete, .endedWithTheApp: break
     }
     await model.waitUntilTheStoreKeepsWhatItShows()
-    // The Scan that ended with the app runs on, unwatched, until it is done.
+    // The Scan that ended with the app stays held, as an app that ended
+    // saves nothing more.
+    guard ending != .endedWithTheApp else { return model }
     analyzer.letGo()
-    if ending != .endedWithTheApp { await scan.value }
+    await scan.value
     return model
   }
 
@@ -373,15 +375,21 @@
     #expect(model.lastScanOutcome == ending.outcome)
   }
 
+  /// The outcome shows at launch before the model reads the library, where
+  /// a Scan that ended unfinished resumes, which then ends as it does.
   @MainActor @Test(.waitLimit, arguments: ScanEnding.allCases)
   func theLastScansOutcomeIsKeptAcrossALaunch(_ ending: ScanEnding) async throws {
     let store = try SwiftDataStore()
     _ = try await scan(endingAs: ending, on: store)
+    let library = HeldLibrary(InMemoryPhotoLibrary(Fixture.small.photos))
+    let launched = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
 
-    let launched = try model(of: Fixture.small.photos, store: store)
-    await launched.open()
+    let opening = Task { await launched.open() }
+    try #require(await eventually { library.isHolding })
 
     #expect(launched.lastScanOutcome == ending.outcome)
+    library.letGo()
+    await opening.value
   }
 
   // The start screen.
@@ -483,13 +491,13 @@
     #expect(launched.offersAScan)
   }
 
-  /// A Scan the User cancelled, or that the app ended, before it found any.
-  @MainActor @Test(.waitLimit, arguments: [ScanEnding.cancelledByTheUser, .endedWithTheApp])
-  func atLaunchAfterAScanThatEndedBeforeItWasCompleteWithoutAPhotoGroupTheScreenSaysWhatTheAppDoes(
-    _ ending: ScanEnding
-  ) async throws {
+  /// A Scan that ended unfinished resumes at launch instead (`CheckTests`).
+  @MainActor @Test(.waitLimit)
+  func atLaunchAfterAScanTheUserCancelledBeforeItFoundAPhotoGroupTheScreenSaysWhatTheAppDoes()
+    async throws
+  {
     let store = try SwiftDataStore()
-    _ = try await scan(endingAs: ending, on: store)
+    _ = try await scan(endingAs: .cancelledByTheUser, on: store)
 
     let launched = try model(of: Fixture.small.photos, store: store)
     await launched.open()
