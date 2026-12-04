@@ -100,8 +100,9 @@ public final class LibraryModel {
   /// User's Decision that applies to it, or whether it changed since one, of
   /// the Decisions the store keeps and those made since: once the last Scan
   /// was complete, or stopped; or, until a Scan starts, at launch, first
-  /// those the store keeps, as the model last published them, and then,
-  /// once it has read the library, those grouped from the stored Analyses
+  /// those the store keeps, as they last showed, each with the Decision it
+  /// carries until the model has read those the store keeps, and then, once
+  /// it has read the library, those grouped from the stored Analyses
   /// (`open()`). None before either. On each return to the foreground, they
   /// are grouped again from the Distances kept, less every Photo that is
   /// gone or was edited since (`open()`). From when a Scan has read the
@@ -116,13 +117,13 @@ public final class LibraryModel {
   ///
   /// They are `grouped` with the Decisions applied, and only
   /// `applyTheDecisions()` sets them: after each grouping, and after each
-  /// change of the Decisions. The store keeps each grouping, without the
-  /// Decisions, for the next launch (`waitUntilTheStoreKeepsWhatItShows()`).
+  /// change of the Decisions. The store keeps them as they show after each,
+  /// for the next launch (`waitUntilTheStoreKeepsWhatItShows()`).
   public private(set) var photoGroups: [PhotoGroup] = []
 
-  /// The Photo Groups as the model last grouped them, or, at launch, as the
-  /// store keeps them, without the User's Decisions: each grouping sets
-  /// them, and so publishes `photoGroups`.
+  /// The Photo Groups as the model last grouped them, without the User's
+  /// Decisions, or, at launch, as the store keeps them, with the Decisions
+  /// they carry: each grouping sets them, and so publishes `photoGroups`.
   private var grouped: [PhotoGroup] = [] {
     didSet { applyTheDecisions() }
   }
@@ -400,10 +401,10 @@ public final class LibraryModel {
   /// foreground (spec 0002, The Library Model), and returns once the library
   /// check is up to date.
   ///
-  /// At launch, it first publishes the last Scan's outcome and the Photo
-  /// Groups the store keeps, with the Decisions it keeps, before it reads
-  /// anything else: the Photo Groups the model last published, as they were
-  /// grouped then. A store of a version without them holds none, and an
+  /// At launch, it first publishes the Photo Groups the store keeps, before
+  /// it reads anything else: as they showed last, with the User's Keepers,
+  /// and whether each changed since a Decision. Then it publishes the last
+  /// Scan's outcome. A store of a version without them holds none, and an
   /// outcome of none yet.
   ///
   /// Then, and on each return, it reads the Access again, as
@@ -446,21 +447,18 @@ public final class LibraryModel {
   }
 
   /// Publishes what the store keeps for the launch, as the app does at
-  /// launch: the last Scan's outcome, and the Photo Groups, with the
-  /// Decisions it keeps; no Photo Group where the Access lets a Scan read
-  /// nothing. Where a Scan started since, it publishes nothing.
+  /// launch: first the Photo Groups as they showed, before it reads anything
+  /// else, and then the last Scan's outcome; no Photo Group where the Access
+  /// lets a Scan read nothing. Where a Scan started since, it publishes
+  /// nothing: that Scan has its own outcome, and reads the library itself.
   private func publishWhatTheStoreKeeps() async {
-    let outcome = try? await store.scanOutcome()
-    var stored: [PhotoGroup]?
-    if access.letsAScanRead {
-      stored = try? await store.photoGroups()
-      await readTheStoredDecisions()
+    if access.letsAScanRead, let stored = try? await store.photoGroups() {
+      guard scanState == .idle else { return }
+      grouped = stored
     }
-    // A Scan that started meanwhile has its own outcome, and reads the
-    // library itself.
-    guard scanState == .idle else { return }
-    if let outcome { lastScanOutcome = outcome }
-    if let stored { grouped = stored }
+    let outcome = try? await store.scanOutcome()
+    guard scanState == .idle, let outcome else { return }
+    lastScanOutcome = outcome
   }
 
   /// Checks the library, after any check under way, which read it before
@@ -566,8 +564,8 @@ public final class LibraryModel {
 
   /// Returns once the store has saved what the start screen shows at the
   /// next launch, before anything else is read, or could not: the Photo
-  /// Groups the model published last, as it saves those of each grouping,
-  /// and the last Scan's outcome. The app waits with it in the background,
+  /// Groups as they show, as it saves them each time they change, and the
+  /// last Scan's outcome. The app waits with it in the background,
   /// where iOS would otherwise suspend it before the store has saved them.
   public func waitUntilTheStoreKeepsWhatItShows() async {
     while let saving = savingPhotoGroups {
@@ -786,12 +784,10 @@ public final class LibraryModel {
     regroup()
   }
 
-  /// Publishes the Photo Groups found with the settings given, and keeps
-  /// them in the store.
+  /// Publishes the Photo Groups found with the settings given.
   private func publish(_ found: [PhotoGroup], groupedWith settings: Settings) {
     grouped = found
     publishedSettings = settings
-    save(found)
   }
 
   /// Saves the Photo Groups, after those published before, which it saves
@@ -865,14 +861,19 @@ public final class LibraryModel {
   }
 
   /// Publishes `grouped` as `photoGroups`, each with the Decision that
-  /// applies to it: the one place that sets them.
+  /// applies to it, and keeps them in the store as they show: the one place
+  /// that sets them. Until the model has read the Decisions the store keeps,
+  /// a Photo Group the store kept keeps the Decision it carries, and whether
+  /// it changed since one, unless a Decision made since applies.
   private func applyTheDecisions() {
-    photoGroups = decisions.applied(to: grouped)
+    photoGroups = decisions.applied(
+      to: grouped, keepingThoseTheyCarry: !hasReadTheStoredDecisions)
+    save(photoGroups)
   }
 
   /// Reads the Decisions the store keeps, once, before the model first
-  /// publishes Photo Groups: those made since take precedence. Where the
-  /// store cannot hand them out, a later call reads them again.
+  /// groups the Photos: those made since take precedence. Where the store
+  /// cannot hand them out, a later call reads them again.
   private func readTheStoredDecisions() async {
     guard !hasReadTheStoredDecisions, let stored = try? await store.decisions(),
       !hasReadTheStoredDecisions

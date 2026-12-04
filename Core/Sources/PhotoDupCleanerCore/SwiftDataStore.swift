@@ -167,21 +167,31 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   }
 
   /// A Photo Group as the store encodes it: its Suggestion's Photos in rank
-  /// order, each with its score, and the Suggestion's Keepers. Its Photos
-  /// newest first are those, sorted.
+  /// order, each with its score, and the Suggestion's Keepers; the Keepers
+  /// of the User's Decision that applies to it, where one does, on exactly
+  /// its Photos; and whether it changed since a Decision. Its Photos newest
+  /// first are those, sorted, and the Keepers it shows come from these.
   private struct Encoded: Codable {
     let rankedPhotos: [RankedPhoto]
     let keepers: [Photo.ID]
+    let decisionKeepers: [Photo.ID]?
+    let hasChangedSinceItsDecision: Bool
 
     init(_ photoGroup: PhotoGroup) {
       rankedPhotos = photoGroup.suggestion.rankedPhotos.map(RankedPhoto.init)
       keepers = photoGroup.suggestion.keepers.sorted()
+      decisionKeepers = photoGroup.decision?.keepers.sorted()
+      hasChangedSinceItsDecision = photoGroup.hasChangedSinceItsDecision
     }
 
     var photoGroup: PhotoGroup {
-      PhotoGroup(
-        suggestion: Suggestion(
-          rankedPhotos: rankedPhotos.map(\.rankedPhoto), keepers: Set(keepers)))
+      let ranked = rankedPhotos.map(\.rankedPhoto)
+      return PhotoGroup(
+        suggestion: Suggestion(rankedPhotos: ranked, keepers: Set(keepers)),
+        decision: decisionKeepers.map {
+          Decision(photoIDs: Set(ranked.map(\.id)), keepers: Set($0))
+        },
+        hasChangedSinceItsDecision: hasChangedSinceItsDecision)
     }
 
     struct RankedPhoto: Codable {

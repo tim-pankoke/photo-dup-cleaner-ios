@@ -21,6 +21,75 @@
     #expect(try await store.photoGroups() == model.photoGroups)
   }
 
+  @MainActor @Test func theStoreKeepsAPhotoGroupWithTheKeepersTheUserChose() async throws {
+    let (model, _, _, store) = try await scanned(Fixture.copiesFarApart.photos)
+    let marked = "copies-far-apart-copy-1"
+    try #require(model.photoGroups.first?.keeps(marked) == false)
+
+    try #require(await model.toggleKeeper(marked, in: copiesFarApart) == nil)
+    await model.waitUntilTheStoreKeepsWhatItShows()
+
+    let stored = try await store.photoGroups()
+    #expect(stored.first?.keeps(marked) == true)
+    #expect(stored == model.photoGroups)
+  }
+
+  /// Expects the model to show the Photo Groups given when the app launches
+  /// on the store given and the library of the Photos given: as they are
+  /// while the store holds back the Decisions it keeps, and with the same
+  /// Photos, Keepers and marks once the model is open, grouped again from
+  /// the stored Analyses, whose scores may differ in their last digit.
+  @MainActor
+  private func expectTheLaunch(
+    on store: SwiftDataStore, of photos: [GeneratedPhoto], toShow shown: [PhotoGroup],
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async throws {
+    let held = StoreHeldAfterItsFirstReading(store, holding: .decisions)
+    let launched = try model(of: photos, store: held)
+    let opening = Task { await launched.open() }
+    try #require(await eventually { held.isHolding }, sourceLocation: sourceLocation)
+
+    #expect(launched.photoGroups == shown, sourceLocation: sourceLocation)
+    held.letGo()
+    await opening.value
+    #expect(launched.photoGroups.map(\.id) == shown.map(\.id), sourceLocation: sourceLocation)
+    #expect(
+      launched.photoGroups.map(\.keepers) == shown.map(\.keepers), sourceLocation: sourceLocation)
+    #expect(
+      launched.photoGroups.map(\.hasChangedSinceItsDecision)
+        == shown.map(\.hasChangedSinceItsDecision), sourceLocation: sourceLocation)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func atLaunchTheStoredPhotoGroupsShowWithTheKeepersTheUserChoseBeforeTheDecisionsAreRead()
+    async throws
+  {
+    let photos = Fixture.copiesFarApart.photos
+    let (scanned, _, _, store) = try await scanned(photos)
+    try #require(await scanned.toggleKeeper("copies-far-apart-copy-1", in: copiesFarApart) == nil)
+    await scanned.waitUntilTheStoreKeepsWhatItShows()
+
+    try await expectTheLaunch(on: store, of: photos, toShow: scanned.photoGroups)
+  }
+
+  /// The User's Decision holds the first copy of the copies-far-apart
+  /// Fixture, which they deleted since in Photos.
+  @MainActor @Test(.waitLimit)
+  func atLaunchAStoredPhotoGroupThatChangedSinceItsDecisionShowsSoBeforeTheDecisionsAreRead()
+    async throws
+  {
+    let (scanned, library, _, store) = try await scanned(Fixture.copiesFarApart.photos)
+    try #require(await scanned.toggleKeeper("copies-far-apart-copy-1", in: copiesFarApart) == nil)
+    let left = copiesFarApart(lessThose: ["copies-far-apart-copy-1"])
+    scanned.leaveTheForeground()
+    library.change(to: left)
+    await scanned.open()
+    try #require(scanned.photoGroups.map(\.hasChangedSinceItsDecision) == [true])
+    await scanned.waitUntilTheStoreKeepsWhatItShows()
+
+    try await expectTheLaunch(on: store, of: left, toShow: scanned.photoGroups)
+  }
+
   @MainActor @Test(.waitLimit) func atLaunchTheStoredPhotoGroupsShowBeforeTheLibraryIsRead()
     async throws
   {
