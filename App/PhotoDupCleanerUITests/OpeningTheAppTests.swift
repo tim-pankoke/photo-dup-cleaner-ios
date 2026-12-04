@@ -30,7 +30,8 @@ final class OpeningTheAppTests: XCTestCase {
 
     XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 10))
     assertTheSeriesPhotoGroups(in: app)
-    XCTAssertFalse(app.findSimilarPhotos.exists)
+    // The User can start a Scan while the app checks (spec 0002, story 19).
+    XCTAssertTrue(app.findSimilarPhotos.exists)
     XCTAssertFalse(app.noSimilarPhotosYet.exists)
     XCTAssertFalse(app.noSimilarPhotosFound.exists)
     screenshot("95-a-second-launch-shows-the-photo-groups-while-it-checks-for-changes")
@@ -98,7 +99,7 @@ final class OpeningTheAppTests: XCTestCase {
     XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 10))
     XCTAssertFalse(app.noSimilarPhotosFound.exists)
     XCTAssertFalse(app.noSimilarPhotosYet.exists)
-    XCTAssertFalse(app.findSimilarPhotos.exists)
+    XCTAssertTrue(app.findSimilarPhotos.exists)
     screenshot("99-while-the-app-checks-for-changes-it-does-not-say-no-similar-photos-found")
     XCTAssertTrue(
       app.noSimilarPhotosFound.waitForExistence(timeout: TimeInterval(Self.readingPace * 3)))
@@ -143,6 +144,7 @@ final class OpeningTheAppTests: XCTestCase {
 
     XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 0)
+    XCTAssertTrue(app.findSimilarPhotos.exists)
     XCTAssertFalse(app.noSimilarPhotosYet.exists)
     XCTAssertFalse(app.noSimilarPhotosFound.exists)
     screenshot(

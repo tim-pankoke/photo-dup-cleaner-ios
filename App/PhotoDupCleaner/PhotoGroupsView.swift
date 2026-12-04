@@ -3,20 +3,19 @@ import SwiftUI
 
 /// The app's first screen, titled "Similar Photos": the Scan's status at the
 /// top, and the library check's while it checks, with the button that starts
-/// a Scan once it is up to date, and below it the Photo Groups,
-/// newest first by their newest Photo, each with its number of Photos, the
-/// mark where it changed since the User's Decision, and their thumbnails with
-/// its Keepers first. A tap on a Photo Group opens its Photo Group screen.
-/// Photo Groups of a Scan that stopped before it was done with every Photo
-/// are marked as partial, with how many Photos it analyzed out of how many.
-/// Once the last Scan was complete and found none, the screen says "No
-/// similar photos found", but never while it checks the library. Before the
-/// first complete Scan, or where iOS asks for Access again since, where no
-/// Photo Group shows once the library check is up to date, an empty state
-/// says what the app does, by its name, and offers the Scan instead, whose
-/// first tap asks for Access. Under limited
-/// Access, a line above says so; without Access, the screen explains that
-/// the app cannot find similar photos.
+/// a Scan, and below it the Photo Groups, newest first by their newest
+/// Photo, each with its number of Photos, the mark where it changed since
+/// the User's Decision, and their thumbnails with its Keepers first. A tap
+/// on a Photo Group opens its Photo Group screen. Photo Groups of a Scan
+/// that stopped before it was done with every Photo are marked as partial,
+/// with how many Photos it analyzed out of how many. Once the last Scan was
+/// complete and found none, the screen says "No similar photos found", but
+/// never while it checks the library. Before the first complete Scan, or
+/// where iOS asks for Access again since, where no Photo Group shows once
+/// the library check is up to date, an empty state says what the app does,
+/// by its name, and offers the Scan instead, whose first tap asks for
+/// Access. Under limited Access, a line above says so; without Access, the
+/// screen explains that the app cannot find similar photos.
 ///
 /// The Settings button in the navigation bar opens the Settings
 /// (`SettingsView`), before the first Scan too.
@@ -205,12 +204,12 @@ extension Text {
   }
 }
 
-/// The button that starts a Scan, while the model offers one.
+/// The button that starts a Scan, while the model can start one.
 private struct FindSimilarPhotosButton: View {
   let model: LibraryModel
 
   var body: some View {
-    if model.offersAScan {
+    if model.canStartScan {
       Button("Find Similar Photos") {
         Task { await model.scan() }
       }

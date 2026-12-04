@@ -107,6 +107,7 @@
     #expect(model.libraryCheck == .checking)
     #expect(!model.showsEmptyState)
     #expect(!model.showsNoSimilarPhotosFound)
+    #expect(model.canStartScan)
     library.letGo()
     await opening.value
     #expect(model.photoGroups.map(\.id) == [copiesFarApart])
@@ -126,7 +127,7 @@
 
     #expect(model.lastScanOutcome == .noneYet)
     #expect(model.photoGroups.map(\.id) == [copiesFarApart])
-    #expect(model.offersAScan)
+    #expect(model.canStartScan)
     #expect(!model.showsEmptyState)
   }
 
@@ -386,14 +387,15 @@
 
   // The start screen.
 
-  @MainActor @Test func untilTheAppOpensItTheScreenShowsNeitherItsEmptyStateNorAScanToStart()
+  @MainActor @Test
+  func untilTheAppOpensItTheScreenShowsNeitherItsEmptyStateNorNoSimilarPhotosFoundButOffersAScan()
     throws
   {
     let model = try model(of: Fixture.small.photos)
 
     #expect(!model.showsEmptyState)
     #expect(!model.showsNoSimilarPhotosFound)
-    #expect(!model.offersAScan)
+    #expect(model.canStartScan)
   }
 
   @MainActor @Test func beforeTheFirstScanTheScreenSaysWhatTheAppDoesAndOffersAScan() async throws {
@@ -403,7 +405,7 @@
 
     #expect(model.showsEmptyState)
     #expect(!model.showsNoSimilarPhotosFound)
-    #expect(model.offersAScan)
+    #expect(model.canStartScan)
   }
 
   @MainActor @Test func aCompleteScanThatFoundNoPhotoGroupSaysNoSimilarPhotosFound() async throws {
@@ -415,7 +417,7 @@
     #expect(model.photoGroups.isEmpty)
     #expect(model.showsNoSimilarPhotosFound)
     #expect(!model.showsEmptyState)
-    #expect(model.offersAScan)
+    #expect(model.canStartScan)
   }
 
   @MainActor @Test func aCompleteScanThatFoundAPhotoGroupDoesNotSayNoSimilarPhotosFound()
@@ -455,11 +457,12 @@
     #expect(model.lastScanOutcome == .complete)
     #expect(!model.showsNoSimilarPhotosFound)
     #expect(!model.showsEmptyState)
-    #expect(!model.offersAScan)
+    // The User can start a Scan while the model checks (spec 0002, story 19).
+    #expect(model.canStartScan)
     library.letGo()
     await opening.value
     #expect(model.showsNoSimilarPhotosFound)
-    #expect(model.offersAScan)
+    #expect(model.canStartScan)
   }
 
   /// As where the User reset the iPhone's privacy settings since a complete
@@ -480,7 +483,7 @@
     #expect(launched.photoGroups.isEmpty)
     #expect(launched.showsEmptyState)
     #expect(!launched.showsNoSimilarPhotosFound)
-    #expect(launched.offersAScan)
+    #expect(launched.canStartScan)
   }
 
   /// A Scan the User cancelled, or that the app ended, before it found any.
@@ -501,7 +504,7 @@
   @MainActor @Test(.waitLimit) func whileAScanRunsTheScreenOffersNoOtherScan() async throws {
     let (model, analyzer, scan) = try await scanCaught(after: 1, of: Fixture.small.photos)
 
-    #expect(!model.offersAScan)
+    #expect(!model.canStartScan)
     #expect(!model.showsNoSimilarPhotosFound)
     analyzer.letGo()
     await scan.value

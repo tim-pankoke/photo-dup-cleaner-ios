@@ -246,13 +246,6 @@ public final class LibraryModel {
     lastScanOutcome == .complete && access.letsAScanRead
   }
 
-  /// Whether the screen offers the Scan with "Find Similar Photos": where
-  /// `scan()` starts one, once the library check is up to date, so that the
-  /// User sees the Photo Groups as the library holds them first.
-  public var offersAScan: Bool {
-    canStartScan && libraryCheck == .upToDate
-  }
-
   /// Whether the User was asked, or cannot be, and a Scan reads nothing of
   /// the library: under denied or restricted Access, which no request of the
   /// app changes. The screen then explains why nothing can be scanned, and
@@ -264,7 +257,8 @@ public final class LibraryModel {
   /// Whether `scan()` starts a Scan, and so whether the screen offers it:
   /// while no Scan runs and none is paused, since the app's return resumes a
   /// paused one, and while the Access lets a Scan read the library or the
-  /// User has not yet been asked, but not while they are.
+  /// User has not yet been asked, but not while they are. The library check
+  /// does not hold it back: only Delete waits for that (spec 0002, story 52).
   public var canStartScan: Bool {
     scanState != .running && scanState != .paused && !isAskingForAccess && !isWithoutAccess
   }
