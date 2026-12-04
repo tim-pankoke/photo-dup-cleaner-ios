@@ -4,8 +4,8 @@ import Foundation
 /// on the real library, which the app hands over (the PhotoKit adapter),
 /// analyzes it with the Vision analyzer, and keeps the Analyses, the User's
 /// Decisions, the settings, the Photo Groups and the last Scan's outcome in
-/// its store in `storeDirectory`, which is its own and kept out of backups (`SwiftDataStore`): the app's is
-/// `PhotoDupCleaner` in Application Support.
+/// its store in `storeDirectory`, which is its own and kept out of backups
+/// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
 ///
 /// Debug builds know eight launch arguments, which UI tests pass; release
 /// builds ignore them all:
@@ -36,15 +36,15 @@ import Foundation
 /// - `--stand-in-analyzer` analyzes the real library with the Stand-in
 ///   analyzer, since Vision gives no usable results in the simulator, as the
 ///   smoke test runs on the simulator's own library, and the test that the
-///   app changes nothing in it, in the Readout. It keeps the Analyses
-///   in a store in memory, which starts empty at every launch, so that they
-///   never meet the Vision analyzer's in its store: a launch without the
-///   argument would take them as up to date. The User's Decisions, the
-///   settings changed, the Photo Groups and the Scan's outcome of that launch
-///   stay in that store too, and so are gone at the next launch.
-///   So the store on disk stays as it is, `--empty-store` and
-///   `--store-of-spec-0001` beside it too.
-///   Beside `--stand-ins`, whose analyzer it is already, it changes nothing.
+///   app changes nothing in it, in the Readout. It keeps the Analyses in a
+///   store in memory, which starts empty at every launch, so that they never
+///   meet the Vision analyzer's in its store: a launch without the argument
+///   would take them as up to date. The User's Decisions, the settings
+///   changed, the Photo Groups and the Scan's outcome of that launch stay in
+///   that store too, and so are gone at the next launch. So the store on disk
+///   stays as it is, `--empty-store` and `--store-of-spec-0001` beside it
+///   too. Beside `--stand-ins`, whose analyzer it is already, it changes
+///   nothing.
 /// - `--empty-store` erases the store before the app opens it, its Analyses,
 ///   its Decisions, its settings, its Photo Groups and its last Scan's
 ///   outcome.
