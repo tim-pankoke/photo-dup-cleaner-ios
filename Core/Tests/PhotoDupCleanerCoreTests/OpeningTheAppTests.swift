@@ -149,17 +149,6 @@
     #expect(model.photoGroups.first?.keeps(marked) == true)
   }
 
-  /// A store as a version before this one left it after a complete Scan of
-  /// the Photos: their Analyses alone, without Photo Groups or a Scan outcome.
-  @MainActor
-  private func storeOfAnEarlierVersion(scanning photos: [GeneratedPhoto]) async throws
-    -> SwiftDataStore
-  {
-    let store = try SwiftDataStore()
-    try await store.save(try await storeScanned(photos).analyses())
-    return store
-  }
-
   @MainActor @Test(.waitLimit)
   func theFirstLaunchAfterTheUpdateChecksUntilThePhotoGroupsAreFormedFromTheStoredAnalyses()
     async throws
@@ -373,12 +362,13 @@
 
   /// The model once the app has opened it as given, after a complete Scan of
   /// the Photos given, where the library holds those given second in their
-  /// place, as the User changed it in Photos meanwhile, and whether it
-  /// analyzed anything or asked for a thumbnail since that Scan.
+  /// place, as the User changed it in Photos meanwhile, and the Photos the
+  /// Check analyzed since that Scan, as the library handed out their
+  /// thumbnails to the analyzer.
   @MainActor
   private func opened(
     _ opening: Opening, afterAScanOf scanned: [GeneratedPhoto], changedTo changed: [GeneratedPhoto]
-  ) async throws -> (model: LibraryModel, analyzedAnything: Bool) {
+  ) async throws -> (model: LibraryModel, analyzed: Set<Photo.ID>) {
     let analyzer = WatchedAnalyzer()
     let (model, library) = try modelAndLibrary(
       of: scanned, analyzer: analyzer,
@@ -388,71 +378,74 @@
       await model.scan()
       model.leaveTheForeground()
     }
-    let (analyzed, thumbnails) = (analyzer.calls, library.thumbnailRequests.count)
+    let (calls, thumbnails) = (analyzer.calls, library.thumbnailRequests.count)
 
     library.change(to: changed)
     await model.open()
 
     try #require(model.libraryCheck == .upToDate)
-    return (
-      model, analyzer.calls > analyzed || library.thumbnailRequests.count > thumbnails
-    )
+    let requested = library.thumbnailRequests.dropFirst(thumbnails)
+    try #require(analyzer.calls - calls == requested.count)
+    return (model, Set(requested))
   }
 
   @MainActor @Test(arguments: Opening.allCases)
   func aPhotoGoneMeanwhileDropsFromItsPhotoGroupWithoutAnalyzingAnything(_ opening: Opening)
     async throws
   {
-    let (model, analyzedAnything) = try await opened(
+    let (model, analyzed) = try await opened(
       opening, afterAScanOf: Fixture.copiesFarApart.photos,
       changedTo: copiesFarApart(lessThose: ["copies-far-apart-copy-1"]))
 
     #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
-    #expect(!analyzedAnything)
+    #expect(analyzed.isEmpty)
   }
 
   @MainActor @Test(arguments: Opening.allCases)
   func aPhotoGroupLeftWithOnePhotoIsGone(_ opening: Opening) async throws {
-    let (model, analyzedAnything) = try await opened(
+    let (model, analyzed) = try await opened(
       opening, afterAScanOf: Fixture.copiesFarApart.photos,
       changedTo: copiesFarApart(lessThose: ["copies-far-apart-copy-1", "copies-far-apart-copy-2"]))
 
     #expect(model.photoGroups.isEmpty)
-    #expect(!analyzedAnything)
+    #expect(analyzed.isEmpty)
   }
 
   @MainActor @Test(arguments: Opening.allCases)
   func anUnchangedLibraryLeavesThePhotoGroupsAsTheyWere(_ opening: Opening) async throws {
     let photos = Fixture.copiesFarApart.photos
 
-    let (model, analyzedAnything) = try await opened(
-      opening, afterAScanOf: photos, changedTo: photos)
+    let (model, analyzed) = try await opened(opening, afterAScanOf: photos, changedTo: photos)
 
     #expect(model.photoGroups.map(\.id) == [copiesFarApart])
-    #expect(!analyzedAnything)
+    #expect(analyzed.isEmpty)
   }
 
   /// The library check drops only the Photos that are gone: one edited
-  /// stays, as its Analysis describes it, until a Scan analyzes it again.
+  /// stays, as its Analysis describes it, until the Check analyzes it again
+  /// (`CheckTests`), alone; the edit left what it shows as it was, and so it
+  /// stays in its Photo Group.
   @MainActor @Test(arguments: Opening.allCases)
-  func aPhotoEditedMeanwhileStaysInItsPhotoGroupWithoutAnalyzingAnything(_ opening: Opening)
+  func aPhotoEditedMeanwhileStaysInItsPhotoGroupOnceTheCheckAnalyzedItAgain(_ opening: Opening)
     async throws
   {
     let photos = Fixture.copiesFarApart.photos
+    let edited = "copies-far-apart-copy-1"
 
-    let (model, analyzedAnything) = try await opened(
+    let (model, analyzed) = try await opened(
       opening, afterAScanOf: photos,
-      changedTo: photos.map { $0.photo.id == "copies-far-apart-copy-1" ? $0.edited() : $0 })
+      changedTo: photos.map { $0.photo.id == edited ? $0.edited() : $0 })
 
     #expect(model.photoGroups.map(\.id) == [copiesFarApart])
-    #expect(!analyzedAnything)
+    #expect(analyzed == [edited])
   }
 
   /// A Photo Group of two Photos, one of which the User marked a favorite in
   /// Photos since, which changes its modification date
-  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`): the Photo
-  /// Group stays, with the favorite among its Keepers, as the library holds
-  /// it now, and the screen never says "No similar photos found".
+  /// (`docs/research/vision-photokit-swiftdata-in-tests.md`), so that the
+  /// Check analyzes it again: the Photo Group stays, with the favorite among
+  /// its Keepers, as the library holds it now, and the screen never says "No
+  /// similar photos found".
   @MainActor @Test(arguments: Opening.allCases)
   func aPhotoMarkedAFavoriteMeanwhileStaysInItsPhotoGroupAsAKeeper(_ opening: Opening)
     async throws
@@ -460,40 +453,61 @@
     let twoCopies = copiesFarApart(lessThose: ["copies-far-apart-copy-1"])
     let favorite = "copies-far-apart-copy-2"
 
-    let (model, _) = try await opened(
+    let (model, analyzed) = try await opened(
       opening, afterAScanOf: twoCopies,
       changedTo: twoCopies.map {
         $0.photo.id == favorite
           ? $0.changed(modificationDate: $0.photo.modificationDate + 60, isFavorite: true) : $0
       })
 
+    #expect(analyzed == [favorite])
     #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
     #expect(model.photoGroups.first?.keeps(favorite) == true)
     #expect(!model.showsNoSimilarPhotosFound)
+  }
+
+  /// The model launched after an update that raised `Analysis.currentVersion`
+  /// on the store of a complete Scan of the Photos given, where the library
+  /// holds those given second in their place, as the User changed it in
+  /// Photos meanwhile: the model, its library and its analyzer, watched.
+  @MainActor
+  private func launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+    afterAScanOf scanned: [GeneratedPhoto], changedTo changed: [GeneratedPhoto]? = nil
+  ) async throws -> (model: LibraryModel, library: InMemoryPhotoLibrary, analyzer: WatchedAnalyzer)
+  {
+    let (library, analyzer) = (InMemoryPhotoLibrary(changed ?? scanned), WatchedAnalyzer())
+    let launched = LibraryModel(
+      library: library, analyzer: analyzer, store: try await storeScanned(scanned),
+      analysisVersion: Analysis.currentVersion + 1)
+    return (launched, library, analyzer)
   }
 
   /// As after an update that raised `Analysis.currentVersion`: the store
   /// keeps the Analyses of the version before, whose Distances to those the
   /// model makes cannot be measured, so the library check leaves their
   /// Photos out, and the app no longer knows that no Photo Group is left.
+  /// The Check leaves them to the next Scan, which the User starts, and keeps
+  /// their Analyses, so that the next opening analyzes none of them either.
   /// The Fixtures are one in which the complete Scan found no Photo Group,
   /// and one in which it found one.
   @MainActor @Test(arguments: [Fixture.small.name, Fixture.copiesFarApart.name])
-  func atLaunchAfterAnUpdateThatRaisedTheAnalysisVersionTheScreenDoesNotSayNoSimilarPhotosFound(
+  func atLaunchAfterAnUpdateThatRaisedTheAnalysisVersionTheCheckLeavesEveryPhotoToTheNextScan(
     _ fixture: String
   ) async throws {
     let photos = try #require(Fixture.named(fixture)).photos
-    let launched = LibraryModel(
-      library: InMemoryPhotoLibrary(photos), analyzer: StandInAnalyzer(),
-      store: try await storeScanned(photos), analysisVersion: Analysis.currentVersion + 1)
+    let (launched, library, analyzer) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: photos)
 
     await launched.open()
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
     #expect(launched.lastScanOutcome == .complete)
     #expect(launched.photoGroups.isEmpty)
     #expect(!launched.showsNoSimilarPhotosFound)
     launched.leaveTheForeground()
     await launched.open()
 
+    #expect(analyzer.calls == 0)
     #expect(!launched.showsNoSimilarPhotosFound)
   }
 
@@ -501,14 +515,67 @@
   func aCompleteScanAfterAnUpdateThatRaisedTheAnalysisVersionSaysNoSimilarPhotosFoundAgain()
     async throws
   {
-    let photos = Fixture.small.photos
-    let launched = LibraryModel(
-      library: InMemoryPhotoLibrary(photos), analyzer: StandInAnalyzer(),
-      store: try await storeScanned(photos), analysisVersion: Analysis.currentVersion + 1)
+    let (launched, _, _) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: Fixture.small.photos)
     await launched.open()
 
     await launched.scan()
 
+    #expect(launched.showsNoSimilarPhotosFound)
+  }
+
+  /// A Photo whose Analysis carries the version before, which the User
+  /// edited since, is an edited Photo, which the Check analyzes.
+  @MainActor @Test
+  func afterAnUpdateThatRaisedTheAnalysisVersionTheCheckAnalyzesAPhotoEditedSince() async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let edited = "copies-far-apart-copy-1"
+    let (launched, library, _) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: photos, changedTo: photos.map { $0.photo.id == edited ? $0.edited() : $0 })
+
+    await launched.open()
+
+    #expect(library.thumbnailRequests == [edited])
+    #expect(launched.photosAnalyzed == 1)
+    #expect(!launched.showsNoSimilarPhotosFound)
+  }
+
+  /// Where the User edited every Photo of the small Fixture since, the Check
+  /// analyzes each, and leaves none out: the app knows again that no Photo
+  /// Group is left.
+  @MainActor @Test
+  func
+    afterAnUpdateThatRaisedTheAnalysisVersionACheckThatAnalyzedEveryPhotoSaysNoSimilarPhotosFound()
+    async throws
+  {
+    let photos = Fixture.small.photos
+    let (launched, _, analyzer) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: photos, changedTo: photos.map { $0.edited() })
+
+    await launched.open()
+
+    #expect(analyzer.calls == launched.photosInLibrary)
+    #expect(launched.showsNoSimilarPhotosFound)
+  }
+
+  /// After an update that raised `Analysis.currentVersion`, where the User
+  /// deleted every Photo of the small Fixture since the launch, the Photo
+  /// Groups leave none out on the next return, whose Check analyzes nothing:
+  /// the app knows again that no Photo Group is left.
+  @MainActor @Test
+  func onceThePhotosOfAnAnalysisVersionBeforeAreGoneTheScreenSaysNoSimilarPhotosFoundAgain()
+    async throws
+  {
+    let (launched, library, analyzer) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: Fixture.small.photos)
+    await launched.open()
+    try #require(!launched.showsNoSimilarPhotosFound)
+
+    launched.leaveTheForeground()
+    library.change(to: [])
+    await launched.open()
+
+    #expect(analyzer.calls == 0)
     #expect(launched.showsNoSimilarPhotosFound)
   }
 
@@ -601,15 +668,22 @@
     }
   }
 
+  /// The Scan outcome shows at launch before the model reads the library,
+  /// where a Scan that ended unfinished resumes, which then ends as it does.
   @MainActor @Test(.waitLimit, arguments: ScanEnding.allCases)
   func theLastScansOutcomeIsKeptAcrossALaunch(_ ending: ScanEnding) async throws {
     let store = try SwiftDataStore()
 
     try await afterAScan(endingAs: ending, on: store) { _ in
-      let launched = try model(of: Fixture.small.photos, store: store)
-      await launched.open()
+      let library = HeldLibrary(InMemoryPhotoLibrary(Fixture.small.photos))
+      let launched = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+
+      let opening = Task { await launched.open() }
+      try #require(await eventually { library.isHolding })
 
       #expect(launched.lastScanOutcome == ending.scanOutcome)
+      library.letGo()
+      await opening.value
     }
   }
 
@@ -714,14 +788,14 @@
     #expect(launched.canStartScan)
   }
 
-  /// A Scan the User cancelled, or that the app ended, before it found any.
-  @MainActor @Test(.waitLimit, arguments: [ScanEnding.cancelledByTheUser, .endedWithTheApp])
-  func atLaunchAfterAScanThatEndedBeforeItWasCompleteWithoutAPhotoGroupTheScreenSaysWhatTheAppDoes(
-    _ ending: ScanEnding
-  ) async throws {
+  /// A Scan that ended unfinished resumes at launch instead (`CheckTests`).
+  @MainActor @Test(.waitLimit)
+  func atLaunchAfterAScanTheUserCancelledBeforeItFoundAPhotoGroupTheScreenSaysWhatTheAppDoes()
+    async throws
+  {
     let store = try SwiftDataStore()
 
-    try await afterAScan(endingAs: ending, on: store) { _ in
+    try await afterAScan(endingAs: .cancelledByTheUser, on: store) { _ in
       let launched = try model(of: Fixture.small.photos, store: store)
       await launched.open()
 

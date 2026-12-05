@@ -293,7 +293,9 @@
   }
 
   /// While iOS asks, the User deletes the first Photo's favorite copy in
-  /// Photos, which the library check after the failure drops.
+  /// Photos, which the library check after the failure drops, and whose
+  /// Analysis its Check deletes, as it deletes that of every Photo gone: of
+  /// the Photos the Deletion asked about, every Analysis stays.
   @MainActor @Test(.waitLimit)
   func whereIOSFailsTheModelGivesItsReasonReadsTheLibraryAgainAndChangesNothingItself()
     async throws
@@ -320,7 +322,9 @@
     #expect(model.reviewedPhotoGroups.map(\.id) == [secondAndItsCopies, shots])
     #expect(model.libraryCheck == .upToDate)
     #expect(try await store.decisions() == decisions)
-    #expect(try await store.analyses() == analyses)
+    #expect(
+      try await store.analyses()
+        == analyses.filter { $0.photoID != "favorites-and-edited-favorite-copy" })
   }
 
   // Right before asking iOS.

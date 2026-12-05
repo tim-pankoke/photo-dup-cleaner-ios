@@ -50,7 +50,8 @@ extension XCUIApplication {
   /// with the first `photos` Photos (`--hold-after`): it stays running at
   /// "n of m", however slow the runner, until the test cancels it or sends
   /// the app to the background, and the Scans after that stop run at the
-  /// Fixture's pace.
+  /// Fixture's pace. A Check at launch that comes to a later Photo is held so
+  /// too, until the app leaves the foreground.
   @MainActor
   func holdTheScan(after photos: Int) {
     setLaunchArgument("--hold-after", to: "\(photos)")
@@ -68,8 +69,9 @@ extension XCUIApplication {
 
   /// Launches the app again on the store it left, as `launchAgainOnItsStore()`
   /// does, as the first launch after the update from spec 0001 finds it
-  /// (`--store-of-spec-0001`): with the Analyses, without the Photo Groups
-  /// and the last Scan's outcome, which spec 0001 did not keep.
+  /// (`--store-of-spec-0001`): with the Analyses, without the Photo Groups,
+  /// the last Scan's outcome and the Photos not analyzed, which spec 0001
+  /// did not keep.
   @MainActor
   func launchAgainAsTheFirstTimeAfterTheUpdate() {
     launchArguments.append("--store-of-spec-0001")

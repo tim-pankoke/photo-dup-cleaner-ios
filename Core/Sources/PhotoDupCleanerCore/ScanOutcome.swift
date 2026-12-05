@@ -2,16 +2,18 @@
 /// 0002, The Library Model).
 public enum ScanOutcome: String, Sendable, Hashable, CaseIterable {
   /// No Scan has run yet, as before the first, and on a store of a version
-  /// that kept no outcome.
+  /// that kept no outcome. Opening the app analyzes nothing.
   case noneYet
-  /// The last Scan analyzed every Photo it could, and grouped them.
+  /// The last Scan analyzed every Photo it could, and grouped them. Each
+  /// opening of the app runs a Check.
   case complete
-  /// The User cancelled the last Scan.
+  /// The User cancelled the last Scan. Opening the app analyzes nothing,
+  /// until the User starts the next Scan.
   case cancelledByTheUser
   /// The last Scan ended before it was complete, and not by the User's
   /// cancel: a pause ended it as the app left the foreground, or the app
   /// ended while it ran, as when iOS ended it. A running Scan counts so too,
-  /// until it ends otherwise.
+  /// until it ends otherwise. Opening the app resumes it.
   case unfinished
 }
 

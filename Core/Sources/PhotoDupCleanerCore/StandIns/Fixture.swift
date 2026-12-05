@@ -159,6 +159,19 @@
         pace: .seconds(1))
     }()
 
+    /// The copies-far-apart Fixture's Photos, until the app first leaves the
+    /// foreground; from then on, those of the copies-far-apart-with-another-
+    /// copy Fixture, as where the User saves a third copy of the second Photo
+    /// while the app is away. After a complete Scan, the app's return finds
+    /// the third copy, which the Check analyzes alone, at the Fixture's
+    /// pace, and which joins the Photo Group of the second Photo and its
+    /// copies. Held after the first eight Photos, with `--hold-after 8`, the
+    /// Scan analyzes all of the eight, and the Check holds the third copy
+    /// until the app leaves again.
+    public static let copiesFarApartGainingACopyWhileAway = Fixture(
+      name: "copies-far-apart-gaining-a-copy-while-away", photos: copiesFarApart.photos,
+      pace: copiesFarApart.pace, photosWhileAway: copiesFarApartWithAnotherCopy.photos)
+
     /// The Photos of the copies-far-apart Fixture, its second Photo, the one
     /// copied, marked a favorite: the library once the User marked it a
     /// favorite in Photos, which leaves its modification date, and so its
@@ -431,14 +444,16 @@
       },
       pace: reviewed.pace)
 
-    /// The reviewed Fixture's Photos and a new Photo, different from each,
-    /// taken two months after the first of them, and so the newest: the
-    /// library once the User took a Photo since the last Scan, on which a UI
-    /// test launches the app again, on the store that Scan left, so that the
-    /// next Scan, which analyzes the new Photo alone, runs while the Photo
-    /// Groups of the last show, and holds there with `--hold-after 13`,
-    /// which holds back the new Photo's thumbnail alone. A Scan groups the
-    /// new Photo into no Photo Group.
+    /// The reviewed Fixture's Photos and Decisions, and a new Photo,
+    /// different from each, taken two months after the first of them, and so
+    /// the newest, which `--hold-after 13` holds back the thumbnail of alone:
+    /// the library once the User took a Photo since the review. A UI test
+    /// cancels the first Scan, held there, so that the Photo Groups of the
+    /// reviewed Photos show, and launches the app again on the store that
+    /// Scan left, which analyzes nothing at launch after a cancelled Scan; so
+    /// the next Scan, which analyzes the new Photo alone, runs while those
+    /// Photo Groups show, and holds there again. A Scan groups the new Photo
+    /// into no Photo Group.
     public static let reviewedWithANewPhoto = Fixture(
       name: "reviewed-with-a-new-photo",
       photos: reviewed.photos + [
@@ -446,12 +461,12 @@
           id: "reviewed-new-photo", at: GeneratedPhoto.firstDate + 60 * 86_400,
           image: GeneratedImage(seed: 7))
       ],
-      pace: reviewed.pace)
+      pace: reviewed.pace, decisions: reviewed.decisions)
 
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
-      copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, copiesFarApartOffline, series,
-      seriesChangingWhileAway,
+      copiesFarApartWithAnotherCopy, copiesFarApartGainingACopyWhileAway,
+      copiesFarApartWithAFavorite, copiesFarApartOffline, series, seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
       reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithANewPhoto,
     ]

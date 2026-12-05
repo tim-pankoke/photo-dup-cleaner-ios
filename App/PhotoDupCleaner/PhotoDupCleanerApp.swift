@@ -67,16 +67,18 @@ private struct AccessFollowsSettings: ViewModifier {
 
 /// Binds the model to the app's life (spec 0001, The Scan; spec 0002, The
 /// Library Model): leaving the foreground tells the model, which pauses the
-/// Scan, and each time the scene turns active, the model opens, which it
-/// does only on a return to the foreground, where it resumes the paused
-/// Scan, or else checks the library (`LibraryModel.open()`); and the screen
-/// stays awake while the model asks for it. Leaving the foreground, the app
-/// keeps running until the paused Scan has saved what it analyzed, and the
-/// store the settings changed last, the Photo Groups and the Scan's outcome.
+/// Scan, or the Check, and each time the scene turns active, the model
+/// opens, which it does only on a return to the foreground, where it resumes
+/// the paused Scan, or else checks the library, and after a complete Scan
+/// continues the Check (`LibraryModel.open()`); and the screen stays awake
+/// while the model asks for it, which it never does for a Check. Leaving the
+/// foreground, the app keeps running until the paused Scan, and the paused
+/// Check, have saved what they analyzed, and the store the settings changed
+/// last, the Photo Groups, the Scan outcome and the Photos not analyzed.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
-/// in the background, the next launch starts idle, and the next Scan the
-/// User starts continues from the Analyses the paused one saved.
+/// in the background, the store keeps its Scan outcome unfinished, and the
+/// next launch resumes it, from the Analyses the paused one saved.
 private struct ModelFollowsTheApp: ViewModifier {
   let model: LibraryModel
   @Environment(\.scenePhase) private var scenePhase
@@ -88,8 +90,9 @@ private struct ModelFollowsTheApp: ViewModifier {
         case .background:
           model.leaveTheForeground()
           // iOS may suspend the app soon after it leaves the foreground.
-          keepRunning(while: "Pausing the Scan and saving what the screen shows") {
+          keepRunning(while: "Pausing the Scan or the Check, and saving what the screen shows") {
             await model.waitUntilTheScanStops()
+            await model.waitUntilTheLibraryCheckStops()
             await model.waitUntilTheSettingsApply()
             await model.waitUntilTheStoreKeepsWhatItShows()
           }

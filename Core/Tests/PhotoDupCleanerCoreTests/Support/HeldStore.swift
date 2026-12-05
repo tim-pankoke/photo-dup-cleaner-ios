@@ -1,4 +1,5 @@
 #if DEBUG
+  import Foundation
   import PhotoDupCleanerCore
   import Synchronization
 
@@ -99,6 +100,14 @@
 
     func save(_ outcome: ScanOutcome) async throws {
       try await store.save(outcome)
+    }
+
+    func photosNotAnalyzed() async throws -> [Photo.ID: Date] {
+      try await store.photosNotAnalyzed()
+    }
+
+    func save(photosNotAnalyzed: [Photo.ID: Date]) async throws {
+      try await store.save(photosNotAnalyzed: photosNotAnalyzed)
     }
   }
 #endif

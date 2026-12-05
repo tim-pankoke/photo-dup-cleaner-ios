@@ -109,17 +109,17 @@ final class DecisionsTests: XCTestCase {
   /// The copies-far-apart-with-another-copy Fixture is the library once the
   /// User saved a third copy of the second Photo, two years after it, at
   /// 800 × 600: the app launched on it, on its store, finds the Photos of
-  /// the copies-far-apart Fixture with their Analyses, and its Scan
-  /// analyzes the third copy alone, which joins the Photo Group. The app
-  /// launched on the copies-far-apart Fixture again is the library once the
-  /// User deleted that copy again.
+  /// the copies-far-apart Fixture with their Analyses, and the Check at
+  /// launch analyzes the third copy alone, which joins the Photo Group,
+  /// without a Scan. The app launched on the copies-far-apart Fixture again
+  /// is the library once the User deleted that copy again.
   @MainActor
   func testAPhotoGroupThatGainedACopyIsMarkedAsChangedAndItsDecisionReturnsOnceTheCopyIsGone() {
     let app = launchAndOpenThePhotoGroupOfTheCopiesWithItsSecondPhotoMarked()
     app.terminate()
 
     app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-another-copy")
-    app.scanUntilItIsComplete(photos: 9)
+    app.assertNoScanRanSinceTheLaunch(of: 9)
 
     // Its Suggestion applies, which keeps the second Photo alone.
     let photoGroup = app.photoGroups.firstMatch
@@ -137,7 +137,7 @@ final class DecisionsTests: XCTestCase {
     app.terminate()
 
     app.launchAgainOnItsStore(onFixture: "copies-far-apart")
-    app.scanUntilItIsComplete(photos: 8)
+    app.assertNoScanRanSinceTheLaunch(of: 8)
 
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertThumbnails(3, in: photoGroup)

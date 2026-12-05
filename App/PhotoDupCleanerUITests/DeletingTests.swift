@@ -190,16 +190,22 @@ final class DeletingTests: XCTestCase {
   }
 
   /// The reviewed-with-a-new-photo Fixture: the User took a Photo since the
-  /// first Scan, which the next Scan analyzes alone, held before it does,
-  /// while the Photo Groups of the first show. Held after the 13 older
-  /// Photos, the Stand-ins hold back the new Photo's thumbnail alone, so the
-  /// list shows the others' thumbnails.
+  /// review, which the Scan analyzes alone, held before it does, while the
+  /// Photo Groups of the others show. Held after the 13 older Photos, the
+  /// Stand-ins hold back the new Photo's thumbnail alone, so the list shows
+  /// the others' thumbnails. The User cancelled the first Scan there: after
+  /// a complete one, the launch's Check would analyze the new Photo, and a
+  /// Scan started meanwhile would end the hold as it takes the Check's place.
   @MainActor
   func testWhileAScanRunsTheDeleteButtonWaits() {
-    let app = launchedOnTheReviewedPhotoGroups()
+    let app = XCUIApplication.onStandIns(
+      fixture: "reviewed-with-a-new-photo", holdingTheScanAfter: 13)
+    app.launch()
+    app.startAScanAndCancelIt(heldAfter: 13, of: 14)
+    app.assertTheList(toReview: [3], reviewed: [3, 3])
     app.terminate()
-    app.holdTheScan(after: 13)
-    app.launchAgainOnItsStore(onFixture: "reviewed-with-a-new-photo")
+    app.launchAgainOnItsStore()
+    XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
 
     app.startAScan()
 
