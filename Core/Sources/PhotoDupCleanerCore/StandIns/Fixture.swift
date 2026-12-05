@@ -485,6 +485,28 @@
       },
       pace: reviewed.pace, decisions: reviewed.decisions)
 
+    /// Eight different Photos, an hour apart, and a copy of each, saved again
+    /// a week after it at 1600 × 1200, of whose eight Photo Groups, more than
+    /// the screen holds, the User reviewed each with Done, keeping the Photo,
+    /// as its Suggestion does, which the store holds as their Decisions. A
+    /// Scan groups each Photo and its copy into one Photo Group, the newest
+    /// by the copy of the eighth Photo, and a Deletion deletes the eight
+    /// copies. In the app, a Scan of them takes about four seconds.
+    public static let manyReviewed: Fixture = {
+      let photos = GeneratedPhoto.distinct(8, idPrefix: "many-reviewed")
+      let copies = photos.enumerated().map { index, photo in
+        photo.copy(
+          id: "many-reviewed-copy-\(index + 1)", savedAt: photo.photo.creationDate + 7 * 86_400,
+          pixelSize: PixelSize(width: 1600, height: 1200))
+      }
+      return Fixture(
+        name: "many-reviewed", photos: photos + copies, pace: .milliseconds(250),
+        decisions: zip(photos, copies).map { photo, copy in
+          reviewedDecision(
+            on: [photo.photo.id, copy.photo.id], keeping: [photo.photo.id], of: photos + copies)
+        })
+    }()
+
     /// The sizes in bytes of the four Photos a Deletion deletes of the
     /// reviewed Fixture, where the library knows them.
     private static let sizesToDelete = [
@@ -498,7 +520,7 @@
       copiesFarApartWithAFavorite, copiesFarApartOffline, series, seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
       reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithANewPhoto,
-      reviewedWithSizes, reviewedWithSomeSizes,
+      reviewedWithSizes, reviewedWithSomeSizes, manyReviewed,
     ]
 
     public static func named(_ name: String) -> Fixture? {

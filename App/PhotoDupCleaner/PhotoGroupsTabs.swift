@@ -1,0 +1,129 @@
+import PhotoDupCleanerCore
+import SwiftUI
+
+/// The app's root (spec 0003, The tab bar): a tab bar that always shows two
+/// tabs, Similar Photos, with the Photo Groups to review and the Scan
+/// (`SimilarPhotosTab`), and Reviewed, with those the User reviewed and the
+/// Delete button (`ReviewedTab`). No tab carries a badge. Each tab has a
+/// navigation stack of its own (`TabNavigationStack`), so that a Photo Group
+/// screen open on one stays open while the User looks at the other.
+///
+/// Each launch opens on Similar Photos, and only the User changes the tab:
+/// with a tap on one, or on "Go to Reviewed" (`SimilarPhotosTab`). The app
+/// never switches it by itself, not even after the last review.
+struct PhotoGroupsTabs: View {
+  let model: LibraryModel
+  @State private var selected = PhotoGroupsTab.similarPhotos
+
+  var body: some View {
+    TabView(selection: $selected) {
+      Tab("Similar Photos", systemImage: "square.stack.3d.up", value: .similarPhotos) {
+        SimilarPhotosTab(model: model) { selected = .reviewed }
+      }
+      Tab("Reviewed", systemImage: "checkmark.circle", value: .reviewed) {
+        ReviewedTab(model: model)
+      }
+    }
+  }
+}
+
+/// The tabs of the app's tab bar.
+enum PhotoGroupsTab: Hashable {
+  case similarPhotos
+  case reviewed
+}
+
+/// A tab's navigation stack, titled as its tab: the tab's list of Photo
+/// Groups, given, or under denied or restricted Access the explanation that
+/// the app cannot find similar photos (`NoAccessView`), alike on both tabs.
+/// The Settings button in its navigation bar opens the Settings
+/// (`SettingsView`), before the first Scan too.
+///
+/// A tap on a Photo Group of the list opens its Photo Group screen, and once
+/// Done or Keep All reviewed the Photo Group there, the stack opens the one
+/// that the tab names in place of the screen, or returns to the list where
+/// the tab names none (`photoGroupToOpen`).
+struct TabNavigationStack<Content: View>: View {
+  let title: LocalizedStringKey
+  let model: LibraryModel
+  /// The Photo Group to open in place of the Photo Group screen once Done
+  /// or Keep All there reviewed the one identified, which the tab decides;
+  /// nil returns to the list.
+  let photoGroupToOpen: @MainActor (_ afterReviewOf: PhotoGroup.ID) -> PhotoGroup?
+  @ViewBuilder let content: () -> Content
+  /// The Photo Group screen shown over the list, where one is.
+  @State private var opened: [PhotoGroup] = []
+  @State private var showsSettings = false
+
+  var body: some View {
+    NavigationStack(path: $opened) {
+      Group {
+        if model.isWithoutAccess {
+          NoAccessView()
+        } else {
+          content()
+            .navigationDestination(for: PhotoGroup.self) { photoGroup in
+              PhotoGroupView(opened: photoGroup.id, model: model) { reviewed in
+                opened = photoGroupToOpen(reviewed).map { [$0] } ?? []
+              }
+            }
+        }
+      }
+      .navigationTitle(title)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Settings", systemImage: "gearshape") {
+            showsSettings = true
+          }
+        }
+      }
+      .sheet(isPresented: $showsSettings) {
+        SettingsView(model: model)
+      }
+    }
+  }
+}
+
+/// The Photo Groups given, in a section of a tab's list, each as the link to
+/// its Photo Group screen, which holds its `PhotoGroupRow`, under the partial
+/// mark where they are of a Scan that stopped before it was done with every
+/// Photo (`PartialMark`); nothing where there are none. Each link carries the
+/// accessibility identifier "Photo Group", by which the UI tests count the
+/// Photo Groups of the tab shown and open them.
+struct PhotoGroupsSection: View {
+  let photoGroups: [PhotoGroup]
+  let model: LibraryModel
+
+  var body: some View {
+    if !photoGroups.isEmpty {
+      Section {
+        ForEach(photoGroups) { photoGroup in
+          NavigationLink(value: photoGroup) {
+            PhotoGroupRow(photoGroup: photoGroup, model: model)
+          }
+          .accessibilityIdentifier("Photo Group")
+        }
+      } header: {
+        PartialMark(model: model)
+      }
+    }
+  }
+}
+
+/// "Partial: 7 of 12 photos checked", above the Photo Groups of a tab's
+/// list, where they are of a Scan that stopped before it was done with every
+/// Photo (`LibraryModel.isPartial`); nothing otherwise.
+private struct PartialMark: View {
+  let model: LibraryModel
+
+  var body: some View {
+    if model.isPartial {
+      Label {
+        Text("Partial: \(Text(photosCheckedOf: model))")
+      } icon: {
+        Image(systemName: "circle.lefthalf.filled")
+      }
+      .textCase(nil)
+    }
+  }
+}

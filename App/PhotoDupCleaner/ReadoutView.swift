@@ -5,8 +5,8 @@
   import PhotoDupCleanerCore
   import SwiftUI
 
-  /// The Readout (GLOSSARY.md), which `--readout` shows in place of the Photo
-  /// Groups screen. It asks for full Access, adds the Seed to the library and
+  /// The Readout (GLOSSARY.md), which `--readout` shows in place of the
+  /// app's tabs. It asks for full Access, adds the Seed to the library and
   /// hides the Seed's hidden Photo, and lists what the PhotoKit adapter hands
   /// out (`Readout.read(_:)`): each Photo with its size, its thumbnail and its
   /// Original, on a tab each, in the order the adapter hands out the Photos,
@@ -14,14 +14,15 @@
   /// lists every asset of the library as PhotoKit holds it, read without the
   /// adapter (`LibraryAsset`). Then it removes the Seed once the User asks.
   ///
-  /// While the library holds the Seed, it opens the app's Photo Groups
-  /// screen, the one given, once the User asks, and reads the library again
-  /// once the User closes it, so that its UI test sees that what the User did
-  /// there changed nothing in it but what a Deletion deleted (spec 0002, user
-  /// story 63). Until then it lists nothing, so that a list it shows is one
-  /// read after. Below that screen, it names the Photos a Deletion would
-  /// delete now, by their names in the Seed, or "Not seeded", so that a UI
-  /// test checks before iOS asks that they are the Seed's alone.
+  /// While the library holds the Seed, it opens the app's tabs, those given,
+  /// once the User asks, and reads the library again once the User closes
+  /// them, so that its UI test sees that what the User did there changed
+  /// nothing in it but what a Deletion deleted (spec 0002, user story 63;
+  /// spec 0003). Until then it lists nothing, so that a list it shows is one
+  /// read after. Below the tabs, it names the Photos a Deletion would delete
+  /// now, by their names in the Seed, or "Not seeded", so that a UI test
+  /// checks before iOS asks that they are the Seed's alone, and offers its
+  /// way back.
   ///
   /// The adapter loads every image through an image manager that hands it
   /// PhotoKit's results off the main thread (`OffMainThreadImageManager`),
@@ -31,14 +32,14 @@
   /// Each row carries the accessibility identifier of its tab's kind and its
   /// position, such as "Photo 1", "Thumbnail 1", "Original 1" or "Asset 1",
   /// by which `RealLibraryTests` reads it, and shows its lines in one text.
-  struct ReadoutView<PhotoGroups: View>: View {
+  struct ReadoutView<Tabs: View>: View {
     private enum Stage: Equatable {
       case askingForAccess
       case withoutFullAccess
       case addingTheSeed
       case reading
       case read
-      case showingThePhotoGroups
+      case showingTheTabs
       case removingTheSeed
       case failed(String)
 
@@ -54,11 +55,11 @@
       case library = "Library"
     }
 
-    /// The model of the app's Photo Groups screen, whose Photos to delete
-    /// the Readout names.
+    /// The model of the app's tabs, whose Photos to delete the Readout
+    /// names.
     private let model: LibraryModel
-    /// The app's Photo Groups screen, which the Readout opens.
-    private let photoGroups: PhotoGroups
+    /// The app's tabs, which the Readout opens.
+    private let tabs: Tabs
     @State private var imageManager = OffMainThreadImageManager()
     @State private var stage = Stage.askingForAccess
     @State private var seed: Seed?
@@ -67,11 +68,11 @@
     @State private var resultsHandedOver = 0
     @State private var requests: [OffMainThreadImageManager.Request] = []
     @State private var tab = Tab.photos
-    @State private var showsThePhotoGroups = false
+    @State private var showsTheTabs = false
 
-    init(model: LibraryModel, @ViewBuilder photoGroups: () -> PhotoGroups) {
+    init(model: LibraryModel, @ViewBuilder tabs: () -> Tabs) {
       self.model = model
-      self.photoGroups = photoGroups()
+      self.tabs = tabs()
     }
 
     private var library: PhotoKitLibrary {
@@ -105,23 +106,31 @@
         .navigationBarTitleDisplayMode(.inline)
       }
       .task { await addTheSeedAndRead() }
-      .sheet(isPresented: $showsThePhotoGroups, onDismiss: readAgain) {
-        photoGroups
-          .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-              Text(verbatim: "To delete: \(namesOfThePhotosToDelete)")
-                .font(.caption)
-                .accessibilityIdentifier("To Delete")
-              Button {
-                showsThePhotoGroups = false
-              } label: {
-                Text(verbatim: "Back to the Readout")
-              }
-              .buttonStyle(.borderedProminent)
+      .sheet(isPresented: $showsTheTabs, onDismiss: readAgain) {
+        // Below the tabs, not over them: an inset at the bottom would lie
+        // over their tab bar.
+        VStack(spacing: 0) {
+          tabs
+          VStack(spacing: 8) {
+            Text(verbatim: "To delete: \(namesOfThePhotosToDelete)")
+              .font(.caption)
+              .accessibilityIdentifier("To Delete")
+            Button {
+              showsTheTabs = false
+            } label: {
+              Text(verbatim: "Back to the Readout")
             }
+            .buttonStyle(.borderedProminent)
           }
-          // Only the button closes it, so that the Readout reads again.
-          .interactiveDismissDisabled()
+          .padding(.vertical, 8)
+          .frame(maxWidth: .infinity)
+          // Text alone, so that a UI test keeps a screenshot of it on the
+          // real library.
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("Way Back")
+        }
+        // Only the button closes it, so that the Readout reads again.
+        .interactiveDismissDisabled()
       }
     }
 
@@ -140,8 +149,8 @@
       case .withoutFullAccess: Text(verbatim: "The Readout needs full Access to add the Seed.")
       case .addingTheSeed: Text(verbatim: "Adding the Seed…")
       case .reading: Text(verbatim: "Reading the library…")
-      case .showingThePhotoGroups:
-        Text(verbatim: "The Readout reads the library again once the Similar Photos screen closes.")
+      case .showingTheTabs:
+        Text(verbatim: "The Readout reads the library again once the tabs close.")
       case .removingTheSeed: Text(verbatim: "Removing the Seed…")
       case .failed(let error): Text(verbatim: "Failed: \(error)")
       case .read where seed == nil: Text(verbatim: "The Seed is removed.")
@@ -149,9 +158,9 @@
       }
       if seed != nil, stage == .read {
         Button {
-          showThePhotoGroups()
+          showTheTabs()
         } label: {
-          Text(verbatim: "Open the Similar Photos screen")
+          Text(verbatim: "Open the Tabs")
         }
         .buttonStyle(.bordered)
       }
@@ -336,16 +345,16 @@
       stage = .read
     }
 
-    /// Opens the Photo Groups screen, and forgets what the Readout read,
-    /// which it reads again once the screen closes (`readAgain()`).
-    private func showThePhotoGroups() {
+    /// Opens the app's tabs, and forgets what the Readout read, which it
+    /// reads again once they close (`readAgain()`).
+    private func showTheTabs() {
       entries = []
       assets = []
-      stage = .showingThePhotoGroups
-      showsThePhotoGroups = true
+      stage = .showingTheTabs
+      showsTheTabs = true
     }
 
-    /// Reads the library again, as once the Photo Groups screen has closed.
+    /// Reads the library again, as once the app's tabs have closed.
     private func readAgain() {
       Task { await read() }
     }

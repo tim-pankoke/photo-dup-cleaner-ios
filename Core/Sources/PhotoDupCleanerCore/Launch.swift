@@ -79,13 +79,12 @@ import Foundation
 ///   did not keep, the Photo Groups, the last Scan's outcome and the Photos
 ///   not analyzed, and keeps its Analyses, its Decisions and its settings, so
 ///   that the app launches as it does the first time after the update.
-/// - `--readout` shows the Readout in place of the Photo Groups screen: it
-///   adds the Seed to the real library and lists what the PhotoKit adapter
-///   hands out (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built
-///   as without it, and the Photo Groups screen that the Readout opens binds
-///   to it. Only debug builds for the simulator hold the Readout, since it
-///   changes the library; a debug build for the iPhone shows the Photo Groups
-///   screen.
+/// - `--readout` shows the Readout in place of the app's tabs: it adds the
+///   Seed to the real library and lists what the PhotoKit adapter hands out
+///   (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as
+///   without it, and the tabs that the Readout opens bind to it. Only debug
+///   builds for the simulator hold the Readout, since it changes the
+///   library; a debug build for the iPhone shows the tabs.
 @MainActor
 public struct Launch {
   /// The model the app's screens bind to.

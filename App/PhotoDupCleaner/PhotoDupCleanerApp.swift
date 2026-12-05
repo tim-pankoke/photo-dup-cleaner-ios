@@ -25,19 +25,19 @@ struct PhotoDupCleanerApp: App {
       // for the iPhone holds none (CLAUDE.md, Conventions).
       #if DEBUG && targetEnvironment(simulator)
         if launch.showsTheReadout {
-          ReadoutView(model: launch.model) { photoGroupsScreen }
+          ReadoutView(model: launch.model) { tabs }
         } else {
-          photoGroupsScreen
+          tabs
         }
       #else
-        photoGroupsScreen
+        tabs
       #endif
     }
   }
 
-  /// The Photo Groups screen, bound to the model and to the app's life.
-  private var photoGroupsScreen: some View {
-    PhotoGroupsView(model: launch.model)
+  /// The app's tabs, bound to the model and to the app's life.
+  private var tabs: some View {
+    PhotoGroupsTabs(model: launch.model)
       // The Photo Groups the store keeps, and then the library check.
       .task { await launch.model.open() }
       .modifier(ModelFollowsTheApp(model: launch.model))

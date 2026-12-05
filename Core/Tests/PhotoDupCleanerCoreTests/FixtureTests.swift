@@ -9,7 +9,7 @@
     "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
     "reviewed", "reviewed-changing-before-deleting", "reviewed-all-changing-before-deleting",
     "reviewed-once-deleted", "reviewed-with-a-new-photo", "reviewed-with-sizes",
-    "reviewed-with-some-sizes",
+    "reviewed-with-some-sizes", "many-reviewed",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -48,7 +48,7 @@
     "copies-far-apart-offline", "series", "series-changing-while-away", "series-with-a-chain",
     "screenshots", "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
     "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
-    "reviewed-with-sizes", "reviewed-with-some-sizes",
+    "reviewed-with-sizes", "reviewed-with-some-sizes", "many-reviewed",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -648,13 +648,79 @@
 
   @Test(
     arguments: Fixture.all.map(\.name).filter {
-      !(reviewedFixtures + [.reviewedWithANewPhoto]).map(\.name).contains($0)
+      !(reviewedFixtures + [.reviewedWithANewPhoto, .manyReviewed]).map(\.name).contains($0)
     })
   func everyOtherFixtureHoldsNoDecisionAndTheSamePhotosRightBeforeDeleting(name: String) throws {
     let fixture = try #require(Fixture.named(name))
 
     #expect(fixture.decisions.isEmpty)
     #expect(fixture.photosBeforeDeleting == nil)
+  }
+
+  // The many-reviewed Fixture, for the Delete button pinned under more
+  // reviewed Photo Groups than the screen holds (spec 0003, Reviewed).
+
+  /// Its eight Photos, an hour apart, and the copy of each, by the number of
+  /// the Photo, from 1.
+  private let manyReviewedPhotos = (1...8).map { "many-reviewed-\($0)" }
+  private let manyReviewedCopies = (1...8).map { "many-reviewed-copy-\($0)" }
+
+  @Test func theManyReviewedFixtureHoldsEightDifferentPhotosAndASmallerCopyOfEachAWeekLater() {
+    let photos = Fixture.manyReviewed.photos.map(\.photo)
+
+    #expect(photos.map(\.id) == manyReviewedPhotos + manyReviewedCopies)
+    #expect(Fixture.manyReviewed.photos.allSatisfy { !$0.isHidden })
+    let (photosCopied, copies) = (photos[..<8], photos[8...])
+    #expect(
+      zip(photosCopied, photosCopied.dropFirst()).allSatisfy {
+        $1.creationDate.timeIntervalSince($0.creationDate) == 3_600
+      })
+    #expect(
+      zip(photosCopied, copies).allSatisfy {
+        $1.creationDate.timeIntervalSince($0.creationDate) == 7 * 86_400
+          && $1.pixelSize.width < $0.pixelSize.width
+      })
+    #expect(photos.allSatisfy { !$0.isFavorite && !$0.isEdited && !$0.isScreenshot })
+  }
+
+  /// Eight Photo Groups, newest first by their copies, each of its copy and
+  /// its Photo, all reviewed: a Deletion deletes the eight copies.
+  @MainActor @Test
+  func aScanOfTheManyReviewedFixtureFindsEightReviewedPhotoGroupsOfAPhotoAndItsCopy()
+    async throws
+  {
+    let fixture = Fixture.manyReviewed
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(fixture.photos), analyzer: StandInAnalyzer(),
+      store: try SwiftDataStore(holding: fixture.decisions))
+
+    await model.scan()
+
+    let newestFirst = Array((0..<8).reversed())
+    #expect(
+      model.photoGroups.map { $0.photos.map(\.id) }
+        == newestFirst.map { [manyReviewedCopies[$0], manyReviewedPhotos[$0]] })
+    #expect(model.photoGroupsToReview.isEmpty)
+    #expect(model.reviewedPhotoGroups.count == 8)
+    #expect(model.photosToDelete.map(\.id) == newestFirst.map { manyReviewedCopies[$0] })
+  }
+
+  /// With when each Photo was last modified as the User reviewed it, keeping
+  /// the Photo, its Suggestion's Keeper, and not its smaller copy.
+  @MainActor @Test func theManyReviewedFixturesDecisionsAreThoseDoneMakesOnItsPhotoGroups()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(Fixture.manyReviewed.photos), analyzer: StandInAnalyzer(),
+      store: store)
+    await model.scan()
+
+    for photoGroup in model.photoGroups {
+      await model.confirm(photoGroup.id)
+    }
+
+    #expect(try await Set(store.decisions()) == Set(Fixture.manyReviewed.decisions))
   }
 
   @Test func theReviewedWithSizesFixtureKnowsTheSizeOfEveryPhoto() {

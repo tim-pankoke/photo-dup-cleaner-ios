@@ -72,7 +72,7 @@ final class OpeningTheAppTests: XCTestCase {
 
     // The Photo Group of the first Photo is gone, as it is left with one
     // Photo, and the series' holds three shots.
-    app.assertTheScreenLists(photoGroups: 1)
+    app.assertTheTabLists(photoGroupsOf: [3])
     assertPhotoGroup(app.photoGroups.firstMatch, photos: 3)
     XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 10))
     XCTAssertFalse(app.lookingThroughThePhotos.exists)
@@ -173,8 +173,8 @@ final class OpeningTheAppTests: XCTestCase {
 
     app.launchAgainOnItsStore(onFixture: "copies-far-apart-with-another-copy")
 
-    app.assertTheScreenLists(photoGroups: 1)
     XCTAssertTrue(app.photoGroups.firstMatch.staticTexts["4 photos"].waitForExistence(timeout: 30))
+    app.assertTheTabLists(photoGroupsOf: [4])
     assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
     app.assertNoScanRanSinceTheLaunch(of: 9)
     screenshot("100-a-photo-new-to-the-library-joins-its-photo-group-at-the-next-launch")
@@ -232,7 +232,7 @@ final class OpeningTheAppTests: XCTestCase {
     app.launchAgainOnItsStore()
 
     // The Photo Group of the shots shows, and no Scan starts by itself.
-    app.assertTheScreenLists(photoGroups: 1)
+    app.assertTheTabLists(photoGroupsOf: [4])
     assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
     XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 30))
     XCTAssertFalse(app.lookingThroughThePhotos.waitForExistence(timeout: 5))
@@ -256,7 +256,7 @@ final class OpeningTheAppTests: XCTestCase {
       fixture: "series-changing-while-away", holdingTheScanAfter: 7)
     app.launch()
     app.startAScanAndCancelIt(heldAfter: 7, of: 12)
-    app.assertTheScreenLists(photoGroups: 1)
+    app.assertTheTabLists(photoGroupsOf: [4])
     assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
 
     sendToTheBackground(app)
@@ -264,7 +264,7 @@ final class OpeningTheAppTests: XCTestCase {
 
     // The series' Photo Group holds the three shots left.
     XCTAssertTrue(app.photoGroups.firstMatch.staticTexts["3 photos"].waitForExistence(timeout: 30))
-    app.assertTheScreenLists(photoGroups: 1)
+    app.assertTheTabLists(photoGroupsOf: [3])
     assertPhotoGroup(app.photoGroups.firstMatch, photos: 3)
     // Neither a Scan nor a Check analyzed anything: the Scan is still the
     // cancelled one, with its count as it stopped, which a Check would have
@@ -278,14 +278,14 @@ final class OpeningTheAppTests: XCTestCase {
       "105-after-a-cancelled-scan-photos-deleted-while-the-app-was-away-are-gone-on-its-return")
   }
 
-  /// Asserts that the screen lists the series Fixture's two Photo Groups,
-  /// newest first: the first Photo and its copy, saved a month later, and
-  /// the four shots of its series.
+  /// Asserts that the Similar Photos tab lists the series Fixture's two
+  /// Photo Groups, newest first: the first Photo and its copy, saved a month
+  /// later, and the four shots of its series.
   @MainActor
   private func assertTheSeriesPhotoGroups(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    app.assertTheScreenLists(photoGroups: 2, file: file, line: line)
+    app.assertTheTabLists(photoGroupsOf: [2, 4], file: file, line: line)
     assertPhotoGroup(app.photoGroups.element(boundBy: 0), photos: 2, file: file, line: line)
     assertPhotoGroup(app.photoGroups.element(boundBy: 1), photos: 4, file: file, line: line)
   }

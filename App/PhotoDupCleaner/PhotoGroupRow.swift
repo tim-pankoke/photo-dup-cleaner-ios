@@ -1,8 +1,8 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// A Photo Group in the list of the Photo Groups screen: the day its newest
-/// Photo was taken, by which the list orders it, how many Photos it holds,
+/// A Photo Group in the list of either tab: the day its newest Photo was
+/// taken, by which the list orders it, how many Photos it holds,
 /// the mark where it changed since the User's Decision, and their thumbnails
 /// in a row, its Keepers first, each with the Keep mark (`KeepCheckmark`),
 /// and the rest after them, each in the rank order of its Suggestion. The

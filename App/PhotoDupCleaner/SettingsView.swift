@@ -1,20 +1,21 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The Settings screen, which the Similar Photos screen opens (spec 0002,
-/// Settings): "How similar", a slider from stricter to looser that shows no
-/// number, the similarity threshold, and reads as how far along it lies,
-/// such as "40%" (`GroupingSettings.similarityThresholdPosition`), where
-/// SwiftUI would read the similarity threshold; and the switch that includes
-/// screenshots; under Advanced, what ranks a Photo Group's Photos into its
+/// The Settings screen, which the gear of either tab opens (spec 0002,
+/// Settings; spec 0003, The tab bar): "How similar", a slider from stricter
+/// to looser that shows no number, the similarity threshold, and reads as
+/// how far along it lies, such as "40%"
+/// (`GroupingSettings.similarityThresholdPosition`), where SwiftUI would
+/// read the similarity threshold; and the switch that includes screenshots;
+/// under Advanced, what ranks a Photo Group's Photos into its
 /// Suggestion, the weight of each component, each as a slider that shows
 /// its value, and the switch for edited Photos; and "Reset to Defaults",
 /// which asks first, and then resets every setting, those under Advanced
 /// too (`LibraryModel.resetTheSettings()`). Every change groups and ranks
 /// again at once, without a Scan (`LibraryModel.settings`). The Settings
-/// open over half the screen, where the Similar Photos screen above them
-/// can still be used, so that the User sees the list change while the
-/// slider moves; pulled up, they take the whole screen.
+/// open over half the screen, where the tab above them can still be used,
+/// so that the User sees its list change while the slider moves; pulled up,
+/// they take the whole screen.
 struct SettingsView: View {
   @Bindable var model: LibraryModel
   @Environment(\.dismiss) private var dismiss
