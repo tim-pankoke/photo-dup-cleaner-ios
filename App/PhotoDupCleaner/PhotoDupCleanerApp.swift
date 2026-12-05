@@ -44,6 +44,8 @@ struct PhotoDupCleanerApp: App {
       #if DEBUG
         .standInAccessDialogs(over: launch.standIns, model: launch.model)
         .standInsFollowTheApp(launch.standIns)
+        // For the Stand-ins' question to delete, in the Deletion's sheet.
+        .environment(\.standIns, launch.standIns)
       #endif
   }
 }
