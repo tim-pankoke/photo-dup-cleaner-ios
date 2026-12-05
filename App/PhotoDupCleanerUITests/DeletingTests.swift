@@ -19,7 +19,7 @@ final class DeletingTests: XCTestCase {
     app.assertTheDeleteButtonDeletes(photos: 4)
     XCTAssertTrue(app.deleteButton.isEnabled)
     XCTAssertTrue(app.staticTexts["Only the groups you reviewed."].exists)
-    screenshot("620-the-delete-button-says-how-many-photos-of-the-reviewed-groups-it-deletes")
+    screenshot("620-the-delete-button-says-how-many-photos-of-the-reviewed-photo-groups-it-deletes")
   }
 
   @MainActor
@@ -101,7 +101,7 @@ final class DeletingTests: XCTestCase {
     XCTAssertTrue(
       app.staticTexts["Photos changed since your review, so 1 group came back for review."]
         .exists)
-    screenshot("625-a-group-whose-photo-changed-right-before-deleting-came-back-for-review")
+    screenshot("625-a-photo-group-whose-photo-changed-right-before-deleting-came-back-for-review")
     app.doneWithTheDeletion.tap()
 
     // The newest Photo Group, back among those to review, before the one
@@ -109,7 +109,7 @@ final class DeletingTests: XCTestCase {
     XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
     app.assertTheList(toReview: [3, 3], reviewed: [])
     XCTAssertFalse(app.deleteButton.exists)
-    screenshot("6250-the-group-sent-back-is-among-those-to-review-again")
+    screenshot("6250-the-photo-group-sent-back-is-among-those-to-review-again")
   }
 
   /// The reviewed-all-changing-before-deleting Fixture: the User also
