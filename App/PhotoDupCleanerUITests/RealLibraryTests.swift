@@ -23,7 +23,8 @@ import XCTest
 /// not generated or in the public domain (CLAUDE.md, Data and secrets). For
 /// the same reason, a test that scans the library keeps screenshots only of
 /// elements that show text alone, never of the Photo Groups: the Scan's
-/// counts, the Deletion's summary, what a Deletion came to, and the Readout.
+/// counts, the Delete button, the Deletion's summary, what a Deletion came
+/// to, and the Readout.
 /// An alert left unanswered, as by a test that fails, would stay on the
 /// screen after the app, into every later test and run on the simulator; so
 /// each test answers it "Don’t Allow" once it is done.
@@ -295,8 +296,9 @@ final class RealLibraryTests: XCTestCase {
   /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   ///
   /// Like the smoke test, it keeps a screenshot of the Scan's counts, and
-  /// besides one of the Deletion's summary: elements that show text alone,
-  /// never a photo of the library (ADR 0003).
+  /// besides one each of the Delete button, the Deletion's summary, and the
+  /// Readout's way back below the tabs: elements that show text alone, never
+  /// a photo of the library (ADR 0003).
   @MainActor
   func testTheAppChangesNothingInTheLibraryWhileTheUserDoesWhatItOffers() throws {
     let app = try readoutOfTheSeed("--stand-in-analyzer")
