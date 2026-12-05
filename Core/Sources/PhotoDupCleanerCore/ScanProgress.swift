@@ -11,7 +11,11 @@ public struct ScanProgress: Sendable, Hashable {
 
   /// How many of the library's Photos the Scan is done with: those it
   /// analyzed, or found up to date, and those it could not analyze
-  /// (`LibraryModel.photosDone`).
+  /// (`LibraryModel.photosDone`), as the spec reports progress, in Photos
+  /// complete. The subtitle counts them as the Live Activity's bar does, and
+  /// as the screen's bar does, so that both read "8,000 of 8,000" once the
+  /// Scan is complete; the screen's "n of m photos checked" counts those
+  /// analyzed alone, beside "12 photos could not be checked".
   public let photosDone: Int
   /// How many Photos the library holds, as the Scan read it.
   public let photosInLibrary: Int

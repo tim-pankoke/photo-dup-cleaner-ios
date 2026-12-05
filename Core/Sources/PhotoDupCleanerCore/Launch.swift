@@ -34,11 +34,14 @@ import Foundation
 ///   n Photos, a whole number from 0 on: the in-memory library hands out the
 ///   thumbnails of the first n Photos, in creation order, at the Fixture's
 ///   pace, and holds back the request of every later Photo until its task is
-///   cancelled. So the Scan stays running at "n of m", however slow the
-///   device, until the User cancels it or the app leaves the foreground, and
-///   the Scans after that stop run at the pace. A Check that comes to a
-///   later Photo before any request was cancelled is held so too, until the
-///   app leaves the foreground. Without `--stand-ins`, it holds nothing.
+///   cancelled, or until the app leaves the foreground once it has held one
+///   back, when it hands them out at the pace, so that a Scan that goes on in
+///   its continued task runs. So the Scan stays running at "n of m", however
+///   slow the device, until the User cancels it or the app leaves the
+///   foreground, and the Scans after that stop, and one that goes on in the
+///   background, run at the pace. A Check that comes to a later Photo before
+///   any request was cancelled is held so too, until the app leaves the
+///   foreground. Without `--stand-ins`, it holds nothing.
 /// - `--reading-pace <seconds>` has the in-memory library take that many
 ///   seconds, a whole number from 0 on, each time it hands out its Photos,
 ///   so that the library check at launch and on each return to the
