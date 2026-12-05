@@ -33,8 +33,7 @@ final class PhotoGroupsScreenTests: XCTestCase {
     XCTAssertFalse(app.noSimilarPhotosFound.exists)
     screenshot("01-before-the-first-scan")
 
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("6", of: 12).waitForExistence(timeout: 30))
+    app.startAHeldScan(heldAfter: 6, of: 12)
     XCTAssertTrue(app.lookingThroughThePhotos.exists)
     XCTAssertFalse(app.findSimilarPhotos.exists)
     screenshot("02-a-scan-in-progress")
@@ -82,16 +81,20 @@ final class PhotoGroupsScreenTests: XCTestCase {
     XCTAssertFalse(app.staticText(matching: ".*iCloud.*").exists)
     screenshot("12-a-complete-scan-with-photos-that-could-not-be-checked")
 
-    // The Check at the next launch tries the two that failed again, as a Scan
-    // would: held before it looks at a Photo, it shows only that it checks
-    // for changes, and counts neither as one that could not be checked.
+    // The Check at the next launch leaves the two that failed to the next
+    // Scan (spec 0001, story 17): the Stand-ins hold every Photo's thumbnail,
+    // so a Check that asked for one would keep checking for changes. The next
+    // Scan tries them again: held before it looks at a Photo, it counts
+    // neither as one that could not be checked.
     app.terminate()
     app.holdTheScan(after: 0)
     app.launchAgainOnItsStore()
-    XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 30))
-    XCTAssertFalse(app.lookingThroughThePhotos.exists)
+    app.assertNoScanRanSinceTheLaunch(of: 12)
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("10", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
     XCTAssertFalse(app.notChecked(matching: ".*").exists)
-    screenshot("13-the-check-at-the-next-launch-tries-the-photos-that-could-not-be-checked-again")
+    screenshot("13-the-next-scan-tries-the-photos-that-could-not-be-checked-again")
   }
 
   /// The Stand-ins hold the Scan once it is done with the Fixture's first
@@ -125,7 +128,7 @@ final class PhotoGroupsScreenTests: XCTestCase {
   func testACancelledScanShowsItsPartialCountAndTheNextScanCompletesIt() throws {
     let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
-    startAHeldScan(in: app)
+    app.startAHeldScan(heldAfter: Self.heldAfter, of: 100)
     let cancel = app.buttons["Cancel"]
     XCTAssertTrue(cancel.exists)
     screenshot("05-a-running-scan-with-its-cancel-button")
@@ -155,7 +158,7 @@ final class PhotoGroupsScreenTests: XCTestCase {
   func testAScanPausedInTheBackgroundResumesAtTheNextLaunchWhereIOSTerminatedTheApp() throws {
     let app = XCUIApplication.onStandIns(fixture: "large", holdingTheScanAfter: Self.heldAfter)
     app.launch()
-    startAHeldScan(in: app)
+    app.startAHeldScan(heldAfter: Self.heldAfter, of: 100)
 
     sendToTheBackground(app)
     // A short stay, as before iOS suspends an app: the simulator never
@@ -304,8 +307,7 @@ final class PhotoGroupsScreenTests: XCTestCase {
   func testACancelledScanShowsThePhotoGroupsOfThePhotosItAnalyzedMarkedAsPartial() {
     let app = XCUIApplication.onStandIns(fixture: "series", holdingTheScanAfter: 7)
     app.launch()
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("7", of: 12).waitForExistence(timeout: 30))
+    app.startAHeldScan(heldAfter: 7, of: 12)
 
     app.buttons["Cancel"].tap()
 
@@ -332,13 +334,5 @@ final class PhotoGroupsScreenTests: XCTestCase {
     XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 1)
     assertPhotoGroup(photoGroup, photos: 3)
-  }
-
-  /// Taps Find Similar Photos on the large Fixture, and waits until the Scan,
-  /// which the Stand-ins hold, is done with the first `heldAfter` Photos.
-  @MainActor
-  private func startAHeldScan(in app: XCUIApplication) {
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("\(Self.heldAfter)", of: 100).waitForExistence(timeout: 30))
   }
 }

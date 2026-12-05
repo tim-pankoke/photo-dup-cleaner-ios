@@ -175,7 +175,9 @@ private struct PhotoCell: View {
 /// which confirms its Keepers as they are marked (`LibraryModel.confirm(_:)`).
 /// Either then opens the next Photo Group to review in place of the screen,
 /// or returns to the list where none is left
-/// (`LibraryModel.nextPhotoGroupToReview(after:)`).
+/// (`LibraryModel.nextPhotoGroupToReview(after:)`). The UI tests find them
+/// by their identifier, "Review", apart from the other buttons named Done,
+/// such as the Settings'.
 private struct ReviewButtons: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
@@ -201,6 +203,8 @@ private struct ReviewButtons: View {
     .controlSize(.large)
     .padding(.horizontal, 20)
     .padding(.vertical, 8)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("Review")
   }
 
   /// Reviews the Photo Group with the model's function given, and once the

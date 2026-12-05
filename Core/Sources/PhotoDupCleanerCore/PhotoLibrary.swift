@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The photo library a Scan reads, and a deletion deletes from. For the app,
+/// The photo library a Scan reads, and a Deletion deletes from. For the app,
 /// the PhotoKit adapter (`App/PhotoDupCleaner/PhotoKitLibrary.swift`)
 /// implements it and reads the real one; tests and UI tests read the
 /// in-memory library of generated Photos (ADR 0003), and the smoke test and
@@ -53,7 +53,7 @@ public protocol PhotoLibrary: Sendable {
   /// optional: a Photo whose size the library does not know is not among
   /// them, nor is one it does not hold. PhotoKit knows none before iOS 27,
   /// and may not know a resource's (spec 0002, Deletion). The Library Model
-  /// reads them for the deletion's summary (`LibraryModel.reclaimableSpace()`).
+  /// reads them for the Deletion's summary (`LibraryModel.reclaimableSpace()`).
   func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int]
 
   /// Asks iOS to delete the Photos identified, all in one request, so that

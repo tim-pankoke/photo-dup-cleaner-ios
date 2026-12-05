@@ -19,23 +19,23 @@ One pass over the library that analyzes every Photo whose Analysis is missing or
 _Avoid_: Analysis run, sync
 
 **Continued task**:
-iOS's task in which a Scan that the User started with a tap goes on once they leave the app, with its progress in a Live Activity, where they can cancel it. iOS may refuse it as the Scan starts, or end it at any time, and the Scan then pauses as the User leaves the app, as one without it does; a resumed Scan and a Check have none.
+iOS's task in which a Scan that the User started with a tap goes on once they leave the app, with its progress in a Live Activity, where they can cancel it. Where iOS refuses it as the Scan starts, the Scan pauses as the User leaves the app, as one without it does. iOS may also end it at any time: the Scan then pauses at once where the User is away, and otherwise as they leave the app. A resumed Scan and a Check have none.
 _Avoid_: Background task, background job
 
 **Check**:
-A Scan that the app starts by itself when it opens, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, and groups the Photos again. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
+What the app does by itself each time it opens, at launch and on each return to the foreground, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, as a Scan analyzes them, and groups the Photos again. A Check is no Scan: it changes neither the state of the Scan nor the Scan outcome, and it leaves to the next Scan the Photos that the last Scan, or a Check since, could not analyze, unless they were edited since, and those whose Analyses are out of date only because the app changed how it computes one. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
 _Avoid_: Auto scan, refresh, sync
 
-**Outcome**:
+**Scan outcome**:
 How the last Scan ended, which the app keeps across launches: none yet, complete, cancelled by the User, or unfinished, where a pause ended it, as the User left the app or iOS ended its continued task while they were away, or the app ended while it ran. A running Scan counts as unfinished until it ends otherwise. When the app opens, an unfinished Scan resumes, a complete one is followed by a Check, and after one the User cancelled, or before the first, no Photo is analyzed until the User starts a Scan. "No similar photos found" shows only after a complete Scan.
-_Avoid_: Result, end state
+_Avoid_: Outcome alone, result, end state
 
 **Library check**:
-What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing. At launch, the Photo Groups the store kept show before it. Where the last Scan was complete, a Check follows it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; a pause leaves it checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed.
+What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing: a Photo edited since its Analysis, or marked a favorite, stays, until a Scan analyzes it again. Where the last Scan was complete, a Check follows it, which does. On a return while a Scan goes on in its continued task, that Scan reads the library again in its place, and so drops the Photos that are gone, and goes on with the library as it is. At launch, the Photo Groups the store kept show before it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; as the User leaves the app, it stays checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed, and the User can start a Scan, which takes the Check's place.
 _Avoid_: Refresh, sync, reload
 
 **Analysis**:
-What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one.
+What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one. A Photo whose thumbnail does not come, even from iCloud Photos, or that the analyzer cannot analyze, gets none: it is not analyzed, and the screens count it as one that "could not be checked". The app keeps which Photos those are across launches, so that a Check leaves them to the next Scan.
 _Avoid_: Cache entry, fingerprint
 
 **Original**:
@@ -97,7 +97,7 @@ One of the four things a Photo's score is made of, of which it has a score of it
 _Avoid_: Factor, criterion, metric
 
 **Decision**:
-The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides. Done and Keep All make one that is reviewed. One that toggling Keep makes is not, nor is one of spec 0001.
+The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides. Done and Keep All make one that is reviewed, which also holds when each of the group's Photos was last modified as the User reviewed it. One that toggling Keep makes is not, nor is one of spec 0001.
 _Avoid_: Override, selection
 
 **Reviewed**:
@@ -105,7 +105,7 @@ Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Phot
 _Avoid_: Approved, processed, resolved
 
 **Deletion**:
-The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified, or became a favorite while it would be deleted: that group comes back for review. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos. It is the one change the app makes to the library.
+The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified since the User reviewed it, or became a favorite while it would be deleted: that group loses its Decision, and comes back for review, with the app's Suggestion. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos, and its Keepers, where two or more stay and still form a Photo Group, form a new one, to review. It is the one change the app makes to the library.
 _Avoid_: Purge, trashing, batch delete
 
 **Reclaimable Space**:
@@ -115,7 +115,7 @@ _Avoid_: Savings, freeable space
 ### Testing
 
 **Stand-in**:
-A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, and iOS's question before a Deletion, or for Vision, so that tests and the simulator scan generated Photos instead of a real library. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
+A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, and iOS's question before a Deletion, for Vision, or for iOS's scheduler of continued tasks, so that tests and the simulator scan generated Photos instead of a real library, and a test chooses whether iOS runs the continued task of a Scan, which the simulator refuses. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
 _Avoid_: Mock, fake, dummy
 
 **Fixture**:

@@ -8,7 +8,8 @@
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
     "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
     "reviewed", "reviewed-changing-before-deleting", "reviewed-all-changing-before-deleting",
-    "reviewed-once-deleted", "reviewed-with-sizes", "reviewed-with-some-sizes",
+    "reviewed-once-deleted", "reviewed-with-a-new-photo", "reviewed-with-sizes",
+    "reviewed-with-some-sizes",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -46,8 +47,8 @@
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
     "copies-far-apart-offline", "series", "series-changing-while-away", "series-with-a-chain",
     "screenshots", "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
-    "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-sizes",
-    "reviewed-with-some-sizes",
+    "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
+    "reviewed-with-sizes", "reviewed-with-some-sizes",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -308,19 +309,14 @@
   func onItsReturnToTheForegroundTheSeriesChangingWhileAwayFixtureLeavesOnePhotoGroupOfThreeShots()
     async throws
   {
-    let fixture = Fixture.seriesChangingWhileAway
-    let library = InMemoryPhotoLibrary(
-      fixture.photos, changingWhileTheAppIsAwayTo: fixture.photosWhileAway)
+    let library = InMemoryPhotoLibrary(fixture: .seriesChangingWhileAway)
     let model = LibraryModel(
       library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
     await model.open()
     await model.scan()
-    try #require(
-      model.photoGroups.map(\.id) == [
-        ["series-copy", "series-1"],
-        ["series-shot-4", "series-shot-3", "series-shot-2", "series-shot-1"],
-      ])
+    try #require(model.photoGroups.map(\.id) == seriesPhotoGroups)
 
+    model.leaveTheForeground()
     library.appLeftTheForeground()
     await model.open()
 
@@ -357,6 +353,7 @@
     await model.scan()
     try #require(model.photoGroups.map(\.id) == [copiesFarApart])
 
+    model.leaveTheForeground()
     library.appLeftTheForeground()
     await model.open()
 
@@ -622,19 +619,36 @@
   ) {
     #expect(fixture.photos.map(\.photo) == Fixture.favoritesAndEdited.photos.map(\.photo))
     #expect(
-      fixture.decisions == [
-        Decision(
-          photoIDs: Set(favoritesAndEditedPhotoGroups[0]),
-          keepers: ["favorites-and-edited-favorite"], isReviewed: true),
-        Decision(
-          photoIDs: Set(favoritesAndEditedPhotoGroups[2]),
-          keepers: ["favorites-and-edited-shot-3"], isReviewed: true),
+      fixture.decisions.map(\.photoIDs) == [
+        Set(favoritesAndEditedPhotoGroups[0]), Set(favoritesAndEditedPhotoGroups[2]),
       ])
+    #expect(
+      fixture.decisions.map(\.keepers) == [
+        ["favorites-and-edited-favorite"], ["favorites-and-edited-shot-3"],
+      ])
+    #expect(fixture.decisions.allSatisfy { $0.isReviewed })
+    #expect(fixture.decisions == Fixture.reviewed.decisions)
+  }
+
+  /// With when each Photo was last modified as the User reviewed it.
+  @MainActor @Test func theReviewedFixturesDecisionsAreThoseDoneMakesOnItsPhotoGroups()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(Fixture.favoritesAndEdited.photos),
+      analyzer: StandInAnalyzer(), store: store)
+    await model.scan()
+
+    await model.confirm(favoritesAndEditedPhotoGroups[0])
+    await model.confirm(favoritesAndEditedPhotoGroups[2])
+
+    #expect(try await Set(store.decisions()) == Set(Fixture.reviewed.decisions))
   }
 
   @Test(
     arguments: Fixture.all.map(\.name).filter {
-      !$0.hasPrefix("reviewed") || $0 == "reviewed-once-deleted"
+      !(reviewedFixtures + [.reviewedWithANewPhoto]).map(\.name).contains($0)
     })
   func everyOtherFixtureHoldsNoDecisionAndTheSamePhotosRightBeforeDeleting(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -700,6 +714,42 @@
         == Fixture.reviewed.photos.map(\.photo).filter { !deleted.contains($0.id) })
   }
 
+  @Test func theReviewedWithANewPhotoFixtureHoldsTheReviewedPhotosAndANewPhotoNewerThanEach()
+    throws
+  {
+    let photos = Fixture.reviewedWithANewPhoto.photos
+    let new = try #require(photos.last?.photo)
+
+    #expect(photos.dropLast().map(\.photo) == Fixture.reviewed.photos.map(\.photo))
+    #expect(new.id == "reviewed-new-photo")
+    #expect(Fixture.reviewed.photos.allSatisfy { $0.photo.creationDate < new.creationDate })
+    #expect(!new.isFavorite && !new.isEdited && !new.isScreenshot)
+    #expect(photos.allSatisfy { !$0.isHidden })
+  }
+
+  /// So that the first Scan of it shows the reviewed Photo Groups, also where
+  /// it is held before the new Photo and cancelled; right before deleting,
+  /// it holds the same Photos.
+  @Test func theReviewedWithANewPhotoFixtureHoldsTheReviewedFixturesDecisions() {
+    #expect(Fixture.reviewedWithANewPhoto.decisions == Fixture.reviewed.decisions)
+    #expect(Fixture.reviewedWithANewPhoto.photosBeforeDeleting == nil)
+  }
+
+  /// So that a Scan groups it into no Photo Group, at any similarity
+  /// threshold.
+  @Test func theNewPhotoOfTheReviewedWithANewPhotoFixtureLiesFartherThanTheLoosestThreshold()
+    async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.reviewedWithANewPhoto)
+    let new = try #require(prints["reviewed-new-photo"])
+
+    let closest = prints.filter { $0.key != "reviewed-new-photo" }.values
+      .map { new.distance(to: $0) }.min()
+
+    #expect(prints.count == 14)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
+  }
+
   /// As the doc comment of `Fixture.reviewed` says, on a store that holds its
   /// Decisions, as the app's does once launched on it with an empty store.
   @MainActor @Test
@@ -735,7 +785,7 @@
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
     "copies-far-apart-offline", "series", "series-with-a-chain", "screenshots",
     "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
-    "reviewed-all-changing-before-deleting", "reviewed-once-deleted",
+    "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

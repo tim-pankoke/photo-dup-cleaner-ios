@@ -5,7 +5,7 @@ import XCTest
 /// Access (ADR 0003): the smoke test, which analyzes with the Stand-in
 /// analyzer, the app as the iPhone runs it, without a launch argument, iOS's
 /// alert denied, the Readout of the Seed, the app changing nothing in the
-/// library, with the Seed in it too, but for a deletion, and a deletion of
+/// library, with the Seed in it too, but for a Deletion, and a Deletion of
 /// Photos of the Seed, which iOS's alert allows, or not (spec 0002,
 /// Deletion).
 ///
@@ -21,12 +21,12 @@ import XCTest
 /// No test keeps a screenshot of iOS's alert, since it shows four of the
 /// library's photos, which are Apple's, and no photo enters the repo that is
 /// not generated or in the public domain (CLAUDE.md, Data and secrets). For
-/// the same reason, a test that scans the library keeps a screenshot of the
-/// Scan's counts alone, never of the Photo Groups below them, and a test that
-/// deletes keeps one of what the deletion came to alone, and of the Readout,
-/// which shows no photo. An alert left unanswered, as by a test that fails,
-/// would stay on the screen after the app, into every later test and run on
-/// the simulator; so each test answers it "Don’t Allow" once it is done.
+/// the same reason, a test that scans the library keeps screenshots only of
+/// elements that show text alone, never of the Photo Groups: the Scan's
+/// counts, the Deletion's summary, what a Deletion came to, and the Readout.
+/// An alert left unanswered, as by a test that fails, would stay on the
+/// screen after the app, into every later test and run on the simulator; so
+/// each test answers it "Don’t Allow" once it is done.
 final class RealLibraryTests: XCTestCase {
   /// The photos a new simulator's library holds.
   private static let stockPhotoCount = 6
@@ -263,17 +263,17 @@ final class RealLibraryTests: XCTestCase {
     }
   }
 
-  /// The app changes nothing in the library but for a deletion (spec 0002,
+  /// The app changes nothing in the library but for a Deletion (spec 0002,
   /// user story 63), which the tests below check. The User does all else
   /// that the app offers, on the Photo Groups screen that the Readout opens
-  /// on the library with the Seed in it, which so holds a Photo Group: the
-  /// Seed's three Photos on either side of 512 pixels, which show one image.
-  /// That screen reads the library through the PhotoKit adapter, and
-  /// analyzes it with the Stand-in analyzer: a Scan, a Keeper marked, a
-  /// Photo shown full-screen, the Photo Group reviewed with Done, the
-  /// deletion's summary of the Photo it does not keep, cancelled, which
-  /// tells no space before iOS 27, as PhotoKit then tells no size, and "How
-  /// similar" moved on the Settings.
+  /// on the library with the Seed in it, which so holds one Photo Group: the
+  /// Seed's three Photos on either side of 512 pixels, which show one image;
+  /// the stock photos form none. That screen reads the library through the
+  /// PhotoKit adapter, and analyzes it with the Stand-in analyzer: a Scan, a
+  /// Keeper marked, a Photo shown full-screen, the Photo Group reviewed with
+  /// Done, which returns to the list, the Deletion's summary of the Photo it
+  /// does not keep, cancelled, which tells no space before iOS 27, as
+  /// PhotoKit then tells no size, and "How similar" moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -285,7 +285,9 @@ final class RealLibraryTests: XCTestCase {
   /// before an app marks one a favorite, which the lists show
   /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   ///
-  /// Like the smoke test, it keeps a screenshot of the Scan's counts alone.
+  /// Like the smoke test, it keeps a screenshot of the Scan's counts, and
+  /// besides one of the Deletion's summary: elements that show text alone,
+  /// never a photo of the library (ADR 0003).
   @MainActor
   func testTheAppChangesNothingInTheLibraryWhileTheUserDoesWhatItOffers() throws {
     let app = try readoutOfTheSeed("--stand-in-analyzer")
@@ -316,8 +318,8 @@ final class RealLibraryTests: XCTestCase {
     app.closeTheFullScreenView(photos: 3)
     reviewThePhotoGroupWithDone(in: app)
 
-    // The Photo that is not a Keeper; the stock photos' Photo Group, where
-    // there is one, is not reviewed. The summary shows text alone.
+    // The one Photo of the reviewed Photo Group that is not a Keeper. The
+    // summary shows text alone.
     app.assertTheDeleteButtonDeletes(photos: 1)
     app.openTheDeletionSummary()
     XCTAssertTrue(app.staticTexts["1 photo will be deleted"].exists)
@@ -348,7 +350,7 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertEqual(after.map(\.lines), before.map(\.lines))
   }
 
-  /// A deletion on the real library (spec 0002, Deletion), of Photos of the
+  /// A Deletion on the real library (spec 0002, Deletion), of Photos of the
   /// Seed alone: the two of its three Photos on either side of 512 pixels
   /// that the Suggestion of their Photo Group does not keep, which the
   /// Readout names before iOS asks, so that no stock photo is among them.
@@ -391,7 +393,7 @@ final class RealLibraryTests: XCTestCase {
     app.confirmTheDeletion()
     iOSAsksToDelete(photos: chosen.count).answer("Don’t Allow")
 
-    // Declined, and nothing came back for review: the deletion closes, and
+    // Declined, and nothing came back for review: the Deletion closes, and
     // tells no failure.
     XCTAssertTrue(app.navigationBars["Delete Photos"].waitForNonExistence(timeout: 30))
     XCTAssertFalse(app.deletionResult.exists)
@@ -411,34 +413,33 @@ final class RealLibraryTests: XCTestCase {
     app.scanUntilItIsComplete(photos: Self.stockPhotoCount + 7)
   }
 
-  /// Opens the Seed's Photo Group, the newest, of its three Photos on either
-  /// side of 512 pixels, on the Photo Groups screen.
+  /// Opens the Seed's Photo Group, of its three Photos on either side of 512
+  /// pixels, on the Photo Groups screen: the only one, as the stock photos
+  /// form none.
   @MainActor
   private func openTheSeedsPhotoGroup(in app: XCUIApplication) {
+    app.assertTheList(toReview: [3], reviewed: [])
     let photoGroup = app.photoGroups.firstMatch
-    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertPhotoGroup(photoGroup, photos: 3)
     photoGroup.tap()
     app.assertThePhotoGroupScreenShows(photos: 3)
   }
 
-  /// Taps Done on the Photo Group screen, and returns to the list: Done opens
-  /// the next Photo Group to review, where the stock photos form one, and
-  /// otherwise returns to the list itself.
+  /// Reviews the Seed's Photo Group with Done on its screen. No other Photo
+  /// Group is left to review, so Done returns to the list.
   @MainActor
   private func reviewThePhotoGroupWithDone(in app: XCUIApplication) {
     app.done.tap()
-    if !app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10) {
-      app.backToSimilarPhotos.tap()
-    }
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    app.assertTheList(toReview: [], reviewed: [3])
   }
 
   /// Scans the library with the Seed, from the Readout, reviews the Seed's
   /// Photo Group with Done, keeping its Suggestion's Keeper, and returns the
-  /// names in the Seed of the Photos a deletion would delete, as the Readout
+  /// names in the Seed of the Photos a Deletion would delete, as the Readout
   /// names them below the Photo Groups screen: two of the Seed's three on
-  /// either side of 512 pixels, and no stock photo, since the stock photos'
-  /// Photo Group, where they form one, is not reviewed.
+  /// either side of 512 pixels, and no stock photo, which form no Photo
+  /// Group.
   @MainActor
   private func reviewTheSeedsPhotoGroupForADeletion(in app: XCUIApplication) throws -> [String] {
     scanTheLibraryWithTheSeed(in: app)
@@ -636,12 +637,14 @@ extension XCUIApplication {
 
   /// Closes the Photo Groups screen that the Readout opened, where it is
   /// open, with what a test that failed there left over it: the full-screen
-  /// view, which hides it, or the Settings. It tells whether it closed the
-  /// screen.
+  /// view, which hides it, or the Settings, by their own Done. The Photo
+  /// Group screen's Done it leaves alone, since it would review the Photo
+  /// Group, and open the next one: its button "Back to the Readout" closes
+  /// the screen from there too. It tells whether it closed the screen.
   @MainActor
   fileprivate func returnToTheReadout() -> Bool {
     var closed = false
-    for close in [buttons["Close"], buttons["Done"]] where close.exists {
+    for close in [buttons["Close"], doneOnTheSettings] where close.exists {
       close.tap()
       closed = true
     }
@@ -663,7 +666,7 @@ private struct ReadoutRow {
   }
 
   /// Its lines, with its name in place of its position and name, so that
-  /// rows of two lists compare where a deletion moved them up.
+  /// rows of two lists compare where a Deletion moved them up.
   var withoutItsPosition: [String] {
     [name] + lines.dropFirst()
   }

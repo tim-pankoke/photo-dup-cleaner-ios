@@ -1,4 +1,4 @@
-/// The Reclaimable Space (GLOSSARY.md) of a deletion, as far as the library
+/// The Reclaimable Space (GLOSSARY.md) of a Deletion, as far as the library
 /// knows the sizes of the Photos it deletes (spec 0002, Deletion): what the
 /// summary says it frees once Recently Deleted is emptied.
 public enum ReclaimableSpace: Sendable, Hashable {

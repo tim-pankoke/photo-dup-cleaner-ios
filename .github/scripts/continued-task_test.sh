@@ -12,21 +12,19 @@ here=$(cd "$(dirname "$0")" && pwd)
 source "$here/lib/testing.sh"
 root=$(cd "$here/../.." && pwd)
 
-# key <plist> <key> prints the value of the key as JSON, or nothing.
-key() { plutil -extract "$2" json -o - "$1" 2>/dev/null || true; }
-
+# photo-library-access_test.sh checks that each configuration names an
+# Info.plist file that exists; where none does, the first check fails here.
 for configuration in Debug Release; do
   settings=$(app_settings "$root" "$configuration")
   bundle_id=$(setting "$settings" PRODUCT_BUNDLE_IDENTIFIER)
-  plist="$(setting "$settings" SRCROOT)/$(setting "$settings" INFOPLIST_FILE)"
-  check "$configuration names an Info.plist file that exists" test -f "$plist"
-  check "which permits the tasks of the Scan alone, by their identifier with the bundle ID's setting" \
-    test "$(key "$plist" BGTaskSchedulerPermittedIdentifiers)" = '["$(PRODUCT_BUNDLE_IDENTIFIER).scan.*"]'
+  plist=$(info_plist "$settings")
+  check "$configuration's Info.plist permits the tasks of the Scan alone, by their identifier with the bundle ID's setting" \
+    test "$(plist_value "$plist" BGTaskSchedulerPermittedIdentifiers json)" = '["$(PRODUCT_BUNDLE_IDENTIFIER).scan.*"]'
   check "$configuration expands the setting in the Info.plist" \
     test "$(setting "$settings" INFOPLIST_EXPAND_BUILD_SETTINGS)" = YES
   check "into the bundle ID, $bundle_id" test "$bundle_id" = de.tim-pankoke.PhotoDupCleaner
   check "$configuration declares no background mode" \
-    test -z "$(key "$plist" UIBackgroundModes)$(setting "$settings" INFOPLIST_KEY_UIBackgroundModes)"
+    test -z "$(plist_value "$plist" UIBackgroundModes json)$(setting "$settings" INFOPLIST_KEY_UIBackgroundModes)"
   check "$configuration has no entitlements, so none for the GPU in the background" \
     test -z "$(setting "$settings" CODE_SIGN_ENTITLEMENTS)"
 done

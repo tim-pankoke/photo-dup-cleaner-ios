@@ -7,7 +7,7 @@
   /// it: what the Readout's Library tab lists, before the User does what the
   /// app offers on the Photo Groups screen that the Readout opens and after,
   /// so that a UI test sees that the app changes nothing in the library but
-  /// what a deletion deletes (spec 0002, user story 63). It is read with
+  /// what a Deletion deletes (spec 0002, user story 63). It is read with
   /// PhotoKit itself, and not through the PhotoKit adapter, whose reading the
   /// test checks.
   ///

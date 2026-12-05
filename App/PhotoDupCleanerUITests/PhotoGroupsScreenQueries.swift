@@ -2,14 +2,14 @@ import XCTest
 
 // What the UI tests find on the Photo Groups screen, on the Photo Group
 // screen and on the Settings screen, how they scroll to it, the Scan they
-// start, whether one ran since the launch, how they open, pull up and close
-// the Settings, open Advanced, ask to reset the settings and answer, and
-// move the sliders, the points on the screen they tap and drag to, and how
-// they leave the app: the Photo Groups the list shows, which the tests on the
-// Stand-ins count and open, and what it shows of a Scan and of the library
-// check, which those tests and the tests on the simulator's own library
-// share. The full-screen view's are in FullScreenViewQueries.swift, and
-// Keep's in KeepQueries.swift.
+// start, and cancel, whether one ran since the launch, how they open, pull
+// up and close the Settings, open Advanced, ask to reset the settings and
+// answer, and move the sliders, the points on the screen they tap and drag
+// to, and how they leave the app: the Photo Groups the list shows, which the
+// tests on the Stand-ins count and open, and what it shows of a Scan and of
+// the library check, which those tests and the tests on the simulator's own
+// library share. The full-screen view's are in FullScreenViewQueries.swift,
+// and Keep's in KeepQueries.swift.
 
 extension XCUIApplication {
   /// The Photo Groups the screen lists, in their order.
@@ -137,13 +137,42 @@ extension XCUIApplication {
     navigationBars.buttons["Similar Photos"]
   }
 
-  /// Taps Find Similar Photos, once the button shows.
+  /// Taps Find Similar Photos, once the button shows, within the time given.
   @MainActor
-  func startAScan(file: StaticString = #filePath, line: UInt = #line) {
+  func startAScan(
+    within timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line
+  ) {
     XCTAssertTrue(
-      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
-      line: line)
+      findSimilarPhotos.waitForExistence(timeout: timeout), "no button that starts a Scan",
+      file: file, line: line)
     findSimilarPhotos.tap()
+  }
+
+  /// Starts a Scan, which the Stand-ins hold once it is done with the first
+  /// `analyzed` Photos of the Fixture of that many (`holdTheScan(after:)`),
+  /// and waits until it says it checked them: for up to `timeout` for the
+  /// button that starts it, and as long again for its count.
+  @MainActor
+  func startAHeldScan(
+    heldAfter analyzed: Int, of photos: Int, within timeout: TimeInterval = 30,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    startAScan(within: timeout, file: file, line: line)
+    XCTAssertTrue(
+      photosChecked("\(analyzed)", of: photos).waitForExistence(timeout: timeout), file: file,
+      line: line)
+  }
+
+  /// Starts a Scan that the Stand-ins hold, as `startAHeldScan(heldAfter:of:)`
+  /// does, and cancels it, as the User does with its Cancel button, until the
+  /// screen says "Cancelled".
+  @MainActor
+  func startAScanAndCancelIt(
+    heldAfter analyzed: Int, of photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    startAHeldScan(heldAfter: analyzed, of: photos, file: file, line: line)
+    buttons["Cancel"].tap()
+    XCTAssertTrue(cancelled.waitForExistence(timeout: 10), file: file, line: line)
   }
 
   /// Starts a Scan, and waits until the Scan of the Fixture of that many
@@ -168,16 +197,20 @@ extension XCUIApplication {
     XCTAssertTrue(findSimilarPhotos.waitForExistence(timeout: 30), file: file, line: line)
   }
 
-  /// Asserts that no Scan has run since the app launched, on the Fixture of
-  /// that many Photos: the button that starts one shows, once the app has
-  /// checked the library, and neither a running Scan nor a Scan's count.
+  /// Waits until the app has checked the library, with the Check that
+  /// follows a complete Scan, so that the screen shows what they found, and
+  /// asserts that no Scan has run since the app launched, on the Fixture of
+  /// that many Photos: the button that starts one shows, and neither a
+  /// running Scan nor a Scan's count.
   @MainActor
   func assertNoScanRanSinceTheLaunch(
     of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
-      line: line)
+      checkingForChanges.waitForNonExistence(timeout: 30), "the app still checks the library",
+      file: file, line: line)
+    XCTAssertTrue(
+      findSimilarPhotos.exists, "no button that starts a Scan", file: file, line: line)
     XCTAssertFalse(lookingThroughThePhotos.exists, "a Scan runs", file: file, line: line)
     XCTAssertFalse(
       photosChecked("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
@@ -201,6 +234,14 @@ extension XCUIApplication {
   @MainActor
   var advancedBar: XCUIElement {
     navigationBars["Advanced"]
+  }
+
+  /// The button that closes the Settings, on their bar or on Advanced's: a
+  /// Done in a bar, apart from the Photo Group screen's Done below its
+  /// Photos, which reviews it (`done`).
+  @MainActor
+  var doneOnTheSettings: XCUIElement {
+    navigationBars.buttons["Done"]
   }
 
   /// The button at the end of the Settings that resets every setting, once
@@ -380,7 +421,7 @@ extension XCTestCase {
   func closeTheSettings(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    app.buttons["Done"].tap()
+    app.doneOnTheSettings.tap()
     XCTAssertTrue(
       app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10),
       file: file, line: line)

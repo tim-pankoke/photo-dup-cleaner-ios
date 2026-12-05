@@ -86,6 +86,20 @@ app_settings() {
 # `app_settings` prints them, or nothing.
 setting() { jq -r --arg name "$2" '.[$name] // ""' <<<"$1"; }
 
+# info_plist <settings> prints the path of the Info.plist file that the build
+# settings, as `app_settings` prints them, name, or nothing where they name
+# none.
+info_plist() {
+  local file
+  file=$(setting "$1" INFOPLIST_FILE)
+  if [ -n "$file" ]; then echo "$(setting "$1" SRCROOT)/$file"; fi
+}
+
+# plist_value <plist> <key> [<format>] prints the value of one of the plist's
+# keys as text, or in the format given, such as json for an array, or nothing
+# where the plist or the key is missing.
+plist_value() { plutil -extract "$2" "${3:-raw}" -o - "$1" 2>/dev/null || true; }
+
 # finish fails the test when any check failed.
 finish() {
   if [ "$failures" -gt 0 ]; then

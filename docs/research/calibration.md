@@ -1,6 +1,6 @@
 # Calibration
 
-What the User's checklist on the iPhone showed (`docs/setup.md`, section 4), so that the grillings start from real numbers: the thresholds, the weights and a rule for chains, which the grilling of spec 0002 needed, and the Scan in the background, the deletion and the launch, which spec 0002 built. Each item of the checklist has a heading here, in its order, for the User to fill in. Keep those headings as they are, since `make check` looks for them, and add headings of your own where they help, such as for a second run. Nothing is checked yet.
+What the User's checklist on the iPhone showed (`docs/setup.md`, section 4), so that the grillings start from real numbers: the thresholds, the weights and a rule for chains, which the grilling of spec 0002 needed, and the Scan in the background, the Deletion and the launch, which spec 0002 built. Each item of the checklist has a heading here, in its order, for the User to fill in. Keep those headings as they are, since `make check` looks for them, and add headings of your own where they help, such as for a second run. Nothing is checked yet.
 
 With each finding, note the date, the commit of `main` the build came from and its configuration (Xcode's Run builds Debug), the iPhone and its iOS, and how many Photos the library holds. Write numbers and descriptions only: no screenshot from the iPhone, no Photo, and nothing that names a person or a place, since the repo is public (CLAUDE.md, Data and secrets).
 

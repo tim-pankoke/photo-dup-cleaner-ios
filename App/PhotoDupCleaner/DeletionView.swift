@@ -2,10 +2,11 @@ import PhotoDupCleanerCore
 import SwiftUI
 
 /// The Delete button at the bottom of the Similar Photos screen, which says
-/// how many Photos the deletion deletes (`LibraryModel.photosToDelete`), and
+/// how many Photos the Deletion deletes (`LibraryModel.photosToDelete`), and
 /// opens its summary (`DeletionView`). It shows where there are any, and
-/// waits while the app checks for changes or a Scan runs, which its footer
-/// then says (spec 0002, user stories 44 and 52).
+/// waits while a Scan runs or the app checks for changes, which its footer
+/// then says (`LibraryModel.deletionWaitsFor`; spec 0002, user stories 44
+/// and 52).
 struct DeleteButtonSection: View {
   let model: LibraryModel
   let openTheSummary: () -> Void
@@ -20,11 +21,12 @@ struct DeleteButtonSection: View {
         .disabled(!model.canDelete)
         .accessibilityIdentifier("Delete Button")
       } footer: {
-        if model.scanState == .running {
+        switch model.deletionWaitsFor {
+        case .scan:
           Text("Deleting waits until \(Bundle.main.displayName) has looked through your photos.")
-        } else if model.libraryCheck == .checking {
+        case .libraryCheck:
           Text("Deleting waits until \(Bundle.main.displayName) has checked for changes.")
-        } else {
+        case nil:
           Text("Only the groups you reviewed.")
         }
       }
@@ -42,27 +44,27 @@ private struct DeletePhotosLabel: View {
   }
 }
 
-/// The deletion, which the Delete button opens over the Similar Photos
+/// The Deletion, which the Delete button opens over the Similar Photos
 /// screen (spec 0002, Deletion): first its summary, which says how many
 /// Photos go and how many stay, how much space it frees, where the library
 /// knows, and where they go, with its confirm button and a cancel, which
-/// changes nothing; once confirmed, what the deletion
-/// does, as it reads the library again and then waits for iOS's question,
-/// adding after 10 seconds that the app may have to be launched again
+/// changes nothing; once confirmed, what the Deletion does, as it reads the
+/// library again and then waits for iOS's question, adding after 10 seconds
+/// that the app may have to be launched again
 /// (`LibraryModel.suggestsALaunch(at:)`); and then what it came to: how many
 /// Photos were deleted, that nothing was left to delete, or iOS's reason why
 /// deleting failed, and how many Photo Groups came back for review. Where
 /// the User declined iOS's question, and none came back, it closes, as
-/// nothing changed.
+/// nothing changed (`DeletionResult.changedNothing`).
 ///
 /// On the Stand-ins, their own question takes the place of iOS's
 /// (`standInQuestionToDelete(model:)`).
 struct DeletionView: View {
   let model: LibraryModel
   @Environment(\.dismiss) private var dismiss
-  /// Whether the User confirmed, and the deletion started.
+  /// Whether the User confirmed, and the Deletion started.
   @State private var hasStarted = false
-  /// What the deletion came to, once it is done.
+  /// What the Deletion came to, once it is done.
   @State private var result: DeletionResult?
 
   var body: some View {
@@ -90,21 +92,19 @@ struct DeletionView: View {
         }
       }
     }
-    // Nothing but iOS ends a deletion under way.
+    // Nothing but iOS ends a Deletion under way.
     .interactiveDismissDisabled(hasStarted && result == nil)
     #if DEBUG
       .standInQuestionToDelete(model: model)
     #endif
   }
 
-  /// Starts the deletion, and shows what it came to once it is done.
+  /// Starts the Deletion, and shows what it came to once it is done, or
+  /// closes where it surely changed nothing (`DeletionResult.changedNothing`).
   private func confirm() {
     hasStarted = true
     Task {
-      let result = await model.delete()
-      guard let result,
-        result.answer != .declined || !result.photoGroupsSentBackForReview.isEmpty
-      else {
+      guard let result = await model.delete(), !result.changedNothing else {
         dismiss()
         return
       }
@@ -113,7 +113,7 @@ struct DeletionView: View {
   }
 }
 
-/// The summary of the deletion: how many Photos go and how many stay, how
+/// The summary of the Deletion: how many Photos go and how many stay, how
 /// much space it frees once Recently Deleted is emptied, where the library
 /// knows the size of some of them (`LibraryModel.reclaimableSpace()`), as
 /// from iOS 27 on, that they go to Recently Deleted, and with iCloud Photos
@@ -123,7 +123,7 @@ struct DeletionView: View {
 private struct DeletionSummary: View {
   let model: LibraryModel
   let confirm: () -> Void
-  /// The space the deletion frees, once the model has read the sizes of the
+  /// The space the Deletion frees, once the model has read the sizes of the
   /// Photos it deletes; nil until then, and where the library knows none.
   @State private var space: ReclaimableSpace?
 
@@ -157,7 +157,7 @@ private struct DeletionSummary: View {
   }
 }
 
-/// How much space the deletion frees, such as "Frees about 11 MB once
+/// How much space the Deletion frees, such as "Frees about 11 MB once
 /// Recently Deleted is emptied", or "at least" where the library does not
 /// know the size of every Photo it deletes.
 private struct ReclaimableSpaceLabel: View {
@@ -182,7 +182,7 @@ private struct ReclaimableSpaceLabel: View {
   }
 }
 
-/// What the deletion does while it is under way: it checks the photos, or
+/// What the Deletion does while it is under way: it checks the photos, or
 /// waits for iOS's question, and after 10 seconds of waiting adds that the
 /// app may have to be launched again.
 private struct DeletionUnderWay: View {
@@ -216,7 +216,7 @@ private struct DeletionUnderWay: View {
   }
 }
 
-/// What the deletion came to: how many Photos were deleted, nothing as the
+/// What the Deletion came to: how many Photos were deleted, nothing as the
 /// User declined, nothing left to delete, or iOS's reason why it failed;
 /// and how many Photo Groups came back for review, since their Photos
 /// changed.

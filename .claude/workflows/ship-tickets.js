@@ -272,8 +272,11 @@ ${sim}
     return { ticket: t.number, title: t.title, status: 'error', note: 'the implement agent died' };
   const here = `Your worktree: ${impl.worktree} (branch ${branch}).`;
 
+  // Each fix agent starts fresh. The implementer's report tells it what was
+  // built and where each criterion lives, so it need not work that out again.
+  const implReport = `The implementer's report on ticket ${tag}, from before any fix, so the code may have changed since:\n${impl.summary}\n\nThe acceptance criteria, each with its code and its test:\n${impl.acceptance.map((a) => `- ${a.criterion}\n  code: ${a.code}\n  test: ${a.test}`).join('\n')}`;
   const fix = async (task, label, phaseTitle) => {
-    const r = await agent(`${here}\n\n${sim}\n\nTicket ${tag}: ${task}`, {
+    const r = await agent(`${here}\n\n${sim}\n\nTicket ${tag}: ${task}\n\n${implReport}`, {
       label: `fix ${tag} ${label}`,
       phase: phaseTitle,
       schema: FIXED,

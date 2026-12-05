@@ -24,16 +24,16 @@ import UIKit
 ///   full-screen view, in their own colors and dynamic range. A Scan never
 ///   asks for one.
 /// - **Photos by their identifiers**: it fetches those of the library's
-///   still images that it holds, as the deletion reads them again right
+///   still images that it holds, as the Deletion reads them again right
 ///   before it asks iOS.
 /// - **Sizes**: from iOS 27 on, the sum of the sizes of each Photo's
-///   resources, where PhotoKit knows every one, for the space a deletion
+///   resources, where PhotoKit knows every one, for the space a Deletion
 ///   frees; before, none.
 /// - **Deletion**: it deletes the Photos by their identifiers, all in one
 ///   block of changes, so that iOS asks the User once, and tells the User's
 ///   "Don't Allow" from a failure, whose reason it hands on as iOS gives it.
 ///
-/// The Readout's UI test checks each but the deletion on the Seed, in the
+/// The Readout's UI test checks each but the Deletion on the Seed, in the
 /// simulator (`RealLibraryTests`). Other UI tests there delete Photos of the
 /// Seed, and answer "Don't Allow", and check that the app changes nothing
 /// else in the library, and `make check` fails where code outside builds for
@@ -44,7 +44,7 @@ import UIKit
 /// nonisolated, and so is every closure it hands PhotoKit, which calls some on
 /// queues of its own: a closure isolated to the main actor would crash there
 /// (`docs/research/vision-photokit-swiftdata-in-tests.md`, the Swift 6 trap of
-/// `performChanges`), as the block of the deletion would. It asks for Access
+/// `performChanges`), as the block of the Deletion would. It asks for Access
 /// with PhotoKit's async API, which takes no closure of the app's. PhotoKit's
 /// image manager calls the handler on the main thread, where a handler isolated
 /// to the main actor would not crash; so the Readout runs the adapter on an

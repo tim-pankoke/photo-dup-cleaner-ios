@@ -12,11 +12,12 @@
   @MainActor
   private func launch(
     _ arguments: String..., library: any PhotoLibrary = InMemoryPhotoLibrary([]),
-    continuedTasks: any ContinuedTaskScheduler = CountedContinuedTasks(),
+    continuedTaskScheduler: any ContinuedTaskScheduler = CountingContinuedTaskScheduler(),
     storeDirectory: URL = temporaryDirectory()
   ) throws -> Launch {
     try launch(
-      arguments, library: library, continuedTasks: continuedTasks, storeDirectory: storeDirectory)
+      arguments, library: library, continuedTaskScheduler: continuedTaskScheduler,
+      storeDirectory: storeDirectory)
   }
 
   /// The app's launch with the arguments of the list, as a test with
@@ -24,11 +25,13 @@
   @MainActor
   private func launch(
     _ arguments: [String], library: any PhotoLibrary,
-    continuedTasks: any ContinuedTaskScheduler = CountedContinuedTasks(), storeDirectory: URL
+    continuedTaskScheduler: any ContinuedTaskScheduler = CountingContinuedTaskScheduler(),
+    storeDirectory: URL
   ) throws -> Launch {
     try Launch(
       arguments: ["/Applications/PhotoDupCleaner.app/PhotoDupCleaner"] + arguments,
-      library: library, continuedTasks: continuedTasks, storeDirectory: storeDirectory)
+      library: library, continuedTaskScheduler: continuedTaskScheduler,
+      storeDirectory: storeDirectory)
   }
 
   /// A library of three Photos that every analyzer can analyze, under the
@@ -307,8 +310,8 @@
   }
 
   @MainActor @Test func withoutALaunchArgumentATappedScanIsSubmittedToIOS() async throws {
-    let iOS = CountedContinuedTasks()
-    let model = try launch(library: libraryOfThreePhotos(), continuedTasks: iOS).model
+    let iOS = CountingContinuedTaskScheduler()
+    let model = try launch(library: libraryOfThreePhotos(), continuedTaskScheduler: iOS).model
 
     await model.scan()
 
@@ -323,12 +326,12 @@
   ) async throws -> LibraryModel.ScanState {
     let model = try launch(
       ["--stand-ins", "large", "--hold-after", "2"] + arguments, library: InMemoryPhotoLibrary([]),
-      continuedTasks: iOS, storeDirectory: temporaryDirectory()
+      continuedTaskScheduler: iOS, storeDirectory: temporaryDirectory()
     ).model
     let scan = Task { await model.scan() }
     try #require(await eventually { model.progress != nil && model.photosDone == 2 })
 
-    model.pause()
+    model.leaveTheForeground()
 
     let state = model.scanState
     model.cancel()
@@ -340,18 +343,18 @@
   /// the app leaves.
   @MainActor @Test(.waitLimit)
   func onTheStandInsATappedScanIsSubmittedToTheirSchedulerWhichRefusesItsTask() async throws {
-    let iOS = CountedContinuedTasks()
+    let iOS = CountingContinuedTaskScheduler()
 
     #expect(try await scanOfTheStandInsAsTheAppLeaves(submittingTo: iOS) == .paused)
     #expect(iOS.submissions == 0)
   }
 
   @MainActor
-  @Test(.waitLimit, arguments: [("runs", LibraryModel.ScanState.running), ("refused", .paused)])
+  @Test(.waitLimit, arguments: [("runs", LibraryModel.ScanState.running), ("refuses", .paused)])
   func theContinuedTaskArgumentHasTheStandInsRunOrRefuseTheTaskOfATappedScan(
     answer: String, stateAsTheAppLeaves: LibraryModel.ScanState
   ) async throws {
-    let iOS = CountedContinuedTasks()
+    let iOS = CountingContinuedTaskScheduler()
 
     #expect(
       try await scanOfTheStandInsAsTheAppLeaves("--continued-task", answer, submittingTo: iOS)
@@ -362,10 +365,10 @@
   @MainActor @Test func withoutTheStandInsArgumentTheContinuedTaskArgumentChangesNothing()
     async throws
   {
-    let iOS = CountedContinuedTasks()
+    let iOS = CountingContinuedTaskScheduler()
     let model = try launch(
       "--continued-task", "runs", "--stand-in-analyzer", library: libraryOfThreePhotos(),
-      continuedTasks: iOS
+      continuedTaskScheduler: iOS
     )
     .model
 
@@ -380,7 +383,7 @@
     }
   }
 
-  @MainActor @Test(arguments: ["run", "refuses", "ends", ""])
+  @MainActor @Test(arguments: ["run", "refused", "ends", ""])
   func theContinuedTaskArgumentWithAnUnknownAnswerStopsTheLaunch(answer: String) {
     #expect(throws: LaunchArgumentError.unknownContinuedTaskAnswer(answer)) {
       try launch("--stand-ins", "small", "--continued-task", answer)
@@ -445,31 +448,23 @@
     }
   }
 
-  /// How long the Stand-ins of the launch given take to hand out their
-  /// Photos.
-  @MainActor
-  private func readingTime(of launch: Launch) async throws -> Duration {
-    let standIns = try #require(launch.standIns)
-    return await ContinuousClock().measure { _ = await standIns.photos() }
-  }
-
-  @MainActor @Test(.waitLimit)
-  func theReadingPaceArgumentHasTheStandInsTakeThatManySecondsToHandOutTheirPhotos() async throws {
+  /// The Stand-ins' library takes its reading pace each time it hands out
+  /// its Photos (`InMemoryPhotoLibraryTests`).
+  @MainActor @Test
+  func theReadingPaceArgumentHasTheStandInsTakeThatManySecondsToHandOutTheirPhotos() throws {
     let launch = try launch("--stand-ins", "small", "--reading-pace", "1")
 
-    #expect(try await readingTime(of: launch) >= .seconds(1))
+    #expect(launch.standIns?.readingPace == .seconds(1))
   }
 
-  @MainActor @Test(.waitLimit)
-  func withAReadingPaceOfZeroSecondsTheStandInsHandOutTheirPhotosAtOnce() async throws {
+  @MainActor @Test func withAReadingPaceOfZeroSecondsTheStandInsHandOutTheirPhotosAtOnce() throws {
     let launch = try launch("--stand-ins", "small", "--reading-pace", "0")
 
-    #expect(try await readingTime(of: launch) < .seconds(1))
+    #expect(launch.standIns?.readingPace == .zero)
   }
 
-  @MainActor @Test(.waitLimit)
-  func withoutTheReadingPaceArgumentTheStandInsHandOutTheirPhotosAtOnce() async throws {
-    #expect(try await readingTime(of: launch("--stand-ins", "small")) < .seconds(1))
+  @MainActor @Test func withoutTheReadingPaceArgumentTheStandInsHandOutTheirPhotosAtOnce() throws {
+    #expect(try launch("--stand-ins", "small").standIns?.readingPace == .zero)
   }
 
   @MainActor @Test(.waitLimit)
@@ -578,7 +573,7 @@
   }
 
   /// As a UI test launches the app again on the store it left, where a
-  /// deletion deleted the Decisions the Fixture gave it.
+  /// Deletion deleted the Decisions the Fixture gave it.
   @MainActor @Test func withoutTheEmptyStoreArgumentTheStoreHoldsNoneOfTheFixturesDecisions()
     async throws
   {
@@ -644,17 +639,19 @@
       try await SwiftDataStore(directory: directory).analyses() == [analysis(of: "kept-before")])
   }
 
-  /// A store that a complete Scan left, in a directory of its own.
+  /// A store as a complete Scan leaves it, in a directory of its own: with
+  /// an Analysis, Photo Groups and the Scan's outcome.
   private func storeAfterACompleteScan() async throws -> URL {
     let directory = temporaryDirectory()
     let store = try SwiftDataStore(directory: directory)
     try await store.save([analysis(of: "kept-before")])
+    try await store.save(photoGroupsOfEveryKind)
     try await store.save(ScanOutcome.complete)
     return directory
   }
 
   @MainActor @Test
-  func theStoreOfSpec0001ArgumentErasesTheOutcomeAndThePhotoGroupsAndKeepsTheAnalyses()
+  func theStoreOfSpec0001ArgumentErasesTheScanOutcomeAndThePhotoGroupsAndKeepsTheAnalyses()
     async throws
   {
     let directory = try await storeAfterACompleteScan()
@@ -663,15 +660,21 @@
 
     let store = try SwiftDataStore(directory: directory)
     #expect(try await store.scanOutcome() == .noneYet)
+    #expect(try await store.photoGroups() == [])
     #expect(try await store.analyses() == [analysis(of: "kept-before")])
   }
 
-  @MainActor @Test func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheOutcome() async throws {
+  @MainActor @Test
+  func withoutTheStoreOfSpec0001ArgumentTheStoreKeepsTheScanOutcomeAndThePhotoGroups()
+    async throws
+  {
     let directory = try await storeAfterACompleteScan()
 
     _ = try launch("--stand-ins", "small", storeDirectory: directory)
 
-    #expect(try await SwiftDataStore(directory: directory).scanOutcome() == .complete)
+    let store = try SwiftDataStore(directory: directory)
+    #expect(try await store.scanOutcome() == .complete)
+    #expect(try await store.photoGroups() == photoGroupsOfEveryKind)
   }
 
   @MainActor @Test func aScanOfTheStandInsSavesItsAnalysesInTheStoreDirectory() async throws {

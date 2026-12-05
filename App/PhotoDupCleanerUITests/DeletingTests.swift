@@ -5,7 +5,7 @@ import XCTest
 // Photo Groups of three Photos each, newest first, the User reviewed the
 // first and the last, keeping one Photo of each, and has yet to review the
 // one between them. So the list shows that one to review, and the two in
-// its Reviewed section, and a deletion deletes four Photos, of which the
+// its Reviewed section, and a Deletion deletes four Photos, of which the
 // Stand-ins' question asks in place of iOS's.
 final class DeletingTests: XCTestCase {
   override func setUp() {
@@ -19,7 +19,7 @@ final class DeletingTests: XCTestCase {
     app.assertTheDeleteButtonDeletes(photos: 4)
     XCTAssertTrue(app.deleteButton.isEnabled)
     XCTAssertTrue(app.staticTexts["Only the groups you reviewed."].exists)
-    screenshot("620-the-delete-button-says-how-many-photos-of-the-reviewed-groups-it-deletes")
+    screenshot("620-the-delete-button-says-how-many-photos-of-the-reviewed-photo-groups-it-deletes")
   }
 
   @MainActor
@@ -41,11 +41,11 @@ final class DeletingTests: XCTestCase {
     app.assertTheDeleteButtonDeletes(photos: 4)
   }
 
-  // The space a deletion frees, from the sizes of the Photos it deletes,
+  // The space a Deletion frees, from the sizes of the Photos it deletes,
   // which the library knows from iOS 27 on, and not always.
 
   /// The reviewed-with-sizes Fixture: the library knows the size of every
-  /// Photo, and the four the deletion deletes take 11 MB together. The
+  /// Photo, and the four the Deletion deletes take 11 MB together. The
   /// sizes are written as in the locale of the United States, as the
   /// simulator's own may write "5,2 MB".
   @MainActor
@@ -110,7 +110,7 @@ final class DeletingTests: XCTestCase {
     XCTAssertFalse(app.deleteButton.exists)
     app.terminate()
 
-    // The library as the deletion left it, which the Stand-ins of a new
+    // The library as the Deletion left it, which the Stand-ins of a new
     // launch would otherwise hold whole again.
     app.launchAgainOnItsStore(onFixture: "reviewed-once-deleted")
 
@@ -135,7 +135,7 @@ final class DeletingTests: XCTestCase {
   }
 
   /// The reviewed-changing-before-deleting Fixture: the User marks a Photo
-  /// that the deletion would delete a favorite after the app last read the
+  /// that the Deletion would delete a favorite after the app last read the
   /// library, so its Photo Group is left out, and the Stand-ins ask about
   /// the two shots alone.
   @MainActor
@@ -149,13 +149,19 @@ final class DeletingTests: XCTestCase {
     XCTAssertTrue(
       app.staticTexts["Photos changed since your review, so 1 group came back for review."]
         .exists)
-    screenshot("625-a-group-whose-photo-changed-right-before-deleting-came-back-for-review")
+    screenshot("625-a-photo-group-whose-photo-changed-right-before-deleting-came-back-for-review")
     app.doneWithTheDeletion.tap()
+
+    // The newest Photo Group, back among those to review, before the one
+    // the User has yet to review; the shots' is gone.
+    XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
     app.assertTheList(toReview: [3, 3], reviewed: [])
+    XCTAssertFalse(app.deleteButton.exists)
+    screenshot("6250-the-photo-group-sent-back-is-among-those-to-review-again")
   }
 
   /// The reviewed-all-changing-before-deleting Fixture: the User also
-  /// deletes a shot that the deletion would delete in Photos, so both
+  /// deletes a shot that the Deletion would delete in Photos, so both
   /// reviewed Photo Groups are left out, and the Stand-ins ask nothing.
   @MainActor
   func testWhereNothingIsLeftToDeleteTheAppSaysSoAndIOSAsksNothing() {
@@ -231,9 +237,47 @@ final class DeletingTests: XCTestCase {
     XCTAssertFalse(app.checkingForChanges.exists)
   }
 
+  /// The reviewed-with-a-new-photo Fixture: the User took a Photo since the
+  /// review, which the Scan analyzes alone, held before it does, while the
+  /// Photo Groups of the others show. Held after the 13 older Photos, the
+  /// Stand-ins hold back the new Photo's thumbnail alone, so the list shows
+  /// the others' thumbnails. The User cancelled the first Scan there: after
+  /// a complete one, the launch's Check would analyze the new Photo, and a
+  /// Scan started meanwhile would end the hold as it takes the Check's place.
+  @MainActor
+  func testWhileAScanRunsTheDeleteButtonWaits() {
+    let app = XCUIApplication.onStandIns(
+      fixture: "reviewed-with-a-new-photo", holdingTheScanAfter: 13)
+    app.launch()
+    app.startAScanAndCancelIt(heldAfter: 13, of: 14)
+    app.assertTheList(toReview: [3], reviewed: [3, 3])
+    app.terminate()
+    app.launchAgainOnItsStore()
+    XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
+
+    app.startAHeldScan(heldAfter: 13, of: 14)
+
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
+    app.assertTheDeleteButtonDeletes(photos: 4)
+    XCTAssertFalse(app.deleteButton.isEnabled)
+    XCTAssertTrue(
+      app.staticTexts["Deleting waits until Photo Cleaner has looked through your photos."].exists)
+    screenshot("6290-while-a-scan-runs-the-delete-button-waits")
+    XCTAssertTrue(app.lookingThroughThePhotos.exists, "the Scan ended before the screenshot")
+
+    let cancel = app.buttons["Cancel"]
+    app.scrollUp(to: cancel)
+    cancel.tap()
+
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    app.assertTheDeleteButtonDeletes(photos: 4)
+    XCTAssertTrue(app.deleteButton.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+    XCTAssertTrue(app.staticTexts["Only the groups you reviewed."].exists)
+  }
+
   /// The app launched on the Stand-ins with the reviewed Fixture named, or
   /// one of its kin, on an empty store that holds its Decisions, answering
-  /// a deletion as `--deletion` names, where given, and in the locale named,
+  /// a Deletion as `--deletion` names, where given, and in the locale named,
   /// such as `en_US`, or else the simulator's, once its Scan is complete, on
   /// the list of its three Photo Groups, one to review and two reviewed.
   @MainActor
@@ -242,8 +286,8 @@ final class DeletingTests: XCTestCase {
     inTheLocale locale: String? = nil, file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = XCUIApplication.onStandIns(fixture: fixture)
-    if let deletion { app.launchArguments += ["--deletion", deletion] }
-    if let locale { app.launchArguments += ["-AppleLocale", locale] }
+    if let deletion { app.setLaunchArgument("--deletion", to: deletion) }
+    if let locale { app.setLaunchArgument("-AppleLocale", to: locale) }
     app.launch()
     app.scanUntilItIsComplete(photos: 13, file: file, line: line)
     app.assertTheList(toReview: [3], reviewed: [3, 3], file: file, line: line)

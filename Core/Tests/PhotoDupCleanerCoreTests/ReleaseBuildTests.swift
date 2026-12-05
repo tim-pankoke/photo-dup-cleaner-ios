@@ -13,12 +13,12 @@
   @MainActor
   private func launch(
     _ arguments: String..., library: any PhotoLibrary = StripedLibrary(2),
-    continuedTasks: any ContinuedTaskScheduler = CountedContinuedTasks(),
+    continuedTaskScheduler: any ContinuedTaskScheduler = CountingContinuedTaskScheduler(),
     storeDirectory: URL = temporaryDirectory()
   ) throws -> Launch {
     try Launch(
       arguments: ["PhotoDupCleaner"] + arguments, library: library,
-      continuedTasks: continuedTasks, storeDirectory: storeDirectory)
+      continuedTaskScheduler: continuedTaskScheduler, storeDirectory: storeDirectory)
   }
 
   @MainActor @Test func aReleaseBuildIgnoresTheStandInsArgumentAndRunsOnTheRealLibrary()
@@ -72,9 +72,11 @@
   @MainActor @Test func aReleaseBuildIgnoresTheContinuedTaskArgumentAndSubmitsTheScanToIOS()
     async throws
   {
-    let iOS = CountedContinuedTasks()
-    let model = try launch("--stand-ins", "small", "--continued-task", "runs", continuedTasks: iOS)
-      .model
+    let iOS = CountingContinuedTaskScheduler()
+    let model = try launch(
+      "--stand-ins", "small", "--continued-task", "runs", continuedTaskScheduler: iOS
+    )
+    .model
 
     await model.scan()
 

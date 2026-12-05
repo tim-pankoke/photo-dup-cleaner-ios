@@ -369,30 +369,43 @@
 
     /// The favorites-and-edited Fixture's Photos, of whose three Photo
     /// Groups the User reviewed two with Done, which the store holds as
-    /// their Decisions: the newest, of the second Photo and its two copies,
-    /// keeping its favorite copy alone, and the oldest, of the series of
-    /// three shots, keeping its edited shot alone, as their Suggestions do.
-    /// The User has yet to review the Photo Group of the first Photo and
-    /// its two favorite copies. A deletion deletes four Photos, the second
-    /// Photo, its edited copy and the first two shots, and two stay: the
-    /// favorite copy and the edited shot. In the app, a Scan of them takes
-    /// about four seconds.
+    /// their Decisions, as Done makes them: the newest, of the second Photo
+    /// and its two copies, keeping its favorite copy alone, and the oldest,
+    /// of the series of three shots, keeping its edited shot alone, as their
+    /// Suggestions do. The User has yet to review the Photo Group of the
+    /// first Photo and its two favorite copies. A Deletion deletes four
+    /// Photos, the second Photo, its edited copy and the first two shots,
+    /// and two stay: the favorite copy and the edited shot. In the app, a
+    /// Scan of them takes about four seconds.
     public static let reviewed = Fixture(
       name: "reviewed", photos: favoritesAndEdited.photos, pace: favoritesAndEdited.pace,
       decisions: [
-        Decision(
-          photoIDs: [
+        reviewedDecision(
+          on: [
             "favorites-and-edited-2", "favorites-and-edited-edited",
             "favorites-and-edited-favorite",
           ],
-          keepers: ["favorites-and-edited-favorite"], isReviewed: true),
-        Decision(
-          photoIDs: [
+          keeping: ["favorites-and-edited-favorite"], of: favoritesAndEdited.photos),
+        reviewedDecision(
+          on: [
             "favorites-and-edited-shot-1", "favorites-and-edited-shot-2",
             "favorites-and-edited-shot-3",
           ],
-          keepers: ["favorites-and-edited-shot-3"], isReviewed: true),
+          keeping: ["favorites-and-edited-shot-3"], of: favoritesAndEdited.photos),
       ])
+
+    /// The reviewed Decision that Done makes on the Photos identified among
+    /// those given, keeping those given: with when each of them was last
+    /// modified, as the User reviewed them.
+    private static func reviewedDecision(
+      on photoIDs: Set<Photo.ID>, keeping keepers: Set<Photo.ID>, of photos: [GeneratedPhoto]
+    ) -> Decision {
+      let reviewed = photos.map(\.photo).filter { photoIDs.contains($0.id) }
+      return Decision(
+        photoIDs: photoIDs, keepers: keepers, isReviewed: true,
+        modificationDatesAsReviewed: Dictionary(
+          reviewed.map { ($0.id, $0.modificationDate) }, uniquingKeysWith: { $1 }))
+    }
 
     /// The reviewed Fixture, whose second Photo the User marks a favorite
     /// after the app last read the library, so that right before it asks to
@@ -417,9 +430,9 @@
       },
       decisions: reviewed.decisions)
 
-    /// The reviewed Fixture's Photos less the four that a deletion deletes:
+    /// The reviewed Fixture's Photos less the four that a Deletion deletes:
     /// the library once the User deleted them in the app, on which a UI test
-    /// launches the app again, on the store the deletion left, since the
+    /// launches the app again, on the store the Deletion left, since the
     /// in-memory library of a new launch holds its Fixture's Photos again.
     public static let reviewedOnceDeleted = Fixture(
       name: "reviewed-once-deleted",
@@ -431,8 +444,27 @@
       },
       pace: reviewed.pace)
 
+    /// The reviewed Fixture's Photos and Decisions, and a new Photo,
+    /// different from each, taken two months after the first of them, and so
+    /// the newest, which `--hold-after 13` holds back the thumbnail of alone:
+    /// the library once the User took a Photo since the review. A UI test
+    /// cancels the first Scan, held there, so that the Photo Groups of the
+    /// reviewed Photos show, and launches the app again on the store that
+    /// Scan left, which analyzes nothing at launch after a cancelled Scan; so
+    /// the next Scan, which analyzes the new Photo alone, runs while those
+    /// Photo Groups show, and holds there again. A Scan groups the new Photo
+    /// into no Photo Group.
+    public static let reviewedWithANewPhoto = Fixture(
+      name: "reviewed-with-a-new-photo",
+      photos: reviewed.photos + [
+        .taken(
+          id: "reviewed-new-photo", at: GeneratedPhoto.firstDate + 60 * 86_400,
+          image: GeneratedImage(seed: 7))
+      ],
+      pace: reviewed.pace, decisions: reviewed.decisions)
+
     /// The reviewed Fixture, of whose Photos the library knows every size,
-    /// as PhotoKit may from iOS 27 on: the four that a deletion deletes take
+    /// as PhotoKit may from iOS 27 on: the four that a Deletion deletes take
     /// 2.4, 3.1, 2.8 and 2.7 MB, so that the summary says that it frees about
     /// 11 MB, and every other Photo takes 2 MB. The others know no size, as
     /// PhotoKit before iOS 27.
@@ -442,7 +474,7 @@
       pace: reviewed.pace, decisions: reviewed.decisions)
 
     /// The reviewed-with-sizes Fixture, of whose Photos the library does not
-    /// know the sizes of two of the four that a deletion deletes, the edited
+    /// know the sizes of two of the four that a Deletion deletes, the edited
     /// copy of the second Photo and the second shot, so that the summary says
     /// that it frees at least 5.2 MB, the sizes of the other two.
     public static let reviewedWithSomeSizes = Fixture(
@@ -453,7 +485,7 @@
       },
       pace: reviewed.pace, decisions: reviewed.decisions)
 
-    /// The sizes in bytes of the four Photos a deletion deletes of the
+    /// The sizes in bytes of the four Photos a Deletion deletes of the
     /// reviewed Fixture, where the library knows them.
     private static let sizesToDelete = [
       "favorites-and-edited-2": 2_400_000, "favorites-and-edited-edited": 3_100_000,
@@ -465,8 +497,8 @@
       copiesFarApartWithAnotherCopy, copiesFarApartGainingACopyWhileAway,
       copiesFarApartWithAFavorite, copiesFarApartOffline, series, seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
-      reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithSizes,
-      reviewedWithSomeSizes,
+      reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithANewPhoto,
+      reviewedWithSizes, reviewedWithSomeSizes,
     ]
 
     public static func named(_ name: String) -> Fixture? {

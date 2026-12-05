@@ -11,7 +11,7 @@ struct PhotoDupCleanerApp: App {
       _launch = State(
         initialValue: try Launch(
           arguments: ProcessInfo.processInfo.arguments, library: PhotoKitLibrary(),
-          continuedTasks: BackgroundTasksScheduler()))
+          continuedTaskScheduler: BackgroundTasksScheduler()))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown Fixture learns it at once.
@@ -45,6 +45,8 @@ struct PhotoDupCleanerApp: App {
       #if DEBUG
         .standInAccessDialogs(over: launch.standIns, model: launch.model)
         .standInsFollowTheApp(launch.standIns)
+        // For the Stand-ins' question to delete, in the Deletion's sheet.
+        .environment(\.standIns, launch.standIns)
       #endif
   }
 }
@@ -65,46 +67,43 @@ private struct AccessFollowsSettings: ViewModifier {
 }
 
 /// Binds the model to the app's life (spec 0001, The Scan; spec 0002, The
-/// Library Model, The Scan in the background): leaving the foreground pauses
-/// the Scan, or the Check, but for a Scan that goes on in the continued task
-/// iOS runs for it (`LibraryModel.pause()`), and each return to the
-/// foreground opens the model again, which resumes the paused Scan, or else
-/// checks the library, and after a complete Scan continues the Check
-/// (`LibraryModel.open()`); and the screen stays awake while the model asks
-/// for it, which it never does for a Check. Leaving the foreground, the app
-/// keeps running until the Scan, or Check, has stopped and saved what it
-/// analyzed, and the store the settings changed last, the Photo Groups and
-/// the Scan's outcome: UIKit grants it some time for that, and a Scan that
-/// goes on has its continued task besides, which the model ends once it has
-/// stopped.
+/// Library Model, The Scan in the background): leaving the foreground tells
+/// the model, which pauses the Scan, or the Check, but for a Scan that goes
+/// on in the continued task iOS runs for it
+/// (`LibraryModel.leaveTheForeground()`), and each time the scene turns
+/// active, the model opens, which it does only on a return to the
+/// foreground, where it resumes the paused Scan, has the Scan that went on
+/// read the library again, or else checks the library, and after a complete
+/// Scan continues the Check (`LibraryModel.open()`); and
+/// the screen stays awake while the model asks for it, which it never does
+/// for a Check. Leaving the foreground, the app keeps running until the
+/// Scan, and the paused Check, have stopped and saved what they analyzed,
+/// and the store the settings changed last, the Photo Groups, the Scan
+/// outcome and the Photos not analyzed: UIKit grants it some time for that,
+/// and a Scan that goes on has its continued task besides, which the model
+/// ends once it has stopped.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
-/// in the background, the store keeps the Scan's outcome unfinished, and the
+/// in the background, the store keeps its Scan outcome unfinished, and the
 /// next launch resumes it, from the Analyses the paused one saved.
 private struct ModelFollowsTheApp: ViewModifier {
   let model: LibraryModel
   @Environment(\.scenePhase) private var scenePhase
-  /// Whether the app left the foreground since it last opened the model, so
-  /// that only a return opens it again: at launch, the scene turns active
-  /// too, while the launch opens it already.
-  @State private var hasLeftTheForeground = false
 
   func body(content: Content) -> some View {
     content
       .onChange(of: scenePhase) { _, phase in
         switch phase {
         case .background:
-          hasLeftTheForeground = true
-          model.pause()
+          model.leaveTheForeground()
           // iOS may suspend the app soon after it leaves the foreground.
           keepRunning(while: "Stopping the Scan or the Check, and saving what the screen shows") {
             await model.waitUntilTheScanStops()
+            await model.waitUntilTheLibraryCheckStops()
             await model.waitUntilTheSettingsApply()
             await model.waitUntilTheStoreKeepsWhatItShows()
           }
-        case .active where hasLeftTheForeground:
-          hasLeftTheForeground = false
-          Task { await model.open() }
+        case .active: Task { await model.open() }
         default: break
         }
       }

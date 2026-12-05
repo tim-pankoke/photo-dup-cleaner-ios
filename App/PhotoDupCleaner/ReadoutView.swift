@@ -17,9 +17,9 @@
   /// While the library holds the Seed, it opens the app's Photo Groups
   /// screen, the one given, once the User asks, and reads the library again
   /// once the User closes it, so that its UI test sees that what the User did
-  /// there changed nothing in it but what a deletion deleted (spec 0002, user
+  /// there changed nothing in it but what a Deletion deleted (spec 0002, user
   /// story 63). Until then it lists nothing, so that a list it shows is one
-  /// read after. Below that screen, it names the Photos a deletion would
+  /// read after. Below that screen, it names the Photos a Deletion would
   /// delete now, by their names in the Seed, or "Not seeded", so that a UI
   /// test checks before iOS asks that they are the Seed's alone.
   ///
@@ -125,7 +125,7 @@
       }
     }
 
-    /// The names in the Seed of the Photos a deletion would delete now, in
+    /// The names in the Seed of the Photos a Deletion would delete now, in
     /// the model's order, or "Not seeded", such as "512 wide, 511 wide"; or
     /// "none".
     private var namesOfThePhotosToDelete: String {

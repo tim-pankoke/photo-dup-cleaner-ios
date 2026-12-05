@@ -3,9 +3,9 @@
   import PhotoDupCleanerCore
 
   /// The in-memory library, which hands out its Photos to the first few Scans,
-  /// library checks and deletions at once and to every later one only once
+  /// library checks and Deletions at once and to every later one only once
   /// the test lets them go, or the Scan stops, so that the test can look at
-  /// a Scan before it has read the library, or a deletion before it has read
+  /// a Scan before it has read the library, or a Deletion before it has read
   /// the library again.
   struct HeldLibrary: PhotoLibrary {
     private let library: InMemoryPhotoLibrary
@@ -18,7 +18,7 @@
     }
 
     /// Whether it holds back the reading of a Scan, of the library check, or
-    /// of a deletion.
+    /// of a Deletion.
     var isHolding: Bool {
       gate.isHolding
     }
@@ -50,7 +50,7 @@
     }
 
     /// Holds back a reading of the Photos by their identifiers, as right
-    /// before a deletion, as it holds back a Scan's.
+    /// before a Deletion, as it holds back a Scan's.
     func photos(identifiedBy photoIDs: Set<Photo.ID>) async -> [Photo] {
       await gate.pass()
       return await library.photos(identifiedBy: photoIDs)

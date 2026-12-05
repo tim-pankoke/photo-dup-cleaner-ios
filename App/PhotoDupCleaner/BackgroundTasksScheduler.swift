@@ -18,42 +18,34 @@ struct BackgroundTasksScheduler: ContinuedTaskScheduler {
   /// submit, among them `$(PRODUCT_BUNDLE_IDENTIFIER).scan.*`.
   private static let permittedIdentifiersKey = "BGTaskSchedulerPermittedIdentifiers"
 
+  /// Submits the task, and tells the package's submission iOS's answer,
+  /// which counts once (`ContinuedTaskSubmission`).
   @MainActor
   func submit(whenIOSEndsIt: @escaping @MainActor @Sendable () -> Void) async
     -> (any ContinuedTask)?
   {
     guard let identifier = Self.newIdentifier() else { return nil }
-    let answer = Answer()
-    return await withCheckedContinuation { continuation in
-      answer.continuation = continuation
-      // iOS runs the task on the main queue, so that the app learns of it on
-      // the main actor.
-      let registered = BGTaskScheduler.shared.register(
-        forTaskWithIdentifier: identifier, using: .main
-      ) { task in
-        guard let task = task as? BGContinuedProcessingTask else {
-          task.setTaskCompleted(success: false)
-          return
-        }
-        let running = RunningContinuedTask(task, whenIOSEndsIt: whenIOSEndsIt)
-        // A task that runs once the app took iOS's answer as a refusal ends
-        // at once.
-        if !answer.give(running) { running.end(complete: false) }
-      }
-      guard registered else {
-        answer.give(nil)
+    let submission = ContinuedTaskSubmission()
+    // iOS runs the task on the main queue, so that the app learns of it on
+    // the main actor.
+    let registered = BGTaskScheduler.shared.register(
+      forTaskWithIdentifier: identifier, using: .main
+    ) { task in
+      guard let task = task as? BGContinuedProcessingTask else {
+        task.setTaskCompleted(success: false)
         return
       }
-      Task {
-        do {
-          try await Self.submitTheRequest(identifier: identifier)
-        } catch {
-          // Refused: on the simulator, without room for it, or where iOS
-          // cannot run it at once.
-          answer.give(nil)
-        }
-      }
+      submission.iOSRuns(RunningContinuedTask(task, whenIOSEndsIt: whenIOSEndsIt))
     }
+    guard registered else { return nil }
+    do {
+      try await Self.submitTheRequest(identifier: identifier)
+    } catch {
+      // Refused: on the simulator, without room for it, or where iOS cannot
+      // run it at once.
+      submission.iOSRefuses()
+    }
+    return await submission.answer
   }
 
   /// The identifier of a new task: the one the Info.plist permits, with a
@@ -85,28 +77,11 @@ struct BackgroundTasksScheduler: ContinuedTaskScheduler {
   }
 }
 
-/// iOS's answer to a submission, which the app takes once: the task, once iOS
-/// runs it, or none, where iOS refuses it.
-@MainActor
-private final class Answer {
-  var continuation: CheckedContinuation<(any ContinuedTask)?, Never>?
-
-  /// Hands the submission the task given, or none, and returns whether it
-  /// took it: only the first answer counts.
-  @discardableResult
-  func give(_ task: (any ContinuedTask)?) -> Bool {
-    guard let continuation else { return false }
-    self.continuation = nil
-    continuation.resume(returning: task)
-    return true
-  }
-}
-
-/// A continued processing task that iOS runs, until the app ends it.
+/// A continued processing task that iOS runs, until the app ends it, which it
+/// does once (`ContinuedTask`).
 @MainActor
 private final class RunningContinuedTask: ContinuedTask {
   private let task: BGContinuedProcessingTask
-  private var hasEnded = false
 
   init(_ task: BGContinuedProcessingTask, whenIOSEndsIt: @escaping @MainActor @Sendable () -> Void)
   {
@@ -125,8 +100,6 @@ private final class RunningContinuedTask: ContinuedTask {
   }
 
   func end(complete: Bool) {
-    guard !hasEnded else { return }
-    hasEnded = true
     task.setTaskCompleted(success: complete)
   }
 }
