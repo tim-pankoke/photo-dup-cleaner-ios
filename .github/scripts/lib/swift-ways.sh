@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Sourced by the checks that fail where the Swift code of the repo uses a way
 # to do what the app does not do: check-no-network.sh, for a way to open a
-# network connection, and check-read-only.sh, for a way to change the photo
+# network connection, and check-changes.sh, for a way to change the photo
 # library.
 #
 # check_swift_ways [--simulator-code-passes] <ways> <rule> [<dir>...] fails
@@ -10,7 +10,7 @@
 # <file>:<line>: <way>: <what it found>, then the rule. <ways> is awk code that
 # names each way with a call of way() in a BEGIN block: its table. A call of
 # exempt() there lets one use of a way pass in one file, as the one deletion
-# request in the PhotoKit adapter passes check-read-only.sh.
+# request in the PhotoKit adapter passes check-changes.sh.
 #
 # With --simulator-code-passes, code that only builds for the simulator
 # compile passes: that of #if and #elseif targetEnvironment(simulator), also

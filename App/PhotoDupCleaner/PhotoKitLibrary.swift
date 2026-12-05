@@ -38,7 +38,7 @@ import UIKit
 /// Seed, and answer "Don't Allow", and check that the app changes nothing
 /// else in the library, and `make check` fails where code outside builds for
 /// the simulator would change it otherwise
-/// (`.github/scripts/check-read-only.sh`).
+/// (`.github/scripts/check-changes.sh`).
 ///
 /// No PhotoKit callback runs code isolated to the main actor. The adapter is
 /// nonisolated, and so is every closure it hands PhotoKit, which calls some on
@@ -110,7 +110,7 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   }
 
   /// The app's one deletion request, which the check on changes lets pass
-  /// alone (`.github/scripts/check-read-only.sh`): it deletes the assets of
+  /// alone (`.github/scripts/check-changes.sh`): it deletes the assets of
   /// the identifiers in one block of changes, which is not isolated to the
   /// main actor, as PhotoKit runs it on a queue of its own. iOS asks the User
   /// first, and reports their "Don't Allow" as `PHPhotosError.userCancelled`.

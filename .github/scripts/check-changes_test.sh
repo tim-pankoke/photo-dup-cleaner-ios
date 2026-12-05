@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests check-read-only.sh on trees of Swift code written here, on a repo of
+# Tests check-changes.sh on trees of Swift code written here, on a repo of
 # its own, and on this repo itself. It reads Swift code through
 # lib/swift-ways.sh, as check-no-network.sh does, whose test covers comments
 # and strings, and hidden and missing directories. make check runs it.
@@ -7,7 +7,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/lib/testing.sh"
-source "$here/lib/swift-ways-testing.sh" "$here/check-read-only.sh"
+source "$here/lib/swift-ways-testing.sh" "$here/check-changes.sh"
 
 favorite=$'try await PHPhotoLibrary.shared().performChanges {\n  PHAssetChangeRequest(for: asset).isFavorite = true\n}'
 # scanned_in <file>: the check on a tree of that one file, which holds the
@@ -93,7 +93,7 @@ check "nor in a string over several lines" \
 check "each file starts outside code of builds for the simulator alone" \
   bash -c 'mkdir -p "$1/tree/Sources" && printf "#if targetEnvironment(simulator)\nlet x = 1\n" >"$1/tree/Sources/A.swift" &&
     printf "%s\n" "$2" >"$1/tree/Sources/B.swift" && ! bash "$3" "$1/tree" 2>/dev/null' \
-  _ "$tmp/files" "$favorite" "$here/check-read-only.sh"
+  _ "$tmp/files" "$favorite" "$here/check-changes.sh"
 
 # The one deletion request in the PhotoKit adapter passes (spec 0002,
 # Deletion): its block of changes, and the request in it to delete the
@@ -143,9 +143,12 @@ check "and the one in Core/" \
   said "Core/Sources/Save.swift:1: saving to the library: UIImageWriteToSavedPhotosAlbum"
 check "and only them" fails said Tools/Seed.swift
 
-check "the repo itself passes" bash "$here/check-read-only.sh"
+check "the repo itself passes" bash "$here/check-changes.sh"
 check "make check runs it" \
-  grep -qxF 'bash .github/scripts/check-read-only.sh' <(make --no-print-directory -n -C "$here/../.." check)
+  grep -qxF 'bash .github/scripts/check-changes.sh' <(make --no-print-directory -n -C "$here/../.." check)
+check "and so does make check-changes, as the check on changes is named" \
+  grep -qxF 'bash .github/scripts/check-changes.sh' \
+  <(make --no-print-directory -n -C "$here/../.." check-changes)
 
 # The failure points to CLAUDE.md's Conventions for the rule.
 conventions=$(section "$here/../../CLAUDE.md" '## Conventions')
@@ -154,8 +157,8 @@ check "CLAUDE.md's Conventions state the rule" \
   <<<"$conventions"
 check "and that the one deletion request is the PhotoKit adapter's" \
   grep -qF 'the one deletion request in the PhotoKit adapter' <<<"$conventions"
-check "and name the check" grep -qF '.github/scripts/check-read-only.sh' <<<"$conventions"
+check "and name the check" grep -qF '.github/scripts/check-changes.sh' <<<"$conventions"
 check "and say that it knows only the ways its table lists" \
-  grep -qF 'It knows only the ways that its table lists' <<<"$(grep -F 'check-read-only.sh' <<<"$conventions")"
+  grep -qF 'It knows only the ways that its table lists' <<<"$(grep -F 'check-changes.sh' <<<"$conventions")"
 
 finish

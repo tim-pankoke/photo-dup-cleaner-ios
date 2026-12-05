@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-read-only.sh [<dir>...] is the check on changes: it fails when the
+# check-changes.sh [<dir>...] is the check on changes: it fails when the
 # Swift code in the directories, by default App/ and Core/ of this repo, uses
 # a way to change the photo library outside code that only builds for the
 # simulator compile, but for the one deletion request in the PhotoKit adapter
@@ -17,7 +17,7 @@
 # lib/swift-ways.sh says which that is, and names each one it finds as
 # <file>:<line>: <way>: <what it found>. It knows no other way, such as a
 # share sheet, in which the User saves a Photo and the app none. A new way
-# gets a row in the table and a test in check-read-only_test.sh; CLAUDE.md
+# gets a row in the table and a test in check-changes_test.sh; CLAUDE.md
 # points to the table and lists no way.
 #
 # The adapter's deletion passes as the two rows of exempt() below: in that
