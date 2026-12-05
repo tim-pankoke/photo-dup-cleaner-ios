@@ -25,7 +25,7 @@ struct ReviewedTab: View {
   @State private var showsTheDeletion = false
 
   var body: some View {
-    TabNavigationStack(title: "Reviewed", model: model, afterReview: Self.noneToOpen(after:)) {
+    TabNavigationStack(title: "Reviewed", model: model, photoGroupToOpen: Self.noneToOpen(after:)) {
       List {
         PhotoGroupsSection(photoGroups: model.reviewedPhotoGroups, model: model)
       }

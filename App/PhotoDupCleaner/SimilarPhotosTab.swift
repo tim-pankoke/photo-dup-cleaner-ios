@@ -34,7 +34,8 @@ struct SimilarPhotosTab: View {
 
   var body: some View {
     TabNavigationStack(
-      title: "Similar Photos", model: model, afterReview: model.nextPhotoGroupToReview(after:)
+      title: "Similar Photos", model: model,
+      photoGroupToOpen: model.nextPhotoGroupToReview(after:)
     ) {
       List {
         if model.access == .limited {

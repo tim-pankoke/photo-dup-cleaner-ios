@@ -42,14 +42,14 @@ enum PhotoGroupsTab: Hashable {
 /// A tap on a Photo Group of the list opens its Photo Group screen, and once
 /// Done or Keep All reviewed the Photo Group there, the stack opens the one
 /// that the tab names in place of the screen, or returns to the list where
-/// the tab names none (`afterReview`).
+/// the tab names none (`photoGroupToOpen`).
 struct TabNavigationStack<Content: View>: View {
   let title: LocalizedStringKey
   let model: LibraryModel
-  /// The Photo Group to open after a review of the one identified, with
-  /// Done or Keep All on its screen, which the tab decides; nil returns to
-  /// the list.
-  let afterReview: @MainActor (PhotoGroup.ID) -> PhotoGroup?
+  /// The Photo Group to open in place of the Photo Group screen once Done
+  /// or Keep All there reviewed the one identified, which the tab decides;
+  /// nil returns to the list.
+  let photoGroupToOpen: @MainActor (_ afterReviewOf: PhotoGroup.ID) -> PhotoGroup?
   @ViewBuilder let content: () -> Content
   /// The Photo Group screen shown over the list, where one is.
   @State private var opened: [PhotoGroup] = []
@@ -64,7 +64,7 @@ struct TabNavigationStack<Content: View>: View {
           content()
             .navigationDestination(for: PhotoGroup.self) { photoGroup in
               PhotoGroupView(opened: photoGroup.id, model: model) { reviewed in
-                opened = afterReview(reviewed).map { [$0] } ?? []
+                opened = photoGroupToOpen(reviewed).map { [$0] } ?? []
               }
             }
         }
