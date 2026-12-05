@@ -85,24 +85,17 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   }
 
   func photos(identifiedBy photoIDs: Set<Photo.ID>) async -> [Photo] {
-    guard !photoIDs.isEmpty else { return [] }
-    let assets = PHAsset.fetchAssets(
-      withLocalIdentifiers: Array(photoIDs), options: Self.fetchOptions)
-    // Still images alone, and no hidden one, as `photos()` hands them out,
-    // whatever the fetch by identifier makes of the options.
-    return assets.objects(at: IndexSet(integersIn: 0..<assets.count))
-      .filter { $0.mediaType == .image && !$0.isHidden }.map(Photo.init)
+    Self.assets(identifiedBy: photoIDs).map(Photo.init)
   }
 
-  /// From iOS 27 on, the sum of the sizes of each asset's resources, where
+  /// From iOS 27 on, the sum of the sizes of each Photo's resources, where
   /// PhotoKit knows every one (`Photo.size(ofResources:)`); before, none, as
   /// PhotoKit then tells no size without loading the data
   /// (`docs/research/background-scan-and-deletion.md`).
   func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int] {
-    guard #available(iOS 27, *), !photoIDs.isEmpty else { return [:] }
-    let assets = PHAsset.fetchAssets(withLocalIdentifiers: Array(photoIDs), options: nil)
+    guard #available(iOS 27, *) else { return [:] }
     var sizes: [Photo.ID: Int] = [:]
-    for asset in assets.objects(at: IndexSet(integersIn: 0..<assets.count)) {
+    for asset in Self.assets(identifiedBy: photoIDs) {
       sizes[asset.localIdentifier] = Photo.size(
         ofResources: PHAssetResource.assetResources(for: asset).map(\.dataSize))
     }
@@ -110,13 +103,12 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   }
 
   /// The app's one deletion request, which the check on changes lets pass
-  /// alone (`.github/scripts/check-changes.sh`): it deletes the assets of
+  /// alone (`.github/scripts/check-changes.sh`): it deletes the Photos of
   /// the identifiers in one block of changes, which is not isolated to the
   /// main actor, as PhotoKit runs it on a queue of its own. iOS asks the User
   /// first, and reports their "Don't Allow" as `PHPhotosError.userCancelled`.
   func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
-    let fetched = PHAsset.fetchAssets(withLocalIdentifiers: Array(photoIDs), options: nil)
-    let assets = fetched.objects(at: IndexSet(integersIn: 0..<fetched.count))
+    let assets = Self.assets(identifiedBy: photoIDs)
     do {
       try await PHPhotoLibrary.shared().performChanges { @Sendable in
         PHAssetChangeRequest.deleteAssets(assets as NSArray)
@@ -127,6 +119,18 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
     } catch {
       return .failed(reason: error.localizedDescription)
     }
+  }
+
+  /// The assets of the library's Photos of those identified that it holds,
+  /// in creation order: its still images alone, and no hidden one, as
+  /// `photos()` hands them out, whatever the fetch by identifier makes of the
+  /// options. `photos(identifiedBy:)`, `sizes(of:)` and `delete(_:)` fetch
+  /// through it, so that they see the same Photos.
+  private static func assets(identifiedBy photoIDs: Set<Photo.ID>) -> [PHAsset] {
+    guard !photoIDs.isEmpty else { return [] }
+    let assets = PHAsset.fetchAssets(withLocalIdentifiers: Array(photoIDs), options: fetchOptions)
+    return assets.objects(at: IndexSet(integersIn: 0..<assets.count))
+      .filter { $0.mediaType == .image && !$0.isHidden }
   }
 
   /// The options of every fetch of the library's Photos: sorted by creation
