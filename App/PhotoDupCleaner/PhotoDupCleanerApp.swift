@@ -70,8 +70,9 @@ private struct AccessFollowsSettings: ViewModifier {
 /// on in the continued task iOS runs for it
 /// (`LibraryModel.leaveTheForeground()`), and each time the scene turns
 /// active, the model opens, which it does only on a return to the
-/// foreground, where it resumes the paused Scan, or else checks the library,
-/// and after a complete Scan continues the Check (`LibraryModel.open()`); and
+/// foreground, where it resumes the paused Scan, has the Scan that went on
+/// read the library again, or else checks the library, and after a complete
+/// Scan continues the Check (`LibraryModel.open()`); and
 /// the screen stays awake while the model asks for it, which it never does
 /// for a Check. Leaving the foreground, the app keeps running until the
 /// Scan, and the paused Check, have stopped and saved what they analyzed,

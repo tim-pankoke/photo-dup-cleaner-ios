@@ -20,7 +20,8 @@ final class ScanInTheBackgroundTests: XCTestCase {
 
   /// The Stand-ins take ten seconds to read the library, so that a Scan that
   /// paused as the app left, and resumed on its return, shows no count for
-  /// that long: a count shown at once is that of the Scan that went on.
+  /// that long: a count shown at once is that of the Scan that went on,
+  /// which keeps it while it reads the library again on the return.
   @MainActor
   func testATappedScanWhoseTaskIOSRunsGetsFurtherWhileAnotherAppIsInFront() throws {
     let app = XCUIApplication.onStandIns(

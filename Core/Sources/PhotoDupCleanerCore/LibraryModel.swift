@@ -13,9 +13,11 @@ public final class LibraryModel {
     case idle
     case running
     /// The app left the foreground during the Scan, which had no continued
-    /// task that iOS ran, or iOS ended the task while the app was away; the
-    /// Scan stopped after saving what it analyzed. The app's return resumes
-    /// it, without a continued task. The state lives
+    /// task that iOS ran, or iOS ended the task while the app was away, or
+    /// the app returned under Access that lets a Scan read nothing while the
+    /// Scan went on; the Scan stopped after saving what it analyzed. The
+    /// app's return resumes it, without a continued task, once the Access
+    /// lets it read the library. The state lives
     /// in memory only: a launch after iOS terminated the app starts idle,
     /// with the last Scan's outcome unfinished, and resumes the Scan, which
     /// continues where this one stopped (`open()`).
@@ -120,8 +122,11 @@ public final class LibraryModel {
   /// continues where the last one stopped starts where that one was. Nil
   /// while no Scan runs, as while a Check runs, which shows no progress, and
   /// while the running one has not yet read the library and so cannot know
-  /// how many Photos there are. Each change shows in the Scan's continued
-  /// task, where iOS runs one, as `photosDone` of `photosInLibrary`.
+  /// how many Photos there are. Where it reads the library again, on the
+  /// app's return while it goes on (`open()`), it stays as it was until the
+  /// Scan has read the library, and then counts of the library as it is.
+  /// Each change shows in the Scan's continued task, where iOS runs one, as
+  /// `photosDone` of `photosInLibrary`.
   public private(set) var progress: Double? {
     didSet {
       continuedTaskOfTheScan.show(
@@ -140,7 +145,8 @@ public final class LibraryModel {
   /// it has read the library, those grouped from the stored Analyses
   /// (`open()`). None before either. On each return to the foreground, they
   /// are grouped again from the Distances kept, less every Photo that is
-  /// gone (`open()`); and, at launch and on each return, where the last
+  /// gone (`open()`), or, where a Scan runs, as that Scan reads the library
+  /// again; and, at launch and on each return, where the last
   /// Scan was complete, once the Check has analyzed the Photos new to the
   /// library and those edited since, from the Analyses that describe the
   /// library's Photos as they are (`open()`). From when a Scan has read the
@@ -413,6 +419,10 @@ public final class LibraryModel {
   /// analyses under way after it stopped. It returns whether the Scan is
   /// complete.
   private var scanTask: Task<Bool, Never>?
+  /// The run of the Scan under way in `scanTask`, or the last one: its
+  /// first, or the one that reads the library again on the app's return
+  /// while the Scan goes on (`readTheLibraryAgainInTheScan()`).
+  private var scanRun: Task<Bool, Never>?
 
   /// Runs a Scan, and returns once it has stopped: complete, cancelled or
   /// paused. Where `canStartScan` is false, it does nothing.
@@ -450,9 +460,12 @@ public final class LibraryModel {
   /// (`leaveTheForeground()`). Where iOS refuses the task, the Scan runs as
   /// before, and pauses as the app leaves. Where iOS ends it while the app is
   /// away, the Scan pauses, and resumes as the app opens; in the foreground,
-  /// it goes on, and pauses once the app leaves. The model ends the task once
-  /// the Scan has stopped and the store keeps what the screen shows:
-  /// complete, or not, where the User cancelled the Scan or it paused.
+  /// it goes on, and pauses once the app leaves. On the app's return while
+  /// the Scan goes on, it reads the library again, in the same task, so that
+  /// it drops the Photos the User deleted meanwhile (`open()`). The model
+  /// ends the task once the Scan has stopped and the store keeps what the
+  /// screen shows: complete, or not, where the User cancelled the Scan or it
+  /// paused.
   public func scan() async {
     guard canStartScan else { return }
     if access == .notYetAsked {
@@ -485,7 +498,8 @@ public final class LibraryModel {
   /// background: it pauses the running Scan, as `pause()` does, and the next
   /// `open()` checks the library again, as the app's return opens the model.
   /// A Scan whose continued task iOS runs goes on instead, until iOS ends the
-  /// task while the app is away, which pauses it then (`scan()`).
+  /// task while the app is away, which pauses it then (`scan()`), and the
+  /// next `open()` has it read the library again.
   ///
   /// It stops the library check under way too, and so the Check it runs,
   /// which stops as a Scan stops, after saving what it analyzed: the library
@@ -571,8 +585,12 @@ public final class LibraryModel {
   /// a Scan the store keeps unfinished, which a pause stopped before iOS
   /// terminated the app, or which ran as the app ended, under Access that
   /// lets a Scan read the library. Neither has a continued task (`resume()`).
-  /// While a Scan runs, it checks nothing, as when it goes on in its
-  /// continued task while the app was away.
+  /// On a return while a Scan runs, as one that went on in its continued
+  /// task while the app was away, the Scan reads the library again in place
+  /// of the library check, and so drops the Photos that are gone, and it
+  /// returns once that Scan has stopped (`readTheLibraryAgainInTheScan()`).
+  /// At launch, a Scan that runs, as one the User tapped before the model
+  /// opened, read the library itself, and it checks nothing.
   ///
   /// Only the first opening and the first after each `leaveTheForeground()`
   /// open the model; any other returns at once, so that the app can open it
@@ -581,12 +599,15 @@ public final class LibraryModel {
   /// answered iOS's alert for Access.
   public func open() async {
     guard readingTheStore == nil || hasLeftTheForeground else { return }
+    let isAReturn = hasLeftTheForeground
     hasLeftTheForeground = false
     let reading = readingTheStore ?? Task { await publishWhatTheStoreKeeps() }
     readingTheStore = reading
     await reading.value
     refreshAccess()
     switch scanState {
+    case .running where isAReturn: await readTheLibraryAgainInTheScan()
+    // As where the User tapped Scan before the launch opened the model.
     case .running: return
     case .paused: await resume()
     // The store keeps a Scan unfinished that a pause stopped before iOS
@@ -826,7 +847,7 @@ public final class LibraryModel {
       // reads the store.
       _ = await stopped?.value
       await check?.value
-      return await run()
+      return await runAgainOnEachReturn()
     }
     scanTask = task
     if tapped {
@@ -858,7 +879,57 @@ public final class LibraryModel {
     savingTheLastScan.then { try? await store.save(outcome) }
   }
 
-  /// The Scan of `scan()`, in its task, which a stop cancels. Once
+  /// Runs the Scan of `start(tapped:)` in its task, `run()`, and again each
+  /// time the app's return stops that run while the Scan goes on
+  /// (`readTheLibraryAgainInTheScan()`), so that the Scan reads the library
+  /// as it is then; and returns whether the Scan is complete, once a run is
+  /// complete or the Scan has stopped. A stop of the Scan, which cancels its
+  /// task, stops the run under way too.
+  private func runAgainOnEachReturn() async -> Bool {
+    while true {
+      let thisRun = Task { await run() }
+      scanRun = thisRun
+      let complete = await withTaskCancellationHandler {
+        await thisRun.value
+      } onCancel: {
+        thisRun.cancel()
+      }
+      // Where the app's return stopped the run alone, the Scan goes on and
+      // runs again; a stop of the Scan stopped the run with it.
+      guard !complete, thisRun.isCancelled, !Task.isCancelled else { return complete }
+    }
+  }
+
+  /// Has the running Scan read the library again, as the app's return does
+  /// in place of the library check where the Scan went on in its continued
+  /// task while the app was away (`open()`): the library check is checking,
+  /// and the Scan's run stops, as a pause stops a Scan, after saving what it
+  /// analyzed and grouping the Photos it has Analyses of; and then the Scan,
+  /// still running, in the same continued task, runs again, as a resumed
+  /// Scan does. So it drops the Photos that are gone from the Photo Groups,
+  /// and forgets their Analyses, analyzes those new to the library, and
+  /// counts its progress of the library as it is; and the library check is
+  /// up to date once it has read the library. It returns once the Scan has
+  /// stopped.
+  ///
+  /// Where the Access lets a Scan read nothing, as where the User turned it
+  /// off in Settings meanwhile, the Scan pauses instead, and reads nothing,
+  /// so that it forgets no Analysis; a later return that finds the Access
+  /// back resumes it, as it resumes any paused Scan (`resume()`).
+  private func readTheLibraryAgainInTheScan() async {
+    if access.letsAScanRead {
+      libraryCheck = .checking
+      // A Scan whose task waits to run reads the library itself.
+      scanRun?.cancel()
+    } else {
+      pause()
+    }
+    _ = await scanTask?.value
+  }
+
+  /// A run of the Scan of `scan()`, in its task, which a stop of the Scan
+  /// cancels, and so does the app's return while the Scan goes on, which
+  /// then runs again (`runAgainOnEachReturn()`). Once
   /// cancelled, it changes no state of the model but its Photos, its counts
   /// and its Photo Groups as what it read from the library and the store
   /// gives them, where it stopped before it published them, the counts of the

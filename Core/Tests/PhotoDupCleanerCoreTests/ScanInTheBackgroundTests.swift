@@ -28,20 +28,161 @@
     #expect(scheduler.submissions == 1)
   }
 
+  /// Of a library unchanged meanwhile: the return reads it again in the
+  /// Scan, as the library check, which is checking until then.
   @MainActor @Test(.waitLimit)
   func aScanThatGoesOnWhileTheAppIsAwayKeepsGoingAsItReturnsAndLeavesAgain() async throws {
-    let (model, analyzer, scan, scheduler, task) = try await scanCaughtInItsContinuedTask()
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
+    // The Scan reads the library at once, and again on the return once the
+    // test lets it.
+    let library = HeldLibrary(
+      InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo")), letThrough: 1)
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, in: library, continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
     model.leaveTheForeground()
 
-    await model.open()
+    let returning = Task { await model.open() }
+    try #require(await eventually { library.isHolding })
+    #expect(model.libraryCheck == .checking)
     #expect(model.scanState == .running)
+    // The count the screen shows, until the Scan has read the library.
+    #expect(model.photosDone == 5)
+    #expect(model.progress == 5.0 / 12)
+    library.letGo()
+    try #require(await eventually { model.libraryCheck == .upToDate })
     model.leaveTheForeground()
 
     #expect(model.scanState == .running)
     analyzer.letGo()
+    await returning.value
     await scan.value
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 12)
+    #expect(model.photosNotAnalyzed == 0)
+    #expect(await endings(of: task) == [.complete])
+    #expect(scheduler.submissions == 1)
+  }
+
+  /// As where the User tapped Scan before the launch opened the model, and
+  /// never left the app: the Scan read the library itself, and the opening
+  /// reads it no more.
+  @MainActor @Test(.waitLimit)
+  func theOpeningAtLaunchLeavesATappedScanThatRunsAsItIs() async throws {
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
+    // The Scan reads the library at once, and any later reading waits.
+    let library = HeldLibrary(
+      InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo")), letThrough: 1)
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, in: library, continuedTaskScheduler: scheduler)
+
+    await model.open()
+
+    #expect(!library.isHolding)
+    #expect(model.libraryCheck == .upToDate)
+    #expect(model.scanState == .running)
+    analyzer.letGo()
+    await scan.value
+    #expect(model.photosAnalyzed == 12)
+  }
+
+  /// As where the User turned the app's Access off in Settings while the
+  /// Scan went on: it pauses, after saving what it analyzed, as a paused
+  /// Scan stays paused on such a return, and reads nothing, so that it
+  /// forgets no Analysis; a later return that finds the Access back resumes
+  /// it.
+  @MainActor @Test(.waitLimit)
+  func aScanThatGoesOnWhileTheAppIsAwayPausesOnAReturnUnderAccessThatLetsItReadNothing()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
+    let library = InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo"))
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, in: library, store: store, continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
+    model.leaveTheForeground()
+    library.changeAccess(to: .denied)
+
+    await model.open()
+
+    await scan.value
+    #expect(model.scanState == .paused)
+    #expect(model.lastScanOutcome == .unfinished)
+    #expect(try await store.analyses().count == 5)
+    #expect(await endings(of: task) == [.incomplete])
+    analyzer.letGo()
+    model.leaveTheForeground()
+    library.changeAccess(to: .full)
+    await model.open()
+    #expect(model.scanState == .complete)
+    #expect(model.photosAnalyzed == 12)
+  }
+
+  @MainActor @Test(.waitLimit)
+  func cancellingAScanWhileItReadsTheLibraryAgainOnTheReturnEndsItsContinuedTask() async throws {
+    let store = try SwiftDataStore()
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
+    let library = HeldLibrary(
+      InMemoryPhotoLibrary(GeneratedPhoto.distinct(12, idPrefix: "photo")), letThrough: 1)
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, in: library, store: store, continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
+    model.leaveTheForeground()
+    let returning = Task { await model.open() }
+    try #require(await eventually { library.isHolding })
+
+    model.cancel()
+    await returning.value
+    await scan.value
+
+    #expect(model.scanState == .cancelled)
+    #expect(model.lastScanOutcome == .cancelledByTheUser)
+    #expect(await endings(of: task) == [.incomplete])
+    #expect(try await store.analyses().count == 5)
+    analyzer.letGo()
+  }
+
+  /// While the Scan went on, the User deleted in Photos a copy in the Photo
+  /// Group that shows and a Photo the Scan had yet to reach: the app's return
+  /// reads the library again, as each opening does (spec 0002, The Library
+  /// Model), and drops them from the Photo Groups while the Scan still runs.
+  /// The Scan goes on with the library as it is, and counts neither as a
+  /// Photo that could not be checked, nor in its progress.
+  @MainActor @Test(.waitLimit)
+  func aScanThatGoesOnWhileTheAppIsAwayDropsThePhotosGoneMeanwhileOnItsReturn() async throws {
+    let scanned = Fixture.copiesFarApart.photos
+    let added = GeneratedPhoto.distinct(6, idPrefix: "added", firstSeed: 11)
+    let library = InMemoryPhotoLibrary(scanned)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
+    // Of the Photos added, it lets one through, and holds back the four that
+    // the Scan analyzes next, so that it has yet to reach the sixth.
+    let analyzer = WatchedAnalyzer(letThrough: 1)
+    let model = LibraryModel(
+      library: library, analyzer: analyzer, store: try await storeScanned(scanned),
+      continuedTaskScheduler: scheduler)
+    await model.open()
+    library.change(to: scanned + added)
+    let scan = Task { await model.scan() }
+    try #require(await eventually { model.photosAnalyzed == 9 && !scheduler.tasks.isEmpty })
+    let task = try #require(scheduler.tasks.first)
+    model.leaveTheForeground()
+    let gone: Set<Photo.ID> = ["copies-far-apart-copy-1", "added-6"]
+    library.change(to: (scanned + added).filter { !gone.contains($0.photo.id) })
+
+    let returning = Task { await model.open() }
+
+    try #require(await eventually { model.photosInLibrary == 12 })
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
+    #expect(model.scanState == .running)
+    analyzer.letGo()
+    await returning.value
+    await scan.value
+    #expect(model.scanState == .complete)
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
+    #expect(model.photosAnalyzed == 12)
+    #expect(model.photosNotAnalyzed == 0)
+    #expect(task.shown.last == ScanProgress(photosDone: 12, of: 12))
     #expect(await endings(of: task) == [.complete])
     #expect(scheduler.submissions == 1)
   }
