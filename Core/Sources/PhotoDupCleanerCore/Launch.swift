@@ -91,27 +91,26 @@ public struct Launch {
       path: "PhotoDupCleaner", directoryHint: .isDirectory)
   ) throws {
     let options = try LaunchOptions(arguments)
-    /// The app's store, which `--empty-store` erases first, and which then
-    /// holds the Decisions given.
-    func storeOnDisk(holding decisions: [Decision] = []) throws -> SwiftDataStore {
+    /// The app's store, which `--empty-store` erases first.
+    func storeOnDisk() throws -> SwiftDataStore {
       try SwiftDataStore(
         directory: storeDirectory, erasing: options.emptiesStore,
-        erasingWhatSpec0001DidNotKeep: options.erasesWhatSpec0001DidNotKeep,
-        holding: options.emptiesStore ? decisions : [])
+        erasingWhatSpec0001DidNotKeep: options.erasesWhatSpec0001DidNotKeep)
     }
     #if DEBUG
       showsTheReadout = options.showsTheReadout
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
-          fixture.photos, changingWhileTheAppIsAwayTo: fixture.photosWhileAway,
-          changingRightBeforeDeletingTo: fixture.photosBeforeDeleting,
-          readingPace: options.readingPace, pace: fixture.pace, originalPace: Fixture.originalPace,
-          access: options.access ?? fixture.access, whenAsked: nil,
+          fixture: fixture, readingPace: options.readingPace, pace: fixture.pace,
+          originalPace: Fixture.originalPace, access: options.access, whenAsked: nil,
           holdingAfter: options.holdsAfter, deleting: options.deleting)
         self.standIns = standIns
-        model = LibraryModel(
-          library: standIns, analyzer: StandInAnalyzer(),
-          store: try storeOnDisk(holding: fixture.decisions))
+        // The store `--empty-store` erased holds the Fixture's Decisions.
+        let store =
+          options.emptiesStore
+          ? try SwiftDataStore(directory: storeDirectory, erasing: true, holding: fixture.decisions)
+          : try storeOnDisk()
+        model = LibraryModel(library: standIns, analyzer: StandInAnalyzer(), store: store)
         return
       }
       standIns = nil

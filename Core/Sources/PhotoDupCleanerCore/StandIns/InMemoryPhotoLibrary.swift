@@ -34,6 +34,33 @@
       /// answers it, as iOS never asks about some Photos (spec 0002, Further
       /// Notes): the Stand-ins' question never shows.
       case neverAsks
+
+      /// The User's answer at once, allowing it or not; nil where the
+      /// library waits for it (`answerTheQuestionToDelete(allowing:)`).
+      var answerAtOnce: Bool? {
+        switch self {
+        case .answeredAtOnce(let allowing): allowing
+        case .asks, .failsOnceAllowed, .neverAsks: nil
+        }
+      }
+
+      /// Whether the Stand-ins' question shows while the library waits for
+      /// the User's answer: where it asks, not where it never does.
+      var showsTheQuestion: Bool {
+        switch self {
+        case .asks, .failsOnceAllowed: true
+        case .answeredAtOnce, .neverAsks: false
+        }
+      }
+
+      /// The reason the library fails with once the User allowed it; nil
+      /// where it then deletes the Photos.
+      var failureReason: String? {
+        switch self {
+        case .failsOnceAllowed(let reason): reason
+        case .answeredAtOnce, .asks, .neverAsks: nil
+        }
+      }
     }
 
     /// The requests to delete Photos the app made, and those that wait for
@@ -139,6 +166,25 @@
       state = Mutex(
         AccessState(
           access: access, selected: Set(photos.filter(\.isSelected).map(\.photo.id))))
+    }
+
+    /// A library of the Fixture's Photos, which changes as the Fixture does:
+    /// to its Photos for while the app is away, and to those for right
+    /// before deleting, where it has some. The rest is as
+    /// `init(_:changingWhileTheAppIsAwayTo:changingRightBeforeDeletingTo:readingPace:pace:originalPace:access:whenAsked:holdingAfter:deleting:)`
+    /// has it, but that the library starts with the Fixture's Access unless
+    /// another is given.
+    public convenience init(
+      fixture: Fixture, readingPace: Duration = .zero, pace: Duration = .zero,
+      originalPace: Duration = .zero, access: LibraryAccess? = nil,
+      whenAsked: LibraryAccess? = .full, holdingAfter held: Int? = nil,
+      deleting: Deleting = .answeredAtOnce(allowing: true)
+    ) {
+      self.init(
+        fixture.photos, changingWhileTheAppIsAwayTo: fixture.photosWhileAway,
+        changingRightBeforeDeletingTo: fixture.photosBeforeDeleting, readingPace: readingPace,
+        pace: pace, originalPace: originalPace, access: access ?? fixture.access,
+        whenAsked: whenAsked, holdingAfter: held, deleting: deleting)
     }
 
     /// Holds the Photos given from now on, in place of those it held, as the
@@ -275,17 +321,16 @@
     /// allowed; otherwise it deletes nothing.
     public func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
       deletions.withLock { $0.requests.append(photoIDs) }
-      let allowed: Bool
-      switch deleting {
-      case .answeredAtOnce(let allowing):
-        allowed = allowing
-      case .asks, .failsOnceAllowed, .neverAsks:
-        allowed = await withCheckedContinuation { continuation in
-          deletions.withLock { $0.waiting.append(continuation) }
+      let allowed =
+        if let atOnce = deleting.answerAtOnce {
+          atOnce
+        } else {
+          await withCheckedContinuation { continuation in
+            deletions.withLock { $0.waiting.append(continuation) }
+          }
         }
-      }
       guard allowed else { return .declined }
-      if case .failsOnceAllowed(let reason) = deleting { return .failed(reason: reason) }
+      if let reason = deleting.failureReason { return .failed(reason: reason) }
       generatedPhotos.withLock { $0.removeAll { photoIDs.contains($0.photo.id) } }
       return .deleted
     }
@@ -306,10 +351,7 @@
     /// Photos waits for the User's answer: where the library asks, and not
     /// where it never does, or the User answers at once.
     public var showsTheQuestionToDelete: Bool {
-      switch deleting {
-      case .asks, .failsOnceAllowed: true
-      case .answeredAtOnce, .neverAsks: false
-      }
+      deleting.showsTheQuestion
     }
 
     /// Answers every request to delete Photos that waits, as the User does in

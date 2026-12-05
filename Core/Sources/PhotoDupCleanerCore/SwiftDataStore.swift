@@ -8,11 +8,10 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
 
-  /// A store in memory, which shares nothing with any other store, and holds
-  /// nothing until something is saved but the Decisions given.
-  public init(holding decisions: [Decision] = []) throws {
-    try self.init(
-      ModelConfiguration(UUID().uuidString, isStoredInMemoryOnly: true), holding: decisions)
+  /// A store in memory, which holds nothing until something is saved and
+  /// shares nothing with any other store.
+  public init() throws {
+    try self.init(ModelConfiguration(UUID().uuidString, isStoredInMemoryOnly: true))
   }
 
   /// The store in `directory`, which it creates where it is missing. Erasing
@@ -20,9 +19,6 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// Erasing what spec 0001 did not keep deletes the Photo Groups and the
   /// last Scan's outcome, and keeps the rest, so that the app launches as it
   /// does the first time after the update (`Launch`, `--store-of-spec-0001`).
-  /// Then it holds the Decisions given, each in place of any it kept on the
-  /// same Photos, as the app's store holds a Fixture's on the Stand-ins
-  /// (`Fixture.decisions`).
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
@@ -30,8 +26,7 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// Decisions and the settings stay behind with them. So `directory` is the
   /// store's own.
   public init(
-    directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false,
-    holding decisions: [Decision] = []
+    directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
     let fileName = "PhotoDupCleaner.store"
     if erasing {
@@ -51,12 +46,11 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     try excluded.setResourceValues(outOfBackups)
     try self.init(
       ModelConfiguration(url: directory.appending(path: fileName)),
-      erasingWhatSpec0001DidNotKeep: erasingWhatSpec0001DidNotKeep, holding: decisions)
+      erasingWhatSpec0001DidNotKeep: erasingWhatSpec0001DidNotKeep)
   }
 
   private init(
-    _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false,
-    holding decisions: [Decision]
+    _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
     // A store of a version without Decisions, settings, Photo Groups or a
     // Scan outcome gains them by SwiftData's lightweight migration, keeping
@@ -70,15 +64,46 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
       try context.delete(model: StoredScanOutcome.self)
       try context.save()
     }
-    if !decisions.isEmpty {
+    modelContainer = container
+    modelExecutor = DefaultSerialModelExecutor(modelContext: context)
+  }
+
+  // Only the Stand-ins and the tests start a store with Decisions, so only
+  // debug builds can (ADR 0003).
+  #if DEBUG
+    /// A store in memory, as `init()` makes one, which then holds the
+    /// Decisions given, as a test of the Library Model starts from them.
+    public init(holding decisions: [Decision]) throws {
+      try self.init()
+      try Self.insert(decisions, into: modelContainer)
+    }
+
+    /// The store in `directory`, as
+    /// `init(directory:erasing:erasingWhatSpec0001DidNotKeep:)` opens it,
+    /// which then holds the Decisions given, each in place of any it kept on
+    /// the same Photos, as the app's store holds a Fixture's on the Stand-ins
+    /// with `--empty-store` (`Fixture.decisions`, `Launch`).
+    public init(
+      directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false,
+      holding decisions: [Decision]
+    ) throws {
+      try self.init(
+        directory: directory, erasing: erasing,
+        erasingWhatSpec0001DidNotKeep: erasingWhatSpec0001DidNotKeep)
+      try Self.insert(decisions, into: modelContainer)
+    }
+
+    /// Keeps the Decisions in the container's store, each in place of any it
+    /// kept on the same Photos, before the store reads anything of it.
+    private static func insert(_ decisions: [Decision], into container: ModelContainer) throws {
+      guard !decisions.isEmpty else { return }
+      let context = ModelContext(container)
       for decision in decisions {
         context.insert(try StoredDecision(decision))
       }
       try context.save()
     }
-    modelContainer = container
-    modelExecutor = DefaultSerialModelExecutor(modelContext: context)
-  }
+  #endif
 
   public func analyses() throws -> [Analysis] {
     try modelContext.fetch(FetchDescriptor<StoredAnalysis>(sortBy: [SortDescriptor(\.photoID)]))

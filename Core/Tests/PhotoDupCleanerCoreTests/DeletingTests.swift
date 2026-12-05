@@ -34,9 +34,7 @@
     _ fixture: Fixture = .reviewed,
     deleting: InMemoryPhotoLibrary.Deleting = .answeredAtOnce(allowing: true)
   ) async throws -> (model: LibraryModel, library: InMemoryPhotoLibrary, store: SwiftDataStore) {
-    let library = InMemoryPhotoLibrary(
-      fixture.photos, changingRightBeforeDeletingTo: fixture.photosBeforeDeleting,
-      deleting: deleting)
+    let library = InMemoryPhotoLibrary(fixture: fixture, deleting: deleting)
     let store = try SwiftDataStore(holding: fixture.decisions)
     let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
     await model.scan()

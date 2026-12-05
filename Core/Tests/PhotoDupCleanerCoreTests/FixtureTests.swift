@@ -303,9 +303,7 @@
   func onItsReturnToTheForegroundTheSeriesChangingWhileAwayFixtureLeavesOnePhotoGroupOfThreeShots()
     async throws
   {
-    let fixture = Fixture.seriesChangingWhileAway
-    let library = InMemoryPhotoLibrary(
-      fixture.photos, changingWhileTheAppIsAwayTo: fixture.photosWhileAway)
+    let library = InMemoryPhotoLibrary(fixture: .seriesChangingWhileAway)
     let model = LibraryModel(
       library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
     await model.open()
