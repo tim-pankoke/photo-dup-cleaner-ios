@@ -431,12 +431,29 @@
       },
       pace: reviewed.pace)
 
+    /// The reviewed Fixture's Photos and a new Photo, different from each,
+    /// taken two months after the first of them, and so the newest: the
+    /// library once the User took a Photo since the last Scan, on which a UI
+    /// test launches the app again, on the store that Scan left, so that the
+    /// next Scan, which analyzes the new Photo alone, runs while the Photo
+    /// Groups of the last show, and holds there with `--hold-after 13`,
+    /// which holds back the new Photo's thumbnail alone. A Scan groups the
+    /// new Photo into no Photo Group.
+    public static let reviewedWithANewPhoto = Fixture(
+      name: "reviewed-with-a-new-photo",
+      photos: reviewed.photos + [
+        .taken(
+          id: "reviewed-new-photo", at: GeneratedPhoto.firstDate + 60 * 86_400,
+          image: GeneratedImage(seed: 7))
+      ],
+      pace: reviewed.pace)
+
     public static let all = [
       small, large, thousands, empty, failingAndICloud, limited, copiesFarApart,
       copiesFarApartWithAnotherCopy, copiesFarApartWithAFavorite, copiesFarApartOffline, series,
       seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
-      reviewedAllChangingBeforeDeleting, reviewedOnceDeleted,
+      reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithANewPhoto,
     ]
 
     public static func named(_ name: String) -> Fixture? {

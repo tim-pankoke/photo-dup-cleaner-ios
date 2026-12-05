@@ -189,6 +189,39 @@ final class DeletingTests: XCTestCase {
     XCTAssertFalse(app.checkingForChanges.exists)
   }
 
+  /// The reviewed-with-a-new-photo Fixture: the User took a Photo since the
+  /// first Scan, which the next Scan analyzes alone, held before it does,
+  /// while the Photo Groups of the first show. Held after the 13 older
+  /// Photos, the Stand-ins hold back the new Photo's thumbnail alone, so the
+  /// list shows the others' thumbnails.
+  @MainActor
+  func testWhileAScanRunsTheDeleteButtonWaits() {
+    let app = launchedOnTheReviewedPhotoGroups()
+    app.terminate()
+    app.holdTheScan(after: 13)
+    app.launchAgainOnItsStore(onFixture: "reviewed-with-a-new-photo")
+
+    app.startAScan()
+
+    XCTAssertTrue(app.photosChecked("13", of: 14).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
+    app.assertTheDeleteButtonDeletes(photos: 4)
+    XCTAssertFalse(app.deleteButton.isEnabled)
+    XCTAssertTrue(
+      app.staticTexts["Deleting waits until Photo Cleaner has looked through your photos."].exists)
+    screenshot("6290-while-a-scan-runs-the-delete-button-waits")
+    XCTAssertTrue(app.lookingThroughThePhotos.exists, "the Scan ended before the screenshot")
+
+    let cancel = app.buttons["Cancel"]
+    app.scrollUp(to: cancel)
+    cancel.tap()
+
+    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    app.assertTheDeleteButtonDeletes(photos: 4)
+    XCTAssertTrue(app.deleteButton.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+    XCTAssertTrue(app.staticTexts["Only the groups you reviewed."].exists)
+  }
+
   /// The app launched on the Stand-ins with the reviewed Fixture named, or
   /// one of its kin, on an empty store that holds its Decisions, answering
   /// a Deletion as `--deletion` names, where given, once its Scan is

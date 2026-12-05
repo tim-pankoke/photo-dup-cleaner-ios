@@ -8,7 +8,7 @@
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
     "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
     "reviewed", "reviewed-changing-before-deleting", "reviewed-all-changing-before-deleting",
-    "reviewed-once-deleted",
+    "reviewed-once-deleted", "reviewed-with-a-new-photo",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -46,7 +46,7 @@
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
     "copies-far-apart-offline", "series", "series-changing-while-away", "series-with-a-chain",
     "screenshots", "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
-    "reviewed-all-changing-before-deleting", "reviewed-once-deleted",
+    "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -604,7 +604,7 @@
 
   @Test(
     arguments: Fixture.all.map(\.name).filter {
-      !$0.hasPrefix("reviewed") || $0 == "reviewed-once-deleted"
+      !reviewedFixtures.map(\.name).contains($0)
     })
   func everyOtherFixtureHoldsNoDecisionAndTheSamePhotosRightBeforeDeleting(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -650,6 +650,34 @@
         == Fixture.reviewed.photos.map(\.photo).filter { !deleted.contains($0.id) })
   }
 
+  @Test func theReviewedWithANewPhotoFixtureHoldsTheReviewedPhotosAndANewPhotoNewerThanEach()
+    throws
+  {
+    let photos = Fixture.reviewedWithANewPhoto.photos
+    let new = try #require(photos.last?.photo)
+
+    #expect(photos.dropLast().map(\.photo) == Fixture.reviewed.photos.map(\.photo))
+    #expect(new.id == "reviewed-new-photo")
+    #expect(Fixture.reviewed.photos.allSatisfy { $0.photo.creationDate < new.creationDate })
+    #expect(!new.isFavorite && !new.isEdited && !new.isScreenshot)
+    #expect(photos.allSatisfy { !$0.isHidden })
+  }
+
+  /// So that a Scan groups it into no Photo Group, at any similarity
+  /// threshold.
+  @Test func theNewPhotoOfTheReviewedWithANewPhotoFixtureLiesFartherThanTheLoosestThreshold()
+    async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.reviewedWithANewPhoto)
+    let new = try #require(prints["reviewed-new-photo"])
+
+    let closest = prints.filter { $0.key != "reviewed-new-photo" }.values
+      .map { new.distance(to: $0) }.min()
+
+    #expect(prints.count == 14)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
+  }
+
   /// As the doc comment of `Fixture.reviewed` says, on a store that holds its
   /// Decisions, as the app's does once launched on it with an empty store.
   @MainActor @Test
@@ -685,7 +713,7 @@
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite",
     "copies-far-apart-offline", "series", "series-with-a-chain", "screenshots",
     "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
-    "reviewed-all-changing-before-deleting", "reviewed-once-deleted",
+    "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)
