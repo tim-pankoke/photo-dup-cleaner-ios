@@ -1,35 +1,46 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The Delete button at the bottom of the Similar Photos screen, which says
-/// how many Photos the Deletion deletes (`LibraryModel.photosToDelete`), and
-/// opens its summary (`DeletionView`). It shows where there are any, and
-/// waits while a Scan runs or the app checks for changes, which its footer
-/// then says (`LibraryModel.deletionWaitsFor`; spec 0002, user stories 44
-/// and 52).
-struct DeleteButtonSection: View {
+/// The Delete button, pinned at the bottom of the Reviewed tab, above the
+/// tab bar (`ReviewedTab`), which says how many Photos the Deletion deletes
+/// (`LibraryModel.photosToDelete`), and opens its summary (`DeletionView`).
+/// It shows where there are any, and waits while a Scan runs or the app
+/// checks for changes, which the line under it then says
+/// (`LibraryModel.deletionWaitsFor`; spec 0002, user stories 44 and 52; spec
+/// 0003, user stories 15 to 17).
+struct DeleteButtonBar: View {
   let model: LibraryModel
   let openTheSummary: () -> Void
 
   var body: some View {
     let photos = model.photosToDelete.count
     if photos > 0 {
-      Section {
+      VStack(spacing: 8) {
         Button(role: .destructive, action: openTheSummary) {
           DeletePhotosLabel(photos: photos)
+            .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.glassProminent)
+        .tint(.red)
+        .controlSize(.large)
         .disabled(!model.canDelete)
         .accessibilityIdentifier("Delete Button")
-      } footer: {
-        switch model.deletionWaitsFor {
-        case .scan:
-          Text("Deleting waits until \(Bundle.main.displayName) has looked through your photos.")
-        case .libraryCheck:
-          Text("Deleting waits until \(Bundle.main.displayName) has checked for changes.")
-        case nil:
-          Text("Only the groups you reviewed.")
+        Group {
+          switch model.deletionWaitsFor {
+          case .scan:
+            Text("Deleting waits until \(Bundle.main.displayName) has looked through your photos.")
+          case .libraryCheck:
+            Text("Deleting waits until \(Bundle.main.displayName) has checked for changes.")
+          case nil:
+            EmptyView()
+          }
         }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
       }
+      .padding(.horizontal, 20)
+      .padding(.vertical, 8)
     }
   }
 }
@@ -44,8 +55,8 @@ private struct DeletePhotosLabel: View {
   }
 }
 
-/// The Deletion, which the Delete button opens over the Similar Photos
-/// screen (spec 0002, Deletion): first its summary, which says how many
+/// The Deletion, which the Delete button opens over the Reviewed tab (spec
+/// 0002, Deletion): first its summary, which says how many
 /// Photos go and how many stay, how much space it frees, where the library
 /// knows, and where they go, with its confirm button and a cancel, which
 /// changes nothing; once confirmed, what the Deletion does, as it reads the

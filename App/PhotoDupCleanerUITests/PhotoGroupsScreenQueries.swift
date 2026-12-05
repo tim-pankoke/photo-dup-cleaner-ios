@@ -1,18 +1,19 @@
 import XCTest
 
-// What the UI tests find on the Photo Groups screen, on the Photo Group
-// screen and on the Settings screen, how they scroll to it, the Scan they
-// start, and cancel, whether one ran since the launch, how they open, pull
-// up and close the Settings, open Advanced, ask to reset the settings and
-// answer, and move the sliders, the points on the screen they tap and drag
-// to, and how they leave the app: the Photo Groups the list shows, which the
-// tests on the Stand-ins count and open, and what it shows of a Scan and of
-// the library check, which those tests and the tests on the simulator's own
-// library share. The full-screen view's are in FullScreenViewQueries.swift,
+// What the UI tests find on the tabs' lists, on the Photo Group screen and
+// on the Settings screen, how they scroll to it, the Scan they start, and
+// cancel, whether one ran since the launch, how they open, pull up and close
+// the Settings, open Advanced, ask to reset the settings and answer, and
+// move the sliders, the points on the screen they tap and drag to, and how
+// they leave the app: the Photo Groups the tab selected lists, which the
+// tests on the Stand-ins count and open, and what the Similar Photos tab
+// shows of a Scan and of the library check, which those tests and the tests
+// on the simulator's own library share. The tab bar's are in
+// TabQueries.swift, the full-screen view's in FullScreenViewQueries.swift,
 // and Keep's in KeepQueries.swift.
 
 extension XCUIApplication {
-  /// The Photo Groups the screen lists, in their order.
+  /// The Photo Groups the tab selected lists, in their order.
   @MainActor
   var photoGroups: XCUIElementQuery {
     descendants(matching: .any).matching(identifier: "Photo Group")
@@ -43,10 +44,11 @@ extension XCUIApplication {
     XCTAssertEqual(gridPhotos.count, photos, file: file, line: line)
   }
 
-  /// Taps the Photo Group at the position given in the list, from 0, once it
-  /// shows, and waits until its screen shows its Photos, as many as given.
-  /// The list shows the Photo Groups to review first, newest first, and then
-  /// those reviewed.
+  /// Taps the Photo Group at the position given in the list of the tab
+  /// selected, from 0, once it shows, and waits until its screen shows its
+  /// Photos, as many as given. Each tab lists its Photo Groups newest first:
+  /// the Similar Photos tab those to review, and the Reviewed tab those
+  /// reviewed.
   @MainActor
   func openPhotoGroup(
     _ index: Int, photos: Int, file: StaticString = #filePath, line: UInt = #line
@@ -113,7 +115,7 @@ extension XCUIApplication {
     staticTexts["Checking for changes…"]
   }
 
-  /// Waits until the screen lists that many Photo Groups, as once the
+  /// Waits until the tab selected lists that many Photo Groups, as once the
   /// library check has dropped the Photos that are gone.
   @MainActor
   func assertTheScreenLists(
@@ -131,10 +133,18 @@ extension XCUIApplication {
     staticTexts["No Access to Photos"]
   }
 
-  /// The button that leads from the Photo Group screen back to the list.
+  /// The button that leads from the Photo Group screen back to the list of
+  /// the Similar Photos tab.
   @MainActor
   var backToSimilarPhotos: XCUIElement {
     navigationBars.buttons["Similar Photos"]
+  }
+
+  /// The button that leads from the Photo Group screen back to the list of
+  /// the Reviewed tab.
+  @MainActor
+  var backToReviewed: XCUIElement {
+    navigationBars.buttons["Reviewed"]
   }
 
   /// Taps Find Similar Photos, once the button shows, within the time given.
@@ -345,13 +355,15 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
-  /// Taps the Settings button on the Photo Groups screen, and waits until the
-  /// Settings show, over half the screen.
+  /// Taps the Settings button in the navigation bar of the tab named,
+  /// Similar Photos unless another is given, on its list, and waits until
+  /// the Settings show, over half the screen.
   @MainActor
   func openTheSettings(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    in app: XCUIApplication, on tab: String = "Similar Photos", file: StaticString = #filePath,
+    line: UInt = #line
   ) {
-    let button = app.navigationBars["Similar Photos"].buttons["Settings"]
+    let button = app.navigationBars[tab].buttons["Settings"]
     XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
     button.tap()
     XCTAssertTrue(app.settingsBar.waitForExistence(timeout: 10), file: file, line: line)
@@ -416,15 +428,17 @@ extension XCTestCase {
   }
 
   /// Taps Done on the Settings, or on Advanced, and waits until the Settings
-  /// are gone.
+  /// are gone from over the list of the tab named, Similar Photos unless
+  /// another is given.
   @MainActor
   func closeTheSettings(
-    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    in app: XCUIApplication, on tab: String = "Similar Photos", file: StaticString = #filePath,
+    line: UInt = #line
   ) {
     app.doneOnTheSettings.tap()
     XCTAssertTrue(
-      app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10),
-      file: file, line: line)
+      app.navigationBars[tab].buttons["Settings"].waitForExistence(timeout: 10), file: file,
+      line: line)
     XCTAssertTrue(app.settingsBar.waitForNonExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(app.advancedBar.waitForNonExistence(timeout: 10), file: file, line: line)
   }

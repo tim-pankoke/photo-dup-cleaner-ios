@@ -1,12 +1,13 @@
 import XCTest
 
 // Deleting the Photos of the reviewed Photo Groups that are not their
-// Keepers (spec 0002, Deletion), on the reviewed Fixtures: of the three
-// Photo Groups of three Photos each, newest first, the User reviewed the
-// first and the last, keeping one Photo of each, and has yet to review the
-// one between them. So the list shows that one to review, and the two in
-// its Reviewed section, and a Deletion deletes four Photos, of which the
-// Stand-ins' question asks in place of iOS's.
+// Keepers (spec 0002, Deletion), from the Delete button pinned at the bottom
+// of the Reviewed tab (spec 0003, Reviewed), on the reviewed Fixtures: of
+// the three Photo Groups of three Photos each, newest first, the User
+// reviewed the first and the last, keeping one Photo of each, and has yet to
+// review the one between them. So the Similar Photos tab lists that one to
+// review, and the Reviewed tab the two reviewed, and a Deletion deletes four
+// Photos, of which the Stand-ins' question asks in place of iOS's.
 final class DeletingTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -18,8 +19,71 @@ final class DeletingTests: XCTestCase {
 
     app.assertTheDeleteButtonDeletes(photos: 4)
     XCTAssertTrue(app.deleteButton.isEnabled)
-    XCTAssertTrue(app.staticTexts["Only the groups you reviewed."].exists)
+    XCTAssertFalse(app.deletingWaitsForTheScan.exists)
+    XCTAssertFalse(app.deletingWaitsForTheCheck.exists)
+    XCTAssertFalse(app.staticTexts["Only the groups you reviewed."].exists)
     screenshot("620-the-delete-button-says-how-many-photos-of-the-reviewed-photo-groups-it-deletes")
+    app.goToTheSimilarPhotosTab()
+    XCTAssertFalse(app.deleteButton.exists)
+  }
+
+  /// The many-reviewed Fixture: eight reviewed Photo Groups of a Photo and
+  /// its copy, more than the screen holds, of which a Deletion deletes the
+  /// eight copies. The Delete button stays where it is as the User scrolls
+  /// the list to its end.
+  @MainActor
+  func testTheDeleteButtonIsPinnedUnderMoreReviewedPhotoGroupsThanTheScreenHolds() {
+    let app = XCUIApplication.onStandIns(fixture: "many-reviewed")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 16)
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    app.goToReviewed.tap()
+
+    app.assertTheDeleteButtonDeletes(photos: 8)
+
+    XCTAssertTrue(app.deleteButton.isEnabled)
+    let pinned = app.deleteButton.frame
+    let rows = app.photoGroups.allElementsBoundByIndex
+    XCTAssertLessThan(
+      rows.filter { $0.isHittable && $0.frame.maxY <= pinned.minY }.count, 8,
+      "the screen shows every reviewed Photo Group")
+    XCTAssertTrue(
+      rows.contains { $0.frame.maxY > pinned.minY }, "the list ends above the Delete button")
+    screenshot("712-the-delete-button-is-pinned-under-more-reviewed-groups-than-the-screen-holds")
+
+    let list = app.collectionViews.firstMatch
+    for _ in 0..<3 { list.swipeUp() }
+
+    XCTAssertEqual(app.deleteButton.frame, pinned)
+    app.assertTheDeleteButtonIsPinned()
+    let last = app.photoGroups.allElementsBoundByIndex.last
+    XCTAssertLessThanOrEqual(
+      last?.frame.maxY ?? .infinity, pinned.minY, "the last Photo Group lies under the button")
+    screenshot("713-the-delete-button-stays-pinned-at-the-end-of-the-reviewed-groups")
+  }
+
+  /// The series Fixture, both of whose Photo Groups the User keeps whole
+  /// with Keep All: a Deletion would delete no Photo, so no Delete button
+  /// shows.
+  @MainActor
+  func testWhereOnlyPhotoGroupsKeptWholeAreReviewedTheReviewedTabShowsNoDeleteButton() {
+    let app = XCUIApplication.onStandIns(fixture: "series")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 12)
+    app.openPhotoGroup(0, photos: 2)
+    app.keepAll.tap()
+    app.assertThePhotoGroupScreenShows(photos: 4)
+    app.keepAll.tap()
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+
+    app.goToReviewed.tap()
+
+    XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
+    app.assertTheTabLists([2, 4])
+    XCTAssertFalse(app.deleteButton.exists)
+    XCTAssertFalse(app.noReviewedGroups.exists)
+    screenshot(
+      "714-where-only-groups-kept-whole-are-reviewed-the-reviewed-tab-has-no-delete-button")
   }
 
   @MainActor
@@ -37,7 +101,7 @@ final class DeletingTests: XCTestCase {
     app.navigationBars["Delete Photos"].buttons["Cancel"].tap()
 
     XCTAssertTrue(app.confirmDeletion.waitForNonExistence(timeout: 10))
-    app.assertTheList(toReview: [3], reviewed: [3, 3])
+    app.assertTheTabs(toReview: [3], reviewed: [3, 3])
     app.assertTheDeleteButtonDeletes(photos: 4)
   }
 
@@ -106,17 +170,24 @@ final class DeletingTests: XCTestCase {
     screenshot("623-once-deleted-the-app-says-how-many-photos-it-deleted")
     app.doneWithTheDeletion.tap()
 
-    app.assertTheList(toReview: [3], reviewed: [])
+    // The Photo Groups deleted from leave the Reviewed tab, which stays the
+    // tab selected.
+    XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
+    app.assertTheTabBar(selecting: "Reviewed")
+    app.assertTheTabLists([])
     XCTAssertFalse(app.deleteButton.exists)
+    screenshot("715-once-deleted-the-photo-groups-deleted-from-leave-the-reviewed-tab")
+    app.assertTheTabs(toReview: [3], reviewed: [])
     app.terminate()
 
     // The library as the Deletion left it, which the Stand-ins of a new
     // launch would otherwise hold whole again.
     app.launchAgainOnItsStore(onFixture: "reviewed-once-deleted")
 
-    app.assertTheList(toReview: [3], reviewed: [])
+    app.assertTheTabs(toReview: [3], reviewed: [])
+    app.goToTheSimilarPhotosTab()
     XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
-    app.assertTheList(toReview: [3], reviewed: [])
+    app.assertTheTabs(toReview: [3], reviewed: [])
     XCTAssertFalse(app.deleteButton.exists)
   }
 
@@ -129,7 +200,7 @@ final class DeletingTests: XCTestCase {
 
     XCTAssertTrue(app.confirmDeletion.waitForNonExistence(timeout: 10))
     XCTAssertTrue(app.navigationBars["Delete Photos"].waitForNonExistence(timeout: 10))
-    app.assertTheList(toReview: [3], reviewed: [3, 3])
+    app.assertTheTabs(toReview: [3], reviewed: [3, 3])
     app.assertTheDeleteButtonDeletes(photos: 4)
     screenshot("624-after-dont-allow-nothing-changed-and-the-reviews-are-kept")
   }
@@ -152,11 +223,14 @@ final class DeletingTests: XCTestCase {
     screenshot("625-a-photo-group-whose-photo-changed-right-before-deleting-came-back-for-review")
     app.doneWithTheDeletion.tap()
 
-    // The newest Photo Group, back among those to review, before the one
-    // the User has yet to review; the shots' is gone.
+    // The newest Photo Group, back among those to review on the Similar
+    // Photos tab, before the one the User has yet to review; the shots' is
+    // gone, and the Reviewed tab, still the one selected, lists none.
     XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
-    app.assertTheList(toReview: [3, 3], reviewed: [])
+    app.assertTheTabBar(selecting: "Reviewed")
+    app.assertTheTabs(toReview: [3, 3], reviewed: [])
     XCTAssertFalse(app.deleteButton.exists)
+    app.goToTheSimilarPhotosTab()
     screenshot("6250-the-photo-group-sent-back-is-among-those-to-review-again")
   }
 
@@ -177,7 +251,7 @@ final class DeletingTests: XCTestCase {
     screenshot("626-where-nothing-is-left-to-delete-the-app-says-so-and-ios-asks-nothing")
     app.doneWithTheDeletion.tap()
     // The library check drops the shot that is gone.
-    app.assertTheList(toReview: [3, 3, 2], reviewed: [])
+    app.assertTheTabs(toReview: [3, 3, 2], reviewed: [])
     XCTAssertFalse(app.deleteButton.exists)
   }
 
@@ -195,7 +269,7 @@ final class DeletingTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Your reviews are kept."].exists)
     screenshot("627-where-deleting-fails-the-app-shows-why")
     app.doneWithTheDeletion.tap()
-    app.assertTheList(toReview: [3], reviewed: [3, 3])
+    app.assertTheTabs(toReview: [3], reviewed: [3, 3])
     app.assertTheDeleteButtonDeletes(photos: 4)
   }
 
@@ -228,12 +302,14 @@ final class DeletingTests: XCTestCase {
     XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 10))
     app.assertTheDeleteButtonDeletes(photos: 4)
     XCTAssertFalse(app.deleteButton.isEnabled)
-    XCTAssertTrue(
-      app.staticTexts["Deleting waits until Photo Cleaner has checked for changes."].exists)
+    XCTAssertTrue(app.deletingWaitsForTheCheck.exists)
     screenshot("629-while-the-app-checks-for-changes-the-delete-button-waits")
-    XCTAssertTrue(app.checkingForChanges.exists, "the check ended before the screenshot")
+    XCTAssertTrue(app.deletingWaitsForTheCheck.exists, "the check ended before the screenshot")
 
     XCTAssertTrue(app.deleteButton.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+    XCTAssertFalse(app.deletingWaitsForTheCheck.exists)
+    app.assertTheDeleteButtonIsPinned()
+    app.goToTheSimilarPhotosTab()
     XCTAssertFalse(app.checkingForChanges.exists)
   }
 
@@ -250,7 +326,7 @@ final class DeletingTests: XCTestCase {
       fixture: "reviewed-with-a-new-photo", holdingTheScanAfter: 13)
     app.launch()
     app.startAScanAndCancelIt(heldAfter: 13, of: 14)
-    app.assertTheList(toReview: [3], reviewed: [3, 3])
+    app.assertTheTabs(toReview: [3], reviewed: [3, 3])
     app.terminate()
     app.launchAgainOnItsStore()
     XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
@@ -260,11 +336,12 @@ final class DeletingTests: XCTestCase {
     XCTAssertTrue(app.lookingThroughThePhotos.exists)
     app.assertTheDeleteButtonDeletes(photos: 4)
     XCTAssertFalse(app.deleteButton.isEnabled)
-    XCTAssertTrue(
-      app.staticTexts["Deleting waits until Photo Cleaner has looked through your photos."].exists)
+    XCTAssertTrue(app.deletingWaitsForTheScan.exists)
     screenshot("6290-while-a-scan-runs-the-delete-button-waits")
-    XCTAssertTrue(app.lookingThroughThePhotos.exists, "the Scan ended before the screenshot")
+    XCTAssertTrue(app.deletingWaitsForTheScan.exists, "the Scan ended before the screenshot")
 
+    app.goToTheSimilarPhotosTab()
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
     let cancel = app.buttons["Cancel"]
     app.scrollUp(to: cancel)
     cancel.tap()
@@ -272,25 +349,7 @@ final class DeletingTests: XCTestCase {
     XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
     app.assertTheDeleteButtonDeletes(photos: 4)
     XCTAssertTrue(app.deleteButton.wait(for: \.isEnabled, toEqual: true, timeout: 30))
-    XCTAssertTrue(app.staticTexts["Only the groups you reviewed."].exists)
-  }
-
-  /// The app launched on the Stand-ins with the reviewed Fixture named, or
-  /// one of its kin, on an empty store that holds its Decisions, answering
-  /// a Deletion as `--deletion` names, where given, and in the locale named,
-  /// such as `en_US`, or else the simulator's, once its Scan is complete, on
-  /// the list of its three Photo Groups, one to review and two reviewed.
-  @MainActor
-  private func launchedOnTheReviewedPhotoGroups(
-    fixture: String = "reviewed", answeringTheDeletion deletion: String? = nil,
-    inTheLocale locale: String? = nil, file: StaticString = #filePath, line: UInt = #line
-  ) -> XCUIApplication {
-    let app = XCUIApplication.onStandIns(fixture: fixture)
-    if let deletion { app.setLaunchArgument("--deletion", to: deletion) }
-    if let locale { app.setLaunchArgument("-AppleLocale", to: locale) }
-    app.launch()
-    app.scanUntilItIsComplete(photos: 13, file: file, line: line)
-    app.assertTheList(toReview: [3], reviewed: [3, 3], file: file, line: line)
-    return app
+    XCTAssertFalse(app.deletingWaitsForTheScan.exists)
+    XCTAssertFalse(app.staticTexts["Only the groups you reviewed."].exists)
   }
 }

@@ -127,5 +127,5 @@ Photos generated in code, and a video, that the Readout adds to the simulator's 
 _Avoid_: Test photos, seed data
 
 **Readout**:
-A screen of debug builds for the simulator that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library. It also lists all that the library holds, as PhotoKit reports it, videos and every frame of a burst too, and opens the Similar Photos screen on the library with the Seed, so that a UI test checks that what the User does there changes nothing in the library, and that a Deletion there deletes the Photos of the Seed chosen and nothing else.
+A screen of debug builds for the simulator that adds the Seed and lists what the PhotoKit adapter hands out of each Photo, of its thumbnail and of its Original, so that a UI test checks the adapter on the simulator's own library. It also lists all that the library holds, as PhotoKit reports it, videos and every frame of a burst too, and opens the app's tabs, Similar Photos and Reviewed, on the library with the Seed, so that a UI test checks that what the User does there changes nothing in the library, and that a Deletion there deletes the Photos of the Seed chosen and nothing else.
 _Avoid_: Inspector, debug screen

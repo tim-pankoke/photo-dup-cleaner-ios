@@ -1,21 +1,23 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The Photo Group screen, which a tap on a Photo Group in the list opens. It
-/// shows the Photo Group as the model groups it now, with the Decision that
-/// applies to it (`FollowedPhotoGroup`).
+/// The Photo Group screen, which a tap on a Photo Group in a tab's list
+/// opens. It shows the Photo Group as the model groups it now, with the
+/// Decision that applies to it (`FollowedPhotoGroup`).
 struct PhotoGroupView: View {
   /// The identifiers of the Photos of the Photo Group it opened on.
   let opened: PhotoGroup.ID
   let model: LibraryModel
-  /// Opens the Photo Group given in place of this screen, as Done and Keep
-  /// All do with the next one to review, or returns to the list where none is
-  /// given.
-  let openNext: (PhotoGroup?) -> Void
+  /// What follows once Done or Keep All reviewed the Photo Group identified,
+  /// which the tab it was opened from decides (`TabNavigationStack`): on the
+  /// Similar Photos tab, the next Photo Group to review opens in place of
+  /// this screen, or the screen returns to the list where none is left; on
+  /// the Reviewed tab, it returns to the list.
+  let afterReview: (PhotoGroup.ID) -> Void
 
   var body: some View {
     FollowedPhotoGroup(opened: opened, model: model) { photoGroup in
-      PhotoGroupDetails(photoGroup: photoGroup, model: model, openNext: openNext)
+      PhotoGroupDetails(photoGroup: photoGroup, model: model, afterReview: afterReview)
     }
   }
 }
@@ -64,7 +66,7 @@ struct FollowedPhotoGroup<Content: View>: View {
 private struct PhotoGroupDetails: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
-  let openNext: (PhotoGroup?) -> Void
+  let afterReview: (PhotoGroup.ID) -> Void
   /// Why the mark of the Photo the User toggled last stayed, while the alert
   /// says so.
   @State private var refusal: KeeperMarkRefusal?
@@ -104,7 +106,7 @@ private struct PhotoGroupDetails: View {
     .navigationTitle(Text(numberOfPhotosIn: photoGroup))
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaInset(edge: .bottom) {
-      ReviewButtons(photoGroup: photoGroup, model: model, openNext: openNext)
+      ReviewButtons(photoGroup: photoGroup, model: model, afterReview: afterReview)
     }
     .keeperMarkRefusalAlert($refusal)
     .fullScreenCover(item: $shownFullScreen) { shown in
@@ -173,15 +175,15 @@ private struct PhotoCell: View {
 /// The buttons below a Photo Group's Photos that review it: Keep All, which
 /// keeps every one of its Photos (`LibraryModel.keepAll(_:)`), and Done,
 /// which confirms its Keepers as they are marked (`LibraryModel.confirm(_:)`).
-/// Either then opens the next Photo Group to review in place of the screen,
-/// or returns to the list where none is left
-/// (`LibraryModel.nextPhotoGroupToReview(after:)`). The UI tests find them
-/// by their identifier, "Review", apart from the other buttons named Done,
-/// such as the Settings'.
+/// Once the model holds the review, the tab the screen was opened from
+/// decides what follows: the next Photo Group to review, or its list
+/// (`PhotoGroupView.afterReview`). The UI tests find them by their
+/// identifier, "Review", apart from the other buttons named Done, such as
+/// the Settings'.
 private struct ReviewButtons: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
-  let openNext: (PhotoGroup?) -> Void
+  let afterReview: (PhotoGroup.ID) -> Void
 
   var body: some View {
     HStack(spacing: 12) {
@@ -208,12 +210,12 @@ private struct ReviewButtons: View {
   }
 
   /// Reviews the Photo Group with the model's function given, and once the
-  /// model holds the review, opens the next Photo Group to review.
+  /// model holds the review, does what follows a review on the tab.
   private func review(with reviewing: @escaping @MainActor (PhotoGroup.ID) async -> Void) {
     let photoGroupID = photoGroup.id
     Task {
       await reviewing(photoGroupID)
-      openNext(model.nextPhotoGroupToReview(after: photoGroupID))
+      afterReview(photoGroupID)
     }
   }
 }

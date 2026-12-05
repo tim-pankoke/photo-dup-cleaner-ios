@@ -127,11 +127,34 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertFalse(app.findSimilarPhotos.exists)
   }
 
-  /// Launches the app with the Access named, denied or restricted, and checks
-  /// that its screen says that it cannot find similar photos and offers no
-  /// Scan, keeping a screenshot of it.
+  /// The Reviewed tab tells the User without Access what the Similar Photos
+  /// tab does (spec 0003, user story 24), and its "Open Settings" opens the
+  /// app's page in Settings too.
   @MainActor
-  private func launchWithoutAccess(_ access: String, screenshot name: String) -> XCUIApplication {
+  func testWithoutAccessTheReviewedTabExplainsThatTheAppCannotFindSimilarPhotos() {
+    let app = launchWithoutAccess("denied")
+
+    app.goToTheReviewedTab()
+
+    XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts[Self.noAccessExplanation].exists)
+    XCTAssertFalse(app.noReviewedGroups.exists)
+    XCTAssertFalse(app.deleteButton.exists)
+    app.assertTheTabBar(selecting: "Reviewed")
+    screenshot(
+      "711-without-access-the-reviewed-tab-explains-that-the-app-cannot-find-similar-photos")
+    openTheAppsPageInSettings(in: app)
+    XCTAssertTrue(app.buttons["None"].isSelected)
+  }
+
+  /// Launches the app with the Access named, denied or restricted, and checks
+  /// that its Similar Photos tab says that it cannot find similar photos and
+  /// offers no Scan, keeping a screenshot of it under the name given, where
+  /// one is.
+  @MainActor
+  private func launchWithoutAccess(
+    _ access: String, screenshot name: String? = nil
+  ) -> XCUIApplication {
     let app = XCUIApplication.onStandIns(fixture: "small", access: access)
     app.launch()
 
@@ -139,7 +162,8 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertTrue(app.staticTexts[Self.noAccessExplanation].exists)
     XCTAssertFalse(app.findSimilarPhotos.exists)
     XCTAssertFalse(app.noSimilarPhotosYet.exists)
-    screenshot(name)
+    app.assertTheTabBar(selecting: "Similar Photos")
+    if let name { screenshot(name) }
     return app
   }
 

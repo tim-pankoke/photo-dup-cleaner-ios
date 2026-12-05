@@ -1,6 +1,6 @@
 import XCTest
 
-// The Settings screen (spec 0002, Settings), which the Similar Photos screen
+// The Settings screen (spec 0002, Settings), which the gear of either tab
 // opens: "How similar", a slider from stricter to looser that shows no
 // number, and the switch that includes screenshots, each change of which
 // changes the list at once, without a Scan; under Advanced, the weights and
@@ -490,7 +490,7 @@ final class SettingsTests: XCTestCase {
     assertPhotoGroup(app.photoGroups.element(boundBy: 1), photos: 4, file: file, line: line)
   }
 
-  /// Asserts that the Photo Groups screen shows the count of the last Scan,
+  /// Asserts that the Similar Photos tab shows the count of the last Scan,
   /// of that many Photos, each analyzed, and no Scan running: none ran since.
   @MainActor
   private func assertNoScanRanSinceTheLast(

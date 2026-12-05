@@ -170,31 +170,32 @@ public final class LibraryModel {
   /// for the next launch (`waitUntilTheStoreKeepsWhatItShows()`).
   public private(set) var photoGroups: [PhotoGroup] = []
 
-  /// The Photo Groups the User has yet to review, which the list shows first:
-  /// of `photoGroups`, those not reviewed, in their order, newest first.
+  /// The Photo Groups the User has yet to review, which the Similar Photos
+  /// tab lists: of `photoGroups`, those not reviewed, in their order, newest
+  /// first.
   public var photoGroupsToReview: [PhotoGroup] {
     photoGroups.filter { !$0.isReviewed }
   }
 
   /// The Photo Groups the User reviewed, with Done or Keep All, which the
-  /// list shows in its Reviewed section at its end: of `photoGroups`, those
-  /// reviewed, in their order, newest first.
+  /// Reviewed tab lists: of `photoGroups`, those reviewed, in their order,
+  /// newest first.
   public var reviewedPhotoGroups: [PhotoGroup] {
     photoGroups.filter(\.isReviewed)
   }
 
-  /// Whether the screen says "All groups reviewed": where it shows Photo
-  /// Groups, and every one of them is reviewed. Where it shows none, it says
-  /// "No similar photos found" instead, or what it says before the first
-  /// Scan.
+  /// Whether the Similar Photos tab says "All groups reviewed": where there
+  /// are Photo Groups, and every one of them is reviewed. Where there are
+  /// none, it says "No similar photos found" instead, or what it says before
+  /// the first Scan.
   public var showsAllPhotoGroupsReviewed: Bool {
     !photoGroups.isEmpty && photoGroupsToReview.isEmpty
   }
 
-  /// The Photo Group to review that the screen opens after Done or Keep All
-  /// on the Photo Group identified: of `photoGroups`, the first after it that
-  /// is to review, or else, past the last, the first before it; nil where no
-  /// other is to review, and the screen returns to the list. Where the model
+  /// The Photo Group to review that the Similar Photos tab opens after Done
+  /// or Keep All on the Photo Group identified: of `photoGroups`, the first
+  /// after it that is to review, or else, past the last, the first before
+  /// it; nil where no other is to review, and the tab returns to its list. Where the model
   /// has no Photo Group of exactly those Photos, as where a Scan changed it
   /// meanwhile, the first that is to review.
   public func nextPhotoGroupToReview(after photoGroupID: PhotoGroup.ID) -> PhotoGroup? {
@@ -234,8 +235,8 @@ public final class LibraryModel {
     return sizes.count == photoIDs.count ? .about(bytes: bytes) : .atLeast(bytes: bytes)
   }
 
-  /// What a Deletion waits for before it can start, as the Delete button's
-  /// footer says (spec 0002, user story 52).
+  /// What a Deletion waits for before it can start, as the line under the
+  /// Delete button says (spec 0002, user story 52).
   public enum DeletionWait: Sendable, Hashable {
     /// The Scan that runs, until it stops.
     case scan
