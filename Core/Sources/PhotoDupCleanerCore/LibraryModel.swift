@@ -465,7 +465,7 @@ public final class LibraryModel {
   /// Whether `scan()` starts a Scan, and so whether the screen offers it:
   /// while no Scan runs and none is paused, since the app's return resumes a
   /// paused one, while the Access lets a Scan read the library or the User
-  /// has not yet been asked, but not while they are, and while no deletion
+  /// has not yet been asked, but not while they are, and while no Deletion
   /// is under way. The library check does not hold it back (spec 0002, story
   /// 19): of what the User does, only Delete is to wait for that (story 52).
   public var canStartScan: Bool {

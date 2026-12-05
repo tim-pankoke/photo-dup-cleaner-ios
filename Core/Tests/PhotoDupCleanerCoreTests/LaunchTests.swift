@@ -485,7 +485,7 @@
   }
 
   /// As a UI test launches the app again on the store it left, where a
-  /// deletion deleted the Decisions the Fixture gave it.
+  /// Deletion deleted the Decisions the Fixture gave it.
   @MainActor @Test func withoutTheEmptyStoreArgumentTheStoreHoldsNoneOfTheFixturesDecisions()
     async throws
   {

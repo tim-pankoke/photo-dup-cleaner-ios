@@ -117,7 +117,7 @@ public protocol DecisionStore: Sendable {
 
   /// Deletes the Decision on exactly the Photos of each Photo Group given,
   /// by their identifiers, where it keeps one, and keeps every other, as
-  /// once a deletion deleted Photos of those Photo Groups (spec 0002,
+  /// once a Deletion deleted Photos of those Photo Groups (spec 0002,
   /// Deletion).
   func deleteDecisions(on photoIDs: [Set<Photo.ID>]) async throws
 }

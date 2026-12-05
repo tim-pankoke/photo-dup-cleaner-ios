@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The photo library a Scan reads, and a deletion deletes from. For the app,
+/// The photo library a Scan reads, and a Deletion deletes from. For the app,
 /// the PhotoKit adapter (`App/PhotoDupCleaner/PhotoKitLibrary.swift`)
 /// implements it and reads the real one; tests and UI tests read the
 /// in-memory library of generated Photos (ADR 0003), and the smoke test and

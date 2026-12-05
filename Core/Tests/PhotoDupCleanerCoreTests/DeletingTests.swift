@@ -19,7 +19,7 @@
   /// The oldest: the series of three shots, which the User reviewed, keeping
   /// the edited shot.
   private let shots = favoritesAndEditedPhotoGroups[2]
-  /// What a deletion deletes of the reviewed Fixture: the second Photo and
+  /// What a Deletion deletes of the reviewed Fixture: the second Photo and
   /// its edited copy, and the first two shots.
   private let deletedOfTheSecond = ["favorites-and-edited-edited", "favorites-and-edited-2"]
   private let deletedOfTheShots = ["favorites-and-edited-shot-2", "favorites-and-edited-shot-1"]
@@ -42,7 +42,7 @@
     return (model, library, store)
   }
 
-  // What a deletion deletes.
+  // What a Deletion deletes.
 
   @MainActor @Test
   func theDeletionCoversEveryPhotoOfTheReviewedPhotoGroupsThatIsNotAKeeperAndNoOther()
@@ -336,7 +336,7 @@
 
   /// What the User did to a Photo in Photos after the model last read the
   /// library, each a reason on its own to leave its Photo Group out of a
-  /// deletion.
+  /// Deletion.
   enum ChangeRightBeforeDeleting: String, CaseIterable, Sendable {
     case deleted
     case edited
@@ -352,7 +352,7 @@
     }
   }
 
-  /// The second Photo, which the deletion would delete.
+  /// The second Photo, which the Deletion would delete.
   @MainActor @Test(arguments: ChangeRightBeforeDeleting.allCases)
   func aReviewedPhotoGroupOneOfWhosePhotosChangedIsLeftOutAndComesBackForReview(
     _ change: ChangeRightBeforeDeleting
@@ -543,7 +543,7 @@
   func rightBeforeAskingTheModelSaysThatItReadsTheLibraryAgain() async throws {
     let fixture = Fixture.reviewed
     let inMemory = InMemoryPhotoLibrary(fixture.photos)
-    // The Scan's reading passes; the deletion's waits.
+    // The Scan's reading passes; the Deletion's waits.
     let library = HeldLibrary(inMemory, letThrough: 1)
     let model = LibraryModel(
       library: library, analyzer: StandInAnalyzer(),
@@ -567,7 +567,7 @@
   func onceIOSDeletedTheModelNoLongerWaitsAndSaysThatItReadsTheLibraryAgain() async throws {
     let fixture = Fixture.reviewed
     let inMemory = InMemoryPhotoLibrary(fixture.photos)
-    // The Scan's reading and the deletion's pass; the library check's after
+    // The Scan's reading and the Deletion's pass; the library check's after
     // iOS's answer waits.
     let library = HeldLibrary(inMemory, letThrough: 2)
     let model = LibraryModel(

@@ -146,7 +146,7 @@ public struct Launch {
     case invalidReadingPace(String)
     /// `--deletion` is the last argument.
     case missingDeletion
-    /// `--deletion` names no way of the Stand-ins to answer a deletion.
+    /// `--deletion` names no way of the Stand-ins to answer a Deletion.
     case unknownDeletion(String)
     /// `--deletion` comes without `--stand-ins`, whose library it would
     /// answer.
@@ -173,7 +173,7 @@ private struct LaunchOptions {
     /// question, unless `--deletion` names another way.
     var deleting = InMemoryPhotoLibrary.Deleting.asks
 
-    /// The ways of the Stand-ins to answer a deletion that `--deletion`
+    /// The ways of the Stand-ins to answer a Deletion that `--deletion`
     /// names, by their names.
     private static let deletions: [String: InMemoryPhotoLibrary.Deleting] = [
       "fails": .failsOnceAllowed(

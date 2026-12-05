@@ -23,7 +23,7 @@ import UIKit
 ///   full-screen view, in their own colors and dynamic range. A Scan never
 ///   asks for one.
 /// - **Photos by their identifiers**: it fetches those of the library's
-///   still images that it holds, as the deletion reads them again right
+///   still images that it holds, as the Deletion reads them again right
 ///   before it asks iOS.
 /// - **Deletion**: not yet. It reports that deleting failed, and changes
 ///   nothing in the library: the request to iOS comes with the ticket that

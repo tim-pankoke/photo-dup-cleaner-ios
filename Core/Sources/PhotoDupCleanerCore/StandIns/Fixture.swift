@@ -417,9 +417,9 @@
       },
       decisions: reviewed.decisions)
 
-    /// The reviewed Fixture's Photos less the four that a deletion deletes:
+    /// The reviewed Fixture's Photos less the four that a Deletion deletes:
     /// the library once the User deleted them in the app, on which a UI test
-    /// launches the app again, on the store the deletion left, since the
+    /// launches the app again, on the store the Deletion left, since the
     /// in-memory library of a new launch holds its Fixture's Photos again.
     public static let reviewedOnceDeleted = Fixture(
       name: "reviewed-once-deleted",

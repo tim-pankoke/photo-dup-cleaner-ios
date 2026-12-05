@@ -1,19 +1,19 @@
 import XCTest
 
-// What the UI tests find of the deletion, and how they go through it: the
-// Delete button at the bottom of the Similar Photos screen, the deletion's
+// What the UI tests find of the Deletion, and how they go through it: the
+// Delete button at the bottom of the Similar Photos screen, the Deletion's
 // summary and its confirm button, the Stand-ins' question to delete, which
-// takes the place of iOS's, and what the deletion came to.
+// takes the place of iOS's, and what the Deletion came to.
 
 extension XCUIApplication {
   /// The Delete button at the bottom of the Similar Photos screen, which
-  /// says how many Photos the deletion deletes, such as "Delete 4 Photos".
+  /// says how many Photos the Deletion deletes, such as "Delete 4 Photos".
   @MainActor
   var deleteButton: XCUIElement {
     buttons["Delete Button"]
   }
 
-  /// The summary's button that confirms the deletion.
+  /// The summary's button that confirms the Deletion.
   @MainActor
   var confirmDeletion: XCUIElement {
     buttons["Confirm Deletion"]
@@ -25,13 +25,13 @@ extension XCUIApplication {
     alerts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stand-in: Allow")).firstMatch
   }
 
-  /// What the deletion came to, in its sheet.
+  /// What the Deletion came to, in its sheet.
   @MainActor
   var deletionResult: XCUIElement {
     otherElements["Deletion Result"]
   }
 
-  /// The button that closes the deletion's sheet once it is done.
+  /// The button that closes the Deletion's sheet once it is done.
   @MainActor
   var doneWithTheDeletion: XCUIElement {
     navigationBars["Delete Photos"].buttons["Done"]
@@ -75,7 +75,7 @@ extension XCUIApplication {
       confirmDeletion.waitForExistence(timeout: 10), "no summary", file: file, line: line)
   }
 
-  /// Opens the summary and confirms the deletion.
+  /// Opens the summary and confirms the Deletion.
   @MainActor
   func confirmTheDeletion(file: StaticString = #filePath, line: UInt = #line) {
     openTheDeletionSummary(file: file, line: line)
@@ -109,13 +109,13 @@ extension XCUIApplication {
     XCTAssertTrue(question.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
-  /// Waits for what the deletion came to, with its headline as given.
+  /// Waits for what the Deletion came to, with its headline as given.
   @MainActor
   func assertTheDeletionCameTo(
     _ headline: String, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      deletionResult.waitForExistence(timeout: 30), "the deletion does not end", file: file,
+      deletionResult.waitForExistence(timeout: 30), "the Deletion does not end", file: file,
       line: line)
     XCTAssertTrue(
       deletionResult.staticTexts[headline].exists, "no “\(headline)”", file: file, line: line)

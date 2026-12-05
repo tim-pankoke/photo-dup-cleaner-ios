@@ -150,7 +150,7 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
     }
   }
 
-  /// Its Photos that a deletion deletes (spec 0002, Deletion), newest first:
+  /// Its Photos that a Deletion deletes (spec 0002, Deletion), newest first:
   /// where it is reviewed, those that are not its Keepers, never a favorite;
   /// none where it would keep none of its Photos, since a Photo Group keeps
   /// at least one; and none where it is to review.
