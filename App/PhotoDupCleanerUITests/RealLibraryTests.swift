@@ -327,9 +327,14 @@ final class RealLibraryTests: XCTestCase {
     app.closeTheFullScreenView(photos: 3)
     reviewThePhotoGroupWithDone(in: app)
 
-    // The one Photo of the reviewed Photo Group that is not a Keeper. The
-    // summary shows text alone.
+    // The one Photo of the reviewed Photo Group that is not a Keeper, which
+    // the Delete button pinned on the Reviewed tab counts. Of the button
+    // alone: the list above it shows the Seed's Photos.
     app.assertTheDeleteButtonDeletes(photos: 1)
+    XCTAssertTrue(app.reviewedTab.isSelected)
+    screenshot(
+      "716-on-the-real-library-the-reviewed-tab-pins-the-delete-button", of: app.deleteButton)
+    // The summary shows text alone.
     app.openTheDeletionSummary()
     XCTAssertTrue(app.staticTexts["1 photo will be deleted"].exists)
     let space = app.staticText(
@@ -355,6 +360,12 @@ final class RealLibraryTests: XCTestCase {
     closeTheSettings(in: app, on: "Reviewed")
 
     XCTAssertFalse(XCUIApplication.iOSAlert.exists, "iOS asks about a change to the library")
+    // Below the tabs, the Readout names what a Deletion would delete, and
+    // offers its way back: text alone.
+    let wayBack = app.otherElements["Way Back"]
+    XCTAssertTrue(wayBack.buttons["Back to the Readout"].exists)
+    XCTAssertLessThanOrEqual(app.tabBar.frame.maxY, wayBack.frame.minY)
+    screenshot("717-below-the-tabs-the-readout-offers-its-way-back", of: wayBack)
     let after = libraryOnceBackInTheReadout(app)
     XCTAssertEqual(after.map(\.lines), before.map(\.lines))
   }

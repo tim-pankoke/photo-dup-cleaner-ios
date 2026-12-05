@@ -123,6 +123,11 @@
             .buttonStyle(.borderedProminent)
           }
           .padding(.vertical, 8)
+          .frame(maxWidth: .infinity)
+          // Text alone, so that a UI test keeps a screenshot of it on the
+          // real library.
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("Way Back")
         }
         // Only the button closes it, so that the Readout reads again.
         .interactiveDismissDisabled()
