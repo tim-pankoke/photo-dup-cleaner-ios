@@ -115,13 +115,48 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   /// The reviewed Decision that Done makes of it: on exactly its Photos,
   /// with its `keepers` as they are, also where the User changed none.
   var decisionConfirmingItsKeepers: Decision {
-    Decision(photoIDs: Set(id), keepers: keepers, isReviewed: true)
+    reviewedDecision(keeping: keepers)
   }
 
   /// The reviewed Decision that Keep All makes of it: on exactly its Photos,
   /// whose Keepers are all of them.
   var decisionKeepingAll: Decision {
-    Decision(photoIDs: Set(id), keepers: Set(id), isReviewed: true)
+    reviewedDecision(keeping: Set(id))
+  }
+
+  /// A reviewed Decision on exactly its Photos, with the Keepers given, and
+  /// when each of its Photos was last modified as the User sees it now.
+  private func reviewedDecision(keeping keepers: Set<Photo.ID>) -> Decision {
+    Decision(
+      photoIDs: Set(id), keepers: keepers, isReviewed: true,
+      modificationDatesAsReviewed: Dictionary(
+        photos.map { ($0.id, $0.modificationDate) }, uniquingKeysWith: { $1 }))
+  }
+
+  /// Whether one of its Photos changed since the User reviewed it, as the
+  /// library holds the Photos given now, by their identifiers: one is gone;
+  /// one was modified since, in the app or in Photos, as its Decision holds
+  /// when each was last modified as reviewed, though the app read the
+  /// library again meanwhile; or one it would delete became a favorite. A
+  /// Deletion then leaves it out, and it comes back for review (spec 0002,
+  /// Deletion).
+  func hasChanged(asTheLibraryHolds photosNow: [Photo.ID: Photo]) -> Bool {
+    let toDelete = Set(photosToDelete.map(\.id))
+    let asReviewed = decision?.modificationDatesAsReviewed ?? [:]
+    return photos.contains { photo in
+      guard let now = photosNow[photo.id] else { return true }
+      return now.modificationDate != asReviewed[photo.id]
+        || (toDelete.contains(photo.id) && now.isFavorite)
+    }
+  }
+
+  /// Its Photos that a Deletion deletes (spec 0002, Deletion), newest first:
+  /// where it is reviewed, those that are not its Keepers, never a favorite;
+  /// none where it would keep none of its Photos, since a Photo Group keeps
+  /// at least one; and none where it is to review.
+  var photosToDelete: [Photo] {
+    guard isReviewed, photos.contains(where: { keeps($0.id) }) else { return [] }
+    return photos.filter { !keeps($0.id) && !$0.isFavorite }
   }
 
   /// Its Photos as its Suggestion ranks them, but its Keepers ahead of the
