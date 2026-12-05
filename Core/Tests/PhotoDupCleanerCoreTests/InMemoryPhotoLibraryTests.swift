@@ -470,6 +470,43 @@
     #expect(pixels(of: third.image) == thumbnailPixels(of: generated[2]))
   }
 
+  /// So that a Scan that goes on in the background, which nothing cancels,
+  /// runs once the app left the foreground.
+  @Test(.waitLimit)
+  func onceTheAppLeftTheForegroundAHoldingLibraryHandsOutWhatItHeldAndHoldsNoMore() async throws {
+    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated, holdingAfter: 1)
+    let held = Task { try await library.thumbnail(of: generated[1].photo) }
+    #expect(await eventually { library.thumbnailRequests == ["photo-2"] })
+
+    library.appLeftTheForeground()
+
+    let second = try await held.value
+    let third = try await library.thumbnail(of: generated[2].photo)
+    #expect(pixels(of: second.image) == thumbnailPixels(of: generated[1]))
+    #expect(pixels(of: third.image) == thumbnailPixels(of: generated[2]))
+  }
+
+  /// So that a UI test can leave the app after a Scan that held nothing, and
+  /// see the Check on the return held. Unpaced, a thumbnail the library does
+  /// not hold comes long before the test cancels its request.
+  @Test(.waitLimit)
+  func aHoldingLibraryThatHeldNothingBackYetKeepsItsHoldAsTheAppLeavesTheForeground()
+    async throws
+  {
+    let generated = GeneratedPhoto.distinct(3, idPrefix: "photo")
+    let library = InMemoryPhotoLibrary(generated, holdingAfter: 1)
+    _ = try await library.thumbnail(of: generated[0].photo)
+
+    library.appLeftTheForeground()
+
+    let held = Task { try await library.thumbnail(of: generated[1].photo) }
+    #expect(await eventually { library.thumbnailRequests.count == 2 })
+    try await Task.sleep(for: .milliseconds(50))
+    held.cancel()
+    await #expect(throws: CancellationError.self) { try await held.value }
+  }
+
   /// As a UI test holds a Scan, to see it run and stop it however slow the
   /// runner.
   @MainActor @Test(.waitLimit)

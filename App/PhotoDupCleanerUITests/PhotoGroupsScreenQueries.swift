@@ -137,27 +137,40 @@ extension XCUIApplication {
     navigationBars.buttons["Similar Photos"]
   }
 
-  /// Taps Find Similar Photos, once the button shows.
+  /// Taps Find Similar Photos, once the button shows, within the time given.
   @MainActor
-  func startAScan(file: StaticString = #filePath, line: UInt = #line) {
+  func startAScan(
+    within timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line
+  ) {
     XCTAssertTrue(
-      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
-      line: line)
+      findSimilarPhotos.waitForExistence(timeout: timeout), "no button that starts a Scan",
+      file: file, line: line)
     findSimilarPhotos.tap()
   }
 
   /// Starts a Scan, which the Stand-ins hold once it is done with the first
   /// `analyzed` Photos of the Fixture of that many (`holdTheScan(after:)`),
-  /// waits until it says it checked them, and cancels it, as the User does
-  /// with its Cancel button, until the screen says "Cancelled".
+  /// and waits until it says it checked them: for up to `timeout` for the
+  /// button that starts it, and as long again for its count.
+  @MainActor
+  func startAHeldScan(
+    heldAfter analyzed: Int, of photos: Int, within timeout: TimeInterval = 30,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    startAScan(within: timeout, file: file, line: line)
+    XCTAssertTrue(
+      photosChecked("\(analyzed)", of: photos).waitForExistence(timeout: timeout), file: file,
+      line: line)
+  }
+
+  /// Starts a Scan that the Stand-ins hold, as `startAHeldScan(heldAfter:of:)`
+  /// does, and cancels it, as the User does with its Cancel button, until the
+  /// screen says "Cancelled".
   @MainActor
   func startAScanAndCancelIt(
     heldAfter analyzed: Int, of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
-    startAScan(file: file, line: line)
-    XCTAssertTrue(
-      photosChecked("\(analyzed)", of: photos).waitForExistence(timeout: 30), file: file,
-      line: line)
+    startAHeldScan(heldAfter: analyzed, of: photos, file: file, line: line)
     buttons["Cancel"].tap()
     XCTAssertTrue(cancelled.waitForExistence(timeout: 10), file: file, line: line)
   }
@@ -428,11 +441,48 @@ extension XCTestCase {
   @MainActor
   func sendToTheBackground(_ app: XCUIApplication) {
     XCUIDevice.shared.press(.home)
+    waitUntilItLeftTheForeground(app)
+  }
+
+  /// Brings the Settings app to the front, as the User does to use another
+  /// app meanwhile, and waits until XCTest knows that the app has left the
+  /// foreground, as `sendToTheBackground(_:)` does.
+  @MainActor
+  func bringAnotherAppToTheFront(over app: XCUIApplication) {
+    XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+    waitUntilItLeftTheForeground(app)
+  }
+
+  /// Waits until XCTest knows that the app has left the foreground, for up
+  /// to a minute (`sendToTheBackground(_:)`).
+  @MainActor
+  private func waitUntilItLeftTheForeground(_ app: XCUIApplication) {
     let left = expectation(
       for: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
       evaluatedWith: app)
     wait(for: [left], timeout: 60)
   }
+
+  /// How many Photos of the library of that many the Scan shows as checked
+  /// so far, once it shows its count, within the time given: a running Scan
+  /// shows none until it has read the store and the library, and grouped the
+  /// Photos again.
+  @MainActor
+  func photosChecked(
+    in app: XCUIApplication, of photos: Int, within timeout: TimeInterval = 30,
+    file: StaticString = #filePath, line: UInt = #line
+  ) throws -> Int {
+    let count = app.photosChecked("[0-9]+", of: photos)
+    XCTAssertTrue(
+      count.waitForExistence(timeout: timeout), "the Scan shows no count", file: file, line: line)
+    return try XCTUnwrap(leadingNumber(of: count.label), file: file, line: line)
+  }
+}
+
+/// The number a label starts with, such as 42 of "42 of 100 photos checked",
+/// or of a bar's value, "33%".
+func leadingNumber(of label: String) -> Int? {
+  Int(label.prefix { $0.isNumber })
 }
 
 /// Asserts that the element shows the thumbnails of that many Photos, once

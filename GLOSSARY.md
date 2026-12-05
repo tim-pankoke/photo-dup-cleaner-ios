@@ -15,19 +15,23 @@ What the User lets the app read of the photo library: not yet asked, full, limit
 _Avoid_: Authorization, permission
 
 **Scan**:
-One pass over the library that analyzes every Photo whose Analysis is missing or out of date, forgets the Analyses of Photos that are gone, and then groups the Photos into Photo Groups. The User starts it with a tap, and it goes on when they leave the app.
+One pass over the library that analyzes every Photo whose Analysis is missing or out of date, forgets the Analyses of Photos that are gone, and then groups the Photos into Photo Groups. The User starts it with a tap, and it goes on when they leave the app while iOS runs its continued task.
 _Avoid_: Analysis run, sync
+
+**Continued task**:
+iOS's task in which a Scan that the User started with a tap goes on once they leave the app, with its progress in a Live Activity, where they can cancel it. Where iOS refuses it as the Scan starts, the Scan pauses as the User leaves the app, as one without it does. iOS may also end it at any time: the Scan then pauses at once where the User is away, and otherwise as they leave the app. A resumed Scan and a Check have none.
+_Avoid_: Background task, background job
 
 **Check**:
 What the app does by itself each time it opens, at launch and on each return to the foreground, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, as a Scan analyzes them, and groups the Photos again. A Check is no Scan: it changes neither the state of the Scan nor the Scan outcome, and it leaves to the next Scan the Photos that the last Scan, or a Check since, could not analyze, unless they were edited since, and those whose Analyses are out of date only because the app changed how it computes one. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
 _Avoid_: Auto scan, refresh, sync
 
 **Scan outcome**:
-How the last Scan ended, which the app keeps across launches: none yet, complete, cancelled by the User, or unfinished, where a pause ended it as the User left the app, or the app ended while it ran. A running Scan counts as unfinished until it ends otherwise. When the app opens, an unfinished Scan resumes, a complete one is followed by a Check, and after one the User cancelled, or before the first, no Photo is analyzed until the User starts a Scan. "No similar photos found" shows only after a complete Scan.
+How the last Scan ended, which the app keeps across launches: none yet, complete, cancelled by the User, or unfinished, where a pause ended it, as the User left the app or iOS ended its continued task while they were away, or the app ended while it ran. A running Scan counts as unfinished until it ends otherwise. When the app opens, an unfinished Scan resumes, a complete one is followed by a Check, and after one the User cancelled, or before the first, no Photo is analyzed until the User starts a Scan. "No similar photos found" shows only after a complete Scan.
 _Avoid_: Outcome alone, result, end state
 
 **Library check**:
-What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing: a Photo edited since its Analysis, or marked a favorite, stays, until a Scan analyzes it again. Where the last Scan was complete, a Check follows it, which does. At launch, the Photo Groups the store kept show before it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; as the User leaves the app, it stays checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed, and the User can start a Scan, which takes the Check's place.
+What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing: a Photo edited since its Analysis, or marked a favorite, stays, until a Scan analyzes it again. Where the last Scan was complete, a Check follows it, which does. On a return while a Scan goes on in its continued task, that Scan reads the library again in its place, and so drops the Photos that are gone, and goes on with the library as it is. At launch, the Photo Groups the store kept show before it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; as the User leaves the app, it stays checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed, and the User can start a Scan, which takes the Check's place.
 _Avoid_: Refresh, sync, reload
 
 **Analysis**:
@@ -111,7 +115,7 @@ _Avoid_: Savings, freeable space
 ### Testing
 
 **Stand-in**:
-A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, and iOS's question before a Deletion, or for Vision, so that tests and the simulator scan generated Photos instead of a real library. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
+A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, and iOS's question before a Deletion, for Vision, or for iOS's scheduler of continued tasks, so that tests and the simulator scan generated Photos instead of a real library, and a test chooses whether iOS runs the continued task of a Scan, which the simulator refuses. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
 _Avoid_: Mock, fake, dummy
 
 **Fixture**:

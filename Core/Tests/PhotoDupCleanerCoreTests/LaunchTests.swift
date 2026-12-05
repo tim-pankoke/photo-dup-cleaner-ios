@@ -6,25 +6,32 @@
   import Testing
 
   /// The app's launch with the arguments given, after its own path, as iOS
-  /// hands them over, on the library given in place of the real one, and with
-  /// its store in the directory given, or else in one of its own.
+  /// hands them over, on the library given in place of the real one, with
+  /// the scheduler of continued tasks given in place of iOS's, and with its
+  /// store in the directory given, or else in one of its own.
   @MainActor
   private func launch(
     _ arguments: String..., library: any PhotoLibrary = InMemoryPhotoLibrary([]),
+    continuedTaskScheduler: any ContinuedTaskScheduler = CountingContinuedTaskScheduler(),
     storeDirectory: URL = temporaryDirectory()
   ) throws -> Launch {
-    try launch(arguments, library: library, storeDirectory: storeDirectory)
+    try launch(
+      arguments, library: library, continuedTaskScheduler: continuedTaskScheduler,
+      storeDirectory: storeDirectory)
   }
 
   /// The app's launch with the arguments of the list, as a test with
   /// arguments has them, and otherwise as above.
   @MainActor
   private func launch(
-    _ arguments: [String], library: any PhotoLibrary, storeDirectory: URL
+    _ arguments: [String], library: any PhotoLibrary,
+    continuedTaskScheduler: any ContinuedTaskScheduler = CountingContinuedTaskScheduler(),
+    storeDirectory: URL
   ) throws -> Launch {
     try Launch(
       arguments: ["/Applications/PhotoDupCleaner.app/PhotoDupCleaner"] + arguments,
-      library: library, storeDirectory: storeDirectory)
+      library: library, continuedTaskScheduler: continuedTaskScheduler,
+      storeDirectory: storeDirectory)
   }
 
   /// A library of three Photos that every analyzer can analyze, under the
@@ -300,6 +307,87 @@
     await scan.value
     #expect(model.scanState == .cancelled)
     #expect(model.photosInLibrary == 100)
+  }
+
+  @MainActor @Test func withoutALaunchArgumentATappedScanIsSubmittedToIOS() async throws {
+    let iOS = CountingContinuedTaskScheduler()
+    let model = try launch(library: libraryOfThreePhotos(), continuedTaskScheduler: iOS).model
+
+    await model.scan()
+
+    #expect(iOS.submissions == 1)
+  }
+
+  /// A Scan of the Stand-ins, held once it is done with two Photos, as the
+  /// app leaves the foreground.
+  @MainActor
+  private func scanOfTheStandInsAsTheAppLeaves(
+    _ arguments: String..., submittingTo iOS: any ContinuedTaskScheduler
+  ) async throws -> LibraryModel.ScanState {
+    let model = try launch(
+      ["--stand-ins", "large", "--hold-after", "2"] + arguments, library: InMemoryPhotoLibrary([]),
+      continuedTaskScheduler: iOS, storeDirectory: temporaryDirectory()
+    ).model
+    let scan = Task { await model.scan() }
+    try #require(await eventually { model.progress != nil && model.photosDone == 2 })
+
+    model.leaveTheForeground()
+
+    let state = model.scanState
+    model.cancel()
+    await scan.value
+    return state
+  }
+
+  /// As the simulator refuses it, so that a Scan of the Stand-ins pauses as
+  /// the app leaves.
+  @MainActor @Test(.waitLimit)
+  func onTheStandInsATappedScanIsSubmittedToTheirSchedulerWhichRefusesItsTask() async throws {
+    let iOS = CountingContinuedTaskScheduler()
+
+    #expect(try await scanOfTheStandInsAsTheAppLeaves(submittingTo: iOS) == .paused)
+    #expect(iOS.submissions == 0)
+  }
+
+  @MainActor
+  @Test(.waitLimit, arguments: [("runs", LibraryModel.ScanState.running), ("refuses", .paused)])
+  func theContinuedTaskArgumentHasTheStandInsRunOrRefuseTheTaskOfATappedScan(
+    answer: String, stateAsTheAppLeaves: LibraryModel.ScanState
+  ) async throws {
+    let iOS = CountingContinuedTaskScheduler()
+
+    #expect(
+      try await scanOfTheStandInsAsTheAppLeaves("--continued-task", answer, submittingTo: iOS)
+        == stateAsTheAppLeaves)
+    #expect(iOS.submissions == 0)
+  }
+
+  @MainActor @Test func withoutTheStandInsArgumentTheContinuedTaskArgumentChangesNothing()
+    async throws
+  {
+    let iOS = CountingContinuedTaskScheduler()
+    let model = try launch(
+      "--continued-task", "runs", "--stand-in-analyzer", library: libraryOfThreePhotos(),
+      continuedTaskScheduler: iOS
+    )
+    .model
+
+    await model.scan()
+
+    #expect(iOS.submissions == 1)
+  }
+
+  @MainActor @Test func theContinuedTaskArgumentWithoutAnAnswerStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.missingContinuedTaskAnswer) {
+      try launch("--stand-ins", "small", "--continued-task")
+    }
+  }
+
+  @MainActor @Test(arguments: ["run", "refused", "ends", ""])
+  func theContinuedTaskArgumentWithAnUnknownAnswerStopsTheLaunch(answer: String) {
+    #expect(throws: LaunchArgumentError.unknownContinuedTaskAnswer(answer)) {
+      try launch("--stand-ins", "small", "--continued-task", answer)
+    }
   }
 
   /// So that a person, or a UI test, sees the full-screen view's progress

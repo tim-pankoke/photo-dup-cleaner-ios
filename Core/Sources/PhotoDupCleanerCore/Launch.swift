@@ -2,13 +2,15 @@ import Foundation
 
 /// What the app runs on, chosen by its launch arguments. Without one, it runs
 /// on the real library, which the app hands over (the PhotoKit adapter),
-/// analyzes it with the Vision analyzer, and keeps the Analyses, the User's
-/// Decisions, the settings, the Photo Groups, the last Scan's outcome and
-/// the Photos not analyzed in its store in `storeDirectory`, which is its own
-/// and kept out of backups (`SwiftDataStore`): the app's is
-/// `PhotoDupCleaner` in Application Support.
+/// analyzes it with the Vision analyzer, submits each Scan the User starts
+/// with a tap to iOS's scheduler of continued tasks, which the app hands over
+/// too (its adapter of the BackgroundTasks framework), and keeps the
+/// Analyses, the User's Decisions, the settings, the Photo Groups, the last
+/// Scan's outcome and the Photos not analyzed in its store in
+/// `storeDirectory`, which is its own and kept out of backups
+/// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
 ///
-/// Debug builds know nine launch arguments, which UI tests pass; release
+/// Debug builds know ten launch arguments, which UI tests pass; release
 /// builds ignore them all:
 ///
 /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
@@ -17,11 +19,19 @@ import Foundation
 ///   changing to the Fixture's Photos for while the app is away the first
 ///   time it leaves the foreground, and to those for right before deleting
 ///   the first time the app reads Photos by their identifiers, where it has
-///   some; and the Stand-in analyzer. Where the app asks for Access, the User
-///   answers in the Stand-ins' alert, and where it asks to delete Photos, in
-///   the Stand-ins' question, which deletes them once allowed. With
-///   `--empty-store`, the store holds the Fixture's Decisions, where it has
-///   some, so that its first Scan shows the Photo Groups the User reviewed.
+///   some; the Stand-in analyzer; and the Stand-in for iOS's scheduler of
+///   continued tasks, which refuses each task, as the simulator does, so that
+///   a Scan pauses as the app leaves the foreground. Where the app asks for
+///   Access, the User answers in the Stand-ins' alert, and where it asks to
+///   delete Photos, in the Stand-ins' question, which deletes them once
+///   allowed. With `--empty-store`, the store holds the Fixture's Decisions,
+///   where it has some, so that its first Scan shows the Photo Groups the
+///   User reviewed.
+/// - `--continued-task <answer>`, beside `--stand-ins`, has their scheduler
+///   answer each submission so: `runs`, where it runs the task, so that a
+///   Scan the User started with a tap goes on as the app leaves the
+///   foreground, for as long as the app keeps running there; or `refuses`,
+///   as without the argument. Without `--stand-ins`, it changes nothing.
 /// - `--deletion <deletion>`, beside `--stand-ins`, has the in-memory library
 ///   answer a request to delete Photos otherwise: `fails` once the User
 ///   allowed it in the Stand-ins' question, with a reason, deleting nothing,
@@ -35,11 +45,14 @@ import Foundation
 ///   n Photos, a whole number from 0 on: the in-memory library hands out the
 ///   thumbnails of the first n Photos, in creation order, at the Fixture's
 ///   pace, and holds back the request of every later Photo until its task is
-///   cancelled. So the Scan stays running at "n of m", however slow the
-///   device, until the User cancels it or the app leaves the foreground, and
-///   the Scans after that stop run at the pace. A Check that comes to a
-///   later Photo before any request was cancelled is held so too, until the
-///   app leaves the foreground. Without `--stand-ins`, it holds nothing.
+///   cancelled, or until the app leaves the foreground once it has held one
+///   back, when it hands them out at the pace, so that a Scan that goes on in
+///   its continued task runs. So the Scan stays running at "n of m", however
+///   slow the device, until the User cancels it or the app leaves the
+///   foreground, and the Scans after that stop, and one that goes on in the
+///   background, run at the pace. A Check that comes to a later Photo before
+///   any request was cancelled is held so too, until the app leaves the
+///   foreground. Without `--stand-ins`, it holds nothing.
 /// - `--reading-pace <seconds>` has the in-memory library take that many
 ///   seconds, a whole number from 0 on, each time it hands out its Photos,
 ///   so that the library check at launch and on each return to the
@@ -87,9 +100,11 @@ public struct Launch {
   #endif
 
   /// The launch with the arguments iOS hands the app, on `library`, the real
-  /// one, unless the arguments choose the Stand-ins in its place.
+  /// one, and submitting to `continuedTaskScheduler`, iOS's, unless the
+  /// arguments choose the Stand-ins in their place.
   public init(
     arguments: [String], library: any PhotoLibrary,
+    continuedTaskScheduler: any ContinuedTaskScheduler,
     storeDirectory: URL = .applicationSupportDirectory.appending(
       path: "PhotoDupCleaner", directoryHint: .isDirectory)
   ) throws {
@@ -113,17 +128,23 @@ public struct Launch {
           options.emptiesStore
           ? try SwiftDataStore(directory: storeDirectory, erasing: true, holding: fixture.decisions)
           : try storeOnDisk()
-        model = LibraryModel(library: standIns, analyzer: StandInAnalyzer(), store: store)
+        model = LibraryModel(
+          library: standIns, analyzer: StandInAnalyzer(), store: store,
+          continuedTaskScheduler: StandInContinuedTaskScheduler(
+            answer: options.continuedTaskAnswer ?? .refuses))
         return
       }
       standIns = nil
       if options.analyzesWithTheStandIn {
         model = LibraryModel(
-          library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+          library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore(),
+          continuedTaskScheduler: continuedTaskScheduler)
         return
       }
     #endif
-    model = LibraryModel(library: library, analyzer: VisionAnalyzer(), store: try storeOnDisk())
+    model = LibraryModel(
+      library: library, analyzer: VisionAnalyzer(), store: try storeOnDisk(),
+      continuedTaskScheduler: continuedTaskScheduler)
   }
 }
 
@@ -147,6 +168,10 @@ public struct Launch {
     case missingReadingPace
     /// `--reading-pace` gives no whole number of seconds from 0 on.
     case invalidReadingPace(String)
+    /// `--continued-task` is the last argument.
+    case missingContinuedTaskAnswer
+    /// `--continued-task` names no answer there is.
+    case unknownContinuedTaskAnswer(String)
     /// `--deletion` is the last argument.
     case missingDeletion
     /// `--deletion` names no way of the Stand-ins to answer a Deletion.
@@ -172,6 +197,9 @@ private struct LaunchOptions {
     /// Whether the real library is analyzed with the Stand-in analyzer.
     var analyzesWithTheStandIn = false
     var showsTheReadout = false
+    /// How the Stand-ins' scheduler answers each submission of a continued
+    /// task; nil where no argument says.
+    var continuedTaskAnswer: StandInContinuedTaskScheduler.Answer?
     /// How the Stand-ins answer a request to delete Photos: in their
     /// question, unless `--deletion` names another way.
     var deleting = InMemoryPhotoLibrary.Deleting.asks
@@ -188,6 +216,10 @@ private struct LaunchOptions {
     private static let accesses: [String: LibraryAccess] = [
       "not-yet-asked": .notYetAsked, "full": .full, "limited": .limited, "denied": .denied,
       "restricted": .restricted,
+    ]
+    /// The answers that `--continued-task` names, by their names.
+    private static let continuedTaskAnswers: [String: StandInContinuedTaskScheduler.Answer] = [
+      "runs": .runs, "refuses": .refuses,
     ]
   #endif
 
@@ -218,6 +250,14 @@ private struct LaunchOptions {
         }
         guard fixture != nil else { throw LaunchArgumentError.accessWithoutStandIns }
         self.access = access
+      }
+      if let name = try Self.value(
+        of: "--continued-task", in: arguments, missing: .missingContinuedTaskAnswer)
+      {
+        guard let answer = Self.continuedTaskAnswers[name] else {
+          throw LaunchArgumentError.unknownContinuedTaskAnswer(name)
+        }
+        continuedTaskAnswer = answer
       }
       if let name = try Self.value(of: "--deletion", in: arguments, missing: .missingDeletion) {
         guard let deleting = Self.deletions[name] else {

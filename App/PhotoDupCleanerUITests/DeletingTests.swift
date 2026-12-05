@@ -207,9 +207,8 @@ final class DeletingTests: XCTestCase {
     app.launchAgainOnItsStore()
     XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
 
-    app.startAScan()
+    app.startAHeldScan(heldAfter: 13, of: 14)
 
-    XCTAssertTrue(app.photosChecked("13", of: 14).waitForExistence(timeout: 30))
     XCTAssertTrue(app.lookingThroughThePhotos.exists)
     app.assertTheDeleteButtonDeletes(photos: 4)
     XCTAssertFalse(app.deleteButton.isEnabled)
