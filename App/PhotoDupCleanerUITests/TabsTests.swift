@@ -17,17 +17,17 @@ final class TabsTests: XCTestCase {
     app.launch()
 
     XCTAssertTrue(app.noSimilarPhotosYet.waitForExistence(timeout: 10))
-    app.assertTheTabBar(selecting: "Similar Photos")
+    app.assertTheTabBar(selecting: .similarPhotos)
     screenshot("703-before-the-first-scan-the-tab-bar-shows-both-tabs")
 
     app.goToTheReviewedTab()
 
-    XCTAssertTrue(app.noReviewedGroups.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.noReviewedPhotoGroups.waitForExistence(timeout: 10))
     XCTAssertTrue(app.whatShowsOnTheReviewedTab.exists)
     XCTAssertEqual(app.photoGroups.count, 0)
     XCTAssertFalse(app.deleteButton.exists)
     XCTAssertFalse(app.findSimilarPhotos.exists)
-    app.assertTheTabBar(selecting: "Reviewed")
+    app.assertTheTabBar(selecting: .reviewed)
     screenshot("704-without-a-reviewed-photo-group-the-reviewed-tab-says-what-shows-there")
   }
 
@@ -41,9 +41,9 @@ final class TabsTests: XCTestCase {
 
     app.launchAgainOnItsStore()
 
-    app.assertTheTabLists([3])
-    app.assertTheTabBar(selecting: "Similar Photos")
-    XCTAssertTrue(app.navigationBars["Similar Photos"].exists)
+    app.assertTheTabLists(photoGroupsOf: [3])
+    app.assertTheTabBar(selecting: .similarPhotos)
+    XCTAssertTrue(app.navigationBar(of: .similarPhotos).exists)
     screenshot("705-each-launch-opens-on-the-similar-photos-tab")
   }
 
@@ -53,7 +53,7 @@ final class TabsTests: XCTestCase {
     app.openPhotoGroup(0, photos: 3)
     XCTAssertEqual(app.grid.keepMarks.count, 2)
     app.goToTheReviewedTab()
-    app.assertTheTabLists([3, 3])
+    app.assertTheTabLists(photoGroupsOf: [3, 3])
     app.openPhotoGroup(0, photos: 3)
     XCTAssertTrue(app.backToReviewed.exists)
     XCTAssertEqual(app.grid.keepMarks.count, 1)
@@ -82,12 +82,12 @@ final class TabsTests: XCTestCase {
     screenshot("709-the-settings-open-from-the-similar-photos-tab")
     closeTheSettings(in: app)
     app.goToTheReviewedTab()
-    openTheSettings(in: app, on: "Reviewed")
+    openTheSettings(in: app, on: .reviewed)
     screenshot("710-the-settings-open-from-the-reviewed-tab")
-    closeTheSettings(in: app, on: "Reviewed")
+    closeTheSettings(in: app, on: .reviewed)
 
-    app.assertTheTabBar(selecting: "Reviewed")
-    app.assertTheTabLists([3, 3])
+    app.assertTheTabBar(selecting: .reviewed)
+    app.assertTheTabLists(photoGroupsOf: [3, 3])
   }
 
   /// The Stand-ins hold the Scan of the series Fixture once it is done with
@@ -104,7 +104,7 @@ final class TabsTests: XCTestCase {
     XCTAssertTrue(partial.waitForExistence(timeout: 10))
     // No reviewed Photo Group, which the mark would head.
     app.goToTheReviewedTab()
-    app.assertTheTabLists([])
+    app.assertTheTabLists(photoGroupsOf: [])
     XCTAssertFalse(app.staticText(matching: "Partial: .*").exists)
     app.goToTheSimilarPhotosTab()
     app.openPhotoGroup(0, photos: 4)
@@ -116,7 +116,7 @@ final class TabsTests: XCTestCase {
     XCTAssertTrue(app.photosChecked("7", of: 12).exists)
     app.goToReviewed.tap()
     XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
-    app.assertTheTabLists([4])
+    app.assertTheTabLists(photoGroupsOf: [4])
     XCTAssertTrue(partial.waitForExistence(timeout: 10))
     XCTAssertLessThanOrEqual(partial.frame.maxY, app.photoGroups.firstMatch.frame.minY)
     screenshot("718-the-reviewed-tab-marks-the-photo-groups-of-a-cancelled-scan-as-partial")

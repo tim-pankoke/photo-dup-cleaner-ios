@@ -352,12 +352,12 @@ final class RealLibraryTests: XCTestCase {
     app.navigationBars["Delete Photos"].buttons["Cancel"].tap()
     XCTAssertTrue(app.confirmDeletion.waitForNonExistence(timeout: 10))
 
-    openTheSettings(in: app, on: "Reviewed")
+    openTheSettings(in: app, on: .reviewed)
     let howSimilar = app.howSimilar
     let unmoved = howSimilar.value as? String
     howSimilar.adjustUntilItsValueChanges(toNormalizedSliderPosition: 0.8)
     XCTAssertNotEqual(howSimilar.value as? String, unmoved)
-    closeTheSettings(in: app, on: "Reviewed")
+    closeTheSettings(in: app, on: .reviewed)
 
     XCTAssertFalse(XCUIApplication.iOSAlert.exists, "iOS asks about a change to the library")
     // Below the tabs, the Readout names what a Deletion would delete, and
@@ -452,10 +452,10 @@ final class RealLibraryTests: XCTestCase {
   private func reviewThePhotoGroupWithDone(in app: XCUIApplication) {
     app.done.tap()
     XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
-    app.assertTheTabLists([])
+    app.assertTheTabLists(photoGroupsOf: [])
     app.goToReviewed.tap()
     XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
-    app.assertTheTabLists([3])
+    app.assertTheTabLists(photoGroupsOf: [3])
   }
 
   /// Scans the library with the Seed, from the Readout, reviews the Seed's

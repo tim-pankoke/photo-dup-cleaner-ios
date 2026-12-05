@@ -46,7 +46,7 @@ extension XCUIApplication {
   /// The title of what the Reviewed tab says without a reviewed Photo
   /// Group.
   @MainActor
-  var noReviewedGroups: XCUIElement {
+  var noReviewedPhotoGroups: XCUIElement {
     staticTexts["No Reviewed Groups"]
   }
 

@@ -75,10 +75,10 @@ final class ReviewingTests: XCTestCase {
     XCTAssertTrue(app.reviewedTab.isSelected)
     screenshot("613-a-reviewed-photo-group-opens-from-the-reviewed-tab-and-its-keepers-change")
     app.backToReviewed.tap()
-    app.assertTheTabLists([])
+    app.assertTheTabLists(photoGroupsOf: [])
     XCTAssertTrue(app.reviewedTab.isSelected)
     app.goToTheSimilarPhotosTab()
-    app.assertTheTabLists([2, 4])
+    app.assertTheTabLists(photoGroupsOf: [2, 4])
     XCTAssertEqual(app.photoGroups.element(boundBy: 0).keepMarks.count, 2)
     screenshot("614-a-photo-group-changed-since-its-review-is-on-similar-photos-again")
   }
@@ -97,14 +97,14 @@ final class ReviewingTests: XCTestCase {
     XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
     XCTAssertTrue(app.backToSimilarPhotos.waitForNonExistence(timeout: 10))
     XCTAssertTrue(app.goToReviewed.exists)
-    app.assertTheTabLists([])
-    app.assertTheTabBar(selecting: "Similar Photos")
+    app.assertTheTabLists(photoGroupsOf: [])
+    app.assertTheTabBar(selecting: .similarPhotos)
     screenshot("615-once-every-photo-group-is-reviewed-similar-photos-says-all-groups-reviewed")
 
     app.goToReviewed.tap()
 
     XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
-    app.assertTheTabLists([2, 4])
+    app.assertTheTabLists(photoGroupsOf: [2, 4])
     screenshot("700-go-to-reviewed-opens-the-reviewed-tab")
   }
 
@@ -156,19 +156,12 @@ final class ReviewingTests: XCTestCase {
   // there, and return to its list: the User came to correct that one alone
   // (spec 0003, user story 20).
 
-  /// The User reviewed the series' Photo Group with Done, keeping the one
-  /// shot its Suggestion keeps, and on the Reviewed tab marks one more of
-  /// the shots in the first row of its grid, which makes it one to review,
-  /// until Done reviews it again.
+  /// The User marks one more of the shots in the first row of the grid,
+  /// which makes their Photo Group one to review, until Done reviews it
+  /// again.
   @MainActor
   func testDoneOnAPhotoGroupOpenedFromTheReviewedTabReturnsToItsList() throws {
-    let app = launchedOnTheSeriesScanned()
-    app.openPhotoGroup(1, photos: 4)
-    app.done.tap()
-    app.assertThePhotoGroupScreenShows(photos: 2)
-    app.backToSimilarPhotos.tap()
-    app.goToTheReviewedTab()
-    app.openPhotoGroup(0, photos: 4)
+    let app = launchedOnTheShotsOpenedFromTheReviewedTab()
     let notKept = try XCTUnwrap(
       (0..<2).map { app.gridPhotos.element(boundBy: $0) }.first { $0.keepMarks.count == 0 })
     notKept.keepToggle.tap()
@@ -176,33 +169,56 @@ final class ReviewingTests: XCTestCase {
 
     app.done.tap()
 
-    XCTAssertTrue(app.backToReviewed.waitForNonExistence(timeout: 10))
-    XCTAssertTrue(app.navigationBars["Reviewed"].waitForExistence(timeout: 10))
-    app.assertTheTabLists([4])
-    XCTAssertEqual(app.photoGroups.element(boundBy: 0).keepMarks.count, 2)
+    assertTheReviewReturnedToTheReviewedList(in: app, keepers: 2)
     screenshot("701-done-on-a-photo-group-opened-from-the-reviewed-tab-returns-to-its-list")
-    app.assertTheTabs(toReview: [2], reviewed: [4])
   }
 
   @MainActor
   func testKeepAllOnAPhotoGroupOpenedFromTheReviewedTabReturnsToItsList() {
-    let app = launchedOnTheSeriesScanned()
-    app.openPhotoGroup(1, photos: 4)
-    app.done.tap()
-    app.assertThePhotoGroupScreenShows(photos: 2)
-    app.backToSimilarPhotos.tap()
-    app.goToTheReviewedTab()
-    app.openPhotoGroup(0, photos: 4)
-    XCTAssertEqual(app.grid.keepMarks.count, 1)
+    let app = launchedOnTheShotsOpenedFromTheReviewedTab()
 
     app.keepAll.tap()
 
-    XCTAssertTrue(app.backToReviewed.waitForNonExistence(timeout: 10))
-    XCTAssertTrue(app.navigationBars["Reviewed"].waitForExistence(timeout: 10))
-    app.assertTheTabLists([4])
-    XCTAssertEqual(app.photoGroups.element(boundBy: 0).keepMarks.count, 4)
+    assertTheReviewReturnedToTheReviewedList(in: app, keepers: 4)
     screenshot("702-keep-all-on-a-photo-group-opened-from-the-reviewed-tab-returns-to-its-list")
-    app.assertTheTabs(toReview: [2], reviewed: [4])
+  }
+
+  /// The app launched on the series Fixture once its Scan is complete
+  /// (`launchedOnTheSeriesScanned()`), after Done on the Photo Group of the
+  /// series' four shots reviewed it, keeping the one shot its Suggestion
+  /// keeps, with that Photo Group open again on the Reviewed tab.
+  @MainActor
+  private func launchedOnTheShotsOpenedFromTheReviewedTab(
+    file: StaticString = #filePath, line: UInt = #line
+  ) -> XCUIApplication {
+    let app = launchedOnTheSeriesScanned(file: file, line: line)
+    app.openPhotoGroup(1, photos: 4, file: file, line: line)
+    app.done.tap()
+    app.assertThePhotoGroupScreenShows(photos: 2, file: file, line: line)
+    app.backToSimilarPhotos.tap()
+    app.goToTheReviewedTab(file: file, line: line)
+    app.openPhotoGroup(0, photos: 4, file: file, line: line)
+    XCTAssertEqual(app.grid.keepMarks.count, 1, file: file, line: line)
+    return app
+  }
+
+  /// Asserts that Done or Keep All on the Photo Group of the series' shots,
+  /// opened from the Reviewed tab
+  /// (`launchedOnTheShotsOpenedFromTheReviewedTab()`), returned to the
+  /// Reviewed tab's list, which lists that Photo Group alone, with that many
+  /// Keep marks, while the Similar Photos tab lists that of the first Photo
+  /// and its copy, still to review. It ends on the Reviewed tab's list.
+  @MainActor
+  private func assertTheReviewReturnedToTheReviewedList(
+    in app: XCUIApplication, keepers: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(app.backToReviewed.waitForNonExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(
+      app.navigationBar(of: .reviewed).waitForExistence(timeout: 10), file: file, line: line)
+    app.assertTheTabLists(photoGroupsOf: [4], file: file, line: line)
+    XCTAssertEqual(
+      app.photoGroups.element(boundBy: 0).keepMarks.count, keepers, file: file, line: line)
+    app.assertTheTabs(toReview: [2], reviewed: [4], file: file, line: line)
   }
 
   /// The app launched on the Stand-ins with the series Fixture, once its
@@ -216,7 +232,7 @@ final class ReviewingTests: XCTestCase {
     app.launch()
     app.scanUntilItIsComplete(photos: 12, file: file, line: line)
     app.assertTheTabs(toReview: [2, 4], reviewed: [], file: file, line: line)
-    app.assertTheTabBar(selecting: "Similar Photos", file: file, line: line)
+    app.assertTheTabBar(selecting: .similarPhotos, file: file, line: line)
     return app
   }
 }

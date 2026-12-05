@@ -79,9 +79,9 @@ final class DeletingTests: XCTestCase {
     app.goToReviewed.tap()
 
     XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
-    app.assertTheTabLists([2, 4])
+    app.assertTheTabLists(photoGroupsOf: [2, 4])
     XCTAssertFalse(app.deleteButton.exists)
-    XCTAssertFalse(app.noReviewedGroups.exists)
+    XCTAssertFalse(app.noReviewedPhotoGroups.exists)
     screenshot(
       "714-where-only-groups-kept-whole-are-reviewed-the-reviewed-tab-has-no-delete-button")
   }
@@ -173,8 +173,8 @@ final class DeletingTests: XCTestCase {
     // The Photo Groups deleted from leave the Reviewed tab, which stays the
     // tab selected.
     XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
-    app.assertTheTabBar(selecting: "Reviewed")
-    app.assertTheTabLists([])
+    app.assertTheTabBar(selecting: .reviewed)
+    app.assertTheTabLists(photoGroupsOf: [])
     XCTAssertFalse(app.deleteButton.exists)
     screenshot("715-once-deleted-the-photo-groups-deleted-from-leave-the-reviewed-tab")
     app.assertTheTabs(toReview: [3], reviewed: [])
@@ -227,7 +227,7 @@ final class DeletingTests: XCTestCase {
     // Photos tab, before the one the User has yet to review; the shots' is
     // gone, and the Reviewed tab, still the one selected, lists none.
     XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
-    app.assertTheTabBar(selecting: "Reviewed")
+    app.assertTheTabBar(selecting: .reviewed)
     app.assertTheTabs(toReview: [3, 3], reviewed: [])
     XCTAssertFalse(app.deleteButton.exists)
     app.goToTheSimilarPhotosTab()

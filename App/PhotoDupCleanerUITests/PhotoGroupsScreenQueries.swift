@@ -115,18 +115,6 @@ extension XCUIApplication {
     staticTexts["Checking for changes…"]
   }
 
-  /// Waits until the tab selected lists that many Photo Groups, as once the
-  /// library check has dropped the Photos that are gone.
-  @MainActor
-  func assertTheScreenLists(
-    photoGroups count: Int, file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let counted = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "count == %d", count), object: photoGroups)
-    _ = XCTWaiter.wait(for: [counted], timeout: 30)
-    XCTAssertEqual(photoGroups.count, count, "Photo Groups", file: file, line: line)
-  }
-
   /// The title of the screen under denied or restricted Access.
   @MainActor
   var noAccessToPhotos: XCUIElement {
@@ -137,14 +125,14 @@ extension XCUIApplication {
   /// the Similar Photos tab.
   @MainActor
   var backToSimilarPhotos: XCUIElement {
-    navigationBars.buttons["Similar Photos"]
+    navigationBars.buttons[PhotoGroupsTab.similarPhotos.rawValue]
   }
 
   /// The button that leads from the Photo Group screen back to the list of
   /// the Reviewed tab.
   @MainActor
   var backToReviewed: XCUIElement {
-    navigationBars.buttons["Reviewed"]
+    navigationBars.buttons[PhotoGroupsTab.reviewed.rawValue]
   }
 
   /// Taps Find Similar Photos, once the button shows, within the time given.
@@ -355,15 +343,15 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
-  /// Taps the Settings button in the navigation bar of the tab named,
-  /// Similar Photos unless another is given, on its list, and waits until
-  /// the Settings show, over half the screen.
+  /// Taps the Settings button in the navigation bar of the tab given,
+  /// Similar Photos unless another is, on its list, and waits until the
+  /// Settings show, over half the screen.
   @MainActor
   func openTheSettings(
-    in app: XCUIApplication, on tab: String = "Similar Photos", file: StaticString = #filePath,
-    line: UInt = #line
+    in app: XCUIApplication, on tab: PhotoGroupsTab = .similarPhotos,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
-    let button = app.navigationBars[tab].buttons["Settings"]
+    let button = app.navigationBar(of: tab).buttons["Settings"]
     XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
     button.tap()
     XCTAssertTrue(app.settingsBar.waitForExistence(timeout: 10), file: file, line: line)
@@ -428,16 +416,16 @@ extension XCTestCase {
   }
 
   /// Taps Done on the Settings, or on Advanced, and waits until the Settings
-  /// are gone from over the list of the tab named, Similar Photos unless
-  /// another is given.
+  /// are gone from over the list of the tab given, Similar Photos unless
+  /// another is.
   @MainActor
   func closeTheSettings(
-    in app: XCUIApplication, on tab: String = "Similar Photos", file: StaticString = #filePath,
-    line: UInt = #line
+    in app: XCUIApplication, on tab: PhotoGroupsTab = .similarPhotos,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
     app.doneOnTheSettings.tap()
     XCTAssertTrue(
-      app.navigationBars[tab].buttons["Settings"].waitForExistence(timeout: 10), file: file,
+      app.navigationBar(of: tab).buttons["Settings"].waitForExistence(timeout: 10), file: file,
       line: line)
     XCTAssertTrue(app.settingsBar.waitForNonExistence(timeout: 10), file: file, line: line)
     XCTAssertTrue(app.advancedBar.waitForNonExistence(timeout: 10), file: file, line: line)

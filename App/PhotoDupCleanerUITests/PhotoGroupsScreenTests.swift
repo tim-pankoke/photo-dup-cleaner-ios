@@ -21,7 +21,7 @@ final class PhotoGroupsScreenTests: XCTestCase {
     let app = XCUIApplication.onStandIns(fixture: "small", holdingTheScanAfter: 6)
     app.launch()
 
-    XCTAssertTrue(app.navigationBars["Similar Photos"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.navigationBar(of: .similarPhotos).waitForExistence(timeout: 10))
     // Once the app has checked the library, which holds no Photo Group yet.
     XCTAssertTrue(app.noSimilarPhotosYet.waitForExistence(timeout: 10))
     XCTAssertTrue(

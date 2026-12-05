@@ -138,9 +138,9 @@ final class AccessScreenTests: XCTestCase {
 
     XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts[Self.noAccessExplanation].exists)
-    XCTAssertFalse(app.noReviewedGroups.exists)
+    XCTAssertFalse(app.noReviewedPhotoGroups.exists)
     XCTAssertFalse(app.deleteButton.exists)
-    app.assertTheTabBar(selecting: "Reviewed")
+    app.assertTheTabBar(selecting: .reviewed)
     screenshot(
       "711-without-access-the-reviewed-tab-explains-that-the-app-cannot-find-similar-photos")
     openTheAppsPageInSettings(in: app)
@@ -162,7 +162,7 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertTrue(app.staticTexts[Self.noAccessExplanation].exists)
     XCTAssertFalse(app.findSimilarPhotos.exists)
     XCTAssertFalse(app.noSimilarPhotosYet.exists)
-    app.assertTheTabBar(selecting: "Similar Photos")
+    app.assertTheTabBar(selecting: .similarPhotos)
     if let name { screenshot(name) }
     return app
   }
