@@ -399,6 +399,75 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
   #expect(try await SwiftDataStore(directory: directory, erasing: true).scanOutcome() == .noneYet)
 }
 
+/// Photos that a Scan could not analyze, each with its modification date
+/// then, one of them at a fraction of a second.
+private let photosNotAnalyzed: [Photo.ID: Date] = [
+  "unavailable": Date(timeIntervalSince1970: 1_780_308_000),
+  "unanalyzable": Date(timeIntervalSince1970: 1_780_400_000.5),
+]
+
+@Test func thePhotosNotAnalyzedComeBackFromTheStoreWithTheirModificationDates() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(photosNotAnalyzed: photosNotAnalyzed)
+
+  #expect(try await store.photosNotAnalyzed() == photosNotAnalyzed)
+}
+
+@Test func aNewStoreHoldsNoPhotoNotAnalyzed() async throws {
+  #expect(try await SwiftDataStore().photosNotAnalyzed() == [:])
+}
+
+@Test func theStoreKeepsThePhotosNotAnalyzedSavedLast() async throws {
+  let store = try SwiftDataStore()
+  let savedLast = photosNotAnalyzed.filter { $0.key == "unanalyzable" }
+
+  try await store.save(photosNotAnalyzed: photosNotAnalyzed)
+  try await store.save(photosNotAnalyzed: savedLast)
+
+  #expect(try await store.photosNotAnalyzed() == savedLast)
+}
+
+@Test func noPhotoNotAnalyzedSavedLastLeavesNoneInTheStore() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(photosNotAnalyzed: photosNotAnalyzed)
+  try await store.save(photosNotAnalyzed: [:])
+
+  #expect(try await store.photosNotAnalyzed() == [:])
+}
+
+@Test func photosNotAnalyzedOnDiskOutliveTheirStore() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(photosNotAnalyzed: photosNotAnalyzed)
+
+  #expect(try await SwiftDataStore(directory: directory).photosNotAnalyzed() == photosNotAnalyzed)
+}
+
+@Test func aStoreOpenedErasingHoldsNoPhotoNotAnalyzed() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(photosNotAnalyzed: photosNotAnalyzed)
+
+  #expect(try await SwiftDataStore(directory: directory, erasing: true).photosNotAnalyzed() == [:])
+}
+
+@Test func thePhotosNotAnalyzedAreKeptBesideTheScanOutcome() async throws {
+  let store = try SwiftDataStore()
+  try await store.save(ScanOutcome.complete)
+
+  try await store.save(photosNotAnalyzed: photosNotAnalyzed)
+
+  #expect(try await store.scanOutcome() == .complete)
+  #expect(try await store.photosNotAnalyzed() == photosNotAnalyzed)
+}
+
+/// Spec 0001 kept no Photo that a Scan could not analyze.
+@Test func aStoreOfSpec0001OpensWithoutPhotosNotAnalyzed() async throws {
+  let store = try SwiftDataStore(directory: try storeOfSpec0001(withTheSimilarThreshold: 0.65))
+
+  #expect(try await store.photosNotAnalyzed() == [:])
+}
+
 /// Spec 0001 kept no Scan outcome, so the first launch after the update counts
 /// as before the first Scan.
 @Test func aStoreOfSpec0001OpensWithoutAScanOutcome() async throws {
@@ -409,7 +478,7 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
 
 /// As a launch with `--store-of-spec-0001` opens it, so that a UI test sees
 /// the first launch after the update.
-@Test func aStoreOpenedAsOneOfSpec0001KeepsWhatThatKeptAndHoldsNoPhotoGroupsAndNoScanOutcome()
+@Test func aStoreOpenedAsOneOfSpec0001KeepsWhatThatKeptAndNothingItDidNotKeep()
   async throws
 {
   let directory = temporaryDirectory()
@@ -421,6 +490,7 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
     try await store.save(changedSettings)
     try await store.save(photoGroupsOfEveryKind)
     try await store.save(ScanOutcome.complete)
+    try await store.save(photosNotAnalyzed: photosNotAnalyzed)
   }
 
   let store = try SwiftDataStore(directory: directory, erasingWhatSpec0001DidNotKeep: true)
@@ -430,6 +500,7 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
   #expect(try await store.settings() == changedSettings)
   #expect(try await store.photoGroups() == [])
   #expect(try await store.scanOutcome() == .noneYet)
+  #expect(try await store.photosNotAnalyzed() == [:])
 }
 
 @Test func anEmptyStoreOpenedAsOneOfSpec0001HoldsNothing() async throws {
@@ -439,4 +510,5 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
   #expect(try await store.analyses() == [])
   #expect(try await store.photoGroups() == [])
   #expect(try await store.scanOutcome() == .noneYet)
+  #expect(try await store.photosNotAnalyzed() == [:])
 }
