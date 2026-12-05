@@ -31,6 +31,14 @@ final class RealLibraryTests: XCTestCase {
   /// The photos a new simulator's library holds.
   private static let stockPhotoCount = 6
 
+  /// Whether PhotoKit tells no Photo's size on this simulator, as before
+  /// iOS 27, which first tells a resource's size without loading its data
+  /// (`PHAssetResource.dataSize`, `docs/research/background-scan-and-deletion.md`):
+  /// the PhotoKit adapter then hands out none, and the Deletion's summary
+  /// says nothing of the space it frees.
+  private static let photoKitTellsNoSize =
+    ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
+
   override func setUp() {
     continueAfterFailure = false
     addTeardownBlock { @MainActor in
@@ -186,7 +194,7 @@ final class RealLibraryTests: XCTestCase {
     ) { _ in
       let photos = app.readoutRows("Photo")
       let sizes = photos.map { $0.lines[4] }
-      if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 {
+      if Self.photoKitTellsNoSize {
         XCTAssertEqual(sizes, Array(repeating: "Size unknown", count: photos.count))
       } else {
         for photo in photos {
@@ -325,7 +333,7 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["1 photo will be deleted"].exists)
     let space = app.staticText(
       matching: "Frees about [0-9.,]+ [kMG]?B once Recently Deleted is emptied")
-    if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 {
+    if Self.photoKitTellsNoSize {
       XCTAssertFalse(space.waitForExistence(timeout: 5), "a size before iOS 27")
     } else {
       XCTAssertTrue(space.waitForExistence(timeout: 10), "no size from iOS 27 on")
