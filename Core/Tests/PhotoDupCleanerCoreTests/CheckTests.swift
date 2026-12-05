@@ -91,6 +91,135 @@
     #expect(model.libraryCheck == .upToDate)
   }
 
+  /// The failing-and-icloud Fixture, of whose twelve Photos a Scan cannot
+  /// analyze two: the first, which the analyzer cannot analyze, and the
+  /// second, whose thumbnail comes neither from the iPhone nor from iCloud.
+  private let failingAndICloud = Fixture.failingAndICloud.photos
+  private let notAnalyzedByTheScan: Set<Photo.ID> = [
+    "failing-and-icloud-1", "failing-and-icloud-2",
+  ]
+
+  /// Spec 0001, story 17: the next Scan tries them again, a Check does not.
+  @MainActor @Test
+  func atLaunchAfterACompleteScanACheckLeavesThePhotosThatScanCouldNotAnalyzeToTheNextScan()
+    async throws
+  {
+    let analyzer = WatchedAnalyzer()
+    let (launched, library) = try modelAndLibrary(
+      of: failingAndICloud, analyzer: analyzer, store: try await storeScanned(failingAndICloud))
+
+    await launched.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(launched.photosAnalyzed == 10)
+    #expect(launched.photosNotAnalyzed == 2)
+    #expect(launched.libraryCheck == .upToDate)
+    await launched.scan()
+    #expect(Set(library.thumbnailRequests) == notAnalyzedByTheScan)
+  }
+
+  /// The counts under the complete Scan stay as it left them: "10 of 12
+  /// photos checked", and "2 photos could not be checked".
+  @MainActor @Test
+  func onItsReturnAfterACompleteScanACheckLeavesThePhotosThatScanCouldNotAnalyzeToTheNextScan()
+    async throws
+  {
+    let (model, library, analyzer, _) = try await scanned(failingAndICloud)
+    let (calls, requests) = (analyzer.calls, library.thumbnailRequests.count)
+
+    model.leaveTheForeground()
+    await model.open()
+
+    #expect(analyzer.calls == calls)
+    #expect(library.thumbnailRequests.count == requests)
+    #expect(model.photosAnalyzed == 10)
+    #expect(model.photosNotAnalyzed == 2)
+    #expect(model.libraryCheck == .upToDate)
+  }
+
+  /// A Photo taken since a complete Scan of the copies-far-apart Fixture,
+  /// which the analyzer cannot analyze.
+  private let takenSinceAndUnanalyzable = GeneratedPhoto.distinct(
+    1, idPrefix: "taken-since", firstSeed: 70
+  ).map { $0.unanalyzable() }
+
+  @MainActor @Test
+  func aPhotoNewToTheLibraryThatTheCheckCouldNotAnalyzeIsLeftToTheNextScanToo() async throws {
+    let (model, library, analyzer, _) = try await scanned(Fixture.copiesFarApart.photos)
+    model.leaveTheForeground()
+    library.change(to: Fixture.copiesFarApart.photos + takenSinceAndUnanalyzable)
+    await model.open()
+    let (calls, requests) = (analyzer.calls, library.thumbnailRequests.count)
+    try #require(library.thumbnailRequests.last == "taken-since-1")
+    try #require(model.photosNotAnalyzed == 1)
+
+    model.leaveTheForeground()
+    await model.open()
+
+    #expect(analyzer.calls == calls)
+    #expect(library.thumbnailRequests.count == requests)
+    #expect(model.photosNotAnalyzed == 1)
+  }
+
+  /// The first Photo of the failing-and-icloud Fixture, which the analyzer
+  /// cannot analyze, edited since the complete Scan: still unanalyzable, it
+  /// counts as not analyzed again.
+  @MainActor @Test
+  func aCheckTriesAgainAPhotoThatCouldNotBeAnalyzedOnceItWasEditedSince() async throws {
+    let analyzer = WatchedAnalyzer()
+    let (launched, library) = try modelAndLibrary(
+      of: failingAndICloud.map { $0.photo.id == "failing-and-icloud-1" ? $0.edited() : $0 },
+      analyzer: analyzer, store: try await storeScanned(failingAndICloud))
+
+    await launched.open()
+
+    #expect(library.thumbnailRequests == ["failing-and-icloud-1"])
+    #expect(analyzer.calls == 1)
+    #expect(launched.photosNotAnalyzed == 2)
+    launched.leaveTheForeground()
+    await launched.open()
+    #expect(analyzer.calls == 1)
+  }
+
+  /// As where iOS terminated the app after that Check: the store keeps the
+  /// Photo it could not analyze, beside those the Scan left.
+  @MainActor @Test
+  func aPhotoNewToTheLibraryThatTheCheckCouldNotAnalyzeIsLeftToTheNextScanAfterTheNextLaunch()
+    async throws
+  {
+    let store = try await storeScanned(Fixture.copiesFarApart.photos)
+    let withIt = Fixture.copiesFarApart.photos + takenSinceAndUnanalyzable
+    let checked = try model(of: withIt, store: store)
+    await checked.open()
+    try #require(checked.photosNotAnalyzed == 1)
+    await checked.waitUntilTheStoreKeepsWhatItShows()
+    let analyzer = WatchedAnalyzer()
+    let (launched, library) = try modelAndLibrary(of: withIt, analyzer: analyzer, store: store)
+
+    await launched.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(launched.photosNotAnalyzed == 1)
+  }
+
+  /// The User deleted the first Photo of the failing-and-icloud Fixture,
+  /// which the analyzer cannot analyze, since the complete Scan.
+  @MainActor @Test
+  func aPhotoThatCouldNotBeAnalyzedCountsNoLongerOnceItIsGone() async throws {
+    let analyzer = WatchedAnalyzer()
+    let (launched, _) = try modelAndLibrary(
+      of: failingAndICloud.filter { $0.photo.id != "failing-and-icloud-1" }, analyzer: analyzer,
+      store: try await storeScanned(failingAndICloud))
+
+    await launched.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(launched.photosAnalyzed == 10)
+    #expect(launched.photosNotAnalyzed == 1)
+  }
+
   /// The Photos a complete Scan analyzed before a Check, and the three Photos
   /// the library gained since.
   private let analyzedBefore = GeneratedPhoto.distinct(4, idPrefix: "photo")

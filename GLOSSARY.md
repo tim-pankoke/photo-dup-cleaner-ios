@@ -19,7 +19,7 @@ One pass over the library that analyzes every Photo whose Analysis is missing or
 _Avoid_: Analysis run, sync
 
 **Check**:
-A Scan that the app starts by itself when it opens, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, and groups the Photos again. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
+What the app does by itself each time it opens, at launch and on each return to the foreground, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, as a Scan analyzes them, and groups the Photos again. A Check is no Scan: it changes neither the state of the Scan nor the Scan outcome, and it leaves to the next Scan the Photos that the last Scan, or a Check since, could not analyze, unless they were edited since, and those whose Analyses are out of date only because the app changed how it computes one. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
 _Avoid_: Auto scan, refresh, sync
 
 **Scan outcome**:
@@ -31,7 +31,7 @@ What the app does each time it opens, at launch and on each return to the foregr
 _Avoid_: Refresh, sync, reload
 
 **Analysis**:
-What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one.
+What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one. A Photo whose thumbnail does not come, even from iCloud Photos, or that the analyzer cannot analyze, gets none: it is not analyzed, and the screens count it as one that "could not be checked". The app keeps which Photos those are across launches, so that a Check leaves them to the next Scan.
 _Avoid_: Cache entry, fingerprint
 
 **Original**:

@@ -466,41 +466,117 @@
     #expect(!model.showsNoSimilarPhotosFound)
   }
 
+  /// The model launched after an update that raised `Analysis.currentVersion`
+  /// on the store of a complete Scan of the Photos given, where the library
+  /// holds those given second in their place, as the User changed it in
+  /// Photos meanwhile: the model, its library and its analyzer, watched.
+  @MainActor
+  private func launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+    afterAScanOf scanned: [GeneratedPhoto], changedTo changed: [GeneratedPhoto]? = nil
+  ) async throws -> (model: LibraryModel, library: InMemoryPhotoLibrary, analyzer: WatchedAnalyzer)
+  {
+    let (library, analyzer) = (InMemoryPhotoLibrary(changed ?? scanned), WatchedAnalyzer())
+    let launched = LibraryModel(
+      library: library, analyzer: analyzer, store: try await storeScanned(scanned),
+      analysisVersion: Analysis.currentVersion + 1)
+    return (launched, library, analyzer)
+  }
+
   /// As after an update that raised `Analysis.currentVersion`: the store
   /// keeps the Analyses of the version before, whose Distances to those the
   /// model makes cannot be measured, so the library check leaves their
-  /// Photos out, and the app no longer knows whether a Photo Group is left,
-  /// until the Check has analyzed every Photo again. The Fixtures are one in
-  /// which the complete Scan found no Photo Group, and one in which it found
-  /// one.
-  @MainActor
-  @Test(
-    .waitLimit,
-    arguments: [
-      (Fixture.small.name, [PhotoGroup.ID]()), (Fixture.copiesFarApart.name, [copiesFarApart]),
-    ])
-  func atLaunchAfterAnUpdateThatRaisedTheAnalysisVersionTheCheckAnalyzesEveryPhotoAgain(
-    _ fixture: String, found: [PhotoGroup.ID]
+  /// Photos out, and the app no longer knows that no Photo Group is left.
+  /// The Check leaves them to the next Scan, which the User starts, and keeps
+  /// their Analyses, so that the next opening analyzes none of them either.
+  /// The Fixtures are one in which the complete Scan found no Photo Group,
+  /// and one in which it found one.
+  @MainActor @Test(arguments: [Fixture.small.name, Fixture.copiesFarApart.name])
+  func atLaunchAfterAnUpdateThatRaisedTheAnalysisVersionTheCheckLeavesEveryPhotoToTheNextScan(
+    _ fixture: String
   ) async throws {
     let photos = try #require(Fixture.named(fixture)).photos
-    let analyzer = WatchedAnalyzer(letThrough: 0)
-    let launched = LibraryModel(
-      library: InMemoryPhotoLibrary(photos), analyzer: analyzer,
-      store: try await storeScanned(photos), analysisVersion: Analysis.currentVersion + 1)
+    let (launched, library, analyzer) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: photos)
 
-    let opening = Task { await launched.open() }
-    try #require(await eventually { analyzer.calls > 0 })
-
+    await launched.open()
+    #expect(analyzer.calls == 0)
+    #expect(library.thumbnailRequests.isEmpty)
+    #expect(launched.lastScanOutcome == .complete)
     #expect(launched.photoGroups.isEmpty)
     #expect(!launched.showsNoSimilarPhotosFound)
-    analyzer.letGo()
-    await opening.value
-    // Every Photo the library hands out, which leaves out the hidden ones.
+    launched.leaveTheForeground()
+    await launched.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(!launched.showsNoSimilarPhotosFound)
+  }
+
+  @MainActor @Test
+  func aCompleteScanAfterAnUpdateThatRaisedTheAnalysisVersionSaysNoSimilarPhotosFoundAgain()
+    async throws
+  {
+    let (launched, _, _) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: Fixture.small.photos)
+    await launched.open()
+
+    await launched.scan()
+
+    #expect(launched.showsNoSimilarPhotosFound)
+  }
+
+  /// A Photo whose Analysis carries the version before, which the User
+  /// edited since, is an edited Photo, which the Check analyzes.
+  @MainActor @Test
+  func afterAnUpdateThatRaisedTheAnalysisVersionTheCheckAnalyzesAPhotoEditedSince() async throws {
+    let photos = Fixture.copiesFarApart.photos
+    let edited = "copies-far-apart-copy-1"
+    let (launched, library, _) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: photos, changedTo: photos.map { $0.photo.id == edited ? $0.edited() : $0 })
+
+    await launched.open()
+
+    #expect(library.thumbnailRequests == [edited])
+    #expect(launched.photosAnalyzed == 1)
+    #expect(!launched.showsNoSimilarPhotosFound)
+  }
+
+  /// Where the User edited every Photo of the small Fixture since, the Check
+  /// analyzes each, and leaves none out: the app knows again that no Photo
+  /// Group is left.
+  @MainActor @Test
+  func
+    afterAnUpdateThatRaisedTheAnalysisVersionACheckThatAnalyzedEveryPhotoSaysNoSimilarPhotosFound()
+    async throws
+  {
+    let photos = Fixture.small.photos
+    let (launched, _, analyzer) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: photos, changedTo: photos.map { $0.edited() })
+
+    await launched.open()
+
     #expect(analyzer.calls == launched.photosInLibrary)
-    #expect(launched.photosAnalyzed == launched.photosInLibrary)
-    #expect(launched.lastScanOutcome == .complete)
-    #expect(launched.photoGroups.map(\.id) == found)
-    #expect(launched.showsNoSimilarPhotosFound == found.isEmpty)
+    #expect(launched.showsNoSimilarPhotosFound)
+  }
+
+  /// After an update that raised `Analysis.currentVersion`, where the User
+  /// deleted every Photo of the small Fixture since the launch, the Photo
+  /// Groups leave none out on the next return, whose Check analyzes nothing:
+  /// the app knows again that no Photo Group is left.
+  @MainActor @Test
+  func onceThePhotosOfAnAnalysisVersionBeforeAreGoneTheScreenSaysNoSimilarPhotosFoundAgain()
+    async throws
+  {
+    let (launched, library, analyzer) = try await launchedAfterAnUpdateThatRaisedTheAnalysisVersion(
+      afterAScanOf: Fixture.small.photos)
+    await launched.open()
+    try #require(!launched.showsNoSimilarPhotosFound)
+
+    launched.leaveTheForeground()
+    library.change(to: [])
+    await launched.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(launched.showsNoSimilarPhotosFound)
   }
 
   /// At launch, without Access, the model grouped nothing to group again on

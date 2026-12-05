@@ -72,7 +72,7 @@ private struct AccessFollowsSettings: ViewModifier {
 /// while the model asks for it, which it never does for a Check. Leaving the
 /// foreground, the app keeps running until the paused Scan, and the paused
 /// Check, have saved what they analyzed, and the store the settings changed
-/// last, the Photo Groups and the Scan outcome.
+/// last, the Photo Groups, the Scan outcome and the Photos not analyzed.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
 /// in the background, the store keeps its Scan outcome unfinished, and the
