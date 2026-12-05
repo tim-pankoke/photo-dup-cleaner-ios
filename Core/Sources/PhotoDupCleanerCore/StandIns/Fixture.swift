@@ -356,30 +356,43 @@
 
     /// The favorites-and-edited Fixture's Photos, of whose three Photo
     /// Groups the User reviewed two with Done, which the store holds as
-    /// their Decisions: the newest, of the second Photo and its two copies,
-    /// keeping its favorite copy alone, and the oldest, of the series of
-    /// three shots, keeping its edited shot alone, as their Suggestions do.
-    /// The User has yet to review the Photo Group of the first Photo and
-    /// its two favorite copies. A deletion deletes four Photos, the second
-    /// Photo, its edited copy and the first two shots, and two stay: the
-    /// favorite copy and the edited shot. In the app, a Scan of them takes
-    /// about four seconds.
+    /// their Decisions, as Done makes them: the newest, of the second Photo
+    /// and its two copies, keeping its favorite copy alone, and the oldest,
+    /// of the series of three shots, keeping its edited shot alone, as their
+    /// Suggestions do. The User has yet to review the Photo Group of the
+    /// first Photo and its two favorite copies. A Deletion deletes four
+    /// Photos, the second Photo, its edited copy and the first two shots,
+    /// and two stay: the favorite copy and the edited shot. In the app, a
+    /// Scan of them takes about four seconds.
     public static let reviewed = Fixture(
       name: "reviewed", photos: favoritesAndEdited.photos, pace: favoritesAndEdited.pace,
       decisions: [
-        Decision(
-          photoIDs: [
+        reviewedDecision(
+          on: [
             "favorites-and-edited-2", "favorites-and-edited-edited",
             "favorites-and-edited-favorite",
           ],
-          keepers: ["favorites-and-edited-favorite"], isReviewed: true),
-        Decision(
-          photoIDs: [
+          keeping: ["favorites-and-edited-favorite"], of: favoritesAndEdited.photos),
+        reviewedDecision(
+          on: [
             "favorites-and-edited-shot-1", "favorites-and-edited-shot-2",
             "favorites-and-edited-shot-3",
           ],
-          keepers: ["favorites-and-edited-shot-3"], isReviewed: true),
+          keeping: ["favorites-and-edited-shot-3"], of: favoritesAndEdited.photos),
       ])
+
+    /// The reviewed Decision that Done makes on the Photos identified among
+    /// those given, keeping those given: with when each of them was last
+    /// modified, as the User reviewed them.
+    private static func reviewedDecision(
+      on photoIDs: Set<Photo.ID>, keeping keepers: Set<Photo.ID>, of photos: [GeneratedPhoto]
+    ) -> Decision {
+      let reviewed = photos.map(\.photo).filter { photoIDs.contains($0.id) }
+      return Decision(
+        photoIDs: photoIDs, keepers: keepers, isReviewed: true,
+        modificationDatesAsReviewed: Dictionary(
+          reviewed.map { ($0.id, $0.modificationDate) }, uniquingKeysWith: { $1 }))
+    }
 
     /// The reviewed Fixture, whose second Photo the User marks a favorite
     /// after the app last read the library, so that right before it asks to

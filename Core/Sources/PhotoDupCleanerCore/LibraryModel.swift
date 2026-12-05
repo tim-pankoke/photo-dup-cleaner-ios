@@ -153,7 +153,7 @@ public final class LibraryModel {
     return after.first { !$0.isReviewed }
   }
 
-  /// The Photos a deletion deletes now (spec 0002, Deletion), which the
+  /// The Photos a Deletion deletes now (spec 0002, Deletion), which the
   /// Delete button counts: of each reviewed Photo Group, every Photo that is
   /// not one of its Keepers, and never a favorite; none of a Photo Group that
   /// would keep none of its Photos, since each keeps at least one; and none
@@ -163,34 +163,50 @@ public final class LibraryModel {
     reviewedPhotoGroups.flatMap(\.photosToDelete)
   }
 
-  /// How many Photos of the reviewed Photo Groups stay where a deletion
+  /// How many Photos of the reviewed Photo Groups stay where a Deletion
   /// deletes `photosToDelete`, as its summary says: their Keepers, and every
   /// Photo of one kept whole, or of one that would keep none.
   public var photosStaying: Int {
     reviewedPhotoGroups.reduce(0) { $0 + $1.photos.count } - photosToDelete.count
   }
 
-  /// Whether `delete()` starts a deletion, and so whether the Delete button
-  /// and the summary's confirm button can be tapped: where there are Photos
-  /// to delete, once the library check is up to date, while no Scan runs,
-  /// and no deletion is under way. While the app checks for changes, or a
-  /// Scan runs, the Delete button waits (spec 0002, user story 52).
-  public var canDelete: Bool {
-    !photosToDelete.isEmpty && libraryCheck == .upToDate && scanState != .running
-      && deletionStep == nil
+  /// What a Deletion waits for before it can start, as the Delete button's
+  /// footer says (spec 0002, user story 52).
+  public enum DeletionWait: Sendable, Hashable {
+    /// The Scan that runs, until it stops.
+    case scan
+    /// The library check, until it is up to date.
+    case libraryCheck
   }
 
-  /// What a deletion under way does, as the screen says.
+  /// What a Deletion waits for now, and so the Delete button: the Scan that
+  /// runs, or else, while none runs, the library check while it is
+  /// checking; nil where it waits for neither.
+  public var deletionWaitsFor: DeletionWait? {
+    if scanState == .running { return .scan }
+    if libraryCheck == .checking { return .libraryCheck }
+    return nil
+  }
+
+  /// Whether `delete()` starts a Deletion, and so whether the Delete button
+  /// and the summary's confirm button can be tapped: where there are Photos
+  /// to delete, while the Deletion waits for nothing (`deletionWaitsFor`),
+  /// and while no Deletion is under way.
+  public var canDelete: Bool {
+    !photosToDelete.isEmpty && deletionWaitsFor == nil && deletionStep == nil
+  }
+
+  /// What a Deletion under way does, as the screen says.
   public enum DeletionStep: Sendable, Hashable {
     /// It reads the library's Photos: right before it asks iOS, and again
-    /// once iOS deleted the Photos, or failed.
+    /// once iOS answered, or where nothing was left to ask about.
     case readingTheLibrary
     /// It waits for iOS's answer to its request to delete that many Photos,
     /// since the time given, while iOS asks the User.
     case waitingForIOS(photos: Int, since: Date)
   }
 
-  /// The step of the deletion under way; nil while none is.
+  /// The step of the Deletion under way; nil while none is.
   public private(set) var deletionStep: DeletionStep?
 
   /// How long the model waits for iOS's answer before the screen adds that
@@ -210,28 +226,32 @@ public final class LibraryModel {
   }
 
   /// Deletes `photosToDelete`, as the summary's confirm button does, and
-  /// returns what it came to: the one function of the app that deletes
-  /// Photos, behind the review and the summary (spec 0002, Further Notes).
-  /// Where `canDelete` is false, it does nothing, and returns nil.
+  /// returns what the Deletion came to: the one function of the app that
+  /// deletes Photos, behind the review and the summary (spec 0002, Further
+  /// Notes). Where `canDelete` is false, it does nothing, and returns nil.
   ///
   /// Right before it asks iOS, it reads the library's Photos again, those of
   /// the reviewed Photo Groups it deletes from, and leaves out each of them
-  /// one of whose Photos is gone, was modified since the model read it, or
-  /// became a favorite while it would be deleted: that Photo Group comes back
-  /// for review, with an unreviewed Decision of its Keepers as they are.
-  /// Where nothing is left to delete, it asks iOS nothing, and checks the
-  /// library, as `open()` does.
+  /// one of whose Photos is gone, was modified since the User reviewed it,
+  /// or became a favorite while it would be deleted
+  /// (`PhotoGroup.hasChanged(asTheLibraryHolds:)`): that Photo Group comes
+  /// back for review, with the app's Suggestion, as its Decision is deleted,
+  /// in the store too. Where nothing is left to delete, it asks iOS nothing.
   ///
   /// It asks iOS once for all the Photos left, and then:
   ///
   /// - **Deleted**: the Photo Groups it deleted from are gone, with their
   ///   Decisions, and the Analyses of the deleted Photos, also in the store.
-  ///   The Keepers left of one, where two or more stay, form a Photo Group
-  ///   of their own, which the User kept whole: they get a reviewed
-  ///   Decision that keeps them all. Then it checks the library.
+  ///   The Keepers left of one, where they still form a Photo Group, form a
+  ///   new one, to review, with the app's Suggestion.
   /// - **Declined**: nothing changes, and the reviews are kept.
-  /// - **Failed**: it checks the library, and changes nothing else; iOS's
-  ///   reason is in the result.
+  /// - **Failed**: it changes nothing itself; iOS's reason is in the result.
+  ///
+  /// Then it checks the library, as `open()` does, which changes nothing in
+  /// it, unless the Deletion surely changed nothing
+  /// (`DeletionResult.changedNothing`): after iOS deleted, or failed, and
+  /// where a Photo Group came back for review, so that this holds its
+  /// Photos as the library holds them now, and the User reviews it as it is.
   @discardableResult
   public func delete() async -> DeletionResult? {
     guard canDelete else { return nil }
@@ -242,61 +262,49 @@ public final class LibraryModel {
     let photosNow = Dictionary(read.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
     let changed = deletingFrom.filter { $0.hasChanged(asTheLibraryHolds: photosNow) }
     let unchanged = deletingFrom.filter { !$0.hasChanged(asTheLibraryHolds: photosNow) }
-    for photoGroup in changed {
-      await apply(photoGroup.decisionSendingItBackForReview)
-    }
+    await forgetTheDecisions(of: changed)
     let toDelete = unchanged.flatMap(\.photosToDelete)
-    guard !toDelete.isEmpty else {
-      await checkTheLibrary()
-      return DeletionResult(
-        answer: nil, photosDeleted: 0, photoGroupsSentBackForReview: changed.map(\.id))
+    var answer: DeletionAnswer?
+    if !toDelete.isEmpty {
+      deletionStep = .waitingForIOS(photos: toDelete.count, since: .now)
+      answer = await library.delete(Set(toDelete.map(\.id)))
+      deletionStep = .readingTheLibrary
     }
-    deletionStep = .waitingForIOS(photos: toDelete.count, since: .now)
-    let answer = await library.delete(Set(toDelete.map(\.id)))
-    deletionStep = .readingTheLibrary
-    switch answer {
-    case .deleted:
+    if answer == .deleted {
       await forget(unchanged, deleted: toDelete)
-      await checkTheLibrary()
-    case .declined:
-      break
-    case .failed:
-      await checkTheLibrary()
     }
-    return DeletionResult(
+    let result = DeletionResult(
       answer: answer, photosDeleted: answer == .deleted ? toDelete.count : 0,
       photoGroupsSentBackForReview: changed.map(\.id))
+    if !result.changedNothing {
+      await checkTheLibrary()
+    }
+    return result
   }
 
   /// Forgets the Photo Groups given, once iOS deleted the Photos given of
   /// them: they no longer show, and their Decisions and the deleted Photos'
-  /// Analyses are deleted. The Keepers left of one, where two or more stay,
-  /// get a reviewed Decision that keeps them all, as the Photo Group they
-  /// form once grouped again.
+  /// Analyses are deleted.
   private func forget(_ deletedFrom: [PhotoGroup], deleted: [Photo]) async {
-    let deletedIDs = Set(deleted.map(\.id))
-    var decisions = decisions
-    var keptWhole: [Decision] = []
-    for photoGroup in deletedFrom {
-      decisions.remove(on: Set(photoGroup.id))
-      let left = Set(photoGroup.id).subtracting(deletedIDs)
-      if left.count > 1 {
-        keptWhole.append(Decision(photoIDs: left, keepers: left, isReviewed: true))
-      }
-    }
-    for decision in keptWhole {
-      decisions.insert(decision)
-    }
-    self.decisions = decisions
+    await forgetTheDecisions(of: deletedFrom)
     let deletedFromIDs = Set(deletedFrom.map(\.id))
     grouped.removeAll { deletedFromIDs.contains($0.id) }
-    await changeTheStoredDecisions { [deletedFrom] store in
-      try await store.deleteDecisions(on: deletedFrom.map { Set($0.id) })
+    await delete(analysesOf: Set(deleted.map(\.id)))
+  }
+
+  /// Deletes the Decisions on exactly the Photos of the Photo Groups given,
+  /// in memory and in the store, after every change of the stored Decisions
+  /// made before: those of the Photo Groups a Deletion deleted from, or sent
+  /// back for review, which then show their Suggestions.
+  private func forgetTheDecisions(of photoGroups: [PhotoGroup]) async {
+    guard !photoGroups.isEmpty else { return }
+    let photoIDs = photoGroups.map { Set($0.id) }
+    var decisions = decisions
+    for photos in photoIDs {
+      decisions.remove(on: photos)
     }
-    for decision in keptWhole {
-      await save(decision)
-    }
-    await delete(analysesOf: deletedIDs)
+    self.decisions = decisions
+    await changeTheStoredDecisions { try await $0.deleteDecisions(on: photoIDs) }
   }
 
   /// The Photo Groups as the model last grouped them, without the User's
@@ -1117,17 +1125,10 @@ public final class LibraryModel {
   }
 
   /// Applies the User's Decision at once, as Done, Keep All and a toggle of
-  /// Keep make one, and as a deletion makes one where it sends a Photo Group
-  /// back for review, and saves it, after every Decision made before it:
-  /// returns once the store has saved it, or could not.
+  /// Keep make one, and saves it, after every change of the stored Decisions
+  /// made before it: returns once the store has saved it, or could not.
   private func apply(_ decision: Decision) async {
     decisions.insert(decision)
-    await save(decision)
-  }
-
-  /// Saves the Decision, after every change of the stored Decisions made
-  /// before it, and returns once the store has saved it, or could not.
-  private func save(_ decision: Decision) async {
     await changeTheStoredDecisions { try await $0.save(decision) }
   }
 

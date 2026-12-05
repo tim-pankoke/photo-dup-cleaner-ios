@@ -134,12 +134,39 @@
     try #require(launched.photoGroups.map(\.id) == favoritesAndEditedPhotoGroups)
 
     #expect(launched.photosToDelete.count == 4)
+    #expect(launched.deletionWaitsFor == .libraryCheck)
     #expect(!launched.canDelete)
     #expect(await launched.delete() == nil)
     #expect(inMemory.deletionRequests.isEmpty)
 
     library.letGo()
     await opening.value
+    #expect(launched.deletionWaitsFor == nil)
+    #expect(launched.canDelete)
+  }
+
+  /// A Scan the User starts while the library check at launch reads the
+  /// library: the Deletion waits for the Scan, whose status the screen shows
+  /// in place of "Checking for changes…".
+  @MainActor @Test(.waitLimit)
+  func whileAScanRunsAndTheModelChecksTheLibraryTheDeletionWaitsForTheScan() async throws {
+    let (scannedModel, inMemory, store) = try await scanned()
+    await scannedModel.waitUntilTheStoreKeepsWhatItShows()
+    let library = HeldLibrary(inMemory)
+    let launched = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    let opening = Task { await launched.open() }
+    try #require(await eventually { library.isHolding })
+    let scan = Task { await launched.scan() }
+    try #require(await eventually { launched.scanState == .running })
+    try #require(launched.libraryCheck == .checking)
+
+    #expect(launched.deletionWaitsFor == .scan)
+    #expect(!launched.canDelete)
+
+    library.letGo()
+    await opening.value
+    await scan.value
+    #expect(launched.deletionWaitsFor == nil)
     #expect(launched.canDelete)
   }
 
@@ -159,12 +186,14 @@
     try #require(model.scanState == .running)
     try #require(model.photosToDelete.count == 4)
 
+    #expect(model.deletionWaitsFor == .scan)
     #expect(!model.canDelete)
     #expect(await model.delete() == nil)
     #expect(library.deletionRequests.isEmpty)
 
     analyzer.letGo()
     await scan.value
+    #expect(model.deletionWaitsFor == nil)
     #expect(model.canDelete)
   }
 
@@ -219,26 +248,30 @@
   }
 
   /// The User kept the edited copy of the second Photo beside its favorite
-  /// copy: the deletion deletes the second Photo alone, and the two that
-  /// stay form a Photo Group of their own, which the User kept whole.
-  @MainActor @Test func theKeepersLeftOfAPhotoGroupDeletedFromFormOneKeptWhole() async throws {
+  /// copy: the Deletion deletes the second Photo alone, and the two that
+  /// stay form a Photo Group of their own, a new one, which is to review,
+  /// with the app's Suggestion, as no Decision of the User's applies to it.
+  @MainActor @Test
+  func theKeepersLeftOfAPhotoGroupDeletedFromFormANewOneToReviewWithTheSuggestion() async throws {
     let (favorite, edited) = ("favorites-and-edited-favorite", "favorites-and-edited-edited")
-    let library = InMemoryPhotoLibrary(Fixture.reviewed.photos)
-    let store = try SwiftDataStore(holding: [
-      Decision(photoIDs: Set(secondAndItsCopies), keepers: [favorite, edited], isReviewed: true)
-    ])
-    let model = LibraryModel(library: library, analyzer: StandInAnalyzer(), store: store)
+    let store = try SwiftDataStore()
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(Fixture.reviewed.photos), analyzer: StandInAnalyzer(),
+      store: store)
     await model.scan()
+    await model.toggleKeeper(edited, in: secondAndItsCopies)
+    await model.confirm(secondAndItsCopies)
     try #require(model.photosToDelete.map(\.id) == ["favorites-and-edited-2"])
 
     #expect(await model.delete()?.photosDeleted == 1)
 
-    let keptWhole = Decision(
-      photoIDs: [favorite, edited], keepers: [favorite, edited], isReviewed: true)
-    #expect(model.reviewedPhotoGroups.map(\.id) == [[favorite, edited]])
-    #expect(model.reviewedPhotoGroups.first?.decision == keptWhole)
+    let left = try #require(model.photoGroups.first { $0.id == [favorite, edited] })
+    #expect(!left.isReviewed)
+    #expect(left.decision == nil)
+    #expect(left.keepers == [favorite])
+    #expect(model.reviewedPhotoGroups.isEmpty)
     #expect(model.photosToDelete.isEmpty)
-    #expect(try await store.decisions() == [keptWhole])
+    #expect(try await store.decisions() == [])
   }
 
   @MainActor @Test func whereTheUserDeclinesNothingChangesAndTheReviewsAreKept() async throws {
@@ -338,10 +371,80 @@
     #expect(library.deletionRequests == [Set(deletedOfTheShots)])
     #expect(model.reviewedPhotoGroups.isEmpty)
     #expect(model.photoGroupsToReview.count == 2)
+    // With the app's Suggestion, as its Decision is gone.
+    #expect(model.photoGroups.allSatisfy { $0.decision == nil })
+    #expect(try await store.decisions() == [])
+  }
+
+  /// A model after a Scan of the reviewed Fixture's Photos, on a store in
+  /// memory, whose library changes as given while the app is away, and the
+  /// library given.
+  @MainActor
+  private func scannedChangingWhileAway(to photosWhileAway: [GeneratedPhoto]) async throws -> (
+    model: LibraryModel, library: InMemoryPhotoLibrary
+  ) {
+    let library = InMemoryPhotoLibrary(
+      Fixture.reviewed.photos, changingWhileTheAppIsAwayTo: photosWhileAway)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    await model.scan()
+    try #require(model.photoGroups.map(\.id) == favoritesAndEditedPhotoGroups)
+    return (model, library)
+  }
+
+  /// The User leaves the app and returns, as the app opens again and checks
+  /// the library.
+  @MainActor
+  private func leaveAndReturn(_ model: LibraryModel, _ library: InMemoryPhotoLibrary) async throws {
+    model.leaveTheForeground()
+    library.appLeftTheForeground()
+    await model.open()
+    try #require(model.libraryCheck == .upToDate)
+  }
+
+  /// The User reviews the Photo Groups with Done, as their Suggestions keep
+  /// the reviewed Fixture's Keepers, and then edits the second Photo in
+  /// Photos while the app is away. The library check on the app's return
+  /// reads the edited Photo, and the Deletion still finds it modified since
+  /// the review.
+  @MainActor @Test
+  func aPhotoEditedInPhotosSinceTheReviewLeavesItsPhotoGroupOutThoughTheAppReadTheLibrarySince()
+    async throws
+  {
+    let (model, library) = try await scannedChangingWhileAway(
+      to: reviewedPhotos(changing: "favorites-and-edited-2") { $0.edited() })
+    await model.confirm(secondAndItsCopies)
+    await model.confirm(shots)
+    try await leaveAndReturn(model, library)
+    let second = model.photoGroups.first?.photos.first { $0.id == "favorites-and-edited-2" }
+    try #require(second?.isEdited == true)
+    try #require(model.photosToDelete.map(\.id) == deletedOfTheSecond + deletedOfTheShots)
+
+    let result = await model.delete()
+
     #expect(
-      try await store.decisions() == [
-        Decision(photoIDs: Set(secondAndItsCopies), keepers: ["favorites-and-edited-favorite"])
-      ])
+      result
+        == DeletionResult(
+          answer: .deleted, photosDeleted: 2, photoGroupsSentBackForReview: [secondAndItsCopies]))
+    #expect(library.deletionRequests == [Set(deletedOfTheShots)])
+  }
+
+  /// The other side: the User edits the second Photo in Photos before they
+  /// review its Photo Group, which they then see edited.
+  @MainActor @Test func aPhotoEditedInPhotosBeforeTheReviewStaysInTheDeletion() async throws {
+    let (model, library) = try await scannedChangingWhileAway(
+      to: reviewedPhotos(changing: "favorites-and-edited-2") { $0.edited() })
+    try await leaveAndReturn(model, library)
+    await model.confirm(secondAndItsCopies)
+    await model.confirm(shots)
+    try #require(model.photosToDelete.map(\.id) == deletedOfTheSecond + deletedOfTheShots)
+
+    let result = await model.delete()
+
+    #expect(
+      result
+        == DeletionResult(answer: .deleted, photosDeleted: 4, photoGroupsSentBackForReview: []))
+    #expect(library.deletionRequests == [Set(deletedOfTheSecond + deletedOfTheShots)])
   }
 
   @MainActor @Test func aKeeperThatBecameAFavoriteLeavesItsPhotoGroupInTheDeletion() async throws {
@@ -407,6 +510,33 @@
       launched.photoGroups.first?.keepers == [
         "favorites-and-edited-favorite", "favorites-and-edited-2",
       ])
+  }
+
+  /// The reviewed-changing-before-deleting Fixture, whose second Photo
+  /// became a favorite, where the User declines: the Photo Group that came
+  /// back for review holds its Photos as the library holds them now, so that
+  /// once the User reviewed it again, the next Deletion leaves it in.
+  @MainActor @Test
+  func aPhotoGroupThatCameBackForReviewWhereTheUserDeclinedStaysInTheNextDeletionOnceReviewed()
+    async throws
+  {
+    let (model, library, _) = try await scanned(
+      .reviewedChangingBeforeDeleting, deleting: .answeredAtOnce(allowing: false))
+    try #require(await model.delete()?.photoGroupsSentBackForReview == [secondAndItsCopies])
+    #expect(model.libraryCheck == .upToDate)
+    #expect(
+      model.photoGroups.first?.keepers == [
+        "favorites-and-edited-favorite", "favorites-and-edited-2",
+      ])
+
+    await model.confirm(secondAndItsCopies)
+    let again = await model.delete()
+
+    #expect(
+      again
+        == DeletionResult(answer: .declined, photosDeleted: 0, photoGroupsSentBackForReview: []))
+    #expect(
+      library.deletionRequests.last == Set(["favorites-and-edited-edited"] + deletedOfTheShots))
   }
 
   // While it waits.

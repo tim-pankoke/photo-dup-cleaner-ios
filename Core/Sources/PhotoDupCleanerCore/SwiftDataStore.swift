@@ -191,14 +191,17 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// A Photo Group as the store encodes it: its Suggestion's Photos in rank
   /// order, each with its score, and the Suggestion's Keepers; the Keepers
   /// of the User's Decision that applies to it, where one does, on exactly
-  /// its Photos, and whether the User reviewed it with that Decision; and
-  /// whether it changed since a Decision. Its Photos newest first are those,
-  /// sorted, and the Keepers it shows come from these.
+  /// its Photos, whether the User reviewed it with that Decision, and when
+  /// its Photos were last modified as reviewed; and whether it changed since
+  /// a Decision. Its Photos newest first are those, sorted, and the Keepers
+  /// it shows come from these.
   ///
   /// A version before reviewing encoded no review: its Photo Groups come
   /// back with their Decisions unreviewed, as the Decisions it stored do
   /// (`StoredDecision`), rather than fail to decode, which would leave the
-  /// first launch after the update without the Photo Groups it showed.
+  /// first launch after the update without the Photo Groups it showed. A
+  /// version before Deleting encoded no dates as reviewed: they come back
+  /// without, as the Decisions it stored do.
   private struct Encoded: Codable {
     let rankedPhotos: [RankedPhoto]
     let keepers: [Photo.ID]
@@ -207,6 +210,9 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     /// encoded the Photo Group; read only beside `decisionKeepers`, so that
     /// no Photo Group comes back reviewed without a Decision.
     let decisionIsReviewed: Bool?
+    /// Nil where no Decision applies, and where a version before Deleting
+    /// encoded the Photo Group; read only beside `decisionKeepers`.
+    let decisionModificationDatesAsReviewed: [Photo.ID: Date]?
     let hasChangedSinceItsDecision: Bool
 
     init(_ photoGroup: PhotoGroup) {
@@ -214,6 +220,7 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
       keepers = photoGroup.suggestion.keepers.sorted()
       decisionKeepers = photoGroup.decision?.keepers.sorted()
       decisionIsReviewed = photoGroup.decision?.isReviewed
+      decisionModificationDatesAsReviewed = photoGroup.decision?.modificationDatesAsReviewed
       hasChangedSinceItsDecision = photoGroup.hasChangedSinceItsDecision
     }
 
@@ -224,7 +231,8 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
         decision: decisionKeepers.map {
           Decision(
             photoIDs: Set(ranked.map(\.id)), keepers: Set($0),
-            isReviewed: decisionIsReviewed ?? false)
+            isReviewed: decisionIsReviewed ?? false,
+            modificationDatesAsReviewed: decisionModificationDatesAsReviewed ?? [:])
         },
         hasChangedSinceItsDecision: hasChangedSinceItsDecision)
     }
@@ -314,18 +322,26 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 /// A store of spec 0001, or of a version before reviewing, held its
 /// Decisions without whether they are reviewed: SwiftData's lightweight
 /// migration adds the property at its default, so that they stay, and are
-/// unreviewed (spec 0002, Suggestion and Decisions).
+/// unreviewed (spec 0002, Suggestion and Decisions). A store of a version
+/// before Deleting held its reviewed Decisions without when their Photos were
+/// last modified as reviewed: they come back without, and a Deletion sends
+/// their Photo Groups back for review.
 @Model final class StoredDecision {
   /// The identifiers of the Decision's Photos, sorted, as a JSON array: one
   /// text for each set of identifiers, whatever characters they hold.
   @Attribute(.unique) var photos: String
   var keepers: [String]
   var isReviewed = false
+  /// When each of the Decision's Photos was last modified as the User
+  /// reviewed them, by their identifiers, as JSON; nil where it holds none.
+  var modificationDatesAsReviewed: Data?
 
   init(_ decision: Decision) throws {
     photos = try Self.key(of: decision.photoIDs)
     keepers = decision.keepers.sorted()
     isReviewed = decision.isReviewed
+    let dates = decision.modificationDatesAsReviewed
+    modificationDatesAsReviewed = dates.isEmpty ? nil : try JSONEncoder().encode(dates)
   }
 
   /// The unique key of a Decision on the Photos identified: their
@@ -335,9 +351,14 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   }
 
   var decision: Decision {
-    // Every text in the store is one that the initializer encoded.
+    // Every text and JSON in the store is one that the initializer encoded.
     let photoIDs = (try? JSONDecoder().decode([Photo.ID].self, from: Data(photos.utf8))) ?? []
-    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers), isReviewed: isReviewed)
+    let dates = modificationDatesAsReviewed.flatMap {
+      try? JSONDecoder().decode([Photo.ID: Date].self, from: $0)
+    }
+    return Decision(
+      photoIDs: Set(photoIDs), keepers: Set(keepers), isReviewed: isReviewed,
+      modificationDatesAsReviewed: dates ?? [:])
   }
 }
 

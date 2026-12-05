@@ -577,14 +577,31 @@
   ) {
     #expect(fixture.photos.map(\.photo) == Fixture.favoritesAndEdited.photos.map(\.photo))
     #expect(
-      fixture.decisions == [
-        Decision(
-          photoIDs: Set(favoritesAndEditedPhotoGroups[0]),
-          keepers: ["favorites-and-edited-favorite"], isReviewed: true),
-        Decision(
-          photoIDs: Set(favoritesAndEditedPhotoGroups[2]),
-          keepers: ["favorites-and-edited-shot-3"], isReviewed: true),
+      fixture.decisions.map(\.photoIDs) == [
+        Set(favoritesAndEditedPhotoGroups[0]), Set(favoritesAndEditedPhotoGroups[2]),
       ])
+    #expect(
+      fixture.decisions.map(\.keepers) == [
+        ["favorites-and-edited-favorite"], ["favorites-and-edited-shot-3"],
+      ])
+    #expect(fixture.decisions.allSatisfy { $0.isReviewed })
+    #expect(fixture.decisions == Fixture.reviewed.decisions)
+  }
+
+  /// With when each Photo was last modified as the User reviewed it.
+  @MainActor @Test func theReviewedFixturesDecisionsAreThoseDoneMakesOnItsPhotoGroups()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(Fixture.favoritesAndEdited.photos),
+      analyzer: StandInAnalyzer(), store: store)
+    await model.scan()
+
+    await model.confirm(favoritesAndEditedPhotoGroups[0])
+    await model.confirm(favoritesAndEditedPhotoGroups[2])
+
+    #expect(try await Set(store.decisions()) == Set(Fixture.reviewed.decisions))
   }
 
   @Test(

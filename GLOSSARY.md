@@ -93,7 +93,7 @@ One of the four things a Photo's score is made of, of which it has a score of it
 _Avoid_: Factor, criterion, metric
 
 **Decision**:
-The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides. Done and Keep All make one that is reviewed. One that toggling Keep makes is not, nor is one of spec 0001.
+The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides. Done and Keep All make one that is reviewed, which also holds when each of the group's Photos was last modified as the User reviewed it. One that toggling Keep makes is not, nor is one of spec 0001.
 _Avoid_: Override, selection
 
 **Reviewed**:
@@ -101,7 +101,7 @@ Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Phot
 _Avoid_: Approved, processed, resolved
 
 **Deletion**:
-The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified, or became a favorite while it would be deleted: that group comes back for review. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos.
+The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified since the User reviewed it, or became a favorite while it would be deleted: that group loses its Decision, and comes back for review, with the app's Suggestion. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos, and its Keepers, where two or more stay and still form a Photo Group, form a new one, to review.
 _Avoid_: Purge, trashing, batch delete
 
 **Reclaimable Space**:

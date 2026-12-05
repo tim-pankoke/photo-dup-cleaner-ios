@@ -120,6 +120,20 @@ import Testing
   #expect(try await store.decisions() == [decision])
 }
 
+/// When each of its Photos was last modified as the User reviewed it, to
+/// the fraction of a second, as a Deletion compares them.
+@Test func aReviewedDecisionComesBackFromTheStoreWithWhenItsPhotosWereLastModified() async throws {
+  let directory = temporaryDirectory()
+  let reviewed = Date(timeIntervalSince1970: 1_780_308_000.123_456)
+  let decision = Decision(
+    photoIDs: ["a", "b"], keepers: ["a"], isReviewed: true,
+    modificationDatesAsReviewed: ["a": reviewed, "b": reviewed + 86_400.25])
+
+  try await SwiftDataStore(directory: directory).save(decision)
+
+  #expect(try await SwiftDataStore(directory: directory).decisions() == [decision])
+}
+
 @Test func anUnreviewedDecisionReplacesAReviewedOneOnTheSamePhotos() async throws {
   let store = try SwiftDataStore()
   let unreviewed = Decision(photoIDs: ["a", "b"], keepers: ["a", "b"])

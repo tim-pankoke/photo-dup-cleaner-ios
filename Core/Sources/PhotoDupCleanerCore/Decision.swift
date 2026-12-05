@@ -1,9 +1,12 @@
+import Foundation
+
 /// The User's own choice of Keepers for one Photo Group, made while seeing
 /// exactly its Photos (spec 0001, Decisions), and whether the User reviewed
 /// the Photo Group with it (spec 0002, Suggestion and Decisions). It applies
 /// to a Photo Group only while the Photo Group holds exactly those Photos,
-/// and then takes precedence over its Suggestion; it waits, and is never
-/// deleted, while the Photo Group holds others.
+/// and then takes precedence over its Suggestion; it waits while the Photo
+/// Group holds others. Only a Deletion deletes it: one that deletes Photos
+/// of its Photo Group, or sends that back for review.
 public struct Decision: Sendable, Hashable {
   /// The identifiers of the Photos of the Photo Group when the User made it.
   public let photoIDs: Set<Photo.ID>
@@ -12,11 +15,21 @@ public struct Decision: Sendable, Hashable {
   /// Whether the User reviewed the Photo Group with it, with Done or Keep
   /// All; not where they toggled Keep since, nor in a Decision of spec 0001.
   public let isReviewed: Bool
+  /// Of a reviewed Decision, when each of its Photos was last modified as
+  /// the User reviewed the Photo Group, by their identifiers, so that a
+  /// Deletion finds a Photo modified since, though the app read the library
+  /// again meanwhile (spec 0002, Deletion). None in an unreviewed one; a
+  /// Deletion takes a Photo it holds no date of as modified.
+  public let modificationDatesAsReviewed: [Photo.ID: Date]
 
-  public init(photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>, isReviewed: Bool = false) {
+  public init(
+    photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>, isReviewed: Bool = false,
+    modificationDatesAsReviewed: [Photo.ID: Date] = [:]
+  ) {
     self.photoIDs = photoIDs
     self.keepers = keepers
     self.isReviewed = isReviewed
+    self.modificationDatesAsReviewed = modificationDatesAsReviewed
   }
 }
 

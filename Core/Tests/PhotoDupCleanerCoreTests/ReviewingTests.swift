@@ -13,6 +13,11 @@
   private let copied = "copies-far-apart-2"
   /// Its copy saved again three months later.
   private let firstCopy = "copies-far-apart-copy-1"
+  /// When each Photo of its Photo Group was last modified, as a reviewed
+  /// Decision holds them once the User reviewed it.
+  private let copiesFarApartAsReviewed = Dictionary(
+    uniqueKeysWithValues: Fixture.copiesFarApart.photos.map(\.photo)
+      .filter { copiesFarApart.contains($0.id) }.map { ($0.id, $0.modificationDate) })
 
   /// A model after a Scan of the copies-far-apart Fixture, on the store
   /// given or a new one in memory, and its one Photo Group, whose Suggestion
@@ -37,7 +42,9 @@
 
     await model.confirm(photoGroup.id)
 
-    let reviewed = Decision(photoIDs: Set(copiesFarApart), keepers: [copied], isReviewed: true)
+    let reviewed = Decision(
+      photoIDs: Set(copiesFarApart), keepers: [copied], isReviewed: true,
+      modificationDatesAsReviewed: copiesFarApartAsReviewed)
     let confirmed = try #require(model.photoGroups.first)
     #expect(confirmed.decision == reviewed)
     #expect(confirmed.isReviewed)
@@ -53,7 +60,8 @@
     await model.confirm(photoGroup.id)
 
     let reviewed = Decision(
-      photoIDs: Set(copiesFarApart), keepers: [copied, firstCopy], isReviewed: true)
+      photoIDs: Set(copiesFarApart), keepers: [copied, firstCopy], isReviewed: true,
+      modificationDatesAsReviewed: copiesFarApartAsReviewed)
     #expect(model.photoGroups.first?.decision == reviewed)
     #expect(model.photoGroups.first?.keepers == [copied, firstCopy])
     #expect(try await store.decisions() == [reviewed])
@@ -66,7 +74,8 @@
     await model.keepAll(photoGroup.id)
 
     let reviewed = Decision(
-      photoIDs: Set(copiesFarApart), keepers: Set(copiesFarApart), isReviewed: true)
+      photoIDs: Set(copiesFarApart), keepers: Set(copiesFarApart), isReviewed: true,
+      modificationDatesAsReviewed: copiesFarApartAsReviewed)
     let kept = try #require(model.photoGroups.first)
     #expect(kept.decision == reviewed)
     #expect(kept.isReviewed)
@@ -143,7 +152,8 @@
 
     let reviewed = Decision(
       photoIDs: Set(copiesFarApart), keepers: [copied, "copies-far-apart-copy-2"],
-      isReviewed: true)
+      isReviewed: true,
+      modificationDatesAsReviewed: copiesFarApartAsReviewed)
     #expect(model.photoGroups.first?.decision == reviewed)
     #expect(model.reviewedPhotoGroups.map(\.id) == [copiesFarApart])
     #expect(try await store.decisions() == [reviewed])
@@ -156,7 +166,9 @@
 
     #expect(await model.toggleKeeper(copied, in: photoGroup.id) == .lastKeeper)
 
-    let reviewed = Decision(photoIDs: Set(copiesFarApart), keepers: [copied], isReviewed: true)
+    let reviewed = Decision(
+      photoIDs: Set(copiesFarApart), keepers: [copied], isReviewed: true,
+      modificationDatesAsReviewed: copiesFarApartAsReviewed)
     #expect(model.photoGroups.first?.decision == reviewed)
     #expect(try await store.decisions() == [reviewed])
   }
@@ -375,7 +387,8 @@
     await launched.confirm(copiesFarApart)
 
     let reviewed = Decision(
-      photoIDs: Set(copiesFarApart), keepers: [copied, firstCopy], isReviewed: true)
+      photoIDs: Set(copiesFarApart), keepers: [copied, firstCopy], isReviewed: true,
+      modificationDatesAsReviewed: copiesFarApartAsReviewed)
     #expect(launched.reviewedPhotoGroups.map(\.decision) == [reviewed])
     #expect(try await store.decisions() == [reviewed])
   }
