@@ -5,7 +5,7 @@ import XCTest
 // Photo Groups of three Photos each, newest first, the User reviewed the
 // first and the last, keeping one Photo of each, and has yet to review the
 // one between them. So the list shows that one to review, and the two in
-// its Reviewed section, and a deletion deletes four Photos, of which the
+// its Reviewed section, and a Deletion deletes four Photos, of which the
 // Stand-ins' question asks in place of iOS's.
 final class DeletingTests: XCTestCase {
   override func setUp() {
@@ -62,7 +62,7 @@ final class DeletingTests: XCTestCase {
     XCTAssertFalse(app.deleteButton.exists)
     app.terminate()
 
-    // The library as the deletion left it, which the Stand-ins of a new
+    // The library as the Deletion left it, which the Stand-ins of a new
     // launch would otherwise hold whole again.
     app.launchAgainOnItsStore(onFixture: "reviewed-once-deleted")
 
@@ -87,7 +87,7 @@ final class DeletingTests: XCTestCase {
   }
 
   /// The reviewed-changing-before-deleting Fixture: the User marks a Photo
-  /// that the deletion would delete a favorite after the app last read the
+  /// that the Deletion would delete a favorite after the app last read the
   /// library, so its Photo Group is left out, and the Stand-ins ask about
   /// the two shots alone.
   @MainActor
@@ -103,11 +103,17 @@ final class DeletingTests: XCTestCase {
         .exists)
     screenshot("625-a-group-whose-photo-changed-right-before-deleting-came-back-for-review")
     app.doneWithTheDeletion.tap()
+
+    // The newest Photo Group, back among those to review, before the one
+    // the User has yet to review; the shots' is gone.
+    XCTAssertTrue(app.doneWithTheDeletion.waitForNonExistence(timeout: 10))
     app.assertTheList(toReview: [3, 3], reviewed: [])
+    XCTAssertFalse(app.deleteButton.exists)
+    screenshot("6250-the-group-sent-back-is-among-those-to-review-again")
   }
 
   /// The reviewed-all-changing-before-deleting Fixture: the User also
-  /// deletes a shot that the deletion would delete in Photos, so both
+  /// deletes a shot that the Deletion would delete in Photos, so both
   /// reviewed Photo Groups are left out, and the Stand-ins ask nothing.
   @MainActor
   func testWhereNothingIsLeftToDeleteTheAppSaysSoAndIOSAsksNothing() {
@@ -185,7 +191,7 @@ final class DeletingTests: XCTestCase {
 
   /// The app launched on the Stand-ins with the reviewed Fixture named, or
   /// one of its kin, on an empty store that holds its Decisions, answering
-  /// a deletion as `--deletion` names, where given, once its Scan is
+  /// a Deletion as `--deletion` names, where given, once its Scan is
   /// complete, on the list of its three Photo Groups, one to review and two
   /// reviewed.
   @MainActor

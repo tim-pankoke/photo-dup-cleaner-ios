@@ -250,7 +250,7 @@ final class RealLibraryTests: XCTestCase {
   /// reads the library through the PhotoKit adapter, and analyzes it with
   /// the Stand-in analyzer: a Scan, a Keeper marked, a Photo shown
   /// full-screen, the Photo Group reviewed with Done, which returns to the
-  /// list, a deletion of the Photo it does not keep, which the adapter
+  /// list, a Deletion of the Photo it does not keep, which the adapter
   /// reports as failed, as it deletes nothing yet, and "How similar" moved on
   /// the Settings.
   ///
@@ -264,7 +264,9 @@ final class RealLibraryTests: XCTestCase {
   /// before an app marks one a favorite, which the lists show
   /// (`docs/research/vision-photokit-swiftdata-in-tests.md`).
   ///
-  /// Like the smoke test, it keeps a screenshot of the Scan's counts alone.
+  /// Like the smoke test, it keeps a screenshot of the Scan's counts, and
+  /// besides one of what the Deletion came to: elements that show text
+  /// alone, never a photo of the library (ADR 0003).
   @MainActor
   func testTheAppChangesNothingInTheLibraryWhileTheUserDoesWhatItOffers() throws {
     let app = try readoutOfTheSeed("--stand-in-analyzer")
@@ -307,7 +309,7 @@ final class RealLibraryTests: XCTestCase {
     app.assertTheList(toReview: [], reviewed: [3])
 
     // The one Photo of the reviewed Photo Group that is not a Keeper. The
-    // screenshot shows the deletion's text alone.
+    // screenshot shows the Deletion's text alone.
     app.assertTheDeleteButtonDeletes(photos: 1)
     app.confirmTheDeletion()
     app.assertTheDeletionCameTo("Could Not Delete")
