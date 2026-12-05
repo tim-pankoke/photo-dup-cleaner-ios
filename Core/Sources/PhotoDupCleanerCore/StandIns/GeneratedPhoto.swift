@@ -3,8 +3,8 @@
 
   /// A Photo of the in-memory library: its values as the library hands them
   /// out, the image it shows, generated in code, whether it is hidden, and
-  /// where the library finds its thumbnail, and whether the User selected it
-  /// for limited Access.
+  /// where the library finds its thumbnail, whether the User selected it for
+  /// limited Access, and its size, where the library knows it.
   public struct GeneratedPhoto: Sendable {
     /// Where the in-memory library finds a Photo's thumbnail and its
     /// Original, as PhotoKit finds a real one on the iPhone or in iCloud
@@ -37,16 +37,21 @@
     /// Whether the User selected the Photo in iOS's picker when the in-memory
     /// library starts: under limited Access, it hands out only those.
     public private(set) var isSelected: Bool
+    /// Its size in bytes, the sum of its resources, as the library hands it
+    /// out (`PhotoLibrary.sizes(of:)`); nil where the library does not know
+    /// it, as PhotoKit knows none before iOS 27.
+    public private(set) var size: Int?
 
     public init(
       _ photo: Photo, image: GeneratedImage, isHidden: Bool = false,
-      availability: Availability = .onTheIPhone, isSelected: Bool = false
+      availability: Availability = .onTheIPhone, isSelected: Bool = false, size: Int? = nil
     ) {
       self.photo = photo
       self.image = image
       self.isHidden = isHidden
       self.availability = availability
       self.isSelected = isSelected
+      self.size = size
     }
 
     /// The same Photo, hidden.
@@ -61,6 +66,14 @@
       var selected = self
       selected.isSelected = true
       return selected
+    }
+
+    /// The same Photo, of the size in bytes given, or of a size the library
+    /// does not know, where it is nil.
+    public func sized(_ size: Int?) -> GeneratedPhoto {
+      var sized = self
+      sized.size = size
+      return sized
     }
 
     /// The same Photo, only in iCloud Photos.
@@ -83,7 +96,7 @@
     /// with the values given in place of its own: edited, cropped, or marked
     /// a favorite. It keeps its image, unless given another, as a crop so
     /// heavy that it shows something else gives it, and where the library
-    /// finds it, and whether it is hidden or selected.
+    /// finds it, whether it is hidden or selected, and its size.
     public func changed(
       modificationDate: Date? = nil, pixelSize: PixelSize? = nil, isFavorite: Bool? = nil,
       isEdited: Bool? = nil, isScreenshot: Bool? = nil, image: GeneratedImage? = nil
@@ -95,7 +108,7 @@
           pixelSize: pixelSize ?? photo.pixelSize, isFavorite: isFavorite ?? photo.isFavorite,
           isEdited: isEdited ?? photo.isEdited, isScreenshot: isScreenshot ?? photo.isScreenshot),
         image: image ?? self.image, isHidden: isHidden, availability: availability,
-        isSelected: isSelected)
+        isSelected: isSelected, size: size)
     }
 
     /// The same Photo, edited the given seconds after it was last modified.

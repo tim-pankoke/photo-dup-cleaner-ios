@@ -71,6 +71,9 @@ check "CLAUDE.md names App/Local.xcconfig" grep -qF 'App/Local.xcconfig' "$root/
 checklist=$(titled "$setup" 'Checking the app on the iPhone' | sed -nE 's/^[0-9]+\. \*\*([^*]+)\*\*.*/\1/p')
 calibration=$root/docs/research/calibration.md
 check "docs/setup.md has the User's checklist on the iPhone" test -n "$checklist"
+check "which says that its findings go to docs/research/calibration.md" \
+  grep -qF 'The findings go to `docs/research/calibration.md`' \
+  <<<"$(titled "$setup" 'Checking the app on the iPhone')"
 check "docs/research/calibration.md takes its findings" test -f "$calibration"
 while IFS= read -r item; do
   if [ -n "$item" ]; then check "with a heading for \"$item\"" grep -qxF "## $item" "$calibration"; fi

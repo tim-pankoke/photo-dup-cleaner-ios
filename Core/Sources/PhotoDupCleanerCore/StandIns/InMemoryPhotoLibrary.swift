@@ -344,6 +344,17 @@
       return await photos().filter { photoIDs.contains($0.id) }
     }
 
+    /// The sizes of the Photos of those identified that the library holds,
+    /// where it knows them (`GeneratedPhoto.size`).
+    public func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int] {
+      var sizes: [Photo.ID: Int] = [:]
+      for generated in generatedPhotos.withLock({ $0 }) where photoIDs.contains(generated.photo.id)
+      {
+        sizes[generated.photo.id] = generated.size
+      }
+      return sizes
+    }
+
     /// Answers the request to delete the Photos identified as `deleting`
     /// says, after it noted the request (`deletionRequests`): once allowed,
     /// it deletes those of them it holds, or fails where it fails once

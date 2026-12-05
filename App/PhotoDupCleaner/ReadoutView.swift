@@ -5,21 +5,23 @@
   import PhotoDupCleanerCore
   import SwiftUI
 
-  /// The Readout (GLOSSARY.md), which `--readout` shows in place of the
-  /// Photo Groups screen. It asks for full Access, adds the Seed to the
-  /// library and hides the Seed's hidden Photo, and lists what the PhotoKit
-  /// adapter hands out (`Readout.read(_:)`): each Photo, its thumbnail and
-  /// its Original, on a tab each, in the order the adapter hands out the
-  /// Photos, and the Photos of the Seed it does not hand out. A fourth tab,
-  /// Library, lists every asset of the library as PhotoKit holds it, read
-  /// without the adapter (`LibraryAsset`). Then it removes the Seed once the
-  /// User asks.
+  /// The Readout (GLOSSARY.md), which `--readout` shows in place of the Photo
+  /// Groups screen. It asks for full Access, adds the Seed to the library and
+  /// hides the Seed's hidden Photo, and lists what the PhotoKit adapter hands
+  /// out (`Readout.read(_:)`): each Photo with its size, its thumbnail and its
+  /// Original, on a tab each, in the order the adapter hands out the Photos,
+  /// and the Photos of the Seed it does not hand out. A fourth tab, Library,
+  /// lists every asset of the library as PhotoKit holds it, read without the
+  /// adapter (`LibraryAsset`). Then it removes the Seed once the User asks.
   ///
   /// While the library holds the Seed, it opens the app's Photo Groups
   /// screen, the one given, once the User asks, and reads the library again
   /// once the User closes it, so that its UI test sees that what the User did
-  /// there changed nothing in it (spec 0001, user story 66). Until then it
-  /// lists nothing, so that a list it shows is one read after.
+  /// there changed nothing in it but what a Deletion deleted (spec 0002, user
+  /// story 63). Until then it lists nothing, so that a list it shows is one
+  /// read after. Below that screen, it names the Photos a Deletion would
+  /// delete now, by their names in the Seed, or "Not seeded", so that a UI
+  /// test checks before iOS asks that they are the Seed's alone.
   ///
   /// The adapter loads every image through an image manager that hands it
   /// PhotoKit's results off the main thread (`OffMainThreadImageManager`),
@@ -52,6 +54,9 @@
       case library = "Library"
     }
 
+    /// The model of the app's Photo Groups screen, whose Photos to delete
+    /// the Readout names.
+    private let model: LibraryModel
     /// The app's Photo Groups screen, which the Readout opens.
     private let photoGroups: PhotoGroups
     @State private var imageManager = OffMainThreadImageManager()
@@ -64,7 +69,8 @@
     @State private var tab = Tab.photos
     @State private var showsThePhotoGroups = false
 
-    init(@ViewBuilder photoGroups: () -> PhotoGroups) {
+    init(model: LibraryModel, @ViewBuilder photoGroups: () -> PhotoGroups) {
+      self.model = model
       self.photoGroups = photoGroups()
     }
 
@@ -102,16 +108,29 @@
       .sheet(isPresented: $showsThePhotoGroups, onDismiss: readAgain) {
         photoGroups
           .safeAreaInset(edge: .bottom) {
-            Button {
-              showsThePhotoGroups = false
-            } label: {
-              Text(verbatim: "Back to the Readout")
+            VStack(spacing: 8) {
+              Text(verbatim: "To delete: \(namesOfThePhotosToDelete)")
+                .font(.caption)
+                .accessibilityIdentifier("To Delete")
+              Button {
+                showsThePhotoGroups = false
+              } label: {
+                Text(verbatim: "Back to the Readout")
+              }
+              .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.borderedProminent)
           }
           // Only the button closes it, so that the Readout reads again.
           .interactiveDismissDisabled()
       }
+    }
+
+    /// The names in the Seed of the Photos a Deletion would delete now, in
+    /// the model's order, or "Not seeded", such as "512 wide, 511 wide"; or
+    /// "none".
+    private var namesOfThePhotosToDelete: String {
+      let names = model.photosToDelete.map { seed?.name(of: $0.id) ?? "Not seeded" }
+      return names.isEmpty ? "none" : names.joined(separator: ", ")
     }
 
     @ViewBuilder
@@ -183,7 +202,7 @@
     private var rows: [Row] {
       switch tab {
       case .photos:
-        entries.map { Row(kind: "Photo", id: $0.photo.id, lines: Self.photoLines(of: $0.photo)) }
+        entries.map { Row(kind: "Photo", id: $0.photo.id, lines: Self.photoLines(of: $0)) }
       case .thumbnails:
         entries.map {
           Row(kind: "Thumbnail", id: $0.photo.id, lines: [Self.thumbnailLine(of: $0)])
@@ -213,9 +232,11 @@
     }
 
     /// "4032 × 3024 · Favorite", where it is a favorite, edited or a
-    /// screenshot, "Created … · Modified …" to the second, and its
-    /// identifier.
-    private static func photoLines(of photo: Photo) -> [String] {
+    /// screenshot, "Created … · Modified …" to the second, its identifier,
+    /// and "Size 2345678 bytes", as the adapter hands it out, or "Size
+    /// unknown".
+    private static func photoLines(of entry: Readout.Entry) -> [String] {
+      let photo = entry.photo
       let statuses = [
         photo.isFavorite ? "Favorite" : nil, photo.isEdited ? "Edited" : nil,
         photo.isScreenshot ? "Screenshot" : nil,
@@ -223,7 +244,7 @@
       return [
         ([text(of: photo.pixelSize)] + statuses.compactMap { $0 }).joined(separator: " · "),
         "Created \(text(of: photo.creationDate)) · Modified \(text(of: photo.modificationDate))",
-        photo.id,
+        photo.id, entry.size.map { "Size \($0) bytes" } ?? "Size unknown",
       ]
     }
 

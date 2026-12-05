@@ -10,18 +10,18 @@ For each Photo Group, the app suggests the Photos to keep, its Keepers: every fa
 
 The Settings hold "How similar", a slider from stricter to looser without a number, which sets how close two Photos must be to count as similar, and a switch that includes screenshots; under Advanced, the weights of the score and whether edited Photos rank first. The Photo Groups change at once as the slider moves, every setting is kept across launches, and "Reset to Defaults" returns them all to their defaults.
 
-Everything runs on the iPhone. The app opens no network connection of its own: only iOS may fetch a Photo from iCloud Photos when the app asks for one. It reads the library and changes nothing in it, so trying it is safe. Deleting the Photos you do not keep comes with the next spec; `docs/specs/` holds what each spec decided.
+Everything runs on the iPhone. The app opens no network connection of its own: only iOS may fetch a Photo from iCloud Photos when the app asks for one. It changes nothing in the library but deleting the Photos you do not keep: the Delete button deletes those of the Photo Groups you reviewed, after a summary of how many go and how many stay, and, from iOS 27 on, about how much space they free, and iOS asks you before it moves them to Recently Deleted in Photos. `docs/specs/` holds what each spec decided.
 
 ## Development
 
 You need Xcode in the version `.xcode-version` names, and `jq`.
 
-| Command      | Does                                                                                                                       |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `make check` | the format lint, the no-network and read-only checks, the unit tests, the app's build with warnings as errors, the script tests |
-| `make e2e`   | the UI tests on an iPhone simulator; their screenshots land in `artifacts/e2e/`                                            |
-| `make run`   | builds the app and launches it on the simulator                                                                            |
-| `make fmt`   | formats the Swift code                                                                                                     |
+| Command      | Does                                                                                                                                      |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `make check` | the format lint, the no-network check and the check on changes, the unit tests, the app's build with warnings as errors, the script tests |
+| `make e2e`   | the UI tests on an iPhone simulator; their screenshots land in `artifacts/e2e/`                                                           |
+| `make run`   | builds the app and launches it on the simulator                                                                                           |
+| `make fmt`   | formats the Swift code                                                                                                                    |
 
 The app's logic is the Swift package in `Core/`, whose tests run on the Mac, with real Vision on generated images. `App/` holds the Xcode project with the SwiftUI app, its adapter to the photo library, and its UI tests, which run on Stand-ins for the photo library and for Vision. Open `App/PhotoDupCleaner.xcodeproj` in Xcode.
 

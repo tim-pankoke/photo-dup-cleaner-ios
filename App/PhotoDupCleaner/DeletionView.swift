@@ -46,10 +46,11 @@ private struct DeletePhotosLabel: View {
 
 /// The Deletion, which the Delete button opens over the Similar Photos
 /// screen (spec 0002, Deletion): first its summary, which says how many
-/// Photos go and how many stay, and where they go, with its confirm button
-/// and a cancel, which changes nothing; once confirmed, what the Deletion
-/// does, as it reads the library again and then waits for iOS's question,
-/// adding after 10 seconds that the app may have to be launched again
+/// Photos go and how many stay, how much space it frees, where the library
+/// knows, and where they go, with its confirm button and a cancel, which
+/// changes nothing; once confirmed, what the Deletion does, as it reads the
+/// library again and then waits for iOS's question, adding after 10 seconds
+/// that the app may have to be launched again
 /// (`LibraryModel.suggestsALaunch(at:)`); and then what it came to: how many
 /// Photos were deleted, that nothing was left to delete, or iOS's reason why
 /// deleting failed, and how many Photo Groups came back for review. Where
@@ -112,13 +113,19 @@ struct DeletionView: View {
   }
 }
 
-/// The summary of the Deletion: how many Photos go and how many stay, that
-/// they go to Recently Deleted, and with iCloud Photos from all the User's
-/// devices, and the button that confirms it, which waits while the app
-/// checks for changes or a Scan runs, as the Delete button does.
+/// The summary of the Deletion: how many Photos go and how many stay, how
+/// much space it frees once Recently Deleted is emptied, where the library
+/// knows the size of some of them (`LibraryModel.reclaimableSpace()`), as
+/// from iOS 27 on, that they go to Recently Deleted, and with iCloud Photos
+/// from all the User's devices, and the button that confirms it, which waits
+/// while the app checks for changes or a Scan runs, as the Delete button
+/// does.
 private struct DeletionSummary: View {
   let model: LibraryModel
   let confirm: () -> Void
+  /// The space the Deletion frees, once the model has read the sizes of the
+  /// Photos it deletes; nil until then, and where the library knows none.
+  @State private var space: ReclaimableSpace?
 
   var body: some View {
     let (photos, staying) = (model.photosToDelete.count, model.photosStaying)
@@ -126,6 +133,9 @@ private struct DeletionSummary: View {
       Section {
         Label("^[\(photos) photo](inflect: true) will be deleted", systemImage: "trash")
         Label("^[\(staying) photo](inflect: true) will stay", systemImage: "checkmark.circle")
+        if let space {
+          ReclaimableSpaceLabel(space: space)
+        }
       } footer: {
         Text(
           "Only the groups you reviewed. The photos go to Recently Deleted in Photos. With iCloud Photos, they are deleted from all your devices."
@@ -139,6 +149,36 @@ private struct DeletionSummary: View {
         .accessibilityIdentifier("Confirm Deletion")
       }
     }
+    // Read again where the Photos to delete change while it shows, as once
+    // a Check is done.
+    .task(id: model.photosToDelete.map(\.id)) {
+      space = await model.reclaimableSpace()
+    }
+  }
+}
+
+/// How much space the Deletion frees, such as "Frees about 11 MB once
+/// Recently Deleted is emptied", or "at least" where the library does not
+/// know the size of every Photo it deletes.
+private struct ReclaimableSpaceLabel: View {
+  let space: ReclaimableSpace
+
+  var body: some View {
+    switch space {
+    case .about(let bytes):
+      Label(
+        "Frees about \(Self.text(of: bytes)) once Recently Deleted is emptied",
+        systemImage: "internaldrive")
+    case .atLeast(let bytes):
+      Label(
+        "Frees at least \(Self.text(of: bytes)) once Recently Deleted is emptied",
+        systemImage: "internaldrive")
+    }
+  }
+
+  /// The bytes as Files shows a file's size, such as "11 MB".
+  private static func text(of bytes: Int) -> String {
+    Int64(bytes).formatted(.byteCount(style: .file))
   }
 }
 

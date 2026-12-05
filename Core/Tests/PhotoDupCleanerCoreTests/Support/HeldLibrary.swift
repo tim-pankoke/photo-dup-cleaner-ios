@@ -56,6 +56,10 @@
       return await library.photos(identifiedBy: photoIDs)
     }
 
+    func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int] {
+      await library.sizes(of: photoIDs)
+    }
+
     func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
       await library.delete(photoIDs)
     }

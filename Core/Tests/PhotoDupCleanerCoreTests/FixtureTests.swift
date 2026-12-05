@@ -8,7 +8,8 @@
     "copies-far-apart-with-another-copy", "copies-far-apart-with-a-favorite", "series",
     "series-changing-while-away", "series-with-a-chain", "screenshots", "favorites-and-edited",
     "reviewed", "reviewed-changing-before-deleting", "reviewed-all-changing-before-deleting",
-    "reviewed-once-deleted", "reviewed-with-a-new-photo",
+    "reviewed-once-deleted", "reviewed-with-a-new-photo", "reviewed-with-sizes",
+    "reviewed-with-some-sizes",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -47,6 +48,7 @@
     "copies-far-apart-offline", "series", "series-changing-while-away", "series-with-a-chain",
     "screenshots", "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
     "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
+    "reviewed-with-sizes", "reviewed-with-some-sizes",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -608,6 +610,7 @@
 
   private let reviewedFixtures = [
     Fixture.reviewed, .reviewedChangingBeforeDeleting, .reviewedAllChangingBeforeDeleting,
+    .reviewedWithSizes, .reviewedWithSomeSizes,
   ]
 
   @Test(arguments: reviewedFixtures)
@@ -652,6 +655,26 @@
 
     #expect(fixture.decisions.isEmpty)
     #expect(fixture.photosBeforeDeleting == nil)
+  }
+
+  @Test func theReviewedWithSizesFixtureKnowsTheSizeOfEveryPhoto() {
+    #expect(Fixture.reviewedWithSizes.photos.allSatisfy { $0.size != nil })
+  }
+
+  @Test func theReviewedWithSomeSizesFixtureKnowsTheSizesOfAllButTwoPhotosToDelete() {
+    #expect(
+      Fixture.reviewedWithSomeSizes.photos.filter { $0.size == nil }.map(\.photo.id) == [
+        "favorites-and-edited-edited", "favorites-and-edited-shot-2",
+      ])
+  }
+
+  /// As PhotoKit before iOS 27.
+  @Test(
+    arguments: Fixture.all.map(\.name).filter {
+      !["reviewed-with-sizes", "reviewed-with-some-sizes"].contains($0)
+    })
+  func everyOtherFixtureKnowsNoSize(name: String) throws {
+    #expect(try #require(Fixture.named(name)).photos.allSatisfy { $0.size == nil })
   }
 
   @Test func theReviewedFixtureHoldsTheSamePhotosRightBeforeDeleting() {

@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Sourced after testing.sh, with the path of the check under test as its
 # argument, by the tests of the checks that read Swift code through
-# lib/swift-ways.sh: check-no-network_test.sh and check-read-only_test.sh. It
+# lib/swift-ways.sh: check-no-network_test.sh and check-changes_test.sh. It
 # gives them the helpers that run the check on Swift code they write.
 
 swift_ways_check=$1

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests check-read-only.sh on trees of Swift code written here, on a repo of
+# Tests check-changes.sh on trees of Swift code written here, on a repo of
 # its own, and on this repo itself. It reads Swift code through
 # lib/swift-ways.sh, as check-no-network.sh does, whose test covers comments
 # and strings, and hidden and missing directories. make check runs it.
@@ -7,15 +7,19 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/lib/testing.sh"
-source "$here/lib/swift-ways-testing.sh" "$here/check-read-only.sh"
+source "$here/lib/swift-ways-testing.sh" "$here/check-changes.sh"
 
 favorite=$'try await PHPhotoLibrary.shared().performChanges {\n  PHAssetChangeRequest(for: asset).isFavorite = true\n}'
+# scanned_in <file>: the check on a tree of that one file, which holds the
+# deletion that the PhotoKit adapter makes ($deletion).
+scanned_in() { tree "$1" "$deletion" && scanned; }
 tree Sources/Keeper.swift $'import Photos\n\n'"$favorite"
 check "a block of changes to the library fails" fails scanned
 check "the failure names the file, the line and what it found" \
   said "$tmp/tree/Sources/Keeper.swift:3: a block of changes: performChanges"
 check "and the change request in it" said "$tmp/tree/Sources/Keeper.swift:4: a change request: PHAssetChangeRequest"
-check "and the rule it breaks" said 'The app changes nothing in the photo library (CLAUDE.md, Conventions).'
+check "and the rule it breaks" \
+  said 'The app changes nothing in the photo library but the one deletion request in the PhotoKit adapter (CLAUDE.md, Conventions).'
 
 check "so does the block that waits" \
   finds 'try PHPhotoLibrary.shared().performChangesAndWait { remove() }' 'a block of changes: performChangesAndWait'
@@ -89,7 +93,40 @@ check "nor in a string over several lines" \
 check "each file starts outside code of builds for the simulator alone" \
   bash -c 'mkdir -p "$1/tree/Sources" && printf "#if targetEnvironment(simulator)\nlet x = 1\n" >"$1/tree/Sources/A.swift" &&
     printf "%s\n" "$2" >"$1/tree/Sources/B.swift" && ! bash "$3" "$1/tree" 2>/dev/null' \
-  _ "$tmp/files" "$favorite" "$here/check-read-only.sh"
+  _ "$tmp/files" "$favorite" "$here/check-changes.sh"
+
+# The one deletion request in the PhotoKit adapter passes (spec 0002,
+# Deletion): its block of changes, and the request in it to delete the
+# Photos. Every other change fails, in the adapter too.
+adapter=App/PhotoDupCleaner/PhotoKitLibrary.swift
+deletion=$'try await PHPhotoLibrary.shared().performChanges { @Sendable in\n  PHAssetChangeRequest.deleteAssets(assets as NSArray)\n}'
+in_the_adapter() { tree "$adapter" "$1" && scanned; }
+check "the one deletion request in the PhotoKit adapter passes" in_the_adapter "$deletion"
+check "also with the code around it" \
+  in_the_adapter $'import Photos\n\nfunc delete() async throws {\n  '"$deletion"$'\n}'
+check "the same deletion in another file fails" fails scanned_in App/PhotoDupCleaner/Delete.swift
+check "and names its block of changes" \
+  said "$tmp/tree/App/PhotoDupCleaner/Delete.swift:1: a block of changes: performChanges"
+check "and its request" \
+  said "$tmp/tree/App/PhotoDupCleaner/Delete.swift:2: a change request: PHAssetChangeRequest"
+check "and in a file of the adapter's name in another directory" \
+  fails scanned_in Core/Sources/PhotoKitLibrary.swift
+check "a second deletion in the adapter fails" fails in_the_adapter "$deletion"$'\n'"$deletion"
+check "and names its block of changes" said "$tmp/tree/$adapter:4: a block of changes: performChanges"
+check "and its request" said "$tmp/tree/$adapter:5: a change request: PHAssetChangeRequest"
+check "but not the first" fails grep -qE ':[12]: ' "$tmp/stderr"
+check "another change in the adapter's block fails" \
+  fails in_the_adapter $'try await PHPhotoLibrary.shared().performChanges {\n  PHAssetChangeRequest(for: asset).isFavorite = true\n}'
+check "and names it" said "$tmp/tree/$adapter:2: a change request: PHAssetChangeRequest"
+check "and so does a deletion of albums there" \
+  fails in_the_adapter $'try await PHPhotoLibrary.shared().performChanges {\n  PHAssetCollectionChangeRequest.deleteAssetCollections(albums)\n}'
+check "and a deletion in a block of changes that waits" \
+  fails in_the_adapter $'try PHPhotoLibrary.shared().performChangesAndWait {\n  PHAssetChangeRequest.deleteAssets(assets as NSArray)\n}'
+check "and names the block" \
+  said "$tmp/tree/$adapter:1: a block of changes: performChangesAndWait"
+check "a deletion in the adapter's comment does not use up its one" \
+  fails in_the_adapter "// performChanges { PHAssetChangeRequest.deleteAssets(assets) }"$'\n'"$deletion"$'\n'"$deletion"
+check "and the check names the second deletion" said "$tmp/tree/$adapter:5: a block of changes"
 
 tree README.md 'The app uses no performChanges.'
 check "a tree without Swift code passes" scanned
@@ -106,16 +143,22 @@ check "and the one in Core/" \
   said "Core/Sources/Save.swift:1: saving to the library: UIImageWriteToSavedPhotosAlbum"
 check "and only them" fails said Tools/Seed.swift
 
-check "the repo itself passes" bash "$here/check-read-only.sh"
+check "the repo itself passes" bash "$here/check-changes.sh"
 check "make check runs it" \
-  grep -qxF 'bash .github/scripts/check-read-only.sh' <(make --no-print-directory -n -C "$here/../.." check)
+  grep -qxF 'bash .github/scripts/check-changes.sh' <(make --no-print-directory -n -C "$here/../.." check)
+check "and so does make check-changes, as the check on changes is named" \
+  grep -qxF 'bash .github/scripts/check-changes.sh' \
+  <(make --no-print-directory -n -C "$here/../.." check-changes)
 
 # The failure points to CLAUDE.md's Conventions for the rule.
 conventions=$(section "$here/../../CLAUDE.md" '## Conventions')
 check "CLAUDE.md's Conventions state the rule" \
-  grep -qF 'The app changes nothing in the photo library' <<<"$conventions"
-check "and name the check" grep -qF '.github/scripts/check-read-only.sh' <<<"$conventions"
+  grep -qF 'The app changes nothing in the photo library but deleting the Photos the User confirmed' \
+  <<<"$conventions"
+check "and that the one deletion request is the PhotoKit adapter's" \
+  grep -qF 'the one deletion request in the PhotoKit adapter' <<<"$conventions"
+check "and name the check" grep -qF '.github/scripts/check-changes.sh' <<<"$conventions"
 check "and say that it knows only the ways its table lists" \
-  grep -qF 'It knows only the ways that its table lists' <<<"$(grep -F 'check-read-only.sh' <<<"$conventions")"
+  grep -qF 'It knows only the ways that its table lists' <<<"$(grep -F 'check-changes.sh' <<<"$conventions")"
 
 finish
