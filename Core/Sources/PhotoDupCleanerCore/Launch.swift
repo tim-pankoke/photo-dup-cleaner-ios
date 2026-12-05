@@ -25,7 +25,7 @@ import Foundation
 /// - `--continued-task <answer>`, beside `--stand-ins`, has their scheduler
 ///   answer each submission so: `runs`, where it runs the task, so that a
 ///   Scan the User started with a tap goes on as the app leaves the
-///   foreground, for as long as the app keeps running there; or `refused`,
+///   foreground, for as long as the app keeps running there; or `refuses`,
 ///   as without the argument. Without `--stand-ins`, it changes nothing.
 /// - `--access <access>`, beside `--stand-ins`, starts the in-memory library
 ///   with another Access: `not-yet-asked`, `full`, `limited`, `denied` or
@@ -182,7 +182,7 @@ private struct LaunchOptions {
     ]
     /// The answers that `--continued-task` names, by their names.
     private static let continuedTaskAnswers: [String: StandInContinuedTaskScheduler.Answer] = [
-      "runs": .runs, "refused": .refuses,
+      "runs": .runs, "refuses": .refuses,
     ]
   #endif
 

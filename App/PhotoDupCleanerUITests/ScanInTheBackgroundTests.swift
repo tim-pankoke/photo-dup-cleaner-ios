@@ -48,7 +48,7 @@ final class ScanInTheBackgroundTests: XCTestCase {
     throws
   {
     let app = XCUIApplication.onStandIns(
-      fixture: "large", holdingTheScanAfter: Self.heldAfter, continuedTask: "refused")
+      fixture: "large", holdingTheScanAfter: Self.heldAfter, continuedTask: "refuses")
     app.readTheLibrary(takingSeconds: Self.readingSeconds)
     app.launch()
     app.startAHeldScan(heldAfter: Self.heldAfter, of: 100, within: Self.untilTheLibraryIsRead)

@@ -26,7 +26,7 @@ extension XCUIApplication {
   /// Fixture's, with its Scan held after `holdingTheScanAfter` Photos as
   /// `holdTheScan(after:)` holds it, and with the answer named to the
   /// continued task of a Scan the User starts with a tap: `runs`, so that
-  /// the Scan goes on as the app leaves the foreground, or `refused`, as
+  /// the Scan goes on as the app leaves the foreground, or `refuses`, as
   /// without the answer, as the simulator refuses every task. Core reads
   /// these arguments in `Launch`.
   @MainActor

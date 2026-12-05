@@ -350,7 +350,7 @@
   }
 
   @MainActor
-  @Test(.waitLimit, arguments: [("runs", LibraryModel.ScanState.running), ("refused", .paused)])
+  @Test(.waitLimit, arguments: [("runs", LibraryModel.ScanState.running), ("refuses", .paused)])
   func theContinuedTaskArgumentHasTheStandInsRunOrRefuseTheTaskOfATappedScan(
     answer: String, stateAsTheAppLeaves: LibraryModel.ScanState
   ) async throws {
@@ -383,7 +383,7 @@
     }
   }
 
-  @MainActor @Test(arguments: ["run", "refuses", "ends", ""])
+  @MainActor @Test(arguments: ["run", "refused", "ends", ""])
   func theContinuedTaskArgumentWithAnUnknownAnswerStopsTheLaunch(answer: String) {
     #expect(throws: LaunchArgumentError.unknownContinuedTaskAnswer(answer)) {
       try launch("--stand-ins", "small", "--continued-task", answer)
