@@ -104,4 +104,36 @@
     try #require(await eventually { model.photosAnalyzed == analyzed })
     return (model, analyzer, scan)
   }
+
+  /// A Scan that a test caught mid-way, as `CaughtScan`, in the continued
+  /// task that the Stand-in for iOS's scheduler runs: with the scheduler and
+  /// the task.
+  typealias CaughtScanInItsContinuedTask = (
+    model: LibraryModel, analyzer: WatchedAnalyzer, scan: Task<Void, Never>,
+    scheduler: StandInContinuedTaskScheduler, task: StandInContinuedTask
+  )
+
+  /// Starts a Scan of twelve Photos as the User's tap, as
+  /// `scanCaught(after:of:store:)` does, on the store given or a new one in
+  /// memory, and returns it once it has analyzed five, in the continued task
+  /// that the Stand-in for iOS's scheduler runs.
+  @MainActor
+  func scanCaughtInItsContinuedTask(
+    store: (any LibraryModelStore)? = nil
+  ) async throws -> CaughtScanInItsContinuedTask {
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
+    let (model, analyzer, scan) = try await scanCaught(
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
+      continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
+    return (model, analyzer, scan, scheduler, task)
+  }
+
+  /// How the app ended the continued task: each time it ended it, once it
+  /// has, as `eventually` waits for it.
+  @MainActor
+  func endings(of task: StandInContinuedTask) async -> [StandInContinuedTask.Ending] {
+    _ = await eventually { !task.endings.isEmpty }
+    return task.endings
+  }
 #endif

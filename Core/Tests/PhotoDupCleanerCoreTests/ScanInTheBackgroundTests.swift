@@ -14,11 +14,7 @@
   func aTappedScanWhoseContinuedTaskIOSRunsGoesOnWhenTheAppLeavesAndEndsItOnceComplete()
     async throws
   {
-    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
-    let (model, analyzer, scan) = try await scanCaught(
-      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
-      continuedTaskScheduler: scheduler)
-    let task = try #require(scheduler.tasks.first)
+    let (model, analyzer, scan, scheduler, task) = try await scanCaughtInItsContinuedTask()
 
     model.leaveTheForeground()
 
@@ -28,18 +24,13 @@
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 12)
     #expect(model.lastScanOutcome == .complete)
-    #expect(await eventually { !task.endings.isEmpty })
-    #expect(task.endings == [.complete])
+    #expect(await endings(of: task) == [.complete])
     #expect(scheduler.submissions == 1)
   }
 
   @MainActor @Test(.waitLimit)
   func aScanThatGoesOnWhileTheAppIsAwayKeepsGoingAsItReturnsAndLeavesAgain() async throws {
-    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
-    let (model, analyzer, scan) = try await scanCaught(
-      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
-      continuedTaskScheduler: scheduler)
-    let task = try #require(scheduler.tasks.first)
+    let (model, analyzer, scan, scheduler, task) = try await scanCaughtInItsContinuedTask()
     model.leaveTheForeground()
 
     await model.open()
@@ -51,8 +42,7 @@
     await scan.value
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 12)
-    #expect(await eventually { !task.endings.isEmpty })
-    #expect(task.endings == [.complete])
+    #expect(await endings(of: task) == [.complete])
     #expect(scheduler.submissions == 1)
   }
 
@@ -110,11 +100,8 @@
     async throws
   {
     let store = try SwiftDataStore()
-    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
-    let (model, analyzer, scan) = try await scanCaught(
-      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
-      continuedTaskScheduler: scheduler)
-    let task = try #require(scheduler.tasks.first)
+    let (model, analyzer, scan, scheduler, task) = try await scanCaughtInItsContinuedTask(
+      store: store)
     model.leaveTheForeground()
 
     task.endAsIOSDoes()
@@ -122,8 +109,7 @@
     try #require(await eventually { model.scanState == .paused })
     await scan.value
     #expect(model.lastScanOutcome == .unfinished)
-    #expect(await eventually { !task.endings.isEmpty })
-    #expect(task.endings == [.incomplete])
+    #expect(await endings(of: task) == [.incomplete])
     // Saved before the app ended the task, after which iOS may suspend it.
     #expect(try await store.analyses().count == 5)
     #expect(try await store.scanOutcome() == .unfinished)
@@ -140,11 +126,8 @@
     async throws
   {
     let store = try SwiftDataStore()
-    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
-    let (model, analyzer, scan) = try await scanCaught(
-      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
-      continuedTaskScheduler: scheduler)
-    let task = try #require(scheduler.tasks.first)
+    let (model, analyzer, scan, _, task) = try await scanCaughtInItsContinuedTask(
+      store: store)
 
     task.endAsIOSDoes()
 
@@ -154,27 +137,22 @@
     await scan.value
     #expect(model.lastScanOutcome == .unfinished)
     #expect(try await store.analyses().count == 5)
-    #expect(await eventually { !task.endings.isEmpty })
-    #expect(task.endings == [.incomplete])
+    #expect(await endings(of: task) == [.incomplete])
     analyzer.letGo()
   }
 
   @MainActor @Test(.waitLimit)
   func cancellingAScanInTheAppEndsItsContinuedTaskAndCountsAsCancelledByTheUser() async throws {
     let store = try SwiftDataStore()
-    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
-    let (model, analyzer, scan) = try await scanCaught(
-      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
-      continuedTaskScheduler: scheduler)
-    let task = try #require(scheduler.tasks.first)
+    let (model, analyzer, scan, _, task) = try await scanCaughtInItsContinuedTask(
+      store: store)
 
     model.cancel()
     await scan.value
 
     #expect(model.scanState == .cancelled)
     #expect(model.lastScanOutcome == .cancelledByTheUser)
-    #expect(await eventually { !task.endings.isEmpty })
-    #expect(task.endings == [.incomplete])
+    #expect(await endings(of: task) == [.incomplete])
     #expect(try await store.scanOutcome() == .cancelledByTheUser)
     #expect(try await store.analyses().count == 5)
     analyzer.letGo()
@@ -244,8 +222,7 @@
     scheduler.runTheWaitingTasks()
 
     let task = try #require(scheduler.tasks.first)
-    #expect(await eventually { !task.endings.isEmpty })
-    #expect(task.endings == [.incomplete])
+    #expect(await endings(of: task) == [.incomplete])
     #expect(task.shown.isEmpty)
     #expect(model.scanState == .paused)
     analyzer.letGo()
@@ -272,8 +249,7 @@
 
     try #require(await eventually { model.scanState == .paused })
     await scan.value
-    #expect(await eventually { !task.endings.isEmpty })
-    #expect(task.endings == [.incomplete])
+    #expect(await endings(of: task) == [.incomplete])
     analyzer.letGo()
   }
 #endif
