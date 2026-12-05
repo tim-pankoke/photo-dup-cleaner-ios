@@ -86,7 +86,7 @@ public final class LibraryModel {
 
   public private(set) var scanState = ScanState.idle {
     // Only a running Scan goes on in its continued task.
-    didSet { if scanState != .running { continuedTask = nil } }
+    didSet { if scanState != .running { continuedTaskOfTheScan.scanStopped() } }
   }
   /// The Photos the library handed out when a Scan, or a Check, last read it:
   /// the running one, or, until that has read the library, the last one.
@@ -123,7 +123,10 @@ public final class LibraryModel {
   /// how many Photos there are. Each change shows in the Scan's continued
   /// task, where iOS runs one, as `photosDone` of `photosInLibrary`.
   public private(set) var progress: Double? {
-    didSet { showTheProgress() }
+    didSet {
+      continuedTaskOfTheScan.show(
+        progress == nil ? nil : ScanProgress(photosDone: photosDone, of: photosInLibrary))
+    }
   }
 
   /// The Photo Groups of the library's Photos, newest first by their newest
@@ -364,18 +367,10 @@ public final class LibraryModel {
   private let analyzer: any PhotoAnalyzer
   private let store: any LibraryModelStore
   private let analysisVersion: Int
-  /// What submits the continued task of a Scan that the User started with a
-  /// tap; none where the app has none, and every Scan runs as one whose task
-  /// iOS refused.
-  private let continuedTaskScheduler: (any ContinuedTaskScheduler)?
-  /// The continued task of the running Scan, while iOS runs it: from when
-  /// iOS runs the task of a Scan that the User started with a tap, until the
-  /// Scan stops, or iOS ends the task. While there is one, leaving the
-  /// foreground does not pause the Scan (`leaveTheForeground()`).
-  private var continuedTask: (any ContinuedTask)?
-  /// The Scan whose continued task iOS ended last, which may come before
-  /// the model learns that the task runs.
-  private var scanWhoseContinuedTaskIOSEnded: Task<Bool, Never>?
+  /// The continued task of the running Scan, where the User started it with
+  /// a tap. While iOS runs it, leaving the foreground does not pause the
+  /// Scan (`leaveTheForeground()`).
+  private let continuedTaskOfTheScan: ContinuedTaskOfTheScan
 
   /// The User's Decisions: those the store kept, once the model has read
   /// them, and those made since. Each change publishes `photoGroups` with
@@ -405,7 +400,7 @@ public final class LibraryModel {
     self.analyzer = analyzer
     self.store = store
     self.analysisVersion = analysisVersion
-    self.continuedTaskScheduler = continuedTaskScheduler
+    continuedTaskOfTheScan = ContinuedTaskOfTheScan(scheduler: continuedTaskScheduler)
     access = library.access
   }
 
@@ -498,7 +493,7 @@ public final class LibraryModel {
   /// so that its Check continues where this one stopped.
   public func leaveTheForeground() {
     hasLeftTheForeground = true
-    if continuedTask == nil { pause() }
+    if !continuedTaskOfTheScan.runs { pause() }
     libraryChecks.last?.cancel()
   }
 
@@ -834,31 +829,16 @@ public final class LibraryModel {
       return await run()
     }
     scanTask = task
-    if tapped { submitTheContinuedTask(of: task) }
-    _ = await task.value
-  }
-
-  /// Submits the continued task of the Scan given, which the User started
-  /// with a tap, so that the Scan goes on once they leave the app while iOS
-  /// runs the task; and ends the task once the Scan has stopped and the store
-  /// keeps what the screen shows, so that iOS may suspend the app then.
-  private func submitTheContinuedTask(of scan: Task<Bool, Never>) {
-    guard let continuedTaskScheduler else { return }
-    Task {
-      guard
-        let task = await continuedTaskScheduler.submit(whenIOSEndsIt: {
-          self.iOSEndedTheContinuedTask(of: scan)
-        })
-      else { return }
-      // Not one iOS ended already, nor one of a Scan that stopped.
-      if scanTask == scan, scanState == .running, scanWhoseContinuedTaskIOSEnded != scan {
-        continuedTask = task
-        showTheProgress()
-      }
-      let complete = await scan.value
-      await waitUntilTheStoreKeepsWhatItShows()
-      task.end(complete: complete)
+    if tapped {
+      // Where iOS ends the task while the app is away, the Scan pauses, as
+      // one without a task does when the app leaves, and counts as
+      // unfinished; in the foreground, it goes on, and pauses once the app
+      // leaves.
+      continuedTaskOfTheScan.submit(
+        for: task, whenIOSEndsIt: { if self.hasLeftTheForeground { self.pause() } },
+        untilSaved: { await self.waitUntilTheStoreKeepsWhatItShows() })
     }
+    _ = await task.value
   }
 
   private func stop(as state: ScanState) {
@@ -867,25 +847,6 @@ public final class LibraryModel {
     keep(state == .cancelled ? .cancelledByTheUser : .unfinished)
     progress = nil
     scanTask?.cancel()
-  }
-
-  /// Takes the continued task of the Scan given as ended by iOS: where the
-  /// app is away, the Scan pauses, as one without a task does when the app
-  /// leaves, and counts as unfinished; in the foreground, it goes on, and
-  /// pauses once the app leaves.
-  private func iOSEndedTheContinuedTask(of scan: Task<Bool, Never>) {
-    scanWhoseContinuedTaskIOSEnded = scan
-    guard scanTask == scan, continuedTask != nil else { return }
-    continuedTask = nil
-    if hasLeftTheForeground { pause() }
-  }
-
-  /// Shows the running Scan's progress in its continued task, where iOS runs
-  /// one, once the Scan has read the library: the Photos it is done with,
-  /// of the library's.
-  private func showTheProgress() {
-    guard progress != nil else { return }
-    continuedTask?.show(ScanProgress(photosDone: photosDone, of: photosInLibrary))
   }
 
   /// Takes the Scan outcome as the last Scan's, and saves it, after those
