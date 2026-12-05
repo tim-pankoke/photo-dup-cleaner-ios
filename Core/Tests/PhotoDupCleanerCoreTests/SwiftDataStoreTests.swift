@@ -120,6 +120,20 @@ import Testing
   #expect(try await store.decisions() == [decision])
 }
 
+/// When each of its Photos was last modified as the User reviewed it, to
+/// the fraction of a second, as a Deletion compares them.
+@Test func aReviewedDecisionComesBackFromTheStoreWithWhenItsPhotosWereLastModified() async throws {
+  let directory = temporaryDirectory()
+  let reviewed = Date(timeIntervalSince1970: 1_780_308_000.123_456)
+  let decision = Decision(
+    photoIDs: ["a", "b"], keepers: ["a"], isReviewed: true,
+    modificationDatesAsReviewed: ["a": reviewed, "b": reviewed + 86_400.25])
+
+  try await SwiftDataStore(directory: directory).save(decision)
+
+  #expect(try await SwiftDataStore(directory: directory).decisions() == [decision])
+}
+
 @Test func anUnreviewedDecisionReplacesAReviewedOneOnTheSamePhotos() async throws {
   let store = try SwiftDataStore()
   let unreviewed = Decision(photoIDs: ["a", "b"], keepers: ["a", "b"])
@@ -172,6 +186,68 @@ import Testing
 
   #expect(try await SwiftDataStore(directory: directory).decisions() == [decision])
 }
+
+@Test func theStoreDeletesTheDecisionsOnExactlyThePhotosGivenAndKeepsEveryOther() async throws {
+  let store = try SwiftDataStore()
+  let kept = [
+    Decision(photoIDs: ["a", "b"], keepers: ["a"]),
+    Decision(photoIDs: ["e", "f"], keepers: ["f"], isReviewed: true),
+  ]
+  try await store.save(Decision(photoIDs: ["a", "b", "c"], keepers: ["a"], isReviewed: true))
+  try await store.save(Decision(photoIDs: ["d", "e"], keepers: ["d"]))
+  for decision in kept {
+    try await store.save(decision)
+  }
+
+  try await store.deleteDecisions(on: [["c", "b", "a"], ["d", "e"], ["x", "y"]])
+
+  #expect(try await Set(store.decisions()) == Set(kept))
+}
+
+@Test func deletingTheDecisionsOnNoPhotosKeepsEveryDecision() async throws {
+  let store = try SwiftDataStore()
+  let decision = Decision(photoIDs: ["a", "b"], keepers: ["a"])
+  try await store.save(decision)
+
+  try await store.deleteDecisions(on: [])
+
+  #expect(try await store.decisions() == [decision])
+}
+
+// Only debug builds start a store with Decisions, for the Stand-ins and the
+// tests.
+#if DEBUG
+  @Test func aStoreInMemoryHoldsTheDecisionsItIsGiven() async throws {
+    let decisions = [
+      Decision(photoIDs: ["a", "b"], keepers: ["a"], isReviewed: true),
+      Decision(photoIDs: ["c", "d"], keepers: ["c", "d"]),
+    ]
+
+    #expect(try await SwiftDataStore(holding: decisions).decisions() == decisions)
+  }
+
+  @Test func aStoreOpenedErasingHoldsOnlyTheDecisionsItIsGiven() async throws {
+    let directory = temporaryDirectory()
+    try await SwiftDataStore(directory: directory).save(
+      Decision(photoIDs: ["a", "b"], keepers: ["a"]))
+    let given = Decision(photoIDs: ["c", "d"], keepers: ["d"], isReviewed: true)
+
+    let store = try SwiftDataStore(directory: directory, erasing: true, holding: [given])
+
+    #expect(try await store.decisions() == [given])
+  }
+
+  @Test func aDecisionTheStoreIsGivenReplacesOneItKeptOnTheSamePhotos() async throws {
+    let directory = temporaryDirectory()
+    try await SwiftDataStore(directory: directory).save(
+      Decision(photoIDs: ["a", "b"], keepers: ["a"]))
+    let given = Decision(photoIDs: ["b", "a"], keepers: ["b"], isReviewed: true)
+
+    let store = try SwiftDataStore(directory: directory, holding: [given])
+
+    #expect(try await store.decisions() == [given])
+  }
+#endif
 
 @Test func aStoreOpenedErasingHoldsNoDecision() async throws {
   let directory = temporaryDirectory()

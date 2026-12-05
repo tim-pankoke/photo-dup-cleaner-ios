@@ -1,10 +1,10 @@
 import CoreGraphics
 
-/// The photo library a Scan reads. For the app, the PhotoKit adapter
-/// (`App/PhotoDupCleaner/PhotoKitLibrary.swift`) implements it and reads the
-/// real one; tests and UI tests read the in-memory library of generated
-/// Photos (ADR 0003), and the smoke test and the Readout read the
-/// simulator's own library through the adapter.
+/// The photo library a Scan reads, and a Deletion deletes from. For the app,
+/// the PhotoKit adapter (`App/PhotoDupCleaner/PhotoKitLibrary.swift`)
+/// implements it and reads the real one; tests and UI tests read the
+/// in-memory library of generated Photos (ADR 0003), and the smoke test and
+/// the Readout read the simulator's own library through the adapter.
 public protocol PhotoLibrary: Sendable {
   /// What the User lets the app read of the library now. Reading it asks the
   /// User nothing.
@@ -37,4 +37,32 @@ public protocol PhotoLibrary: Sendable {
   /// fetches it from iCloud Photos where the iPhone lacks it. A Scan never
   /// asks for one. It throws where none comes.
   func original(of photo: Photo) async throws -> CGImage
+
+  /// The Photos of those identified that the library holds now, as
+  /// `photos()` hands them out: hidden ones excluded, under limited Access
+  /// only the selected ones, in creation order. A Photo that is gone is not
+  /// among them. The Library Model reads them right before it asks iOS to
+  /// delete Photos, to find those that changed since it last read them
+  /// (spec 0002, Deletion).
+  func photos(identifiedBy photoIDs: Set<Photo.ID>) async -> [Photo]
+
+  /// Asks iOS to delete the Photos identified, all in one request, so that
+  /// iOS asks the User once, and returns iOS's answer once the User has
+  /// answered and iOS is done. iOS moves the Photos it deletes to Recently
+  /// Deleted in Photos, and with iCloud Photos deletes them from all the
+  /// User's devices. Nothing but iOS ends the request: for some Photos, iOS
+  /// never asks, and the request never returns (spec 0002, Further Notes).
+  /// Only `LibraryModel.delete()` asks, behind the review and the summary.
+  func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer
+}
+
+/// How iOS answered the app's request to delete Photos (spec 0002,
+/// Deletion).
+public enum DeletionAnswer: Sendable, Hashable {
+  /// The User allowed it in iOS's question, and iOS deleted the Photos.
+  case deleted
+  /// The User answered "Don't Allow", and iOS deleted nothing.
+  case declined
+  /// iOS could not delete the Photos, for the reason it gives.
+  case failed(reason: String)
 }

@@ -38,6 +38,15 @@ struct StripedLibrary: PhotoLibrary {
     Self.stripes(photo.pixelSize)
   }
 
+  func photos(identifiedBy photoIDs: Set<Photo.ID>) async -> [Photo] {
+    held.filter { photoIDs.contains($0.id) }
+  }
+
+  /// It deletes nothing: the tests of release builds delete nothing.
+  func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
+    .failed(reason: "The striped library deletes nothing.")
+  }
+
   /// Red and blue stripes across, eight of them, at the size given. They are
   /// drawn here, since `Drawing` and the Bitmap that draws it exist in debug
   /// builds only.

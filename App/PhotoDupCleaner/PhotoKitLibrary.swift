@@ -22,6 +22,12 @@ import UIKit
 /// - **Originals**: it loads them with network access allowed, for the
 ///   full-screen view, in their own colors and dynamic range. A Scan never
 ///   asks for one.
+/// - **Photos by their identifiers**: it fetches those of the library's
+///   still images that it holds, as the Deletion reads them again right
+///   before it asks iOS.
+/// - **Deletion**: not yet. It reports that deleting failed, and changes
+///   nothing in the library: the request to iOS comes with the ticket that
+///   lets the app delete from a real library (spec 0002, Deletion).
 ///
 /// The Readout's UI test checks each on the Seed, in the simulator
 /// (`RealLibraryTests`). Another UI test there checks that the app changes
@@ -67,13 +73,35 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   }
 
   func photos() async -> [Photo] {
+    let assets = PHAsset.fetchAssets(with: .image, options: Self.fetchOptions)
+    return assets.objects(at: IndexSet(integersIn: 0..<assets.count)).map(Photo.init)
+  }
+
+  func photos(identifiedBy photoIDs: Set<Photo.ID>) async -> [Photo] {
+    guard !photoIDs.isEmpty else { return [] }
+    let assets = PHAsset.fetchAssets(
+      withLocalIdentifiers: Array(photoIDs), options: Self.fetchOptions)
+    // Still images alone, and no hidden one, as `photos()` hands them out,
+    // whatever the fetch by identifier makes of the options.
+    return assets.objects(at: IndexSet(integersIn: 0..<assets.count))
+      .filter { $0.mediaType == .image && !$0.isHidden }.map(Photo.init)
+  }
+
+  /// Deletes nothing yet, and says so: the app deletes from the Stand-ins
+  /// alone until a later ticket of spec 0002.
+  func delete(_ photoIDs: Set<Photo.ID>) async -> DeletionAnswer {
+    .failed(reason: "\(Bundle.main.displayName) cannot delete from your photo library yet.")
+  }
+
+  /// The options of every fetch of the library's Photos: sorted by creation
+  /// date, without hidden ones, and of a burst only its key photo.
+  private static var fetchOptions: PHFetchOptions {
     let options = PHFetchOptions()
     options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
     // PhotoKit's defaults, named, since the spec rests on them.
     options.includeHiddenAssets = false
     options.includeAllBurstAssets = false
-    let assets = PHAsset.fetchAssets(with: .image, options: options)
-    return assets.objects(at: IndexSet(integersIn: 0..<assets.count)).map(Photo.init)
+    return options
   }
 
   func thumbnail(of photo: Photo) async throws -> Thumbnail {
