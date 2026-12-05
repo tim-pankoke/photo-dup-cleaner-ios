@@ -10,7 +10,7 @@ For each Photo Group, the app suggests the Photos to keep, its Keepers: every fa
 
 The Settings hold "How similar", a slider from stricter to looser without a number, which sets how close two Photos must be to count as similar, and a switch that includes screenshots; under Advanced, the weights of the score and whether edited Photos rank first. The Photo Groups change at once as the slider moves, every setting is kept across launches, and "Reset to Defaults" returns them all to their defaults.
 
-Everything runs on the iPhone. The app opens no network connection of its own: only iOS may fetch a Photo from iCloud Photos when the app asks for one. It reads the library and changes nothing in it, so trying it is safe. Deleting the Photos you do not keep comes with the next spec; `docs/specs/` holds what each spec decided.
+Everything runs on the iPhone. The app opens no network connection of its own: only iOS may fetch a Photo from iCloud Photos when the app asks for one. It changes nothing in the library but deleting the Photos you do not keep: the Delete button deletes those of the Photo Groups you reviewed, after a summary of how many go and how many stay, and, from iOS 27 on, about how much space they free, and iOS asks you before it moves them to Recently Deleted in Photos. `docs/specs/` holds what each spec decided.
 
 ## Development
 
