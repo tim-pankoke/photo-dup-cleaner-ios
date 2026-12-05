@@ -65,10 +65,7 @@ final class PhotoGroupScreenTests: XCTestCase {
   func testAPhotoGroupOpenedWhileAScanRunsShowsThePhotoTheScanAddsToIt() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", holdingTheScanAfter: 7)
     app.launch()
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("7", of: 8).waitForExistence(timeout: 30))
-    app.buttons["Cancel"].tap()
-    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    app.startAScanAndCancelIt(heldAfter: 7, of: 8)
     app.terminate()
     app.launchAgainOnItsStore()
     XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10))

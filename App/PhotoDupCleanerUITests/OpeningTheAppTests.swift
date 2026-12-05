@@ -225,10 +225,7 @@ final class OpeningTheAppTests: XCTestCase {
   func testACancelledScanStaysCancelledAtTheNextLaunchUntilTheUserStartsAScan() {
     let app = XCUIApplication.onStandIns(fixture: "series", holdingTheScanAfter: 7)
     app.launch()
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("7", of: 12).waitForExistence(timeout: 30))
-    app.buttons["Cancel"].tap()
-    XCTAssertTrue(app.cancelled.waitForExistence(timeout: 10))
+    app.startAScanAndCancelIt(heldAfter: 7, of: 12)
     app.terminate()
     app.holdTheScan(after: 12)
 
@@ -246,6 +243,39 @@ final class OpeningTheAppTests: XCTestCase {
 
     assertTheSeriesPhotoGroups(in: app)
     screenshot("104-the-users-tap-scans-the-photos-the-cancelled-scan-left")
+  }
+
+  /// The Stand-ins hold the Scan of the series-changing-while-away Fixture
+  /// after its first seven Photos, the four shots of its series among them
+  /// and not the copy of the first Photo, and the library loses that copy
+  /// and the second shot as the app leaves the foreground, as where the
+  /// User deletes them in Photos meanwhile.
+  @MainActor
+  func testAfterACancelledScanPhotosDeletedWhileTheAppWasAwayAreGoneOnItsReturnWithoutAScan() {
+    let app = XCUIApplication.onStandIns(
+      fixture: "series-changing-while-away", holdingTheScanAfter: 7)
+    app.launch()
+    app.startAScanAndCancelIt(heldAfter: 7, of: 12)
+    app.assertTheScreenLists(photoGroups: 1)
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 4)
+
+    sendToTheBackground(app)
+    app.activate()
+
+    // The series' Photo Group holds the three shots left.
+    XCTAssertTrue(app.photoGroups.firstMatch.staticTexts["3 photos"].waitForExistence(timeout: 30))
+    app.assertTheScreenLists(photoGroups: 1)
+    assertPhotoGroup(app.photoGroups.firstMatch, photos: 3)
+    // Neither a Scan nor a Check analyzed anything: the Scan is still the
+    // cancelled one, with its count as it stopped, which a Check would have
+    // counted again among the ten Photos left.
+    XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
+    XCTAssertFalse(app.lookingThroughThePhotos.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.cancelled.exists)
+    XCTAssertTrue(app.photosChecked("7", of: 12).exists)
+    XCTAssertTrue(app.findSimilarPhotos.exists)
+    screenshot(
+      "105-after-a-cancelled-scan-photos-deleted-while-the-app-was-away-are-gone-on-its-return")
   }
 
   /// Asserts that the screen lists the series Fixture's two Photo Groups,
