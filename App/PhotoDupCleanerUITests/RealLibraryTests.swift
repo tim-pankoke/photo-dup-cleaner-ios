@@ -245,11 +245,12 @@ final class RealLibraryTests: XCTestCase {
   /// The app reads the library only, and changes nothing in it (spec 0001,
   /// user story 66). The User does what the app offers, on the Photo Groups
   /// screen that the Readout opens on the library with the Seed in it, which
-  /// so holds a Photo Group: the Seed's three Photos on either side of 512
-  /// pixels, which show one image. That screen reads the library through
-  /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
-  /// Scan, a Keeper marked, a Photo shown full-screen, and "How similar"
-  /// moved on the Settings.
+  /// so holds one Photo Group: the Seed's three Photos on either side of 512
+  /// pixels, which show one image; the stock photos form none. That screen
+  /// reads the library through the PhotoKit adapter, and analyzes it with
+  /// the Stand-in analyzer: a Scan, a Keeper marked, a Photo shown
+  /// full-screen, the Photo Group reviewed with Done, which returns to the
+  /// list, and "How similar" moved on the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -281,24 +282,27 @@ final class RealLibraryTests: XCTestCase {
     screenshotOfTheCounts(
       "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
 
+    // The Seed's Photo Group alone: the stock photos form none.
+    app.assertTheList(toReview: [3], reviewed: [])
     let photoGroup = app.photoGroups.firstMatch
-    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertPhotoGroup(photoGroup, photos: 3)
     photoGroup.tap()
     app.assertThePhotoGroupScreenShows(photos: 3)
-    XCTAssertEqual(app.grid.keeperBadges.count, 1)
+    XCTAssertEqual(app.grid.keepMarks.count, 1)
     // The newest of the Photos the Suggestion does not keep.
     let notKept = try XCTUnwrap(
-      app.gridPhotos.allElementsBoundByIndex.first { $0.keeperBadges.count == 0 })
-    notKept.thumbnails.firstMatch.tap()
-    XCTAssertTrue(notKept.keeperBadges.firstMatch.waitForExistence(timeout: 10))
-    XCTAssertEqual(app.grid.keeperBadges.count, 2)
+      app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 })
+    notKept.keepToggle.tap()
+    XCTAssertTrue(notKept.keepMarks.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.grid.keepMarks.count, 2)
 
-    app.gridPhotos.element(boundBy: 2).thumbnails.firstMatch.press(forDuration: 1)
+    app.openFullScreen(photo: 2)
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
-    app.buttons["Close"].tap()
-    XCTAssertTrue(app.navigationBars["3 photos"].waitForExistence(timeout: 10))
-    app.backToSimilarPhotos.tap()
+    app.closeTheFullScreenView(photos: 3)
+    app.done.tap()
+    // No other Photo Group is left to review, so Done returns to the list.
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    app.assertTheList(toReview: [], reviewed: [3])
 
     openTheSettings(in: app)
     let howSimilar = app.howSimilar
@@ -476,12 +480,14 @@ extension XCUIApplication {
 
   /// Closes the Photo Groups screen that the Readout opened, where it is
   /// open, with what a test that failed there left over it: the full-screen
-  /// view, which hides it, or the Settings. It tells whether it closed the
-  /// screen.
+  /// view, which hides it, or the Settings, by their own Done. The Photo
+  /// Group screen's Done it leaves alone, since it would review the Photo
+  /// Group, and open the next one: its button "Back to the Readout" closes
+  /// the screen from there too. It tells whether it closed the screen.
   @MainActor
   fileprivate func returnToTheReadout() -> Bool {
     var closed = false
-    for close in [buttons["Close"], buttons["Done"]] where close.exists {
+    for close in [buttons["Close"], doneOnTheSettings] where close.exists {
       close.tap()
       closed = true
     }

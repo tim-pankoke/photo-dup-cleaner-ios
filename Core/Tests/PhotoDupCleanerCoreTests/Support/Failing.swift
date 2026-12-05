@@ -1,5 +1,6 @@
 #if DEBUG
   import CoreGraphics
+  import Foundation
   import PhotoDupCleanerCore
 
   struct Failure: Error {}
@@ -12,7 +13,8 @@
   }
 
   /// A store that can read, save and delete nothing: no Analysis, no
-  /// Decision, no settings, no Photo Group, and no outcome.
+  /// Decision, no settings, no Photo Group, no Scan outcome, and no Photo
+  /// not analyzed.
   struct FailingStore: LibraryModelStore {
     func analyses() async throws -> [Analysis] {
       throw Failure()
@@ -55,6 +57,14 @@
     }
 
     func save(_ outcome: ScanOutcome) async throws {
+      throw Failure()
+    }
+
+    func photosNotAnalyzed() async throws -> [Photo.ID: Date] {
+      throw Failure()
+    }
+
+    func save(photosNotAnalyzed: [Photo.ID: Date]) async throws {
       throw Failure()
     }
   }

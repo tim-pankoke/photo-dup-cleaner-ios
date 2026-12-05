@@ -1,22 +1,28 @@
 /// The User's own choice of Keepers for one Photo Group, made while seeing
-/// exactly its Photos (spec 0001, Decisions). It applies to a Photo Group
-/// only while the Photo Group holds exactly those Photos, and then takes
-/// precedence over its Suggestion; it waits, and is never deleted, while the
-/// Photo Group holds others.
+/// exactly its Photos (spec 0001, Decisions), and whether the User reviewed
+/// the Photo Group with it (spec 0002, Suggestion and Decisions). It applies
+/// to a Photo Group only while the Photo Group holds exactly those Photos,
+/// and then takes precedence over its Suggestion; it waits, and is never
+/// deleted, while the Photo Group holds others.
 public struct Decision: Sendable, Hashable {
   /// The identifiers of the Photos of the Photo Group when the User made it.
   public let photoIDs: Set<Photo.ID>
   /// The Keepers the User chose among those Photos.
   public let keepers: Set<Photo.ID>
+  /// Whether the User reviewed the Photo Group with it, with Done or Keep
+  /// All; not where they toggled Keep since, nor in a Decision of spec 0001.
+  public let isReviewed: Bool
 
-  public init(photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>) {
+  public init(photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>, isReviewed: Bool = false) {
     self.photoIDs = photoIDs
     self.keepers = keepers
+    self.isReviewed = isReviewed
   }
 }
 
-/// Why a Photo's Keeper mark stays when the User taps it on the Photo Group
-/// screen (spec 0001, Decisions): what a toggle fails with
+/// Why a Photo's Keep mark stays when the User toggles it, with its
+/// checkmark on the Photo Group screen or in the full-screen view (spec 0001,
+/// Decisions; spec 0002, user stories 35 and 36): what a toggle fails with
 /// (`PhotoGroup.decisionToggling(_:)`).
 public enum KeeperMarkRefusal: Error, Sendable, Hashable {
   /// The Photo is a favorite, which its Photo Group always keeps: the User
@@ -57,13 +63,24 @@ struct Decisions {
   /// one on exactly its Photos, where there is one. A Photo Group without one
   /// has changed since its Decision where some Decision holds any of its
   /// Photos.
-  func applied(to photoGroups: [PhotoGroup]) -> [PhotoGroup] {
+  ///
+  /// Where these are not yet all the User's, as at launch, before the model
+  /// has read those the store keeps, a Photo Group that none of these
+  /// applies to keeps the Decision it carries, and whether it changed since
+  /// one, as the store kept it with the Photo Group
+  /// (`keepingThoseTheyCarry`).
+  func applied(to photoGroups: [PhotoGroup], keepingThoseTheyCarry: Bool = false)
+    -> [PhotoGroup]
+  {
     photoGroups.map { photoGroup in
       let photoIDs = Set(photoGroup.id)
+      let carried = keepingThoseTheyCarry ? photoGroup : nil
       var decided = photoGroup
-      decided.decision = byPhotos[photoIDs]
+      decided.decision = byPhotos[photoIDs] ?? carried?.decision
       decided.hasChangedSinceItsDecision =
-        decided.decision == nil && !decidedPhotos.isDisjoint(with: photoIDs)
+        decided.decision == nil
+        && (!decidedPhotos.isDisjoint(with: photoIDs)
+          || carried?.hasChangedSinceItsDecision == true)
       return decided
     }
   }
@@ -80,7 +97,8 @@ public protocol DecisionStore: Sendable {
 }
 
 /// Where the Library Model keeps what outlives the app: the Analyses, the
-/// User's Decisions, the settings, the Photo Groups and the last Scan's
-/// outcome, as `SwiftDataStore` keeps them all in one store.
+/// User's Decisions, the settings, the Photo Groups, the last Scan's outcome
+/// and the Photos not analyzed, as `SwiftDataStore` keeps them all in one
+/// store.
 public typealias LibraryModelStore = AnalysisStore & DecisionStore & SettingsStore
-  & PhotoGroupStore & ScanOutcomeStore
+  & PhotoGroupStore & ScanOutcomeStore & PhotosNotAnalyzedStore

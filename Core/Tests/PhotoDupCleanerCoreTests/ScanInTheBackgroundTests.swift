@@ -7,8 +7,8 @@
   // A Scan the User started with a tap goes on once they leave the app, in
   // its continued task, where iOS runs one (spec 0002, The Scan in the
   // background): the Stand-in for iOS's scheduler runs it, refuses it, or
-  // ends it as iOS does. `pause()` is the app leaving the foreground, and
-  // `open()` its return.
+  // ends it as iOS does. `leaveTheForeground()` is the app leaving the
+  // foreground, and `open()` its return.
 
   @MainActor @Test(.waitLimit)
   func aTappedScanWhoseContinuedTaskIOSRunsGoesOnWhenTheAppLeavesAndEndsItOnceComplete()
@@ -20,7 +20,7 @@
       continuedTasks: continuedTasks)
     let task = try #require(continuedTasks.tasks.first)
 
-    model.pause()
+    model.leaveTheForeground()
 
     #expect(model.scanState == .running)
     analyzer.letGo()
@@ -40,11 +40,11 @@
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
       continuedTasks: continuedTasks)
     let task = try #require(continuedTasks.tasks.first)
-    model.pause()
+    model.leaveTheForeground()
 
     await model.open()
     #expect(model.scanState == .running)
-    model.pause()
+    model.leaveTheForeground()
 
     #expect(model.scanState == .running)
     analyzer.letGo()
@@ -91,7 +91,7 @@
     try #require(await eventually { continuedTasks.submissions == 1 })
     #expect(model.scanState == .running)
 
-    model.pause()
+    model.leaveTheForeground()
     await scan.value
 
     #expect(model.scanState == .paused)
@@ -115,7 +115,7 @@
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
       continuedTasks: continuedTasks)
     let task = try #require(continuedTasks.tasks.first)
-    model.pause()
+    model.leaveTheForeground()
 
     task.endAsIOSDoes()
 
@@ -149,7 +149,7 @@
     task.endAsIOSDoes()
 
     #expect(model.scanState == .running)
-    model.pause()
+    model.leaveTheForeground()
     try #require(await eventually { model.scanState == .paused })
     await scan.value
     #expect(model.lastScanOutcome == .unfinished)
@@ -190,7 +190,7 @@
     let store = try SwiftDataStore()
     let (paused, analyzedBefore, stopped) = try await scanCaught(
       after: 5, of: photos, store: store)
-    paused.pause()
+    paused.leaveTheForeground()
     await stopped.value
     await paused.waitUntilTheStoreKeepsWhatItShows()
     analyzedBefore.letGo()
@@ -204,7 +204,7 @@
     try #require(await eventually { model.photosAnalyzed == 7 })
 
     #expect(model.scanState == .running)
-    model.pause()
+    model.leaveTheForeground()
     try #require(await eventually { model.scanState == .paused })
     await opening.value
     #expect(continuedTasks.submissions == 0)
@@ -236,7 +236,7 @@
     let (model, analyzer, scan) = try await scanCaught(
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), continuedTasks: continuedTasks)
     try #require(await eventually { continuedTasks.submissions == 1 })
-    model.pause()
+    model.leaveTheForeground()
     try #require(await eventually { model.scanState == .paused })
     await scan.value
 
@@ -266,7 +266,7 @@
     task.endAsIOSDoes()
     // Gives the model the main actor, where it learns that the task runs.
     try await Task.sleep(for: .milliseconds(50))
-    model.pause()
+    model.leaveTheForeground()
 
     try #require(await eventually { model.scanState == .paused })
     await scan.value

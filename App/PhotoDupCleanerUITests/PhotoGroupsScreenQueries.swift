@@ -2,13 +2,14 @@ import XCTest
 
 // What the UI tests find on the Photo Groups screen, on the Photo Group
 // screen and on the Settings screen, how they scroll to it, the Scan they
-// start, whether one ran since the launch, how they open, pull up and close
-// the Settings, open Advanced, ask to reset the settings and answer, and
-// move the sliders, the points on the screen they tap and drag to, and how
-// they leave the app: the Photo Groups the list shows, which the tests on the
-// Stand-ins count and open, and what it shows of a Scan and of the library
-// check, which those tests and the tests on the simulator's own library
-// share.
+// start, and cancel, whether one ran since the launch, how they open, pull
+// up and close the Settings, open Advanced, ask to reset the settings and
+// answer, and move the sliders, the points on the screen they tap and drag
+// to, and how they leave the app: the Photo Groups the list shows, which the
+// tests on the Stand-ins count and open, and what it shows of a Scan and of
+// the library check, which those tests and the tests on the simulator's own
+// library share. The full-screen view's are in FullScreenViewQueries.swift,
+// and Keep's in KeepQueries.swift.
 
 extension XCUIApplication {
   /// The Photo Groups the screen lists, in their order.
@@ -40,6 +41,20 @@ extension XCUIApplication {
       "no Photo Group screen of \(photos) photos", file: file, line: line)
     assertThumbnails(photos, in: grid, file: file, line: line)
     XCTAssertEqual(gridPhotos.count, photos, file: file, line: line)
+  }
+
+  /// Taps the Photo Group at the position given in the list, from 0, once it
+  /// shows, and waits until its screen shows its Photos, as many as given.
+  /// The list shows the Photo Groups to review first, newest first, and then
+  /// those reviewed.
+  @MainActor
+  func openPhotoGroup(
+    _ index: Int, photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let photoGroup = photoGroups.element(boundBy: index)
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
+    photoGroup.tap()
+    assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
   }
 
   /// The count of a Scan, running or not, "n of m photos checked", where
@@ -131,6 +146,22 @@ extension XCUIApplication {
     findSimilarPhotos.tap()
   }
 
+  /// Starts a Scan, which the Stand-ins hold once it is done with the first
+  /// `analyzed` Photos of the Fixture of that many (`holdTheScan(after:)`),
+  /// waits until it says it checked them, and cancels it, as the User does
+  /// with its Cancel button, until the screen says "Cancelled".
+  @MainActor
+  func startAScanAndCancelIt(
+    heldAfter analyzed: Int, of photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    startAScan(file: file, line: line)
+    XCTAssertTrue(
+      photosChecked("\(analyzed)", of: photos).waitForExistence(timeout: 30), file: file,
+      line: line)
+    buttons["Cancel"].tap()
+    XCTAssertTrue(cancelled.waitForExistence(timeout: 10), file: file, line: line)
+  }
+
   /// Starts a Scan, and waits until the Scan of the Fixture of that many
   /// Photos, each of which it can analyze, is complete.
   @MainActor
@@ -153,16 +184,20 @@ extension XCUIApplication {
     XCTAssertTrue(findSimilarPhotos.waitForExistence(timeout: 30), file: file, line: line)
   }
 
-  /// Asserts that no Scan has run since the app launched, on the Fixture of
-  /// that many Photos: the button that starts one shows, once the app has
-  /// checked the library, and neither a running Scan nor a Scan's count.
+  /// Waits until the app has checked the library, with the Check that
+  /// follows a complete Scan, so that the screen shows what they found, and
+  /// asserts that no Scan has run since the app launched, on the Fixture of
+  /// that many Photos: the button that starts one shows, and neither a
+  /// running Scan nor a Scan's count.
   @MainActor
   func assertNoScanRanSinceTheLaunch(
     of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
-      line: line)
+      checkingForChanges.waitForNonExistence(timeout: 30), "the app still checks the library",
+      file: file, line: line)
+    XCTAssertTrue(
+      findSimilarPhotos.exists, "no button that starts a Scan", file: file, line: line)
     XCTAssertFalse(lookingThroughThePhotos.exists, "a Scan runs", file: file, line: line)
     XCTAssertFalse(
       photosChecked("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
@@ -186,6 +221,14 @@ extension XCUIApplication {
   @MainActor
   var advancedBar: XCUIElement {
     navigationBars["Advanced"]
+  }
+
+  /// The button that closes the Settings, on their bar or on Advanced's: a
+  /// Done in a bar, apart from the Photo Group screen's Done below its
+  /// Photos, which reviews it (`done`).
+  @MainActor
+  var doneOnTheSettings: XCUIElement {
+    navigationBars.buttons["Done"]
   }
 
   /// The button at the end of the Settings that resets every setting, once
@@ -246,13 +289,6 @@ extension XCUIElement {
   @MainActor
   var thumbnails: XCUIElementQuery {
     images.matching(identifier: "Thumbnail")
-  }
-
-  /// The Keeper badges it shows, one on the thumbnail of each Keeper, each of
-  /// which reads "Keep".
-  @MainActor
-  var keeperBadges: XCUIElementQuery {
-    descendants(matching: .any).matching(identifier: "Keeper")
   }
 
   /// The first text inside the element whose whole label the regular
@@ -372,7 +408,7 @@ extension XCTestCase {
   func closeTheSettings(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    app.buttons["Done"].tap()
+    app.doneOnTheSettings.tap()
     XCTAssertTrue(
       app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10),
       file: file, line: line)
@@ -449,25 +485,38 @@ func assertThumbnails(
 }
 
 /// Asserts that the Photo Group in the list shows its number of Photos, as
-/// "3 photos", as many thumbnails, and a Keeper badge that reads "Keep" on
-/// at least one of them, and that its number of Photos and its Keeper
-/// badges lie whole within its row. A row laid out wider than the list
-/// pushes them past the row's edges, where they are cut off, though they are
-/// there to count all the same. The thumbnails are left out of that check:
-/// those that do not fit are cut off at the row's edge (`PhotoGroupRow`).
+/// "3 photos", as many thumbnails, and a Keep mark that reads "Keep" on at
+/// least one of them, and that its number of Photos and its Keep marks lie
+/// whole within its row. A row laid out wider than the list pushes them past
+/// the row's edges, where they are cut off, though they are there to count
+/// all the same. The thumbnails are left out of that check: those that do not
+/// fit are cut off at the row's edge (`PhotoGroupRow`).
+///
+/// Where `newest` is given, it asserts as well that the row shows the day
+/// that Photo was taken, its newest, as the list writes a day: "Jun 1,
+/// 2026" in the United States.
 @MainActor
 func assertPhotoGroup(
-  _ photoGroup: XCUIElement, photos: Int, file: StaticString = #filePath, line: UInt = #line
+  _ photoGroup: XCUIElement, photos: Int, newest: Date? = nil, file: StaticString = #filePath,
+  line: UInt = #line
 ) {
   let number = photoGroup.staticTexts["\(photos) photos"]
   XCTAssertTrue(number.exists, "no \(photos) photos", file: file, line: line)
   assertThumbnails(photos, in: photoGroup, file: file, line: line)
-  let badges = photoGroup.keeperBadges.allElementsBoundByIndex
-  XCTAssertFalse(badges.isEmpty, "no Keeper badge", file: file, line: line)
-  for badge in badges {
-    XCTAssertEqual(badge.label, "Keep", file: file, line: line)
+  let marks = photoGroup.keepMarks.allElementsBoundByIndex
+  XCTAssertFalse(marks.isEmpty, "no Keep mark", file: file, line: line)
+  for mark in marks {
+    XCTAssertEqual(mark.label, "Keep", file: file, line: line)
   }
-  for element in [number] + badges where element.exists {
+  var shown = [number] + marks
+  if let newest {
+    let date = photoGroup.staticTexts["Date"]
+    XCTAssertEqual(
+      date.label, newest.formatted(date: .abbreviated, time: .omitted), "its date", file: file,
+      line: line)
+    shown.append(date)
+  }
+  for element in shown where element.exists {
     XCTAssertTrue(
       photoGroup.frame.contains(element.frame),
       "\"\(element.label)\" at \(element.frame) is cut off by the edge of its row at "
@@ -477,19 +526,35 @@ func assertPhotoGroup(
 }
 
 /// Asserts that the Photo of the Photo Group screen's grid shows its
-/// thumbnail, the Keeper badge, which reads "Keep", where it is a Keeper, and
-/// the library status given, of "Favorite" and "Edited".
+/// thumbnail, its Keep checkmark, selected where it is a Keeper, the heart of
+/// a favorite where `status` holds "Favorite", and "Edited" where it holds
+/// that. Where `taken` is given, it asserts as well that the Photo shows when
+/// it was taken, as the grid writes it: "Jun 1, 2026 at 11:00 AM" in the
+/// United States; and where `resolution` is given, that it shows that, such
+/// as "4032 × 3024".
 @MainActor
 func assertGridPhoto(
-  _ photo: XCUIElement, isKeeper: Bool, status: Set<String>, file: StaticString = #filePath,
-  line: UInt = #line
+  _ photo: XCUIElement, isKeeper: Bool, status: Set<String>, taken: Date? = nil,
+  resolution: String? = nil, file: StaticString = #filePath, line: UInt = #line
 ) {
   assertThumbnails(1, in: photo, file: file, line: line)
+  XCTAssertTrue(photo.keepToggle.exists, "no Keep checkmark", file: file, line: line)
   XCTAssertEqual(
-    photo.keeperBadges.allElementsBoundByIndex.map(\.label), isKeeper ? ["Keep"] : [],
-    "Keeper badges", file: file, line: line)
-  for label in ["Favorite", "Edited"] {
+    photo.keepMarks.allElementsBoundByIndex.map(\.label), isKeeper ? ["Keep"] : [],
+    "Keep marks", file: file, line: line)
+  XCTAssertEqual(
+    photo.images["Favorite"].exists, status.contains("Favorite"), "the heart of a favorite",
+    file: file, line: line)
+  XCTAssertEqual(
+    photo.staticTexts["Edited"].exists, status.contains("Edited"), "Edited", file: file,
+    line: line)
+  if let taken {
     XCTAssertEqual(
-      photo.staticTexts[label].exists, status.contains(label), label, file: file, line: line)
+      photo.staticTexts["Date"].label, taken.formatted(date: .abbreviated, time: .shortened),
+      "when it was taken", file: file, line: line)
+  }
+  if let resolution {
+    XCTAssertEqual(
+      photo.staticTexts["Resolution"].label, resolution, "its resolution", file: file, line: line)
   }
 }

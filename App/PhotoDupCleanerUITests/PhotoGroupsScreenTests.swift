@@ -82,16 +82,20 @@ final class PhotoGroupsScreenTests: XCTestCase {
     XCTAssertFalse(app.staticText(matching: ".*iCloud.*").exists)
     screenshot("12-a-complete-scan-with-photos-that-could-not-be-checked")
 
-    // The Check at the next launch tries the two that failed again, as a Scan
-    // would: held before it looks at a Photo, it shows only that it checks
-    // for changes, and counts neither as one that could not be checked.
+    // The Check at the next launch leaves the two that failed to the next
+    // Scan (spec 0001, story 17): the Stand-ins hold every Photo's thumbnail,
+    // so a Check that asked for one would keep checking for changes. The next
+    // Scan tries them again: held before it looks at a Photo, it counts
+    // neither as one that could not be checked.
     app.terminate()
     app.holdTheScan(after: 0)
     app.launchAgainOnItsStore()
-    XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 30))
-    XCTAssertFalse(app.lookingThroughThePhotos.exists)
+    app.assertNoScanRanSinceTheLaunch(of: 12)
+    app.startAScan()
+    XCTAssertTrue(app.photosChecked("10", of: 12).waitForExistence(timeout: 30))
+    XCTAssertTrue(app.lookingThroughThePhotos.exists)
     XCTAssertFalse(app.notChecked(matching: ".*").exists)
-    screenshot("13-the-check-at-the-next-launch-tries-the-photos-that-could-not-be-checked-again")
+    screenshot("13-the-next-scan-tries-the-photos-that-could-not-be-checked-again")
   }
 
   /// The Stand-ins hold the Scan once it is done with the Fixture's first
@@ -259,11 +263,16 @@ final class PhotoGroupsScreenTests: XCTestCase {
 
   /// The Photo Groups of the favorites-and-edited Fixture, newest first: its
   /// second Photo with two copies of it, whose Keeper is the last of them, a
-  /// favorite; its first Photo with two copies of it, both favorites, which
-  /// are its two Keepers; and its series of three shots, whose Keeper is the
-  /// last of them, edited (spec 0001, user stories 30 and 43).
+  /// favorite saved again a month after it; its first Photo with two copies
+  /// of it, both favorites, which are its two Keepers, the newer saved again
+  /// two days after it; and its series of three shots, whose Keeper is the
+  /// last of them, edited (spec 0001, user stories 30 and 43). Each row
+  /// shows the day its newest Photo was taken, its number of Photos, and its
+  /// thumbnails, its Keepers first, each marked Keep.
   @MainActor
-  func testEachPhotoGroupInTheListShowsItsKeepersFirstAmongItsThumbnails() {
+  func
+    testEachPhotoGroupInTheListShowsItsDateItsNumberOfPhotosAndItsThumbnailsWithItsKeepersMarked()
+  {
     let app = XCUIApplication.onStandIns(fixture: "favorites-and-edited")
     app.launch()
 
@@ -271,19 +280,25 @@ final class PhotoGroupsScreenTests: XCTestCase {
 
     XCTAssertTrue(app.photoGroups.element(boundBy: 2).waitForExistence(timeout: 10))
     XCTAssertEqual(app.photoGroups.count, 3)
+    // The newest Photo of each: 1 July 2026 at 11:00 UTC, 3 June at 10:00,
+    // and 1 June at 13:11.
+    let newest = [1_782_903_600, 1_780_480_800, 1_780_319_460].map(
+      Date.init(timeIntervalSince1970:))
     for (index, keepers) in [1, 2, 1].enumerated() {
       let photoGroup = app.photoGroups.element(boundBy: index)
-      assertPhotoGroup(photoGroup, photos: 3)
-      XCTAssertEqual(photoGroup.keeperBadges.count, keepers, "Keepers of Photo Group \(index + 1)")
+      assertPhotoGroup(photoGroup, photos: 3, newest: newest[index])
+      XCTAssertEqual(photoGroup.keepMarks.count, keepers, "Keepers of Photo Group \(index + 1)")
       for keeper in 0..<keepers {
-        let badge = photoGroup.keeperBadges.element(boundBy: keeper).frame
+        let mark = photoGroup.keepMarks.element(boundBy: keeper).frame
         XCTAssertTrue(
           photoGroup.thumbnails.element(boundBy: keeper).frame.contains(
-            CGPoint(x: badge.midX, y: badge.midY)),
+            CGPoint(x: mark.midX, y: mark.midY)),
           "Keeper \(keeper + 1) of Photo Group \(index + 1) is not on its thumbnail \(keeper + 1)")
       }
     }
-    screenshot("38-the-photo-groups-list-shows-each-photo-groups-keepers-first")
+    screenshot(
+      "38-the-list-shows-each-photo-groups-date-number-of-photos-and-thumbnails-keepers-marked-keep"
+    )
   }
 
   /// The Stand-ins hold the Scan of the series Fixture once it is done with

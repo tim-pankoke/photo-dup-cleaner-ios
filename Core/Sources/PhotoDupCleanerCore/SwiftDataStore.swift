@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-/// Keeps the Analyses, the User's Decisions, the settings, the Photo Groups
-/// and the last Scan's outcome with SwiftData, in a file of its own or in
-/// memory.
+/// Keeps the Analyses, the User's Decisions, the settings, the Photo Groups,
+/// the last Scan's outcome and the Photos not analyzed with SwiftData, in a
+/// file of its own or in memory.
 public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
@@ -16,9 +16,10 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 
   /// The store in `directory`, which it creates where it is missing. Erasing
   /// deletes the store's files first, and nothing else in the directory.
-  /// Erasing what spec 0001 did not keep deletes the Photo Groups and the
-  /// last Scan's outcome, and keeps the rest, so that the app launches as it
-  /// does the first time after the update (`Launch`, `--store-of-spec-0001`).
+  /// Erasing what spec 0001 did not keep deletes the Photo Groups, the last
+  /// Scan's outcome and the Photos not analyzed, and keeps the rest, so that
+  /// the app launches as it does the first time after the update (`Launch`,
+  /// `--store-of-spec-0001`).
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
@@ -52,16 +53,18 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   private init(
     _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
-    // A store of a version without Decisions, settings, Photo Groups or an
-    // outcome gains them by SwiftData's lightweight migration, keeping what
-    // it holds.
+    // A store of a version without Decisions, settings, Photo Groups, a
+    // Scan outcome or Photos not analyzed gains them by SwiftData's
+    // lightweight migration, keeping what it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
-      StoredPhotoGroups.self, StoredScanOutcome.self, configurations: configuration)
+      StoredPhotoGroups.self, StoredScanOutcome.self, StoredPhotosNotAnalyzed.self,
+      configurations: configuration)
     let context = ModelContext(container)
     if erasingWhatSpec0001DidNotKeep {
       try context.delete(model: StoredPhotoGroups.self)
       try context.delete(model: StoredScanOutcome.self)
+      try context.delete(model: StoredPhotosNotAnalyzed.self)
       try context.save()
     }
     modelContainer = container
@@ -128,13 +131,40 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     modelContext.insert(StoredScanOutcome(outcome))
     try modelContext.save()
   }
+
+  public func photosNotAnalyzed() throws -> [Photo.ID: Date] {
+    try modelContext.fetch(FetchDescriptor<StoredPhotosNotAnalyzed>()).first?.photos() ?? [:]
+  }
+
+  public func save(photosNotAnalyzed: [Photo.ID: Date]) throws {
+    modelContext.insert(try StoredPhotosNotAnalyzed(photosNotAnalyzed))
+    try modelContext.save()
+  }
+}
+
+/// The Photos not analyzed as SwiftData keeps them: one row, whose unique key
+/// makes those saved later replace the earlier, and which holds them all in
+/// one value, since they are saved and read all at once.
+@Model final class StoredPhotosNotAnalyzed {
+  @Attribute(.unique) var key: String
+  /// The Photos' identifiers with their modification dates, as JSON.
+  var encoded: Data
+
+  init(_ photos: [Photo.ID: Date]) throws {
+    key = "photosNotAnalyzed"
+    encoded = try JSONEncoder().encode(photos)
+  }
+
+  func photos() throws -> [Photo.ID: Date] {
+    try JSONDecoder().decode([Photo.ID: Date].self, from: encoded)
+  }
 }
 
 /// The last Scan's outcome as SwiftData keeps it: one row, whose unique key
-/// makes a newer outcome replace the older.
+/// makes a newer Scan outcome replace the older.
 @Model final class StoredScanOutcome {
   @Attribute(.unique) var key: String
-  /// The outcome's raw value.
+  /// The Scan outcome's raw value.
   var outcome: String
 
   init(_ outcome: ScanOutcome) {
@@ -142,8 +172,8 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
     self.outcome = outcome.rawValue
   }
 
-  /// The outcome; none yet for a raw value of no outcome, which the store
-  /// never writes.
+  /// The Scan outcome; none yet for a raw value of no Scan outcome, which
+  /// the store never writes.
   var scanOutcome: ScanOutcome {
     ScanOutcome(rawValue: outcome) ?? .noneYet
   }
@@ -167,21 +197,44 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   }
 
   /// A Photo Group as the store encodes it: its Suggestion's Photos in rank
-  /// order, each with its score, and the Suggestion's Keepers. Its Photos
-  /// newest first are those, sorted.
+  /// order, each with its score, and the Suggestion's Keepers; the Keepers
+  /// of the User's Decision that applies to it, where one does, on exactly
+  /// its Photos, and whether the User reviewed it with that Decision; and
+  /// whether it changed since a Decision. Its Photos newest first are those,
+  /// sorted, and the Keepers it shows come from these.
+  ///
+  /// A version before reviewing encoded no review: its Photo Groups come
+  /// back with their Decisions unreviewed, as the Decisions it stored do
+  /// (`StoredDecision`), rather than fail to decode, which would leave the
+  /// first launch after the update without the Photo Groups it showed.
   private struct Encoded: Codable {
     let rankedPhotos: [RankedPhoto]
     let keepers: [Photo.ID]
+    let decisionKeepers: [Photo.ID]?
+    /// Nil where no Decision applies, and where a version before reviewing
+    /// encoded the Photo Group; read only beside `decisionKeepers`, so that
+    /// no Photo Group comes back reviewed without a Decision.
+    let decisionIsReviewed: Bool?
+    let hasChangedSinceItsDecision: Bool
 
     init(_ photoGroup: PhotoGroup) {
       rankedPhotos = photoGroup.suggestion.rankedPhotos.map(RankedPhoto.init)
       keepers = photoGroup.suggestion.keepers.sorted()
+      decisionKeepers = photoGroup.decision?.keepers.sorted()
+      decisionIsReviewed = photoGroup.decision?.isReviewed
+      hasChangedSinceItsDecision = photoGroup.hasChangedSinceItsDecision
     }
 
     var photoGroup: PhotoGroup {
-      PhotoGroup(
-        suggestion: Suggestion(
-          rankedPhotos: rankedPhotos.map(\.rankedPhoto), keepers: Set(keepers)))
+      let ranked = rankedPhotos.map(\.rankedPhoto)
+      return PhotoGroup(
+        suggestion: Suggestion(rankedPhotos: ranked, keepers: Set(keepers)),
+        decision: decisionKeepers.map {
+          Decision(
+            photoIDs: Set(ranked.map(\.id)), keepers: Set($0),
+            isReviewed: decisionIsReviewed ?? false)
+        },
+        hasChangedSinceItsDecision: hasChangedSinceItsDecision)
     }
 
     struct RankedPhoto: Codable {
@@ -265,21 +318,28 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 /// A Decision as SwiftData keeps it. The identifiers of its Photos are
 /// unique, so that a newer Decision on the same Photos replaces the older
 /// one.
+///
+/// A store of spec 0001, or of a version before reviewing, held its
+/// Decisions without whether they are reviewed: SwiftData's lightweight
+/// migration adds the property at its default, so that they stay, and are
+/// unreviewed (spec 0002, Suggestion and Decisions).
 @Model final class StoredDecision {
   /// The identifiers of the Decision's Photos, sorted, as a JSON array: one
   /// text for each set of identifiers, whatever characters they hold.
   @Attribute(.unique) var photos: String
   var keepers: [String]
+  var isReviewed = false
 
   init(_ decision: Decision) throws {
     photos = String(decoding: try JSONEncoder().encode(decision.photoIDs.sorted()), as: UTF8.self)
     keepers = decision.keepers.sorted()
+    isReviewed = decision.isReviewed
   }
 
   var decision: Decision {
     // Every text in the store is one that the initializer encoded.
     let photoIDs = (try? JSONDecoder().decode([Photo.ID].self, from: Data(photos.utf8))) ?? []
-    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers))
+    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers), isReviewed: isReviewed)
   }
 }
 

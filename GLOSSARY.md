@@ -23,19 +23,19 @@ iOS's task in which a Scan that the User started with a tap goes on once they le
 _Avoid_: Background task, background job
 
 **Check**:
-A Scan that the app starts by itself when it opens, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, and groups the Photos again. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
+What the app does by itself each time it opens, at launch and on each return to the foreground, once a Scan was complete, to find what changed in the library: it analyzes the Photos new to the library and those edited since their Analyses, as a Scan analyzes them, and groups the Photos again. A Check is no Scan: it changes neither the state of the Scan nor the Scan outcome, and it leaves to the next Scan the Photos that the last Scan, or a Check since, could not analyze, unless they were edited since, and those whose Analyses are out of date only because the app changed how it computes one. It runs only while the app is open: the screen says "Checking for changes…" and shows no progress, it keeps no screen awake, and it pauses as the User leaves the app, so that the next opening continues it.
 _Avoid_: Auto scan, refresh, sync
 
-**Outcome**:
+**Scan outcome**:
 How the last Scan ended, which the app keeps across launches: none yet, complete, cancelled by the User, or unfinished, where a pause ended it, as the User left the app or iOS ended its continued task while they were away, or the app ended while it ran. A running Scan counts as unfinished until it ends otherwise. When the app opens, an unfinished Scan resumes, a complete one is followed by a Check, and after one the User cancelled, or before the first, no Photo is analyzed until the User starts a Scan. "No similar photos found" shows only after a complete Scan.
-_Avoid_: Result, end state
+_Avoid_: Outcome alone, result, end state
 
 **Library check**:
-What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing. At launch, the Photo Groups the store kept show before it. Where the last Scan was complete, a Check follows it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; a pause leaves it checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed.
+What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing: a Photo edited since its Analysis, or marked a favorite, stays, until a Scan analyzes it again. Where the last Scan was complete, a Check follows it, which does. At launch, the Photo Groups the store kept show before it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; as the User leaves the app, it stays checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed, and the User can start a Scan, which takes the Check's place.
 _Avoid_: Refresh, sync, reload
 
 **Analysis**:
-What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one.
+What the app keeps about one Photo as it was when analyzed, so that a later Scan need not look at it again while the Analysis is up to date. It is out of date once the Photo is edited, or once the app changes what an Analysis holds or how it computes one. A Photo whose thumbnail does not come, even from iCloud Photos, or that the analyzer cannot analyze, gets none: it is not analyzed, and the screens count it as one that "could not be checked". The app keeps which Photos those are across launches, so that a Check leaves them to the next Scan.
 _Avoid_: Cache entry, fingerprint
 
 **Original**:
@@ -81,7 +81,7 @@ _Avoid_: Calibration, preferences
 ### Cleaning up
 
 **Keeper**:
-A Photo of a Photo Group that stays in the library.
+A Photo of a Photo Group that stays in the library. On the screens, it is marked "Keep", with a checkmark that the User toggles.
 _Avoid_: Best photo, winner, original
 
 **Suggestion**:
@@ -97,11 +97,11 @@ One of the four things a Photo's score is made of, of which it has a score of it
 _Avoid_: Factor, criterion, metric
 
 **Decision**:
-The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides.
+The User's own choice of Keepers for one Photo Group, made while seeing exactly its Photos, which takes precedence over its Suggestion while the group holds exactly those Photos, and keeps every favorite besides. Done and Keep All make one that is reviewed. One that toggling Keep makes is not, nor is one of spec 0001.
 _Avoid_: Override, selection
 
 **Reviewed**:
-Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again.
+Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The list shows the groups to review first, and the reviewed ones in a Reviewed section at its end. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
 _Avoid_: Approved, processed, resolved
 
 **Reclaimable Space**:
