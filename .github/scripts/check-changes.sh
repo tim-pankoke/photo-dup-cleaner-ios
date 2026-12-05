@@ -37,8 +37,8 @@ ways='
     way("a change request", "", "^PH[A-Za-z]*(Change|Creation)Request$", "")
     way("an edit", "", "^PHContentEditingOutput$", "")
     way("saving to the library", "", "^(UIImageWriteToSavedPhotosAlbum|UISaveVideoAtPathToSavedPhotosAlbum)$", "")
-    exempt("App/PhotoDupCleaner/PhotoKitLibrary.swift", "a block of changes", "^performChanges([^A-Za-z0-9_]|$)", 1)
-    exempt("App/PhotoDupCleaner/PhotoKitLibrary.swift", "a change request", "^PHAssetChangeRequest[ \t]*\\.[ \t]*deleteAssets[ \t]*\\(", 1)
+    exempt("App/PhotoDupCleaner/PhotoKitLibrary.swift", "a block of changes", "^performChanges([^A-Za-z0-9_]|$)")
+    exempt("App/PhotoDupCleaner/PhotoKitLibrary.swift", "a change request", "^PHAssetChangeRequest[ \t]*\\.[ \t]*deleteAssets[ \t]*\\(")
   }
 '
 
