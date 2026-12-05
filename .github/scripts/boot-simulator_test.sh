@@ -161,11 +161,12 @@ check "and boots nothing" eval '[ ! -s "$FAKE_LOG" ]'
 check "with --find and no such device it fails" fails found 'iPhone 17 Pro'
 check "and names the device it looked for" said "No available simulator is named 'iPhone 17 Pro'."
 
-# made <target>: that make target of this repo, on the device iPhone 17, with
-# its builds and screenshots in $tmp, and a fresh $tmp/log.
+# made <target> [<variable>=<value>...]: that make target of this repo, on the
+# device iPhone 17, with its builds and screenshots in $tmp, and a fresh
+# $tmp/log.
 made() {
   : >"$FAKE_LOG"
-  make --no-print-directory -C "$root" "$1" DEVICE='iPhone 17' BUILD_DIR="$tmp/build" SCREENSHOTS="$tmp/shots" \
+  make --no-print-directory -C "$root" "$@" DEVICE='iPhone 17' BUILD_DIR="$tmp/build" SCREENSHOTS="$tmp/shots" \
     >"$tmp/stdout" 2>"$tmp/stderr"
 }
 # line <n>: the nth call in $tmp/log.
@@ -177,19 +178,26 @@ device 26.3.1 'iPhone 17' OLDER
 runtime 27.2
 device 27.2 'iPhone 17' NEWER
 check "make e2e runs" made e2e
+check "it first builds the app and its UI tests for the device" \
+  eval 'line 1 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER build-for-testing$"'
+check "then runs them on 4 clones of it, which xcodebuild makes and boots" \
+  eval 'line 2 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER .*-parallel-testing-enabled YES -parallel-testing-worker-count 4 +test-without-building$"'
+check "and boots nothing itself" eval '[ "$(wc -l <"$FAKE_LOG")" -eq 2 ]'
+
+check "make e2e on the device itself runs" made e2e WORKERS=1
 check "it first builds the app and its UI tests for the device, before it boots it" \
   eval 'line 1 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER build-for-testing$"'
 check "then boots the device and waits for its boot to finish" \
   eval '[ "$(line 2)" = "xcrun simctl bootstatus NEWER -b" ]'
 check "then runs the UI tests of that build on that device" \
-  eval 'line 3 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER .* test-without-building$"'
+  eval 'line 3 | grep -qE "^xcodebuild .*-destination platform=iOS Simulator,id=NEWER .*-parallel-testing-enabled NO +test-without-building$"'
 check "and does nothing else on a device" eval '[ "$(wc -l <"$FAKE_LOG")" -eq 3 ]'
 
 # made_failing <variable>: make e2e with that fake's failure switched on.
 made_failing() {
   local status=0
   export "$1=1"
-  made e2e || status=$?
+  made e2e WORKERS=1 || status=$?
   unset "$1"
   return "$status"
 }
