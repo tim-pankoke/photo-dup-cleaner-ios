@@ -7,7 +7,9 @@ public protocol ContinuedTaskScheduler: Sendable {
   /// `ScanProgress.title`, and returns it once iOS runs it; nil where iOS
   /// refuses it, as the simulator does, and as iOS does where it cannot run
   /// it at once. The task requests no GPU, which iOS offers to no iPhone in
-  /// the background.
+  /// the background. A scheduler that learns iOS's answer later than it
+  /// submits returns it through a `ContinuedTaskSubmission`, which takes
+  /// iOS's first answer alone.
   ///
   /// Once it runs, iOS may end it at any time: as it ends one that seems
   /// stalled, or as the User cancels it in its Live Activity, which iOS does

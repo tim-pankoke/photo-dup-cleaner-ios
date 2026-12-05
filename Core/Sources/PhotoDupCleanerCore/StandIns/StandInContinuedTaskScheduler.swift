@@ -22,10 +22,8 @@
     public private(set) var submissions = 0
     /// The tasks iOS ran, in the order submitted.
     public private(set) var tasks: [StandInContinuedTask] = []
-    /// The tasks submitted that wait to run, with the submissions that wait
-    /// for them.
-    private var waiting: [(StandInContinuedTask, CheckedContinuation<any ContinuedTask, Never>)] =
-      []
+    /// The tasks submitted that wait to run, with their submissions.
+    private var waiting: [(task: StandInContinuedTask, submission: ContinuedTaskSubmission)] = []
 
     public init(answer: Answer) {
       self.answer = answer
@@ -43,7 +41,9 @@
         tasks.append(task)
         return task
       case .waits:
-        return await withCheckedContinuation { waiting.append((task, $0)) }
+        let submission = ContinuedTaskSubmission()
+        waiting.append((task, submission))
+        return await submission.answer
       }
     }
 
@@ -53,7 +53,7 @@
     public func runTheWaitingTasks() {
       for (task, submission) in waiting {
         tasks.append(task)
-        submission.resume(returning: task)
+        submission.iOSRuns(task)
       }
       waiting = []
     }
@@ -78,7 +78,8 @@
     /// Each time the app ended the task, how: once, where it ended it.
     public private(set) var endings: [Ending] = []
 
-    init(whenIOSEndsIt: @escaping @MainActor @Sendable () -> Void) {
+    /// A task that tells `whenIOSEndsIt` once iOS ends it (`endAsIOSDoes()`).
+    public init(whenIOSEndsIt: @escaping @MainActor @Sendable () -> Void = {}) {
       self.whenIOSEndsIt = whenIOSEndsIt
     }
 
