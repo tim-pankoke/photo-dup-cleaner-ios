@@ -3,10 +3,12 @@ import SwiftUI
 
 /// The Reviewed tab (spec 0003, Reviewed): the Photo Groups the User
 /// reviewed, with Done or Keep All, newest first by their newest Photo, each
-/// in the row the Similar Photos tab shows (`PhotoGroupRow`), and below them
-/// the Delete button, pinned above the tab bar, outside the list, so that it
-/// shows however many there are (`DeleteButtonBar`). The Delete button opens
-/// the Deletion's summary and the Deletion (`DeletionView`).
+/// in the row the Similar Photos tab shows (`PhotoGroupRow`), and marked as
+/// partial, as the Photo Groups to review are, where they are of a Scan that
+/// stopped before it was done with every Photo (`PhotoGroupsSection`). Below
+/// them, the Delete button is pinned above the tab bar, outside the list, so
+/// that it shows however many there are (`DeleteButtonBar`). The Delete
+/// button opens the Deletion's summary and the Deletion (`DeletionView`).
 ///
 /// A tap on a Photo Group opens its Photo Group screen, where the User can
 /// change it: its Done and Keep All review it, and return to this list. A
@@ -25,7 +27,7 @@ struct ReviewedTab: View {
   var body: some View {
     TabNavigationStack(title: "Reviewed", model: model, afterReview: Self.noneToOpen(after:)) {
       List {
-        PhotoGroupLinks(photoGroups: model.reviewedPhotoGroups, model: model)
+        PhotoGroupsSection(photoGroups: model.reviewedPhotoGroups, model: model)
       }
       .overlay {
         if model.reviewedPhotoGroups.isEmpty {

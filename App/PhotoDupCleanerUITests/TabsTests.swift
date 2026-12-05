@@ -89,4 +89,36 @@ final class TabsTests: XCTestCase {
     app.assertTheTabBar(selecting: "Reviewed")
     app.assertTheTabLists([3, 3])
   }
+
+  /// The Stand-ins hold the Scan of the series Fixture once it is done with
+  /// its first seven Photos, which hold the shots of the series and not the
+  /// copy of the first Photo, and the User cancels it. The Photo Group of the
+  /// shots is of a partial Scan, reviewed too: the Reviewed tab marks it so,
+  /// above it, as the Similar Photos tab did (spec 0001, user story 33).
+  @MainActor
+  func testTheReviewedTabMarksThePhotoGroupsOfACancelledScanAsPartial() {
+    let app = XCUIApplication.onStandIns(fixture: "series", holdingTheScanAfter: 7)
+    app.launch()
+    app.startAScanAndCancelIt(heldAfter: 7, of: 12)
+    let partial = app.staticTexts["Partial: 7 of 12 photos checked"]
+    XCTAssertTrue(partial.waitForExistence(timeout: 10))
+    // No reviewed Photo Group, which the mark would head.
+    app.goToTheReviewedTab()
+    app.assertTheTabLists([])
+    XCTAssertFalse(app.staticText(matching: "Partial: .*").exists)
+    app.goToTheSimilarPhotosTab()
+    app.openPhotoGroup(0, photos: 4)
+
+    app.done.tap()
+
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.cancelled.exists)
+    XCTAssertTrue(app.photosChecked("7", of: 12).exists)
+    app.goToReviewed.tap()
+    XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
+    app.assertTheTabLists([4])
+    XCTAssertTrue(partial.waitForExistence(timeout: 10))
+    XCTAssertLessThanOrEqual(partial.frame.maxY, app.photoGroups.firstMatch.frame.minY)
+    screenshot("718-the-reviewed-tab-marks-the-photo-groups-of-a-cancelled-scan-as-partial")
+  }
 }

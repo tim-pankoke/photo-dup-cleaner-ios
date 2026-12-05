@@ -17,14 +17,16 @@ import SwiftUI
 /// says "All groups reviewed", with the button "Go to Reviewed", which
 /// selects the Reviewed tab. Photo Groups of a Scan that stopped before it
 /// was done with every Photo are marked as partial, with how many Photos it
-/// analyzed out of how many. Once the last Scan was complete and found none,
-/// it says "No similar photos found", but never while it checks the
-/// library. Before the first complete Scan, or where iOS asks for Access
-/// again since, where no Photo Group shows once the library check is up to
-/// date, an empty state says what the app does, by its name, and offers the
-/// Scan instead, whose first tap asks for Access. Under limited Access, a
-/// line above says so; without Access, the tab explains that the app cannot
-/// find similar photos (`TabNavigationStack`).
+/// analyzed out of how many, above the first of them, here and on the
+/// Reviewed tab (`PhotoGroupsSection`); where none is left to review, the
+/// Scan's state above says how far it got. Once the last Scan was complete
+/// and found none, it says "No similar photos found", but never while it
+/// checks the library. Before the first complete Scan, or where iOS asks for
+/// Access again since, where no Photo Group shows once the library check is
+/// up to date, an empty state says what the app does, by its name, and
+/// offers the Scan instead, whose first tap asks for Access. Under limited
+/// Access, a line above says so; without Access, the tab explains that the
+/// app cannot find similar photos (`TabNavigationStack`).
 struct SimilarPhotosTab: View {
   let model: LibraryModel
   /// Selects the Reviewed tab, as "Go to Reviewed" does.
@@ -56,13 +58,7 @@ struct SimilarPhotosTab: View {
             Button("Go to Reviewed", action: goToReviewed)
           }
         }
-        if !model.photoGroupsToReview.isEmpty {
-          Section {
-            PhotoGroupLinks(photoGroups: model.photoGroupsToReview, model: model)
-          } header: {
-            PartialMark(model: model)
-          }
-        }
+        PhotoGroupsSection(photoGroups: model.photoGroupsToReview, model: model)
       }
       .overlay {
         if model.showsEmptyState {
@@ -77,24 +73,6 @@ struct SimilarPhotosTab: View {
           }
         }
       }
-    }
-  }
-}
-
-/// "Partial: 7 of 12 photos checked", above the Photo Groups to review,
-/// where they are of a Scan that stopped before it was done with every Photo
-/// (`LibraryModel.isPartial`); nothing otherwise.
-private struct PartialMark: View {
-  let model: LibraryModel
-
-  var body: some View {
-    if model.isPartial {
-      Label {
-        Text("Partial: \(Text(photosCheckedOf: model))")
-      } icon: {
-        Image(systemName: "circle.lefthalf.filled")
-      }
-      .textCase(nil)
     }
   }
 }
@@ -195,9 +173,9 @@ private struct ScanCounts: View {
 extension Text {
   /// "3,000 of 8,000 photos checked": how many of the library's Photos have
   /// an Analysis, out of how many, as the Scan's counts and the mark of
-  /// partial Photo Groups show it.
+  /// partial Photo Groups (`PartialMark`) show it.
   @MainActor
-  fileprivate init(photosCheckedOf model: LibraryModel) {
+  init(photosCheckedOf model: LibraryModel) {
     self.init(
       "\(model.photosAnalyzed) of ^[\(model.photosInLibrary) photo](inflect: true) checked")
   }

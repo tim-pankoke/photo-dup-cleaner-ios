@@ -195,9 +195,9 @@ public final class LibraryModel {
   /// The Photo Group to review that the Similar Photos tab opens after Done
   /// or Keep All on the Photo Group identified: of `photoGroups`, the first
   /// after it that is to review, or else, past the last, the first before
-  /// it; nil where no other is to review, and the tab returns to its list. Where the model
-  /// has no Photo Group of exactly those Photos, as where a Scan changed it
-  /// meanwhile, the first that is to review.
+  /// it; nil where no other is to review, and the tab returns to its list.
+  /// Where the model has no Photo Group of exactly those Photos, as where a
+  /// Scan changed it meanwhile, the first that is to review.
   public func nextPhotoGroupToReview(after photoGroupID: PhotoGroup.ID) -> PhotoGroup? {
     let position = photoGroups.firstIndex { $0.id == photoGroupID }
     let after = position.map { photoGroups[($0 + 1)...] + photoGroups[..<$0] } ?? photoGroups[...]
@@ -450,8 +450,8 @@ public final class LibraryModel {
 
   /// Whether the Photo Groups are of only some of the library's Photos: those
   /// of a Scan that stopped, cancelled or paused, before it was done with
-  /// every Photo. The screen marks them as partial, with how many Photos were
-  /// analyzed out of how many.
+  /// every Photo. Each tab marks those it lists as partial, with how many
+  /// Photos were analyzed out of how many.
   public var isPartial: Bool {
     (scanState == .cancelled || scanState == .paused) && photosDone < photosInLibrary
   }

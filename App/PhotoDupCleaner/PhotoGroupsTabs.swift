@@ -84,20 +84,46 @@ struct TabNavigationStack<Content: View>: View {
   }
 }
 
-/// The Photo Groups given, each as the link to its Photo Group screen, which
-/// holds its `PhotoGroupRow`, in a tab's list. Each link carries the
+/// The Photo Groups given, in a section of a tab's list, each as the link to
+/// its Photo Group screen, which holds its `PhotoGroupRow`, under the partial
+/// mark where they are of a Scan that stopped before it was done with every
+/// Photo (`PartialMark`); nothing where there are none. Each link carries the
 /// accessibility identifier "Photo Group", by which the UI tests count the
 /// Photo Groups of the tab shown and open them.
-struct PhotoGroupLinks: View {
+struct PhotoGroupsSection: View {
   let photoGroups: [PhotoGroup]
   let model: LibraryModel
 
   var body: some View {
-    ForEach(photoGroups) { photoGroup in
-      NavigationLink(value: photoGroup) {
-        PhotoGroupRow(photoGroup: photoGroup, model: model)
+    if !photoGroups.isEmpty {
+      Section {
+        ForEach(photoGroups) { photoGroup in
+          NavigationLink(value: photoGroup) {
+            PhotoGroupRow(photoGroup: photoGroup, model: model)
+          }
+          .accessibilityIdentifier("Photo Group")
+        }
+      } header: {
+        PartialMark(model: model)
       }
-      .accessibilityIdentifier("Photo Group")
+    }
+  }
+}
+
+/// "Partial: 7 of 12 photos checked", above the Photo Groups of a tab's
+/// list, where they are of a Scan that stopped before it was done with every
+/// Photo (`LibraryModel.isPartial`); nothing otherwise.
+private struct PartialMark: View {
+  let model: LibraryModel
+
+  var body: some View {
+    if model.isPartial {
+      Label {
+        Text("Partial: \(Text(photosCheckedOf: model))")
+      } icon: {
+        Image(systemName: "circle.lefthalf.filled")
+      }
+      .textCase(nil)
     }
   }
 }
