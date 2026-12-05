@@ -48,12 +48,12 @@ public protocol PhotoLibrary: Sendable {
 
   /// The size in bytes of each Photo identified whose size the library
   /// knows: the sum of its resources, such as its original and its edited
-  /// version, or the video of a Live Photo, which deleting it frees once
-  /// Recently Deleted is emptied. The sizes are optional: a Photo whose size
-  /// the library does not know is not among them, nor is one it does not
-  /// hold. PhotoKit knows none before iOS 27, and may not know a resource's
-  /// (spec 0002, Deletion). The Library Model reads them for the deletion's
-  /// summary (`LibraryModel.reclaimableSpace()`).
+  /// version, or the video of a Live Photo (`Photo.size(ofResources:)`),
+  /// which deleting it frees once Recently Deleted is emptied. The sizes are
+  /// optional: a Photo whose size the library does not know is not among
+  /// them, nor is one it does not hold. PhotoKit knows none before iOS 27,
+  /// and may not know a resource's (spec 0002, Deletion). The Library Model
+  /// reads them for the deletion's summary (`LibraryModel.reclaimableSpace()`).
   func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int]
 
   /// Asks iOS to delete the Photos identified, all in one request, so that

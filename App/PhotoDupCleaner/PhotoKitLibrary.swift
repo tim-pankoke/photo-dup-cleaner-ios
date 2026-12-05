@@ -95,18 +95,16 @@ nonisolated struct PhotoKitLibrary: PhotoLibrary {
   }
 
   /// From iOS 27 on, the sum of the sizes of each asset's resources, where
-  /// PhotoKit knows every one; before, none, as PhotoKit then tells no size
-  /// without loading the data (`docs/research/background-scan-and-deletion.md`).
+  /// PhotoKit knows every one (`Photo.size(ofResources:)`); before, none, as
+  /// PhotoKit then tells no size without loading the data
+  /// (`docs/research/background-scan-and-deletion.md`).
   func sizes(of photoIDs: Set<Photo.ID>) async -> [Photo.ID: Int] {
     guard #available(iOS 27, *), !photoIDs.isEmpty else { return [:] }
     let assets = PHAsset.fetchAssets(withLocalIdentifiers: Array(photoIDs), options: nil)
     var sizes: [Photo.ID: Int] = [:]
     for asset in assets.objects(at: IndexSet(integersIn: 0..<assets.count)) {
-      let resources = PHAssetResource.assetResources(for: asset)
-      let known = resources.compactMap(\.dataSize)
-      // A resource of an unknown size leaves the asset's unknown.
-      guard !known.isEmpty, known.count == resources.count else { continue }
-      sizes[asset.localIdentifier] = known.reduce(0, +)
+      sizes[asset.localIdentifier] = Photo.size(
+        ofResources: PHAssetResource.assetResources(for: asset).map(\.dataSize))
     }
     return sizes
   }
