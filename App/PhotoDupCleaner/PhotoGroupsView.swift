@@ -198,7 +198,9 @@ private struct ScanStatus: View {
 }
 
 /// "Checking for changes…", with a spinner, while the model reads the
-/// library to drop the Photos that are gone from the Photo Groups shown.
+/// library to drop the Photos that are gone from the Photo Groups shown,
+/// and, after a complete Scan, while its Check analyzes the Photos new to
+/// the library or edited, of which it shows no progress.
 private struct CheckingForChanges: View {
   var body: some View {
     HStack(spacing: 12) {

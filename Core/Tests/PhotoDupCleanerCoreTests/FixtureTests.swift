@@ -274,7 +274,11 @@
     #expect(copy.creationDate.timeIntervalSince(copied.creationDate) == 30 * 86_400)
   }
 
-  @Test(arguments: Fixture.all.filter { $0.name != "series-changing-while-away" }.map(\.name))
+  @Test(
+    arguments: Fixture.all.filter {
+      !["series-changing-while-away", "copies-far-apart-gaining-a-copy-while-away"].contains(
+        $0.name)
+    }.map(\.name))
   func everyOtherFixtureHoldsTheSamePhotosOnceTheAppLeft(name: String) throws {
     #expect(try #require(Fixture.named(name)).photosWhileAway == nil)
   }
@@ -314,6 +318,43 @@
     await model.open()
 
     #expect(model.photoGroups.map(\.id) == [["series-shot-4", "series-shot-3", "series-shot-1"]])
+  }
+
+  @Test
+  func theFixtureGainingACopyWhileAwayHoldsTheCopiesFarApartFixturesPhotosUntilTheAppLeaves() {
+    let fixture = Fixture.copiesFarApartGainingACopyWhileAway
+
+    #expect(fixture.photos.map(\.photo) == Fixture.copiesFarApart.photos.map(\.photo))
+    #expect(fixture.pace == Fixture.copiesFarApart.pace)
+  }
+
+  @Test
+  func onceTheAppLeftTheFixtureGainingACopyWhileAwayHoldsTheThirdCopyToo() {
+    #expect(
+      Fixture.copiesFarApartGainingACopyWhileAway.photosWhileAway?.map(\.photo)
+        == Fixture.copiesFarApartWithAnotherCopy.photos.map(\.photo))
+  }
+
+  /// As the screens show it on a return to the foreground after a complete
+  /// Scan: the Check adds the third copy to the Photo Group.
+  @MainActor @Test(.waitLimit)
+  func onItsReturnToTheForegroundTheFixtureGainingACopyWhileAwayLeavesOnePhotoGroupOfFour()
+    async throws
+  {
+    let fixture = Fixture.copiesFarApartGainingACopyWhileAway
+    let library = InMemoryPhotoLibrary(
+      fixture.photos, changingWhileTheAppIsAwayTo: fixture.photosWhileAway)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    await model.open()
+    await model.scan()
+    try #require(model.photoGroups.map(\.id) == [copiesFarApart])
+
+    model.leaveTheForeground()
+    library.appLeftTheForeground()
+    await model.open()
+
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartWithAnotherCopy])
   }
 
   @Test

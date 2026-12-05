@@ -57,6 +57,16 @@
     return store
   }
 
+  /// A store in memory as a version before this one left it after a complete
+  /// Scan of the Photos: their Analyses alone, without Photo Groups or a
+  /// Scan outcome.
+  @MainActor
+  func storeOfAnEarlierVersion(scanning photos: [GeneratedPhoto]) async throws -> SwiftDataStore {
+    let store = try SwiftDataStore()
+    try await store.save(try await storeScanned(photos).analyses())
+    return store
+  }
+
   /// A Scan that a test caught mid-way: the model, its analyzer, which holds
   /// back every analysis after the first few until the test lets them go,
   /// and the task of the running Scan.

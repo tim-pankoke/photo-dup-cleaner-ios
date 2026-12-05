@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-/// Keeps the Analyses, the User's Decisions, the settings, the Photo Groups
-/// and the last Scan's outcome with SwiftData, in a file of its own or in
-/// memory.
+/// Keeps the Analyses, the User's Decisions, the settings, the Photo Groups,
+/// the last Scan's outcome and the Photos not analyzed with SwiftData, in a
+/// file of its own or in memory.
 public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public nonisolated let modelContainer: ModelContainer
   public nonisolated let modelExecutor: any ModelExecutor
@@ -16,9 +16,10 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 
   /// The store in `directory`, which it creates where it is missing. Erasing
   /// deletes the store's files first, and nothing else in the directory.
-  /// Erasing what spec 0001 did not keep deletes the Photo Groups and the
-  /// last Scan's outcome, and keeps the rest, so that the app launches as it
-  /// does the first time after the update (`Launch`, `--store-of-spec-0001`).
+  /// Erasing what spec 0001 did not keep deletes the Photo Groups, the last
+  /// Scan's outcome and the Photos not analyzed, and keeps the rest, so that
+  /// the app launches as it does the first time after the update (`Launch`,
+  /// `--store-of-spec-0001`).
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
@@ -52,16 +53,18 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   private init(
     _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
-    // A store of a version without Decisions, settings, Photo Groups or a
-    // Scan outcome gains them by SwiftData's lightweight migration, keeping
-    // what it holds.
+    // A store of a version without Decisions, settings, Photo Groups, a
+    // Scan outcome or Photos not analyzed gains them by SwiftData's
+    // lightweight migration, keeping what it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
-      StoredPhotoGroups.self, StoredScanOutcome.self, configurations: configuration)
+      StoredPhotoGroups.self, StoredScanOutcome.self, StoredPhotosNotAnalyzed.self,
+      configurations: configuration)
     let context = ModelContext(container)
     if erasingWhatSpec0001DidNotKeep {
       try context.delete(model: StoredPhotoGroups.self)
       try context.delete(model: StoredScanOutcome.self)
+      try context.delete(model: StoredPhotosNotAnalyzed.self)
       try context.save()
     }
     modelContainer = container
@@ -127,6 +130,33 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   public func save(_ outcome: ScanOutcome) throws {
     modelContext.insert(StoredScanOutcome(outcome))
     try modelContext.save()
+  }
+
+  public func photosNotAnalyzed() throws -> [Photo.ID: Date] {
+    try modelContext.fetch(FetchDescriptor<StoredPhotosNotAnalyzed>()).first?.photos() ?? [:]
+  }
+
+  public func save(photosNotAnalyzed: [Photo.ID: Date]) throws {
+    modelContext.insert(try StoredPhotosNotAnalyzed(photosNotAnalyzed))
+    try modelContext.save()
+  }
+}
+
+/// The Photos not analyzed as SwiftData keeps them: one row, whose unique key
+/// makes those saved later replace the earlier, and which holds them all in
+/// one value, since they are saved and read all at once.
+@Model final class StoredPhotosNotAnalyzed {
+  @Attribute(.unique) var key: String
+  /// The Photos' identifiers with their modification dates, as JSON.
+  var encoded: Data
+
+  init(_ photos: [Photo.ID: Date]) throws {
+    key = "photosNotAnalyzed"
+    encoded = try JSONEncoder().encode(photos)
+  }
+
+  func photos() throws -> [Photo.ID: Date] {
+    try JSONDecoder().decode([Photo.ID: Date].self, from: encoded)
   }
 }
 

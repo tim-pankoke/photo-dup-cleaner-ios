@@ -458,7 +458,12 @@
         $0.photo.id == cropped ? $0.edited().changed(image: GeneratedImage(seed: 101)) : $0
       } + [takenSince])
     let stopped = Task { await model.scan() }
-    try #require(await eventually { model.photosAnalyzed == photos.count })
+    // Once the Scan has read the library and analyzed the cropped copy: the
+    // Check at launch counted every Photo of the Fixture analyzed already.
+    try #require(
+      await eventually {
+        model.photosInLibrary == photos.count + 1 && model.photosAnalyzed == photos.count
+      })
     if state == .paused { model.pause() } else { model.cancel() }
     await stopped.value
     #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
