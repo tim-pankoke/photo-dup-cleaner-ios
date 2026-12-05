@@ -479,6 +479,78 @@
     #expect(model.scanState == .cancelled)
   }
 
+  // Spec 0002, story 15: a Photo back in the library whose Analysis is up to
+  // date, which the Photo Groups shown leave out, as where it was missing
+  // from the library when the library check read it, joins its Photo Group
+  // once a Scan, or a Check, that analyzes nothing has grouped the Photos;
+  // without it, the screen would say "No similar photos found".
+
+  /// The Photos of the copies-far-apart Fixture.
+  private let copiesFarApartPhotos = Set(Fixture.copiesFarApart.photos.map(\.photo.id))
+
+  /// The Photos of the copies-far-apart Fixture less the two copies of its
+  /// second Photo, as where the User took the copies out of the Photos they
+  /// selected for limited Access: its second Photo is left alone of its
+  /// Photo Group, and so forms none.
+  private let copiesFarApartLessItsCopies = copiesFarApartPhotos.subtracting([
+    "copies-far-apart-copy-1", "copies-far-apart-copy-2",
+  ])
+
+  /// At the first launch after the update, on the store a version before
+  /// this one left after a complete Scan of the copies-far-apart Fixture,
+  /// whose Scan outcome is none yet, the library check reads the library
+  /// without the copies, and opening the app analyzes nothing; the User
+  /// selects them again while the app is away, and taps "Find Similar
+  /// Photos" on its return.
+  @MainActor @Test
+  func aScanThatAnalyzesNothingGroupsThePhotosBackInTheLibraryFromTheirAnalyses() async throws {
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: Fixture.copiesFarApart.photos, access: .limited, analyzer: analyzer,
+      store: try await storeOfAnEarlierVersion(scanning: Fixture.copiesFarApart.photos))
+    library.select(copiesFarApartLessItsCopies)
+    await model.open()
+    try #require(model.photoGroups.isEmpty)
+    model.leaveTheForeground()
+    library.select(copiesFarApartPhotos)
+    await model.open()
+
+    await model.scan()
+
+    #expect(analyzer.calls == 0)
+    #expect(model.scanState == .complete)
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
+    #expect(!model.showsNoSimilarPhotosFound)
+  }
+
+  /// After a complete Scan of the copies-far-apart Fixture, the app launches
+  /// with the copies out of the library, and leaves the foreground while the
+  /// library check reads the stored Analyses, before any Check could delete
+  /// those of the copies; the User selects them again while it is away.
+  @MainActor @Test(.waitLimit)
+  func aCheckThatAnalyzesNothingGroupsThePhotosBackInTheLibraryFromTheirAnalyses() async throws {
+    let store = StoreHeldAfterItsFirstReading(
+      try await storeScanned(Fixture.copiesFarApart.photos))
+    let analyzer = WatchedAnalyzer()
+    let (model, library) = try modelAndLibrary(
+      of: Fixture.copiesFarApart.photos, access: .limited, analyzer: analyzer, store: store)
+    library.select(copiesFarApartLessItsCopies)
+    let launch = Task { await model.open() }
+    try #require(await eventually { store.isHolding })
+    model.leaveTheForeground()
+    store.letGo()
+    await launch.value
+    try #require(model.photoGroups.isEmpty)
+    library.select(copiesFarApartPhotos)
+
+    await model.open()
+
+    #expect(analyzer.calls == 0)
+    #expect(model.photoGroups.map(\.id) == [copiesFarApart])
+    #expect(model.libraryCheck == .upToDate)
+    #expect(!model.showsNoSimilarPhotosFound)
+  }
+
   @MainActor @Test func beforeTheFirstScanOpeningTheAppAnalyzesNothing() async throws {
     let analyzer = WatchedAnalyzer()
     let (model, library) = try modelAndLibrary(of: Fixture.series.photos, analyzer: analyzer)
