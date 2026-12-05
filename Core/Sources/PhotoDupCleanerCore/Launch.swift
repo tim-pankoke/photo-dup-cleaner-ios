@@ -85,10 +85,11 @@ public struct Launch {
   #endif
 
   /// The launch with the arguments iOS hands the app, on `library`, the real
-  /// one, and submitting to `continuedTasks`, iOS's, unless the arguments
-  /// choose the Stand-ins in their place.
+  /// one, and submitting to `continuedTaskScheduler`, iOS's, unless the
+  /// arguments choose the Stand-ins in their place.
   public init(
-    arguments: [String], library: any PhotoLibrary, continuedTasks: any ContinuedTaskScheduler,
+    arguments: [String], library: any PhotoLibrary,
+    continuedTaskScheduler: any ContinuedTaskScheduler,
     storeDirectory: URL = .applicationSupportDirectory.appending(
       path: "PhotoDupCleaner", directoryHint: .isDirectory)
   ) throws {
@@ -110,7 +111,7 @@ public struct Launch {
         self.standIns = standIns
         model = LibraryModel(
           library: standIns, analyzer: StandInAnalyzer(), store: try storeOnDisk(),
-          continuedTasks: StandInContinuedTaskScheduler(
+          continuedTaskScheduler: StandInContinuedTaskScheduler(
             answer: options.continuedTaskAnswer ?? .refuses))
         return
       }
@@ -118,13 +119,13 @@ public struct Launch {
       if options.analyzesWithTheStandIn {
         model = LibraryModel(
           library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore(),
-          continuedTasks: continuedTasks)
+          continuedTaskScheduler: continuedTaskScheduler)
         return
       }
     #endif
     model = LibraryModel(
       library: library, analyzer: VisionAnalyzer(), store: try storeOnDisk(),
-      continuedTasks: continuedTasks)
+      continuedTaskScheduler: continuedTaskScheduler)
   }
 }
 

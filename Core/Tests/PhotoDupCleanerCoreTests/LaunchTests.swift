@@ -12,11 +12,12 @@
   @MainActor
   private func launch(
     _ arguments: String..., library: any PhotoLibrary = InMemoryPhotoLibrary([]),
-    continuedTasks: any ContinuedTaskScheduler = CountedContinuedTasks(),
+    continuedTaskScheduler: any ContinuedTaskScheduler = CountingContinuedTaskScheduler(),
     storeDirectory: URL = temporaryDirectory()
   ) throws -> Launch {
     try launch(
-      arguments, library: library, continuedTasks: continuedTasks, storeDirectory: storeDirectory)
+      arguments, library: library, continuedTaskScheduler: continuedTaskScheduler,
+      storeDirectory: storeDirectory)
   }
 
   /// The app's launch with the arguments of the list, as a test with
@@ -24,11 +25,13 @@
   @MainActor
   private func launch(
     _ arguments: [String], library: any PhotoLibrary,
-    continuedTasks: any ContinuedTaskScheduler = CountedContinuedTasks(), storeDirectory: URL
+    continuedTaskScheduler: any ContinuedTaskScheduler = CountingContinuedTaskScheduler(),
+    storeDirectory: URL
   ) throws -> Launch {
     try Launch(
       arguments: ["/Applications/PhotoDupCleaner.app/PhotoDupCleaner"] + arguments,
-      library: library, continuedTasks: continuedTasks, storeDirectory: storeDirectory)
+      library: library, continuedTaskScheduler: continuedTaskScheduler,
+      storeDirectory: storeDirectory)
   }
 
   /// A library of three Photos that every analyzer can analyze, under the
@@ -307,8 +310,8 @@
   }
 
   @MainActor @Test func withoutALaunchArgumentATappedScanIsSubmittedToIOS() async throws {
-    let iOS = CountedContinuedTasks()
-    let model = try launch(library: libraryOfThreePhotos(), continuedTasks: iOS).model
+    let iOS = CountingContinuedTaskScheduler()
+    let model = try launch(library: libraryOfThreePhotos(), continuedTaskScheduler: iOS).model
 
     await model.scan()
 
@@ -323,7 +326,7 @@
   ) async throws -> LibraryModel.ScanState {
     let model = try launch(
       ["--stand-ins", "large", "--hold-after", "2"] + arguments, library: InMemoryPhotoLibrary([]),
-      continuedTasks: iOS, storeDirectory: temporaryDirectory()
+      continuedTaskScheduler: iOS, storeDirectory: temporaryDirectory()
     ).model
     let scan = Task { await model.scan() }
     try #require(await eventually { model.progress != nil && model.photosDone == 2 })
@@ -340,7 +343,7 @@
   /// the app leaves.
   @MainActor @Test(.waitLimit)
   func onTheStandInsATappedScanIsSubmittedToTheirSchedulerWhichRefusesItsTask() async throws {
-    let iOS = CountedContinuedTasks()
+    let iOS = CountingContinuedTaskScheduler()
 
     #expect(try await scanOfTheStandInsAsTheAppLeaves(submittingTo: iOS) == .paused)
     #expect(iOS.submissions == 0)
@@ -351,7 +354,7 @@
   func theContinuedTaskArgumentHasTheStandInsRunOrRefuseTheTaskOfATappedScan(
     answer: String, stateAsTheAppLeaves: LibraryModel.ScanState
   ) async throws {
-    let iOS = CountedContinuedTasks()
+    let iOS = CountingContinuedTaskScheduler()
 
     #expect(
       try await scanOfTheStandInsAsTheAppLeaves("--continued-task", answer, submittingTo: iOS)
@@ -362,10 +365,10 @@
   @MainActor @Test func withoutTheStandInsArgumentTheContinuedTaskArgumentChangesNothing()
     async throws
   {
-    let iOS = CountedContinuedTasks()
+    let iOS = CountingContinuedTaskScheduler()
     let model = try launch(
       "--continued-task", "runs", "--stand-in-analyzer", library: libraryOfThreePhotos(),
-      continuedTasks: iOS
+      continuedTaskScheduler: iOS
     )
     .model
 

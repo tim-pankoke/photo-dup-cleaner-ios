@@ -367,7 +367,7 @@ public final class LibraryModel {
   /// What submits the continued task of a Scan that the User started with a
   /// tap; none where the app has none, and every Scan runs as one whose task
   /// iOS refused.
-  private let continuedTasks: (any ContinuedTaskScheduler)?
+  private let continuedTaskScheduler: (any ContinuedTaskScheduler)?
   /// The continued task of the running Scan, while iOS runs it: from when
   /// iOS runs the task of a Scan that the User started with a tap, until the
   /// Scan stops, or iOS ends the task. While there is one, leaving the
@@ -394,18 +394,18 @@ public final class LibraryModel {
   /// Analyses carry `analysisVersion`, and a Scan analyzes again each Photo
   /// whose Analysis carries another, as the app does once
   /// `Analysis.currentVersion` is raised. A Scan that the User starts with a
-  /// tap it submits to `continuedTasks` as a continued task; without them, it
-  /// runs each as one whose task iOS refused.
+  /// tap it submits to `continuedTaskScheduler` as a continued task; without
+  /// one, it runs each as one whose task iOS refused.
   public init(
     library: any PhotoLibrary, analyzer: any PhotoAnalyzer, store: any LibraryModelStore,
     analysisVersion: Int = Analysis.currentVersion,
-    continuedTasks: (any ContinuedTaskScheduler)? = nil
+    continuedTaskScheduler: (any ContinuedTaskScheduler)? = nil
   ) {
     self.library = library
     self.analyzer = analyzer
     self.store = store
     self.analysisVersion = analysisVersion
-    self.continuedTasks = continuedTasks
+    self.continuedTaskScheduler = continuedTaskScheduler
     access = library.access
   }
 
@@ -843,10 +843,10 @@ public final class LibraryModel {
   /// runs the task; and ends the task once the Scan has stopped and the store
   /// keeps what the screen shows, so that iOS may suspend the app then.
   private func submitTheContinuedTask(of scan: Task<Bool, Never>) {
-    guard let continuedTasks else { return }
+    guard let continuedTaskScheduler else { return }
     Task {
       guard
-        let task = await continuedTasks.submit(whenIOSEndsIt: {
+        let task = await continuedTaskScheduler.submit(whenIOSEndsIt: {
           self.iOSEndedTheContinuedTask(of: scan)
         })
       else { return }

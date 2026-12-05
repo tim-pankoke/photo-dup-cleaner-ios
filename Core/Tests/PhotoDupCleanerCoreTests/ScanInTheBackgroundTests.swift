@@ -14,11 +14,11 @@
   func aTappedScanWhoseContinuedTaskIOSRunsGoesOnWhenTheAppLeavesAndEndsItOnceComplete()
     async throws
   {
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let (model, analyzer, scan) = try await scanCaught(
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
-      continuedTasks: continuedTasks)
-    let task = try #require(continuedTasks.tasks.first)
+      continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
 
     model.leaveTheForeground()
 
@@ -30,16 +30,16 @@
     #expect(model.lastScanOutcome == .complete)
     #expect(await eventually { !task.endings.isEmpty })
     #expect(task.endings == [.complete])
-    #expect(continuedTasks.submissions == 1)
+    #expect(scheduler.submissions == 1)
   }
 
   @MainActor @Test(.waitLimit)
   func aScanThatGoesOnWhileTheAppIsAwayKeepsGoingAsItReturnsAndLeavesAgain() async throws {
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let (model, analyzer, scan) = try await scanCaught(
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
-      continuedTasks: continuedTasks)
-    let task = try #require(continuedTasks.tasks.first)
+      continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
     model.leaveTheForeground()
 
     await model.open()
@@ -53,7 +53,7 @@
     #expect(model.photosAnalyzed == 12)
     #expect(await eventually { !task.endings.isEmpty })
     #expect(task.endings == [.complete])
-    #expect(continuedTasks.submissions == 1)
+    #expect(scheduler.submissions == 1)
   }
 
   /// The Scan continues where a complete one of the first five Photos
@@ -63,14 +63,14 @@
   func theContinuedTaskShowsThePhotosTheScanIsDoneWithOfTheLibrarysAsEachIsDone() async throws {
     let photos = GeneratedPhoto.distinct(12, idPrefix: "photo")
     let store = try await storeScanned(Array(photos.prefix(5)))
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let library = InMemoryPhotoLibrary(
       photos.map { $0.photo.id == "photo-12" ? $0.unanalyzable() : $0 })
     let (model, analyzer, scan) = try await scanCaught(
-      after: 0, in: library, store: store, continuedTasks: continuedTasks)
+      after: 0, in: library, store: store, continuedTaskScheduler: scheduler)
     // The analyzer holds back every analysis until the Scan has read the
     // library and its task runs.
-    try #require(await eventually { model.progress != nil && !continuedTasks.tasks.isEmpty })
+    try #require(await eventually { model.progress != nil && !scheduler.tasks.isEmpty })
 
     analyzer.letGo()
     await scan.value
@@ -78,17 +78,17 @@
     #expect(model.photosAnalyzed == 11)
     #expect(model.photosNotAnalyzed == 1)
     #expect(
-      continuedTasks.tasks.first?.shown == (5...12).map { ScanProgress(photosDone: $0, of: 12) })
+      scheduler.tasks.first?.shown == (5...12).map { ScanProgress(photosDone: $0, of: 12) })
   }
 
   @MainActor @Test(.waitLimit)
   func aScanWhoseContinuedTaskIOSRefusesRunsWhileTheAppIsOpenAndPausesWhenItLeaves() async throws {
     let store = try SwiftDataStore()
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .refuses)
+    let scheduler = StandInContinuedTaskScheduler(answer: .refuses)
     let (model, analyzer, scan) = try await scanCaught(
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
-      continuedTasks: continuedTasks)
-    try #require(await eventually { continuedTasks.submissions == 1 })
+      continuedTaskScheduler: scheduler)
+    try #require(await eventually { scheduler.submissions == 1 })
     #expect(model.scanState == .running)
 
     model.leaveTheForeground()
@@ -102,7 +102,7 @@
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 12)
     // The resumed Scan has no task of its own.
-    #expect(continuedTasks.submissions == 1)
+    #expect(scheduler.submissions == 1)
   }
 
   @MainActor @Test(.waitLimit)
@@ -110,11 +110,11 @@
     async throws
   {
     let store = try SwiftDataStore()
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let (model, analyzer, scan) = try await scanCaught(
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
-      continuedTasks: continuedTasks)
-    let task = try #require(continuedTasks.tasks.first)
+      continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
     model.leaveTheForeground()
 
     task.endAsIOSDoes()
@@ -132,7 +132,7 @@
     #expect(model.scanState == .complete)
     #expect(model.photosAnalyzed == 12)
     // The resumed Scan has no task of its own.
-    #expect(continuedTasks.submissions == 1)
+    #expect(scheduler.submissions == 1)
   }
 
   @MainActor @Test(.waitLimit)
@@ -140,11 +140,11 @@
     async throws
   {
     let store = try SwiftDataStore()
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let (model, analyzer, scan) = try await scanCaught(
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
-      continuedTasks: continuedTasks)
-    let task = try #require(continuedTasks.tasks.first)
+      continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
 
     task.endAsIOSDoes()
 
@@ -162,11 +162,11 @@
   @MainActor @Test(.waitLimit)
   func cancellingAScanInTheAppEndsItsContinuedTaskAndCountsAsCancelledByTheUser() async throws {
     let store = try SwiftDataStore()
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let (model, analyzer, scan) = try await scanCaught(
       after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), store: store,
-      continuedTasks: continuedTasks)
-    let task = try #require(continuedTasks.tasks.first)
+      continuedTaskScheduler: scheduler)
+    let task = try #require(scheduler.tasks.first)
 
     model.cancel()
     await scan.value
@@ -194,11 +194,11 @@
     await stopped.value
     await paused.waitUntilTheStoreKeepsWhatItShows()
     analyzedBefore.letGo()
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let analyzer = WatchedAnalyzer(letThrough: 2)
     let model = LibraryModel(
       library: InMemoryPhotoLibrary(photos), analyzer: analyzer, store: store,
-      continuedTasks: continuedTasks)
+      continuedTaskScheduler: scheduler)
 
     let opening = Task { await model.open() }
     try #require(await eventually { model.photosAnalyzed == 7 })
@@ -207,42 +207,43 @@
     model.leaveTheForeground()
     try #require(await eventually { model.scanState == .paused })
     await opening.value
-    #expect(continuedTasks.submissions == 0)
+    #expect(scheduler.submissions == 0)
     analyzer.letGo()
   }
 
   @MainActor @Test(.waitLimit)
   func aCheckSubmitsNoContinuedTask() async throws {
     let photos = GeneratedPhoto.distinct(6, idPrefix: "photo")
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .runs)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
     let analyzer = WatchedAnalyzer()
     let model = LibraryModel(
       library: InMemoryPhotoLibrary(photos), analyzer: analyzer,
-      store: try await storeScanned(Array(photos.prefix(4))), continuedTasks: continuedTasks)
+      store: try await storeScanned(Array(photos.prefix(4))), continuedTaskScheduler: scheduler)
 
     await model.open()
 
     // The Check analyzed the two Photos new to the library.
     #expect(analyzer.calls == 2)
     #expect(model.libraryCheck == .upToDate)
-    #expect(continuedTasks.submissions == 0)
+    #expect(scheduler.submissions == 0)
   }
 
   @MainActor @Test(.waitLimit)
   func whereTheAppLeavesBeforeIOSRunsTheContinuedTaskTheScanPausesAndTheTaskEndsOnceItRuns()
     async throws
   {
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .waits)
+    let scheduler = StandInContinuedTaskScheduler(answer: .waits)
     let (model, analyzer, scan) = try await scanCaught(
-      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), continuedTasks: continuedTasks)
-    try #require(await eventually { continuedTasks.submissions == 1 })
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
+      continuedTaskScheduler: scheduler)
+    try #require(await eventually { scheduler.submissions == 1 })
     model.leaveTheForeground()
     try #require(await eventually { model.scanState == .paused })
     await scan.value
 
-    continuedTasks.runTheWaitingTasks()
+    scheduler.runTheWaitingTasks()
 
-    let task = try #require(continuedTasks.tasks.first)
+    let task = try #require(scheduler.tasks.first)
     #expect(await eventually { !task.endings.isEmpty })
     #expect(task.endings == [.incomplete])
     #expect(task.shown.isEmpty)
@@ -256,12 +257,13 @@
   func aContinuedTaskThatIOSEndsBeforeTheModelLearnsThatItRunsLeavesTheScanToPauseAsTheAppLeaves()
     async throws
   {
-    let continuedTasks = StandInContinuedTaskScheduler(answer: .waits)
+    let scheduler = StandInContinuedTaskScheduler(answer: .waits)
     let (model, analyzer, scan) = try await scanCaught(
-      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"), continuedTasks: continuedTasks)
-    try #require(await eventually { continuedTasks.submissions == 1 })
-    continuedTasks.runTheWaitingTasks()
-    let task = try #require(continuedTasks.tasks.first)
+      after: 5, of: GeneratedPhoto.distinct(12, idPrefix: "photo"),
+      continuedTaskScheduler: scheduler)
+    try #require(await eventually { scheduler.submissions == 1 })
+    scheduler.runTheWaitingTasks()
+    let task = try #require(scheduler.tasks.first)
 
     task.endAsIOSDoes()
     // Gives the model the main actor, where it learns that the task runs.

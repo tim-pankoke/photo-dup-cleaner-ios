@@ -11,7 +11,7 @@ struct PhotoDupCleanerApp: App {
       _launch = State(
         initialValue: try Launch(
           arguments: ProcessInfo.processInfo.arguments, library: PhotoKitLibrary(),
-          continuedTasks: BackgroundTasksScheduler()))
+          continuedTaskScheduler: BackgroundTasksScheduler()))
     } catch {
       // Without its store the app has nothing to show, and a UI test that
       // names an unknown Fixture learns it at once.
