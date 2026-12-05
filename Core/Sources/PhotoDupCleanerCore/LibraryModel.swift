@@ -910,21 +910,28 @@ public final class LibraryModel {
   /// and forgets their Analyses, analyzes those new to the library, and
   /// counts its progress of the library as it is; and the library check is
   /// up to date once it has read the library. It returns once the Scan has
-  /// stopped.
+  /// stopped. Where the User cancelled the Scan before it read the library
+  /// again, while its run still waited for the analyses under way, the
+  /// library check reads it then, as an opening does after any Scan the User
+  /// cancelled.
   ///
   /// Where the Access lets a Scan read nothing, as where the User turned it
   /// off in Settings meanwhile, the Scan pauses instead, and reads nothing,
   /// so that it forgets no Analysis; a later return that finds the Access
   /// back resumes it, as it resumes any paused Scan (`resume()`).
   private func readTheLibraryAgainInTheScan() async {
-    if access.letsAScanRead {
-      libraryCheck = .checking
-      // A Scan whose task waits to run reads the library itself.
-      scanRun?.cancel()
-    } else {
+    guard access.letsAScanRead else {
       pause()
+      _ = await scanTask?.value
+      return
     }
+    libraryCheck = .checking
+    // A Scan whose task waits to run reads the library itself.
+    scanRun?.cancel()
     _ = await scanTask?.value
+    // A Scan that paused meanwhile reads it as the next opening resumes it,
+    // and one that started since reads it itself.
+    if libraryCheck == .checking, scanState == .cancelled { await checkTheLibrary() }
   }
 
   /// A run of the Scan of `scan()`, in its task, which a stop of the Scan

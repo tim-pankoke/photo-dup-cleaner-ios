@@ -187,6 +187,43 @@
     #expect(scheduler.submissions == 1)
   }
 
+  /// The User cancels the Scan on the app's return while its run still waits
+  /// for the analyses under way, before it reads the library again: the
+  /// library check reads it, as after any Scan they cancelled, so that the
+  /// Photo Groups drop the Photo that is gone, and the screen says
+  /// "Checking for changes…" no more.
+  @MainActor @Test(.waitLimit)
+  func aScanCancelledOnTheReturnBeforeItReadsTheLibraryAgainLeavesTheLibraryCheckToReadIt()
+    async throws
+  {
+    let scanned = Fixture.copiesFarApart.photos
+    let added = GeneratedPhoto.distinct(6, idPrefix: "added", firstSeed: 11)
+    let library = InMemoryPhotoLibrary(scanned)
+    let scheduler = StandInContinuedTaskScheduler(answer: .runs)
+    let analyzer = WatchedAnalyzer(letThrough: 1, holdingThroughAStop: true)
+    let model = LibraryModel(
+      library: library, analyzer: analyzer, store: try await storeScanned(scanned),
+      continuedTaskScheduler: scheduler)
+    await model.open()
+    library.change(to: scanned + added)
+    let scan = Task { await model.scan() }
+    try #require(await eventually { model.photosAnalyzed == 9 && !scheduler.tasks.isEmpty })
+    model.leaveTheForeground()
+    library.change(to: (scanned + added).filter { $0.photo.id != "copies-far-apart-copy-1" })
+    let returning = Task { await model.open() }
+    try #require(await eventually { model.libraryCheck == .checking })
+
+    model.cancel()
+    analyzer.letGo()
+    await returning.value
+    await scan.value
+
+    #expect(model.scanState == .cancelled)
+    #expect(model.libraryCheck == .upToDate)
+    #expect(!model.showsCheckingForChanges)
+    #expect(model.photoGroups.map(\.id) == [copiesFarApartLessTheFirstCopy])
+  }
+
   /// The Scan continues where a complete one of the first five Photos
   /// stopped, and the last Photo fails: each counts as done, as the screen's
   /// bar counts them.
