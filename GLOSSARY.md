@@ -19,7 +19,7 @@ One pass over the library that analyzes every Photo whose Analysis is missing or
 _Avoid_: Analysis run, sync
 
 **Continued task**:
-iOS's task in which a Scan that the User started with a tap goes on once they leave the app, with its progress in a Live Activity, where they can cancel it. iOS may refuse it as the Scan starts, or end it at any time, and the Scan then pauses as the User leaves the app, as one without it does; a resumed Scan and a Check have none.
+iOS's task in which a Scan that the User started with a tap goes on once they leave the app, with its progress in a Live Activity, where they can cancel it. Where iOS refuses it as the Scan starts, the Scan pauses as the User leaves the app, as one without it does. iOS may also end it at any time: the Scan then pauses at once where the User is away, and otherwise as they leave the app. A resumed Scan and a Check have none.
 _Avoid_: Background task, background job
 
 **Check**:
@@ -111,7 +111,7 @@ _Avoid_: Savings, freeable space
 ### Testing
 
 **Stand-in**:
-A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, or for Vision, so that tests and the simulator scan generated Photos instead of a real library. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
+A replacement for the photo library, with the alert, the picker and the app's page in Settings in which the User answers about Access, for Vision, or for iOS's scheduler of continued tasks, so that tests and the simulator scan generated Photos instead of a real library, and a test chooses whether iOS runs the continued task of a Scan, which the simulator refuses. The one for Vision also analyzes the simulator's own library in the smoke test, since Vision gives no usable results in the simulator.
 _Avoid_: Mock, fake, dummy
 
 **Fixture**:
