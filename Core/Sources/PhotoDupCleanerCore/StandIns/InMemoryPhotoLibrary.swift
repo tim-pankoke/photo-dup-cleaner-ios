@@ -47,7 +47,9 @@
     /// The Photos the library holds once the app first left the foreground,
     /// until then; nil once it did, or where it never changes so.
     private let photosOnceTheAppLeft: Mutex<[GeneratedPhoto]?>
-    private let readingPace: Duration
+    /// How long the library takes each time it hands out its Photos, so
+    /// that a test can tell what the launch arguments chose.
+    public let readingPace: Duration
     private let pace: Duration
     private let originalPace: Duration
     private let thumbnailsAskedFor = Mutex<[Request]>([])

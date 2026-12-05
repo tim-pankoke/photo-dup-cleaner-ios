@@ -169,15 +169,14 @@ extension XCUIApplication {
   }
 
   /// Asserts that no Scan has run since the app launched, on the Fixture of
-  /// that many Photos: the button that starts one shows, once the app has
-  /// checked the library, and neither a running Scan nor a Scan's count.
+  /// that many Photos: the button that starts one shows, and neither a
+  /// running Scan nor a Scan's count.
   @MainActor
   func assertNoScanRanSinceTheLaunch(
     of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
-      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
-      line: line)
+      findSimilarPhotos.exists, "no button that starts a Scan", file: file, line: line)
     XCTAssertFalse(lookingThroughThePhotos.exists, "a Scan runs", file: file, line: line)
     XCTAssertFalse(
       photosChecked("[0-9]+", of: photos).exists, "a Scan ran", file: file, line: line)
@@ -201,6 +200,14 @@ extension XCUIApplication {
   @MainActor
   var advancedBar: XCUIElement {
     navigationBars["Advanced"]
+  }
+
+  /// The button that closes the Settings, on their bar or on Advanced's: a
+  /// Done in a bar, apart from the Photo Group screen's Done below its
+  /// Photos, which reviews it (`done`).
+  @MainActor
+  var doneOnTheSettings: XCUIElement {
+    navigationBars.buttons["Done"]
   }
 
   /// The button at the end of the Settings that resets every setting, once
@@ -380,7 +387,7 @@ extension XCTestCase {
   func closeTheSettings(
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) {
-    app.buttons["Done"].tap()
+    app.doneOnTheSettings.tap()
     XCTAssertTrue(
       app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10),
       file: file, line: line)

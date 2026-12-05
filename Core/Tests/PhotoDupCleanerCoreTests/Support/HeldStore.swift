@@ -2,34 +2,45 @@
   import PhotoDupCleanerCore
   import Synchronization
 
-  /// A store whose first reading of its Analyses reads them at once, and
-  /// hands them out only once the test lets it go, so that what it hands out
-  /// is what the store held then, whatever a Scan saved or deleted since.
-  /// Every later reading hands them out at once. It keeps the Decisions, the
-  /// settings, the Photo Groups and the outcome as the store given does.
+  /// A store whose first reading of its Analyses, or of its Decisions, reads
+  /// them at once, and hands them out only once the test lets it go, so that
+  /// what it hands out is what the store held then, whatever a Scan saved or
+  /// deleted since, and so that the test can look at the model before it has
+  /// them. Every later reading hands them out at once. It keeps everything
+  /// else as the store given does.
   final class StoreHeldAfterItsFirstReading: LibraryModelStore {
+    /// What the store holds back the first reading of.
+    enum Reading {
+      case analyses
+      case decisions
+    }
+
     private let store: any LibraryModelStore
+    private let held: Reading
     private let gate = Gate(letThrough: 0)
     private let readings = Mutex(0)
     private let holding = Mutex(false)
 
-    init(_ store: any LibraryModelStore) {
+    init(_ store: any LibraryModelStore, holding held: Reading = .analyses) {
       self.store = store
+      self.held = held
     }
 
-    /// Whether the first reading has read the Analyses, and waits for the
+    /// Whether the first reading has read what it holds, and waits for the
     /// test to let it go.
     var isHolding: Bool {
       holding.withLock { $0 }
     }
 
-    /// Hands out the first reading's Analyses.
+    /// Hands out what the first reading read.
     func letGo() {
       gate.letGo()
     }
 
-    func analyses() async throws -> [Analysis] {
-      let analyses = try await store.analyses()
+    /// Hands out what was read, once the test lets it go where it is the
+    /// first reading of what the store holds back.
+    private func handOut<Value>(_ value: Value, of reading: Reading) async -> Value {
+      guard reading == held else { return value }
       let isFirst = readings.withLock { readings in
         readings += 1
         return readings == 1
@@ -39,7 +50,11 @@
         await gate.pass()
         holding.withLock { $0 = false }
       }
-      return analyses
+      return value
+    }
+
+    func analyses() async throws -> [Analysis] {
+      await handOut(try await store.analyses(), of: .analyses)
     }
 
     func save(_ analyses: [Analysis]) async throws {
@@ -51,7 +66,7 @@
     }
 
     func decisions() async throws -> [Decision] {
-      try await store.decisions()
+      await handOut(try await store.decisions(), of: .decisions)
     }
 
     func save(_ decision: Decision) async throws {

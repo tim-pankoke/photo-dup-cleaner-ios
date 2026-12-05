@@ -194,7 +194,7 @@ final class DeletingTests: XCTestCase {
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = XCUIApplication.onStandIns(fixture: fixture)
-    if let deletion { app.launchArguments += ["--deletion", deletion] }
+    if let deletion { app.setLaunchArgument("--deletion", to: deletion) }
     app.launch()
     app.scanUntilItIsComplete(photos: 13, file: file, line: line)
     app.assertTheList(toReview: [3], reviewed: [3, 3], file: file, line: line)

@@ -245,13 +245,14 @@ final class RealLibraryTests: XCTestCase {
   /// The app reads the library only, and changes nothing in it (spec 0001,
   /// user story 66). The User does what the app offers, on the Photo Groups
   /// screen that the Readout opens on the library with the Seed in it, which
-  /// so holds a Photo Group: the Seed's three Photos on either side of 512
-  /// pixels, which show one image. That screen reads the library through
-  /// the PhotoKit adapter, and analyzes it with the Stand-in analyzer: a
-  /// Scan, a Keeper marked, a Photo shown full-screen, the Photo Group
-  /// reviewed with Done, a deletion of the Photo it does not keep, which the
-  /// adapter reports as failed, as it deletes nothing yet, and "How similar"
-  /// moved on the Settings.
+  /// so holds one Photo Group: the Seed's three Photos on either side of 512
+  /// pixels, which show one image; the stock photos form none. That screen
+  /// reads the library through the PhotoKit adapter, and analyzes it with
+  /// the Stand-in analyzer: a Scan, a Keeper marked, a Photo shown
+  /// full-screen, the Photo Group reviewed with Done, which returns to the
+  /// list, a deletion of the Photo it does not keep, which the adapter
+  /// reports as failed, as it deletes nothing yet, and "How similar" moved on
+  /// the Settings.
   ///
   /// The Readout's Library tab lists the library as PhotoKit holds it, read
   /// without the adapter, before and after: each asset, every frame of the
@@ -283,8 +284,9 @@ final class RealLibraryTests: XCTestCase {
     screenshotOfTheCounts(
       "84-the-app-scans-the-library-with-the-seed", in: app, analyzed: photos, of: photos)
 
+    // The Seed's Photo Group alone: the stock photos form none.
+    app.assertTheList(toReview: [3], reviewed: [])
     let photoGroup = app.photoGroups.firstMatch
-    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10))
     assertPhotoGroup(photoGroup, photos: 3)
     photoGroup.tap()
     app.assertThePhotoGroupScreenShows(photos: 3)
@@ -300,15 +302,12 @@ final class RealLibraryTests: XCTestCase {
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.closeTheFullScreenView(photos: 3)
     app.done.tap()
-    // Done opens the next Photo Group to review, where the stock photos form
-    // one, and otherwise returns to the list.
-    if !app.navigationBars["Similar Photos"].buttons["Settings"].waitForExistence(timeout: 10) {
-      app.backToSimilarPhotos.tap()
-    }
+    // No other Photo Group is left to review, so Done returns to the list.
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    app.assertTheList(toReview: [], reviewed: [3])
 
-    // The Photo that is not a Keeper; the stock photos' Photo Group, where
-    // there is one, is not reviewed. The screenshot shows the deletion's
-    // text alone.
+    // The one Photo of the reviewed Photo Group that is not a Keeper. The
+    // screenshot shows the deletion's text alone.
     app.assertTheDeleteButtonDeletes(photos: 1)
     app.confirmTheDeletion()
     app.assertTheDeletionCameTo("Could Not Delete")
@@ -497,12 +496,14 @@ extension XCUIApplication {
 
   /// Closes the Photo Groups screen that the Readout opened, where it is
   /// open, with what a test that failed there left over it: the full-screen
-  /// view, which hides it, or the Settings. It tells whether it closed the
-  /// screen.
+  /// view, which hides it, or the Settings, by their own Done. The Photo
+  /// Group screen's Done it leaves alone, since it would review the Photo
+  /// Group, and open the next one: its button "Back to the Readout" closes
+  /// the screen from there too. It tells whether it closed the screen.
   @MainActor
   fileprivate func returnToTheReadout() -> Bool {
     var closed = false
-    for close in [buttons["Close"], buttons["Done"]] where close.exists {
+    for close in [buttons["Close"], doneOnTheSettings] where close.exists {
       close.tap()
       closed = true
     }

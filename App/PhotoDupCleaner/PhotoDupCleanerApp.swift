@@ -64,12 +64,13 @@ private struct AccessFollowsSettings: ViewModifier {
 }
 
 /// Binds the model to the app's life (spec 0001, The Scan; spec 0002, The
-/// Library Model): leaving the foreground pauses the Scan, and each return
-/// to the foreground opens the model again, which resumes the paused Scan,
-/// or else checks the library (`LibraryModel.open()`); and the screen stays
-/// awake while the model asks for it. Leaving the foreground, the app keeps
-/// running until the paused Scan has saved what it analyzed, and the store
-/// the settings changed last, the Photo Groups and the Scan's outcome.
+/// Library Model): leaving the foreground tells the model, which pauses the
+/// Scan, and each time the scene turns active, the model opens, which it
+/// does only on a return to the foreground, where it resumes the paused
+/// Scan, or else checks the library (`LibraryModel.open()`); and the screen
+/// stays awake while the model asks for it. Leaving the foreground, the app
+/// keeps running until the paused Scan has saved what it analyzed, and the
+/// store the settings changed last, the Photo Groups and the Scan's outcome.
 ///
 /// A paused Scan lives in the model, in memory: where iOS terminates the app
 /// in the background, the next launch starts idle, and the next Scan the
@@ -77,27 +78,20 @@ private struct AccessFollowsSettings: ViewModifier {
 private struct ModelFollowsTheApp: ViewModifier {
   let model: LibraryModel
   @Environment(\.scenePhase) private var scenePhase
-  /// Whether the app left the foreground since it last opened the model, so
-  /// that only a return opens it again: at launch, the scene turns active
-  /// too, while the launch opens it already.
-  @State private var hasLeftTheForeground = false
 
   func body(content: Content) -> some View {
     content
       .onChange(of: scenePhase) { _, phase in
         switch phase {
         case .background:
-          hasLeftTheForeground = true
-          model.pause()
+          model.leaveTheForeground()
           // iOS may suspend the app soon after it leaves the foreground.
           keepRunning(while: "Pausing the Scan and saving what the screen shows") {
             await model.waitUntilTheScanStops()
             await model.waitUntilTheSettingsApply()
             await model.waitUntilTheStoreKeepsWhatItShows()
           }
-        case .active where hasLeftTheForeground:
-          hasLeftTheForeground = false
-          Task { await model.open() }
+        case .active: Task { await model.open() }
         default: break
         }
       }

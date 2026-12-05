@@ -5,18 +5,26 @@ import XCTest
 // Groups to review, the Reviewed section and "All groups reviewed".
 
 extension XCUIApplication {
+  /// The buttons below the Photo Group screen's Photos that review it, Keep
+  /// All and Done: apart from the other buttons named Done, such as the
+  /// Settings' (`doneOnTheSettings`), which review nothing.
+  @MainActor
+  var reviewButtons: XCUIElement {
+    descendants(matching: .any).matching(identifier: "Review").firstMatch
+  }
+
   /// The Photo Group screen's button that confirms its Keepers as they are
   /// marked, and opens the next Photo Group to review.
   @MainActor
   var done: XCUIElement {
-    buttons["Done"]
+    reviewButtons.buttons["Done"]
   }
 
   /// The Photo Group screen's button that keeps all its Photos, and opens
   /// the next Photo Group to review.
   @MainActor
   var keepAll: XCUIElement {
-    buttons["Keep All"]
+    reviewButtons.buttons["Keep All"]
   }
 
   /// The header of the list's section of the Photo Groups the User reviewed,
@@ -26,9 +34,10 @@ extension XCUIApplication {
     staticTexts["Reviewed"]
   }
 
-  /// What the list says once every Photo Group it shows is reviewed.
+  /// What the list says once every Photo Group it shows is reviewed: "All
+  /// groups reviewed".
   @MainActor
-  var allGroupsReviewed: XCUIElement {
+  var allPhotoGroupsReviewed: XCUIElement {
     staticTexts["All groups reviewed"]
   }
 
