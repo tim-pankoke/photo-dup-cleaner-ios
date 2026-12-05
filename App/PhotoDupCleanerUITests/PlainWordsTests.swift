@@ -39,8 +39,7 @@ final class PlainWordsTests: XCTestCase {
     app.launch()
     try assertPlainWords(showing: app.noSimilarPhotosYet, in: app)
 
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("4", of: 8).waitForExistence(timeout: 30))
+    app.startAHeldScan(heldAfter: 4, of: 8)
     try assertPlainWords(showing: app.lookingThroughThePhotos, in: app)
     app.buttons["Cancel"].tap()
     try assertPlainWords(showing: app.cancelled, in: app)

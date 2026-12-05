@@ -137,27 +137,40 @@ extension XCUIApplication {
     navigationBars.buttons["Similar Photos"]
   }
 
-  /// Taps Find Similar Photos, once the button shows.
+  /// Taps Find Similar Photos, once the button shows, within the time given.
   @MainActor
-  func startAScan(file: StaticString = #filePath, line: UInt = #line) {
+  func startAScan(
+    within timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line
+  ) {
     XCTAssertTrue(
-      findSimilarPhotos.waitForExistence(timeout: 10), "no button that starts a Scan", file: file,
-      line: line)
+      findSimilarPhotos.waitForExistence(timeout: timeout), "no button that starts a Scan",
+      file: file, line: line)
     findSimilarPhotos.tap()
   }
 
   /// Starts a Scan, which the Stand-ins hold once it is done with the first
   /// `analyzed` Photos of the Fixture of that many (`holdTheScan(after:)`),
-  /// waits until it says it checked them, and cancels it, as the User does
-  /// with its Cancel button, until the screen says "Cancelled".
+  /// and waits until it says it checked them: for up to `timeout` for the
+  /// button that starts it, and as long again for its count.
+  @MainActor
+  func startAHeldScan(
+    heldAfter analyzed: Int, of photos: Int, within timeout: TimeInterval = 30,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    startAScan(within: timeout, file: file, line: line)
+    XCTAssertTrue(
+      photosChecked("\(analyzed)", of: photos).waitForExistence(timeout: timeout), file: file,
+      line: line)
+  }
+
+  /// Starts a Scan that the Stand-ins hold, as `startAHeldScan(heldAfter:of:)`
+  /// does, and cancels it, as the User does with its Cancel button, until the
+  /// screen says "Cancelled".
   @MainActor
   func startAScanAndCancelIt(
     heldAfter analyzed: Int, of photos: Int, file: StaticString = #filePath, line: UInt = #line
   ) {
-    startAScan(file: file, line: line)
-    XCTAssertTrue(
-      photosChecked("\(analyzed)", of: photos).waitForExistence(timeout: 30), file: file,
-      line: line)
+    startAHeldScan(heldAfter: analyzed, of: photos, file: file, line: line)
     buttons["Cancel"].tap()
     XCTAssertTrue(cancelled.waitForExistence(timeout: 10), file: file, line: line)
   }

@@ -27,7 +27,7 @@ final class ScanInTheBackgroundTests: XCTestCase {
       fixture: "large", holdingTheScanAfter: Self.heldAfter, continuedTask: "runs")
     app.readTheLibrary(takingSeconds: Self.readingSeconds)
     app.launch()
-    startAHeldScan(in: app)
+    app.startAHeldScan(heldAfter: Self.heldAfter, of: 100, within: Self.untilTheLibraryIsRead)
 
     bringAnotherAppToTheFront(over: app)
     RunLoop.current.run(until: .now + 6)
@@ -51,7 +51,7 @@ final class ScanInTheBackgroundTests: XCTestCase {
       fixture: "large", holdingTheScanAfter: Self.heldAfter, continuedTask: "refused")
     app.readTheLibrary(takingSeconds: Self.readingSeconds)
     app.launch()
-    startAHeldScan(in: app)
+    app.startAHeldScan(heldAfter: Self.heldAfter, of: 100, within: Self.untilTheLibraryIsRead)
 
     bringAnotherAppToTheFront(over: app)
     RunLoop.current.run(until: .now + 12)
@@ -73,14 +73,9 @@ final class ScanInTheBackgroundTests: XCTestCase {
   /// How long a test waits for what shows at once on the app's return: less
   /// than the Stand-ins take to read the library.
   private static let atOnce: TimeInterval = 5
-
-  /// Taps Find Similar Photos on the large Fixture once the app has checked
-  /// the library, and waits until the Scan, which the Stand-ins hold, is done
-  /// with the first `heldAfter` Photos.
-  @MainActor
-  private func startAHeldScan(in app: XCUIApplication) {
-    XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 60))
-    app.startAScan()
-    XCTAssertTrue(app.photosChecked("\(Self.heldAfter)", of: 100).waitForExistence(timeout: 60))
-  }
+  /// How long a test waits for Find Similar Photos, which shows once the app
+  /// has checked the library, and then until the Scan it starts is done with
+  /// the first `heldAfter` Photos, after it read the library: each reading
+  /// takes the Stand-ins `readingSeconds`, on a slow runner too.
+  private static let untilTheLibraryIsRead: TimeInterval = 60
 }
