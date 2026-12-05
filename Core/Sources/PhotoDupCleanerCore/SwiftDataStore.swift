@@ -169,18 +169,29 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   /// A Photo Group as the store encodes it: its Suggestion's Photos in rank
   /// order, each with its score, and the Suggestion's Keepers; the Keepers
   /// of the User's Decision that applies to it, where one does, on exactly
-  /// its Photos; and whether it changed since a Decision. Its Photos newest
-  /// first are those, sorted, and the Keepers it shows come from these.
+  /// its Photos, and whether the User reviewed it with that Decision; and
+  /// whether it changed since a Decision. Its Photos newest first are those,
+  /// sorted, and the Keepers it shows come from these.
+  ///
+  /// A version before reviewing encoded no review: its Photo Groups come
+  /// back with their Decisions unreviewed, as the Decisions it stored do
+  /// (`StoredDecision`), rather than fail to decode, which would leave the
+  /// first launch after the update without the Photo Groups it showed.
   private struct Encoded: Codable {
     let rankedPhotos: [RankedPhoto]
     let keepers: [Photo.ID]
     let decisionKeepers: [Photo.ID]?
+    /// Nil where no Decision applies, and where a version before reviewing
+    /// encoded the Photo Group; read only beside `decisionKeepers`, so that
+    /// no Photo Group comes back reviewed without a Decision.
+    let decisionIsReviewed: Bool?
     let hasChangedSinceItsDecision: Bool
 
     init(_ photoGroup: PhotoGroup) {
       rankedPhotos = photoGroup.suggestion.rankedPhotos.map(RankedPhoto.init)
       keepers = photoGroup.suggestion.keepers.sorted()
       decisionKeepers = photoGroup.decision?.keepers.sorted()
+      decisionIsReviewed = photoGroup.decision?.isReviewed
       hasChangedSinceItsDecision = photoGroup.hasChangedSinceItsDecision
     }
 
@@ -189,7 +200,9 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
       return PhotoGroup(
         suggestion: Suggestion(rankedPhotos: ranked, keepers: Set(keepers)),
         decision: decisionKeepers.map {
-          Decision(photoIDs: Set(ranked.map(\.id)), keepers: Set($0))
+          Decision(
+            photoIDs: Set(ranked.map(\.id)), keepers: Set($0),
+            isReviewed: decisionIsReviewed ?? false)
         },
         hasChangedSinceItsDecision: hasChangedSinceItsDecision)
     }
@@ -275,21 +288,28 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
 /// A Decision as SwiftData keeps it. The identifiers of its Photos are
 /// unique, so that a newer Decision on the same Photos replaces the older
 /// one.
+///
+/// A store of spec 0001, or of a version before reviewing, held its
+/// Decisions without whether they are reviewed: SwiftData's lightweight
+/// migration adds the property at its default, so that they stay, and are
+/// unreviewed (spec 0002, Suggestion and Decisions).
 @Model final class StoredDecision {
   /// The identifiers of the Decision's Photos, sorted, as a JSON array: one
   /// text for each set of identifiers, whatever characters they hold.
   @Attribute(.unique) var photos: String
   var keepers: [String]
+  var isReviewed = false
 
   init(_ decision: Decision) throws {
     photos = String(decoding: try JSONEncoder().encode(decision.photoIDs.sorted()), as: UTF8.self)
     keepers = decision.keepers.sorted()
+    isReviewed = decision.isReviewed
   }
 
   var decision: Decision {
     // Every text in the store is one that the initializer encoded.
     let photoIDs = (try? JSONDecoder().decode([Photo.ID].self, from: Data(photos.utf8))) ?? []
-    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers))
+    return Decision(photoIDs: Set(photoIDs), keepers: Set(keepers), isReviewed: isReviewed)
   }
 }
 

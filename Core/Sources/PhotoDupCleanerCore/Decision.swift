@@ -1,17 +1,22 @@
 /// The User's own choice of Keepers for one Photo Group, made while seeing
-/// exactly its Photos (spec 0001, Decisions). It applies to a Photo Group
-/// only while the Photo Group holds exactly those Photos, and then takes
-/// precedence over its Suggestion; it waits, and is never deleted, while the
-/// Photo Group holds others.
+/// exactly its Photos (spec 0001, Decisions), and whether the User reviewed
+/// the Photo Group with it (spec 0002, Suggestion and Decisions). It applies
+/// to a Photo Group only while the Photo Group holds exactly those Photos,
+/// and then takes precedence over its Suggestion; it waits, and is never
+/// deleted, while the Photo Group holds others.
 public struct Decision: Sendable, Hashable {
   /// The identifiers of the Photos of the Photo Group when the User made it.
   public let photoIDs: Set<Photo.ID>
   /// The Keepers the User chose among those Photos.
   public let keepers: Set<Photo.ID>
+  /// Whether the User reviewed the Photo Group with it, with Done or Keep
+  /// All; not where they toggled Keep since, nor in a Decision of spec 0001.
+  public let isReviewed: Bool
 
-  public init(photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>) {
+  public init(photoIDs: Set<Photo.ID>, keepers: Set<Photo.ID>, isReviewed: Bool = false) {
     self.photoIDs = photoIDs
     self.keepers = keepers
+    self.isReviewed = isReviewed
   }
 }
 

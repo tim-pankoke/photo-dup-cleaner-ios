@@ -11,6 +11,7 @@ public protocol PhotoGroupStore: Sendable {
   /// Keeps the Photo Groups, in place of every one kept before: their Photos
   /// with their dates, pixel sizes and favorite, edited and screenshot
   /// status, their Suggestions, the User's Decision that applies to each,
-  /// and so the Keepers it shows, and whether it changed since a Decision.
+  /// and so the Keepers it shows and whether it is reviewed, and whether it
+  /// changed since a Decision.
   func save(_ photoGroups: [PhotoGroup]) async throws
 }

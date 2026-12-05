@@ -87,9 +87,11 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   /// User toggles it with its checkmark on the Photo Group screen or in the
   /// full-screen view: the User's Decision on exactly its Photos, with its
   /// `keepers` and the Photo marked, or unmarked, so that the first toggle
-  /// where no Decision applies starts from its Suggestion's. A favorite's
-  /// mark stays, and so does that of its last Keeper: the toggle fails with
-  /// why. Nil where the Photo is none of its Photos.
+  /// where no Decision applies starts from its Suggestion's. The Decision is
+  /// unreviewed, so that a Photo Group the User reviewed is to review again
+  /// until the next Done. A favorite's mark stays, and so does that of its
+  /// last Keeper: the toggle fails with why. Nil where the Photo is none of
+  /// its Photos.
   public func decisionToggling(_ photoID: Photo.ID) -> Result<Decision, KeeperMarkRefusal>? {
     guard let photo = photos.first(where: { $0.id == photoID }) else { return nil }
     var keepers = keepers
@@ -101,6 +103,25 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
       keepers.insert(photoID)
     }
     return .success(Decision(photoIDs: Set(id), keepers: keepers))
+  }
+
+  /// Whether the User reviewed it: the Decision that applies to it is
+  /// reviewed, as Done and Keep All make one. False where its Suggestion
+  /// applies, as once its Photos changed since the User reviewed it.
+  public var isReviewed: Bool {
+    decision?.isReviewed ?? false
+  }
+
+  /// The reviewed Decision that Done makes of it: on exactly its Photos,
+  /// with its `keepers` as they are, also where the User changed none.
+  var decisionConfirmingItsKeepers: Decision {
+    Decision(photoIDs: Set(id), keepers: keepers, isReviewed: true)
+  }
+
+  /// The reviewed Decision that Keep All makes of it: on exactly its Photos,
+  /// whose Keepers are all of them.
+  var decisionKeepingAll: Decision {
+    Decision(photoIDs: Set(id), keepers: Set(id), isReviewed: true)
   }
 
   /// Its Photos as its Suggestion ranks them, but its Keepers ahead of the
