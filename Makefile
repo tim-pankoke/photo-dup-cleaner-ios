@@ -15,6 +15,19 @@ RESULT := $(BUILD_DIR)/e2e.xcresult
 SCREENSHOTS ?= artifacts/e2e
 # ONLY=<target>/<class>[/<method>] runs only those UI tests.
 ONLY ?=
+# How many simulators make e2e runs the UI tests on at once: xcodebuild clones
+# $(DEVICE) that many times and gives each clone a share of the test classes.
+# WORKERS=1, and every run with ONLY, tests on $(DEVICE) itself.
+WORKERS ?= 4
+# REUSE=1 hands over the screenshots of the last full run in $(BUILD_DIR) that
+# passed, in place of running the UI tests, where it tested HEAD and the
+# worktree has no change since (last-full-run.sh). It never applies with ONLY.
+REUSE ?=
+LAST_RUN := $(BUILD_DIR)/last-full-run
+
+# How many clones of $(DEVICE) make e2e tests on: none with ONLY or WORKERS=1.
+CLONES := $(if $(or $(ONLY),$(filter 1,$(WORKERS))),,$(WORKERS))
+PARALLEL := $(if $(CLONES),-parallel-testing-enabled YES -parallel-testing-worker-count $(CLONES),-parallel-testing-enabled NO)
 
 XCODEBUILD := xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -derivedDataPath $(DERIVED_DATA)
 
@@ -71,27 +84,37 @@ run: build
 	xcrun simctl install "$$device" $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/PhotoDupCleaner.app && \
 	xcrun simctl launch "$$device" de.tim-pankoke.PhotoDupCleaner
 
-## e2e: the UI tests on the simulator $(DEVICE); their screenshots in artifacts/e2e/
-# It builds the app and its UI tests for the device first, then boots the
-# device, and runs the tests on that build once the boot has finished. A
-# simulator just booted keeps the machine busy for minutes, which slowed a
-# build after the boot on CI's runner. A device that xcodebuild boots itself can
+## e2e: the UI tests on clones of the simulator $(DEVICE); their screenshots in artifacts/e2e/
+# It builds the app and its UI tests for the device first, then runs the tests
+# on that build. A full run tests on $(WORKERS) clones of the device at once,
+# which xcodebuild makes, boots, waits for and removes: 93 tests took 18 minutes
+# so, against 56 on the device alone. A run on the device itself, with ONLY or
+# WORKERS=1, boots it after the build and waits until the boot has finished: a
+# simulator just booted keeps the machine busy for minutes, which slowed a build
+# after the boot on CI's runner, and a device that xcodebuild boots itself can
 # still be starting up when the first test launches the app (boot-simulator.sh).
 # The screenshots are exported after a failed run too, as far as it took them.
+# A full run that passed is kept for REUSE (last-full-run.sh).
 e2e: deps check-xcode
-	rm -rf '$(SCREENSHOTS)' $(RESULT)
-	@device=$$(bash .github/scripts/boot-simulator.sh --find '$(DEVICE)') || exit 1; \
+	@if [ -n '$(REUSE)' ] && [ -z '$(ONLY)' ] && \
+	  bash .github/scripts/last-full-run.sh reuse $(LAST_RUN) '$(SCREENSHOTS)'; then exit 0; fi; \
+	rm -rf '$(SCREENSHOTS)' $(RESULT) $(if $(ONLY),,$(LAST_RUN)); \
+	commit=$$(bash .github/scripts/last-full-run.sh commit); \
+	device=$$(bash .github/scripts/boot-simulator.sh --find '$(DEVICE)') || exit 1; \
 	destination="platform=iOS Simulator,id=$$device"; \
 	status=0; \
 	$(XCODEBUILD) -destination "$$destination" build-for-testing || status=$$?; \
 	if [ $$status -eq 0 ]; then \
-	  bash .github/scripts/boot-simulator.sh '$(DEVICE)' >/dev/null || exit 1; \
+	  $(if $(CLONES),,bash .github/scripts/boot-simulator.sh '$(DEVICE)' >/dev/null || exit 1;) \
 	  $(XCODEBUILD) -destination "$$destination" -resultBundlePath $(RESULT) \
-	    -retry-tests-on-failure -test-iterations 2 \
+	    -retry-tests-on-failure -test-iterations 2 $(PARALLEL) \
 	    $(if $(ONLY),-only-testing:$(ONLY)) test-without-building || status=$$?; \
 	fi; \
 	bash .github/scripts/export-screenshots.sh $(RESULT) '$(SCREENSHOTS)' || exit 1; \
 	bash .github/scripts/retried-tests.sh $(RESULT); \
+	if [ $$status -eq 0 ] && [ -z '$(ONLY)' ] && [ -n "$$commit" ]; then \
+	  bash .github/scripts/last-full-run.sh keep $(LAST_RUN) "$$commit" '$(SCREENSHOTS)' $(RESULT); \
+	fi; \
 	exit $$status
 
 ## fmt: format every Swift file

@@ -575,15 +575,18 @@ async function closeOut(specCheck) {
   );
   const readmePr = readme && readme.url ? readme.url : null;
   const readmeNote = readmePr
-    ? `the README update waits for the User in ${readmePr}`
+    ? `The README update waits for the User in ${readmePr}.`
     : readme
-      ? 'the README needed no change'
-      : 'the README update failed and is left to the User';
+      ? 'The README needed no change.'
+      : 'The README update failed and is left to the User.';
   const dropped = specCheck.dropped.length
     ? ` ${specCheck.dropped.length} failed stories were the check's own mistakes: ${specCheck.dropped.join('; ')}.`
     : '';
+  // The script writes the comment, so that no agent names the spec: one that
+  // knew only the tracking issue's number once called spec 0003 "spec 0001".
+  const comment = `Every ticket of this spec is merged into main. In the simulator, ${specCheck.pass} user stories pass, and ${specCheck.notApplicable} are covered by tests alone.${dropped} ${readmeNote}`;
   const closed = await agent(
-    `Close spec tracking issue #${SPEC} with \`gh issue close ${SPEC} --comment <comment>\`, then report whether \`gh issue view ${SPEC} --json state\` reads CLOSED. The comment says, in two or three sentences: every ticket of the spec is merged into main; there ${specCheck.pass} user stories pass in the simulator and ${specCheck.notApplicable} are covered by tests only;${dropped} ${readmeNote}.`,
+    `Close spec tracking issue #${SPEC} with \`gh issue close ${SPEC} --comment <comment>\`, where <comment> is exactly the text between the two lines of dashes below, changed in nothing. Pass it with a quoted heredoc, so that no shell expands it. Then report whether \`gh issue view ${SPEC} --json state\` reads CLOSED.\n\n---\n${comment}\n---`,
     {
       label: `close #${SPEC}`,
       phase: 'Close-out',
