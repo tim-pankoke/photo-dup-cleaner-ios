@@ -12,8 +12,10 @@ import XCTest
 final class ListsWhileTheAppWorksTests: XCTestCase {
   /// How many seconds the Stand-ins take to hand out their Photos where a
   /// test works on the lists while the app checks the library: long enough
-  /// to scroll, open a Photo Group and change it, on a slow runner too.
-  private static let readingPace = 30
+  /// to scroll, open a Photo Group and change it, on a slow runner too. 30
+  /// seconds ran out before two of the tests were done, on a machine that
+  /// ran two full `make e2e` at once, each on four simulators.
+  private static let readingPace = 60
 
   /// The Photo Groups the tests look for, by the number of the Photo of
   /// each: the newest to review, of the sixteenth Photo, first on the
