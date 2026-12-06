@@ -44,6 +44,22 @@ extension XCUIApplication {
     XCTAssertEqual(gridPhotos.count, photos, file: file, line: line)
   }
 
+  /// Asserts that the Photo Group screen of that many Photos says nothing of
+  /// how many Photo Groups its tab lists (spec 0004): its navigation bar
+  /// holds no text of groups, under its title or anywhere else.
+  @MainActor
+  func assertThePhotoGroupScreenSaysNoNumberOfPhotoGroups(
+    photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let bar = navigationBars["\(photos) photos"]
+    XCTAssertTrue(
+      bar.waitForExistence(timeout: 10), "no Photo Group screen of \(photos) photos", file: file,
+      line: line)
+    let number = bar.staticText(matching: ".*group.*")
+    XCTAssertFalse(
+      number.exists, "the Photo Group screen says “\(number.label)”", file: file, line: line)
+  }
+
   /// Taps the Photo Group at the position given in the list of the tab
   /// selected, from 0, once it shows, and waits until its screen shows its
   /// Photos, as many as given. Each tab lists its Photo Groups newest first:
