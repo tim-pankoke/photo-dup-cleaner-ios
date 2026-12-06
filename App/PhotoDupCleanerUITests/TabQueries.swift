@@ -44,6 +44,12 @@ extension XCUIApplication {
     tabBar.buttons[PhotoGroupsTab.reviewed.rawValue]
   }
 
+  /// The tab selected in the tab bar.
+  @MainActor
+  var selectedTab: PhotoGroupsTab {
+    reviewedTab.isSelected ? .reviewed : .similarPhotos
+  }
+
   /// The navigation bar of the tab given, over its list, which holds its
   /// title and its Settings button.
   @MainActor
@@ -69,7 +75,7 @@ extension XCUIApplication {
     _ expected: String?, within timeout: TimeInterval = 10, file: StaticString = #filePath,
     line: UInt = #line
   ) {
-    let tab: PhotoGroupsTab = reviewedTab.isSelected ? .reviewed : .similarPhotos
+    let tab = selectedTab
     let bar = navigationBar(of: tab)
     XCTAssertTrue(
       bar.waitForExistence(timeout: 10), "no navigation bar of \(tab.rawValue)", file: file,
@@ -154,9 +160,9 @@ extension XCUIApplication {
         photoGroups.element(boundBy: index).staticTexts["\(count) photos"].exists,
         "Photo Group \(index + 1) of \(count) photos", file: file, line: line)
     }
-    let tab: PhotoGroupsTab = reviewedTab.isSelected ? .reviewed : .similarPhotos
+    let tab = selectedTab
     assertTheSubtitle(tab.subtitle(listing: photos.count), file: file, line: line)
-    if photos.isEmpty, reviewedTab.isSelected {
+    if photos.isEmpty, tab == .reviewed {
       XCTAssertTrue(
         noReviewedPhotoGroups.waitForExistence(timeout: 10), "no “No Reviewed Groups”",
         file: file, line: line)
