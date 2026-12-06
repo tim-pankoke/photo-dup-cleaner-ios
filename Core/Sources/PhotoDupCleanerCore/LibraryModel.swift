@@ -751,11 +751,12 @@ public final class LibraryModel {
   /// check is up to date, or has stopped, as where the app left the
   /// foreground meanwhile.
   ///
-  /// At launch, it first publishes the Photo Groups the store keeps, before
-  /// it reads anything else: as they showed last, with the User's Keepers,
-  /// and whether each changed since a Decision. Then it publishes the last
-  /// Scan's outcome. A store of a version without them holds none, and a
-  /// Scan outcome of none yet.
+  /// At launch, it first publishes the Photo Groups the store keeps, in the
+  /// order the store keeps (`photoGroupOrder`), before it reads anything
+  /// else: as they showed last, with the User's Keepers, and whether each
+  /// changed since a Decision. Then it publishes the last Scan's outcome. A
+  /// store of a version without them gives no Photo Group, Newest, and a Scan
+  /// outcome of none yet.
   ///
   /// Then, and on each return, it reads the Access again, as
   /// `refreshAccess()` does, and checks the library: while it checks, the

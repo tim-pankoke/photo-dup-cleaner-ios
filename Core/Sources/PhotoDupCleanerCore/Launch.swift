@@ -4,11 +4,10 @@ import Foundation
 /// on the real library, which the app hands over (the PhotoKit adapter),
 /// analyzes it with the Vision analyzer, submits each Scan the User starts
 /// with a tap to iOS's scheduler of continued tasks, which the app hands over
-/// too (its adapter of the BackgroundTasks framework), and keeps the
-/// Analyses, the User's Decisions, the settings, the Photo Groups, the last
-/// Scan's outcome and the Photos not analyzed in its store in
-/// `storeDirectory`, which is its own and kept out of backups
-/// (`SwiftDataStore`): the app's is `PhotoDupCleaner` in Application Support.
+/// too (its adapter of the BackgroundTasks framework), and keeps all that
+/// outlives the app (`LibraryModelStore`) in its store in `storeDirectory`,
+/// which is its own and kept out of backups (`SwiftDataStore`): the app's is
+/// `PhotoDupCleaner` in Application Support.
 ///
 /// Debug builds know ten launch arguments, which UI tests pass; release
 /// builds ignore them all:
@@ -65,21 +64,17 @@ import Foundation
 ///   of the Seed from it. It keeps the Analyses in a store in memory, which
 ///   starts empty at every launch, so that they never meet the Vision
 ///   analyzer's in its store: a launch without the argument would take them
-///   as up to date. The User's Decisions, the settings changed, the order
-///   chosen, the Photo Groups, the Scan's outcome and the Photos not analyzed
-///   of that launch stay in that store too, and so are gone at the next
-///   launch. So the store on disk stays as it is, `--empty-store` and
+///   as up to date. All else the app keeps of that launch
+///   (`LibraryModelStore`) stays in that store too, and so is gone at the
+///   next launch. So the store on disk stays as it is, `--empty-store` and
 ///   `--store-of-spec-0001` beside it too. Beside `--stand-ins`, whose
 ///   analyzer it is already, it changes nothing.
-/// - `--empty-store` erases the store before the app opens it, its Analyses,
-///   its Decisions, its settings, its order, its Photo Groups, its last
-///   Scan's outcome and its Photos not analyzed; beside `--stand-ins`, it
-///   then holds the Fixture's Decisions.
+/// - `--empty-store` erases the store before the app opens it, all it keeps
+///   (`LibraryModelStore`); beside `--stand-ins`, it then holds the
+///   Fixture's Decisions.
 /// - `--store-of-spec-0001` erases of the store what a store of spec 0001
-///   did not keep, the order, the Photo Groups, the last Scan's outcome and
-///   the Photos not analyzed, and keeps its Analyses, its Decisions and its
-///   settings, so that the app launches as it does the first time after the
-///   update.
+///   did not keep, all but its Analyses, its Decisions and its settings, so
+///   that the app launches as it does the first time after the update.
 /// - `--readout` shows the Readout in place of the app's tabs: it adds the
 ///   Seed to the real library and lists what the PhotoKit adapter hands out
 ///   (`App/PhotoDupCleaner/ReadoutView.swift`). The model is built as

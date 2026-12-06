@@ -97,9 +97,8 @@ extension XCUIApplication {
 
   /// Launches the app again on the store it left, as `launchAgainOnItsStore()`
   /// does, as the first launch after the update from spec 0001 finds it
-  /// (`--store-of-spec-0001`): with the Analyses, without the order, the
-  /// Photo Groups, the last Scan's outcome and the Photos not analyzed, which
-  /// spec 0001 did not keep.
+  /// (`--store-of-spec-0001`): with the Analyses, the Decisions and the
+  /// settings, which spec 0001 kept, and nothing else.
   @MainActor
   func launchAgainAsTheFirstTimeAfterTheUpdate() {
     launchArguments.append("--store-of-spec-0001")

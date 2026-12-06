@@ -1,9 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Keeps the Analyses, the User's Decisions, the settings, the order, the
-/// Photo Groups, the last Scan's outcome and the Photos not analyzed with
-/// SwiftData, in a file of its own or in memory.
+/// Keeps all that outlives the app (`LibraryModelStore`) with SwiftData, in a
+/// file of its own or in memory.
 ///
 /// It does its work on a queue of its own, off the main thread whoever calls
 /// it, so that the screen stays free while it reads and saves on a library of
@@ -33,16 +32,16 @@ public actor SwiftDataStore: LibraryModelStore {
 
   /// The store in `directory`, which it creates where it is missing. Erasing
   /// deletes the store's files first, and nothing else in the directory.
-  /// Erasing what spec 0001 did not keep deletes the order, the Photo
-  /// Groups, the last Scan's outcome and the Photos not analyzed, and keeps
-  /// the rest, so that the app launches as it does the first time after the
-  /// update (`Launch`, `--store-of-spec-0001`).
+  /// Erasing what spec 0001 did not keep deletes all but the Analyses, the
+  /// Decisions and the settings, which a store of spec 0001 kept, so that
+  /// the app launches as it does the first time after the update (`Launch`,
+  /// `--store-of-spec-0001`).
   ///
   /// The store keeps the whole directory out of iCloud and computer backups,
   /// so that nothing derived from a Photo leaves the iPhone that way either
-  /// (spec 0001, story 65); a later Scan makes the Analyses again, and the
-  /// Decisions, the settings and the order stay behind with them. So
-  /// `directory` is the store's own.
+  /// (spec 0001, story 65); a later Scan makes the Analyses again, and what
+  /// the User chose stays behind with them. So `directory` is the store's
+  /// own.
   public init(
     directory: URL, erasing: Bool = false, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
@@ -70,9 +69,8 @@ public actor SwiftDataStore: LibraryModelStore {
   private init(
     _ configuration: ModelConfiguration, erasingWhatSpec0001DidNotKeep: Bool = false
   ) throws {
-    // A store of a version without Decisions, settings, an order, Photo
-    // Groups, a Scan outcome or Photos not analyzed gains them by SwiftData's
-    // lightweight migration, keeping what it holds.
+    // A store of an older version gains each of these models it lacks by
+    // SwiftData's lightweight migration, keeping what it holds.
     let container = try ModelContainer(
       for: StoredAnalysis.self, StoredDecision.self, StoredSettings.self,
       StoredPhotoGroupOrder.self, StoredPhotoGroups.self, StoredScanOutcome.self,
