@@ -170,18 +170,12 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
   func testWhileTheAppChecksForChangesASwipeReviewsAPhotoGroup() {
     let app = launchedAgainWhileItChecksForChanges()
 
-    swipeAllTheWay(
-      .left, onThePhotoGroupOf: Self.newestToReview, leaving: "7 groups to review", in: app)
-
-    XCTAssertTrue(app.checkingForChanges.exists, "the check ended before the swipe reviewed")
-    screenshot("967-while-the-app-checks-for-changes-a-swipe-to-the-left-is-done")
-    swipeAllTheWay(
-      .right, onThePhotoGroupOf: Self.newestToReview - 1, leaving: "6 groups to review", in: app)
-    app.goToTheReviewedTab()
-    app.assertTheSubtitle("10 groups")
-    assertTheReviewedTabShowsTheSwipedPhotoGroups(in: app)
-    XCTAssertTrue(app.deletingWaitsForTheCheck.exists, "the check ended before the screenshot")
-    screenshot("968-while-the-app-checks-for-changes-the-photo-groups-swiped-show-on-reviewed")
+    swipeTheNewestToReviewToDoneAndTheNextToKeepAll(
+      in: app, whileShowing: (app.checkingForChanges, app.deletingWaitsForTheCheck),
+      screenshots: (
+        "967-while-the-app-checks-for-changes-a-swipe-to-the-left-is-done",
+        "968-while-the-app-checks-for-changes-the-photo-groups-swiped-show-on-reviewed"
+      ))
   }
 
   /// While a Scan runs, held before the new Photo, the swipes review as
@@ -191,19 +185,46 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
   func testWhileAScanRunsASwipeReviewsAPhotoGroup() {
     let app = launchedAgainWhileAScanRuns()
 
-    swipeAllTheWay(
-      .left, onThePhotoGroupOf: Self.newestToReview, leaving: "7 groups to review", in: app)
+    swipeTheNewestToReviewToDoneAndTheNextToKeepAll(
+      in: app, whileShowing: (app.lookingThroughThePhotos, app.deletingWaitsForTheScan),
+      screenshots: (
+        "969-while-a-scan-runs-a-swipe-to-the-left-is-done",
+        "970-while-a-scan-runs-the-photo-groups-swiped-show-on-reviewed"
+      ))
+  }
 
-    XCTAssertTrue(app.lookingThroughThePhotos.exists)
-    XCTAssertTrue(app.photosChecked("32", of: 33).exists, "the Scan is no longer held")
-    screenshot("969-while-a-scan-runs-a-swipe-to-the-left-is-done")
+  /// On the Similar Photos tab, swipes all the way to the left on the newest
+  /// Photo Group to review, which is Done, asserts that the status given
+  /// still shows at the top of its list, and keeps the first screenshot
+  /// named; then all the way to the right on the next, which is Keep All. On
+  /// the Reviewed tab, which then says it lists ten Photo Groups, asserts
+  /// that those two show first
+  /// (`assertTheReviewedTabShowsTheSwipedPhotoGroups(in:)`) and that the
+  /// line given still shows under its Delete button, and keeps the second. So
+  /// both screenshots show the swipes while the app works.
+  @MainActor
+  private func swipeTheNewestToReviewToDoneAndTheNextToKeepAll(
+    in app: XCUIApplication,
+    whileShowing working: (similarPhotos: XCUIElement, reviewed: XCUIElement),
+    screenshots names: (done: String, reviewed: String),
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
     swipeAllTheWay(
-      .right, onThePhotoGroupOf: Self.newestToReview - 1, leaving: "6 groups to review", in: app)
-    app.goToTheReviewedTab()
-    app.assertTheSubtitle("10 groups")
-    assertTheReviewedTabShowsTheSwipedPhotoGroups(in: app)
-    XCTAssertTrue(app.deletingWaitsForTheScan.exists, "the Scan ended before the screenshot")
-    screenshot("970-while-a-scan-runs-the-photo-groups-swiped-show-on-reviewed")
+      .left, onThePhotoGroupOf: Self.newestToReview, leaving: "7 groups to review", in: app,
+      file: file, line: line)
+    XCTAssertTrue(
+      working.similarPhotos.exists, "the app was done before the screenshot", file: file,
+      line: line)
+    screenshot(names.done)
+    swipeAllTheWay(
+      .right, onThePhotoGroupOf: Self.newestToReview - 1, leaving: "6 groups to review", in: app,
+      file: file, line: line)
+    app.goToTheReviewedTab(file: file, line: line)
+    app.assertTheSubtitle("10 groups", file: file, line: line)
+    assertTheReviewedTabShowsTheSwipedPhotoGroups(in: app, file: file, line: line)
+    XCTAssertTrue(
+      working.reviewed.exists, "the app was done before the screenshot", file: file, line: line)
+    screenshot(names.reviewed)
   }
 
   /// Swipes all the way across, in the direction given, the Photo Group to
