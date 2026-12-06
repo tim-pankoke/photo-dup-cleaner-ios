@@ -11,15 +11,11 @@ import XCTest
 // and the four shots of its series, of which it keeps one. The swipes while
 // the app checks for changes or scans are in ListsWhileTheAppWorksTests.
 //
-// VoiceOver offers a row's swipe actions as the row's actions, by the names
-// their buttons show, which SwiftUI does for swipe actions. No test reads
-// them: XCTest shows no element's accessibility actions, in its queries or
-// in an element's snapshot, and its VoiceOver service, from iOS 27 on, which
-// the simulators of this project's runs lack, reads only what VoiceOver
-// speaks as it moves from element to element. So the tests check the
-// buttons whose names VoiceOver gives the actions, "Done" and "Keep All", as
-// a swipe reveals them, and the User checks the actions with VoiceOver on
-// the iPhone (docs/setup.md, section 4).
+// VoiceOver offers a row's swipes as the row's actions, by the names their
+// buttons show, which SwiftUI does for swipe actions: the tests read them as
+// VoiceOver does (`actionsVoiceOverOffers()` in VoiceOverQueries.swift). No
+// test has VoiceOver perform one, which the User checks on the iPhone
+// (docs/setup.md, section 4).
 final class SwipeToReviewTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -96,6 +92,28 @@ final class SwipeToReviewTests: XCTestCase {
         "958-a-tap-on-keep-all-revealed-by-a-swipe-and-the-photo-group-leaves-similar-photos",
         "959-the-photo-group-kept-all-by-a-tap-on-the-swipes-keep-all-shows-on-reviewed"
       ))
+  }
+
+  /// VoiceOver offers the swipes of each row of the Similar Photos tab as
+  /// the row's actions, "Done" and "Keep All", which the User finds with a
+  /// swipe up or down on the row; and none on the row of the Reviewed tab,
+  /// of the Photo Group done by a swipe, as the row has no swipe.
+  @MainActor
+  func testVoiceOverOffersDoneAndKeepAllAsActionsOfEachRowOfSimilarPhotos() throws {
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
+
+    let rows = app.photoGroups.allElementsBoundByIndex
+    XCTAssertEqual(rows.count, 2)
+    for row in rows {
+      XCTAssertEqual(try row.actionsVoiceOverOffers().sorted(), ["Done", "Keep All"])
+    }
+    screenshot("971-voiceover-offers-done-and-keep-all-as-actions-of-each-row-of-similar-photos")
+
+    app.photoGroups.element(boundBy: 0).swipeAllTheWay(.left)
+    app.goToTheReviewedTab()
+    app.assertTheTabLists(photoGroupsOf: [2])
+    XCTAssertEqual(try app.photoGroups.element(boundBy: 0).actionsVoiceOverOffers(), [])
+    screenshot("972-voiceover-offers-no-action-on-a-row-of-reviewed")
   }
 
   /// The User opens the Photo Group of the first Photo and its copy, marks
