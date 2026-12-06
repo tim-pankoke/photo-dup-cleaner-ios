@@ -122,9 +122,7 @@ final class NumberOfPhotoGroupsTests: XCTestCase {
     screenshot("809-keep-all-moves-the-photo-group-to-the-reviewed-number")
 
     app.openPhotoGroup(0, photos: 2)
-    let notKept = try XCTUnwrap(
-      app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 })
-    notKept.keepToggle.tap()
+    try app.keepTheNewestPhotoNotKept()
 
     assertKeepers([0, 1], of: 2, in: app)
     app.assertThePhotoGroupScreenSaysNoNumberOfPhotoGroups(photos: 2)

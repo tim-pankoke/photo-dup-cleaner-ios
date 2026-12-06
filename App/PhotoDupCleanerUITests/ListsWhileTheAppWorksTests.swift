@@ -170,10 +170,7 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     screenshot(names.scrolled)
     oldest.tap()
     app.assertThePhotoGroupScreenShows(photos: 2, file: file, line: line)
-    let notKept = try XCTUnwrap(
-      app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 }, file: file,
-      line: line)
-    notKept.keepToggle.tap()
+    try app.keepTheNewestPhotoNotKept(file: file, line: line)
     assertKeepers([0, 1], of: 2, in: app, file: file, line: line)
     screenshot(names.changed)
   }
