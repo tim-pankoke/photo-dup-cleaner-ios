@@ -115,7 +115,32 @@ extension XCUIApplication {
   /// The headline of a running Scan, which shows while one runs.
   @MainActor
   var lookingThroughThePhotos: XCUIElement {
-    staticTexts["Looking through your photos…"]
+    staticTexts[Self.lookingThroughThePhotosWords]
+  }
+
+  /// The row of the Similar Photos tab's list that holds the headline of a
+  /// running Scan, and below it its progress.
+  @MainActor
+  var lookingThroughThePhotosRow: XCUIElement {
+    row(saying: Self.lookingThroughThePhotosWords)
+  }
+
+  /// The words of `lookingThroughThePhotos`, which its row holds too.
+  private static let lookingThroughThePhotosWords = "Looking through your photos…"
+
+  /// Asserts that the running Scan, before it has read the library, shows its
+  /// spinner, spinning, below its headline, in their row
+  /// (`assertItsSpinnerSpins(beside:)`), where its bar and its counts show
+  /// once it has.
+  @MainActor
+  func assertTheScanShowsItsSpinner(file: StaticString = #filePath, line: UInt = #line) {
+    let headline = lookingThroughThePhotos
+    let spinner = lookingThroughThePhotosRow.assertItsSpinnerSpins(
+      beside: headline, file: file, line: line)
+    XCTAssertGreaterThanOrEqual(
+      spinner.frame.minY, headline.frame.maxY,
+      "the spinner at \(spinner.frame) is not below the headline at \(headline.frame)", file: file,
+      line: line)
   }
 
   /// The headline of a Scan the User cancelled, until the next one starts.
@@ -142,7 +167,43 @@ extension XCUIApplication {
   /// and on each return to the foreground.
   @MainActor
   var checkingForChanges: XCUIElement {
-    staticTexts["Checking for changes…"]
+    staticTexts[Self.checkingForChangesWords]
+  }
+
+  /// The row of the Similar Photos tab's list that says "Checking for
+  /// changes…".
+  @MainActor
+  var checkingForChangesRow: XCUIElement {
+    row(saying: Self.checkingForChangesWords)
+  }
+
+  /// The words of `checkingForChanges`, which its row holds too.
+  private static let checkingForChangesWords = "Checking for changes…"
+
+  /// The row of the list of the tab selected that holds a text of the words
+  /// given.
+  @MainActor
+  private func row(saying words: String) -> XCUIElement {
+    cells.containing(.staticText, identifier: words).firstMatch
+  }
+
+  /// Asserts that "Checking for changes…" shows its spinner, spinning,
+  /// beside the words (`assertItsSpinnerSpins(beside:)`): in their row,
+  /// before them, on their line.
+  @MainActor
+  func assertCheckingForChangesShowsItsSpinner(
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let words = checkingForChanges
+    let spinner = checkingForChangesRow.assertItsSpinnerSpins(
+      beside: words, file: file, line: line)
+    XCTAssertLessThanOrEqual(
+      spinner.frame.maxX, words.frame.minX, "the spinner is not before the words", file: file,
+      line: line)
+    XCTAssertTrue(
+      (words.frame.minY...words.frame.maxY).contains(spinner.frame.midY),
+      "the spinner at \(spinner.frame) is not on the line of the words at \(words.frame)",
+      file: file, line: line)
   }
 
   /// The title of the screen under denied or restricted Access.
@@ -318,6 +379,26 @@ extension XCUIElement {
   @MainActor
   func showsWhole(_ element: XCUIElement) -> Bool {
     element.exists && element.isHittable && frame.contains(element.frame)
+  }
+
+  /// Asserts that the row shows a spinner, spinning, beside the words given,
+  /// which it holds, and returns the spinner, so that the caller asserts
+  /// where it lies.
+  ///
+  /// XCTest gives a spinner the value "1" while it spins and "0" while it
+  /// stands still. One standing still is invisible, and leaves an empty gap
+  /// beside the words, as the spinners of the Similar Photos tab's list did
+  /// once the list had scrolled their row off the screen and back (`Spinner`).
+  @MainActor
+  func assertItsSpinnerSpins(
+    beside words: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) -> XCUIElement {
+    let spinner = activityIndicators.firstMatch
+    XCTAssertTrue(spinner.exists, "no spinner beside “\(words.label)”", file: file, line: line)
+    XCTAssertEqual(
+      spinner.value as? String, "1", "the spinner beside “\(words.label)” stands still",
+      file: file, line: line)
+    return spinner
   }
 
   /// The mark that a Photo Group changed since the User's Decision, in its
