@@ -145,6 +145,39 @@ extension XCUIApplication {
     staticTexts["Checking for changes…"]
   }
 
+  /// The row of the Similar Photos tab's list that says "Checking for
+  /// changes…".
+  @MainActor
+  var checkingForChangesRow: XCUIElement {
+    cells.containing(.staticText, identifier: "Checking for changes…").firstMatch
+  }
+
+  /// Asserts that "Checking for changes…" shows its spinner, spinning,
+  /// beside the words: in their row, before them, on their line.
+  ///
+  /// XCTest gives a spinner the value "1" while it spins and "0" while it
+  /// stands still. One standing still is invisible, and leaves an empty gap
+  /// before the words, as the list's spinner did once the list had scrolled
+  /// its row off the screen and back (`CheckingForChanges`).
+  @MainActor
+  func assertCheckingForChangesShowsItsSpinner(
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let words = checkingForChanges
+    let spinner = checkingForChangesRow.activityIndicators.firstMatch
+    XCTAssertTrue(spinner.exists, "no spinner beside “\(words.label)”", file: file, line: line)
+    XCTAssertEqual(
+      spinner.value as? String, "1", "the spinner beside “\(words.label)” stands still",
+      file: file, line: line)
+    XCTAssertLessThanOrEqual(
+      spinner.frame.maxX, words.frame.minX, "the spinner is not before the words", file: file,
+      line: line)
+    XCTAssertTrue(
+      (words.frame.minY...words.frame.maxY).contains(spinner.frame.midY),
+      "the spinner at \(spinner.frame) is not on the line of the words at \(words.frame)",
+      file: file, line: line)
+  }
+
   /// The title of the screen under denied or restricted Access.
   @MainActor
   var noAccessToPhotos: XCUIElement {

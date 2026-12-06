@@ -29,7 +29,8 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
   }
 
   /// The User scrolls the list down, opens and changes a Photo Group, and
-  /// scrolls back up to "Checking for changes…", which still shows.
+  /// scrolls back up to "Checking for changes…", which still shows, with
+  /// its spinner.
   @MainActor
   func testWhileTheAppChecksForChangesTheSimilarPhotosListScrollsAndAPhotoGroupOpensAndChanges()
     throws
@@ -44,9 +45,12 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
       ))
 
     app.backToSimilarPhotos.tap()
-    scrollBackUp(
-      to: app.checkingForChanges, in: app,
-      screenshot: "838-while-the-app-checks-for-changes-the-list-scrolls-back-up-to-the-check")
+    scrollBackUpToTheCheck(
+      in: app,
+      screenshots: (
+        "838-while-the-app-checks-for-changes-the-list-scrolls-back-up-to-the-check",
+        "841-scrolled-back-up-to-the-check-it-shows-its-spinner"
+      ))
     XCTAssertTrue(
       app.checkingForChanges.waitForNonExistence(timeout: TimeInterval(Self.readingPace * 3)))
     app.assertTheSubtitle("8 groups to review")
@@ -55,7 +59,9 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
 
   /// At launch, the User looks through the Reviewed tab while the app
   /// checks; once it is done, they leave the app and return to it, and look
-  /// through the Similar Photos tab while it checks again.
+  /// through the Similar Photos tab while it checks again, of which
+  /// "Checking for changes…" shows its spinner before and after the list
+  /// scrolls it away.
   @MainActor
   func testWhileTheAppChecksForChangesAtLaunchAndOnAReturnTheTabsSwitchAndTheListsScroll() throws {
     let app = launchedAgainWhileItChecksForChanges()
@@ -79,6 +85,7 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     app.activate()
 
     XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 10))
+    app.assertCheckingForChangesShowsItsSpinner()
     try scrollDownToTheOldestToReviewAndOpenAndChangeIt(
       in: app,
       screenshots: (
@@ -86,10 +93,12 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
         "837-on-a-return-while-the-app-checks-for-changes-a-photo-group-opens-and-changes"
       ))
     app.backToSimilarPhotos.tap()
-    scrollBackUp(
-      to: app.checkingForChanges, in: app,
-      screenshot:
-        "840-on-a-return-while-the-app-checks-for-changes-the-list-scrolls-back-up-to-the-check")
+    scrollBackUpToTheCheck(
+      in: app,
+      screenshots: (
+        "840-on-a-return-while-the-app-checks-for-changes-the-list-scrolls-back-up-to-the-check",
+        "842-on-a-return-scrolled-back-up-to-the-check-it-shows-its-spinner"
+      ))
   }
 
   /// The User cancelled the first Scan once it was done with every Photo
@@ -136,8 +145,8 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
   /// The app launched on the many-photo-groups Fixture after a complete Scan of
   /// it, again on its store, while it checks the library, which the
   /// Stand-ins hold up `readingPace` seconds, on the Similar Photos tab,
-  /// which says "Checking for changes…" and that eight Photo Groups are to
-  /// review.
+  /// which says "Checking for changes…", with its spinner, and that eight
+  /// Photo Groups are to review.
   @MainActor
   private func launchedAgainWhileItChecksForChanges(
     file: StaticString = #filePath, line: UInt = #line
@@ -152,6 +161,7 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     XCTAssertTrue(
       app.checkingForChanges.waitForExistence(timeout: 10), "the app does not check for changes",
       file: file, line: line)
+    app.assertCheckingForChangesShowsItsSpinner(file: file, line: line)
     app.assertTheSubtitle("8 groups to review", file: file, line: line)
     return app
   }
@@ -191,6 +201,22 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     app.assertTheSubtitle("8 groups to review", file: file, line: line)
     screenshot(name)
     XCTAssertTrue(status.exists, "the app was done before the screenshot", file: file, line: line)
+  }
+
+  /// Scrolls the Similar Photos tab's list back up to "Checking for
+  /// changes…" (`scrollBackUp(to:in:screenshot:)`), keeping the first
+  /// screenshot named, of the list; asserts that it shows its spinner beside
+  /// it, as before the list scrolled it away, and keeps the second, of its
+  /// row.
+  @MainActor
+  private func scrollBackUpToTheCheck(
+    in app: XCUIApplication, screenshots names: (list: String, row: String),
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    scrollBackUp(
+      to: app.checkingForChanges, in: app, screenshot: names.list, file: file, line: line)
+    app.assertCheckingForChangesShowsItsSpinner(file: file, line: line)
+    screenshot(names.row, of: app.checkingForChangesRow)
   }
 
   /// Scrolls the list of the tab selected down past the screen's edge, as
