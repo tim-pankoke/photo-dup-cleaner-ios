@@ -280,7 +280,8 @@ final class RealLibraryTests: XCTestCase {
   /// the stock photos form none. The tabs read the library through the
   /// PhotoKit adapter, and analyze it with the Stand-in analyzer: a Scan, a
   /// Keeper marked, a Photo shown full-screen, the Photo Group reviewed with
-  /// Done, which returns to the list, the Reviewed tab, the Deletion's
+  /// Done by a swipe on its row of the Similar Photos tab, as the Deletion's
+  /// tests review it with Done on its screen, the Reviewed tab, the Deletion's
   /// summary of the Photo it does not keep, cancelled, which tells no space
   /// before iOS 27, as PhotoKit then tells no size, and "How similar" moved
   /// on the Settings, which the Reviewed tab opens.
@@ -324,7 +325,7 @@ final class RealLibraryTests: XCTestCase {
     app.openFullScreen(photo: 2)
     XCTAssertTrue(app.images["Original"].waitForExistence(timeout: 30))
     app.closeTheFullScreenView(photos: 3)
-    reviewThePhotoGroupWithDone(in: app)
+    reviewThePhotoGroupWithASwipe(in: app)
 
     // The one Photo of the reviewed Photo Group that is not a Keeper, which
     // the Delete button pinned on the Reviewed tab counts. Of the button
@@ -450,6 +451,27 @@ final class RealLibraryTests: XCTestCase {
   @MainActor
   private func reviewThePhotoGroupWithDone(in app: XCUIApplication) {
     app.done.tap()
+    goToTheReviewedTabOnceNoPhotoGroupIsLeftToReview(in: app)
+  }
+
+  /// Reviews the Seed's Photo Group, open on its screen, with Done by a full
+  /// swipe to the left on its row of the Similar Photos tab, as the User
+  /// does from the list. No other Photo Group is left to review, so the list
+  /// says "All groups reviewed", whose "Go to Reviewed" opens the Reviewed
+  /// tab, which lists it.
+  @MainActor
+  private func reviewThePhotoGroupWithASwipe(in app: XCUIApplication) {
+    app.backToSimilarPhotos.tap()
+    app.assertTheTabLists(photoGroupsOf: [3])
+    app.photoGroups.firstMatch.swipeAllTheWay(.left)
+    goToTheReviewedTabOnceNoPhotoGroupIsLeftToReview(in: app)
+  }
+
+  /// Waits until the Similar Photos tab says "All groups reviewed", and its
+  /// list is empty, and goes to the Reviewed tab with its "Go to Reviewed",
+  /// which lists the Seed's Photo Group alone.
+  @MainActor
+  private func goToTheReviewedTabOnceNoPhotoGroupIsLeftToReview(in app: XCUIApplication) {
     XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
     app.assertTheTabLists(photoGroupsOf: [])
     app.goToReviewed.tap()

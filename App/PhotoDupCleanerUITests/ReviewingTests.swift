@@ -13,7 +13,7 @@ final class ReviewingTests: XCTestCase {
 
   @MainActor
   func testDoneConfirmsThePhotoGroupAndOpensTheNextOneToReview() {
-    let app = launchedOnTheSeriesScanned()
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
     app.openPhotoGroup(0, photos: 2)
     XCTAssertTrue(app.keepAll.exists)
 
@@ -33,7 +33,7 @@ final class ReviewingTests: XCTestCase {
 
   @MainActor
   func testKeepAllKeepsEveryPhotoAndOpensTheNextOneToReview() {
-    let app = launchedOnTheSeriesScanned()
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
     app.openPhotoGroup(1, photos: 4)
     XCTAssertEqual(app.grid.keepMarks.count, 1)
 
@@ -56,7 +56,7 @@ final class ReviewingTests: XCTestCase {
   /// the Photo Group is to review again, and its screen stays open.
   @MainActor
   func testAReviewedPhotoGroupOpensFromTheReviewedTabAndOnceChangedIsToReviewAgain() throws {
-    let app = launchedOnTheSeriesScanned()
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
     app.openPhotoGroup(0, photos: 2)
     app.done.tap()
     app.assertThePhotoGroupScreenShows(photos: 4)
@@ -85,7 +85,7 @@ final class ReviewingTests: XCTestCase {
   /// stays the tab selected, and its button opens the Reviewed tab.
   @MainActor
   func testOnceEveryPhotoGroupIsReviewedSimilarPhotosSaysAllGroupsReviewedAndGoesToReviewed() {
-    let app = launchedOnTheSeriesScanned()
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
     app.openPhotoGroup(0, photos: 2)
     app.done.tap()
     app.assertThePhotoGroupScreenShows(photos: 4)
@@ -108,7 +108,7 @@ final class ReviewingTests: XCTestCase {
 
   @MainActor
   func testReviewsAreKeptAfterANewLaunch() {
-    let app = launchedOnTheSeriesScanned()
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
     app.openPhotoGroup(0, photos: 2)
     app.done.tap()
     app.assertThePhotoGroupScreenShows(photos: 4)
@@ -180,14 +180,15 @@ final class ReviewingTests: XCTestCase {
   }
 
   /// The app launched on the series Fixture once its Scan is complete
-  /// (`launchedOnTheSeriesScanned()`), after Done on the Photo Group of the
-  /// series' four shots reviewed it, keeping the one shot its Suggestion
-  /// keeps, with that Photo Group open again on the Reviewed tab.
+  /// (`XCUIApplication.launchedOnTheSeriesScanned()`), after Done on the
+  /// Photo Group of the series' four shots reviewed it, keeping the one shot
+  /// its Suggestion keeps, with that Photo Group open again on the Reviewed
+  /// tab.
   @MainActor
   private func launchedOnTheShotsOpenedFromTheReviewedTab(
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
-    let app = launchedOnTheSeriesScanned(file: file, line: line)
+    let app = XCUIApplication.launchedOnTheSeriesScanned(file: file, line: line)
     app.openPhotoGroup(1, photos: 4, file: file, line: line)
     app.done.tap()
     app.assertThePhotoGroupScreenShows(photos: 2, file: file, line: line)
@@ -215,20 +216,5 @@ final class ReviewingTests: XCTestCase {
     XCTAssertEqual(
       app.photoGroups.element(boundBy: 0).keepMarks.count, keepers, file: file, line: line)
     app.assertTheTabs(toReview: [2], reviewed: [4], file: file, line: line)
-  }
-
-  /// The app launched on the Stand-ins with the series Fixture, once its
-  /// Scan is complete, on the Similar Photos tab with its two Photo Groups,
-  /// both to review, while the Reviewed tab lists none.
-  @MainActor
-  private func launchedOnTheSeriesScanned(
-    file: StaticString = #filePath, line: UInt = #line
-  ) -> XCUIApplication {
-    let app = XCUIApplication.onStandIns(fixture: "series")
-    app.launch()
-    app.scanUntilItIsComplete(photos: 12, file: file, line: line)
-    app.assertTheTabs(toReview: [2, 4], reviewed: [], file: file, line: line)
-    app.assertTheTabBar(selecting: .similarPhotos, file: file, line: line)
-    return app
   }
 }

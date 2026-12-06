@@ -10,11 +10,12 @@ import SwiftUI
 /// first and marked Keep (`PhotoGroupRow`). A tap on a Photo Group opens its
 /// Photo Group screen, and its Done and Keep All open the next Photo Group
 /// to review in its place, or return to the list where none is left
-/// (`LibraryModel.nextPhotoGroupToReview(after:)`). The Photo Groups
-/// reviewed leave it for the Reviewed tab (`ReviewedTab`). Under its title,
-/// it says how many Photo Groups it lists, as "12 groups to review", while
-/// the library check and a Scan run too, and nothing where it lists none
-/// (spec 0004).
+/// (`LibraryModel.nextPhotoGroupToReview(after:)`). A swipe on a row
+/// reviews its Photo Group without opening it, to the left with Done and to
+/// the right with Keep All (`ReviewSwipes`). The Photo Groups reviewed leave
+/// it for the Reviewed tab (`ReviewedTab`). Under its title, it says how many
+/// Photo Groups it lists, as "12 groups to review", while the library check
+/// and a Scan run too, and nothing where it lists none (spec 0004).
 ///
 /// Where no Photo Group is left to review and at least one is reviewed, it
 /// says "All groups reviewed", with the button "Go to Reviewed", which
@@ -63,7 +64,8 @@ struct SimilarPhotosTab: View {
             Button("Go to Reviewed", action: goToReviewed)
           }
         }
-        PhotoGroupsSection(photoGroups: model.photoGroupsToReview, model: model)
+        PhotoGroupsSection(
+          photoGroups: model.photoGroupsToReview, model: model, reviewsBySwipe: true)
       }
       .overlay {
         if model.showsEmptyState {

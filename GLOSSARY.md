@@ -101,7 +101,7 @@ The User's own choice of Keepers for one Photo Group, made while seeing exactly 
 _Avoid_: Override, selection
 
 **Reviewed**:
-Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The groups to review show on the Similar Photos tab, and the reviewed ones on the Reviewed tab, with the Delete button; each tab says under its title how many it lists, as "12 groups to review" and "3 groups", and nothing where it lists none. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
+Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, on its screen or by a swipe on its row of the Similar Photos tab, and has not toggled Keep in it since. The groups to review show on the Similar Photos tab, and the reviewed ones on the Reviewed tab, with the Delete button; each tab says under its title how many it lists, as "12 groups to review" and "3 groups", and nothing where it lists none. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
 _Avoid_: Approved, processed, resolved
 
 **Deletion**:
