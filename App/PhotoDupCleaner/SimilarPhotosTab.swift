@@ -88,7 +88,8 @@ struct SimilarPhotosTab: View {
   }
 }
 
-/// A running Scan's progress and counts, and its cancel button; a paused or
+/// A running Scan's progress and counts, with a spinner in their place until
+/// it has read the library (`Spinner`), and its cancel button; a paused or
 /// cancelled Scan's state and its counts so far; once a Scan is complete, its
 /// counts; before a Scan, nothing, as while the Photo Groups of the last one
 /// show at launch. Below them, while no Scan runs, "Checking for changes…"
@@ -109,7 +110,7 @@ private struct ScanStatus: View {
           ProgressView(value: progress)
           ScanCounts(model: model)
         } else {
-          ProgressView()
+          Spinner()
         }
       }
       .padding(.vertical, 4)
@@ -132,26 +133,38 @@ private struct ScanStatus: View {
   }
 }
 
-/// "Checking for changes…", with a spinner, while the model reads the
-/// library to drop the Photos that are gone from the Photo Groups shown,
-/// and, after a complete Scan, while its Check analyzes the Photos new to
-/// the library or edited, of which it shows no progress.
-///
-/// The spinner is made anew each time the row appears: as the list scrolls
-/// it back onto the screen, as the tab shows again, and as the library check
-/// starts again on a return to the app. SwiftUI's `ProgressView` in a list's row
-/// stops once the row leaves the screen, and stays stopped when the row comes
-/// back, an empty gap before the words; a new one spins.
+/// "Checking for changes…", with a spinner (`Spinner`), while the model
+/// reads the library to drop the Photos that are gone from the Photo Groups
+/// shown, and, after a complete Scan, while its Check analyzes the Photos
+/// new to the library or edited, of which it shows no progress.
 private struct CheckingForChanges: View {
-  /// How often the row has appeared, which gives the spinner its identity.
+  var body: some View {
+    HStack(spacing: 12) {
+      Spinner()
+      Text("Checking for changes…")
+        .foregroundStyle(.secondary)
+    }
+  }
+}
+
+/// A spinner in a row of the list, which spins each time the row shows.
+///
+/// SwiftUI's `ProgressView` in a list's row stops once the row leaves the
+/// screen, and stays stopped when the row comes back, an empty gap where it
+/// was. So this one is made anew each time it appears: as the list scrolls
+/// its row back onto the screen, as the tab shows again, and as its row
+/// shows again, as "Checking for changes…" does once the library check
+/// starts again on a return to the app.
+private struct Spinner: View {
+  /// How often the spinner has appeared, which gives it its identity.
   @State private var appearances = 0
 
   var body: some View {
-    HStack(spacing: 12) {
+    // The `ZStack` keeps its identity, and counts the appearances, while the
+    // `ProgressView` inside it takes a new one at each.
+    ZStack {
       ProgressView()
         .id(appearances)
-      Text("Checking for changes…")
-        .foregroundStyle(.secondary)
     }
     .onAppear { appearances += 1 }
   }

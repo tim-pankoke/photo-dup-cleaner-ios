@@ -142,6 +142,36 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
       "the Scan is no longer held")
   }
 
+  /// Once the app has checked the library, the User starts a Scan, and
+  /// scrolls the list down and back up to it before it has read the library,
+  /// which the Stand-ins hold up `readingPace` seconds, as a large library
+  /// does: below its headline, its spinner still spins, as before the
+  /// scroll.
+  @MainActor
+  func testBeforeAScanHasReadTheLibraryTheListScrollsBackUpToItsSpinner() {
+    let app = launchedAgainWhileItChecksForChanges()
+    XCTAssertTrue(
+      app.checkingForChanges.waitForNonExistence(timeout: TimeInterval(Self.readingPace * 3)))
+
+    app.startAScan()
+
+    XCTAssertTrue(app.lookingThroughThePhotos.waitForExistence(timeout: 10))
+    app.assertTheScanShowsItsSpinner()
+    scrollDown(
+      toThePhotoGroupOf: Self.oldestToReview, fromThatOf: Self.newestToReview,
+      saying: "8 groups to review", in: app)
+    scrollBackUp(
+      to: app.lookingThroughThePhotos, in: app,
+      screenshot: "843-before-a-scan-has-read-the-library-the-list-scrolls-back-up-to-it")
+    app.assertTheScanShowsItsSpinner()
+    screenshot(
+      "844-scrolled-back-up-to-a-scan-before-it-has-read-the-library-it-shows-its-spinner",
+      of: app.lookingThroughThePhotosRow)
+    XCTAssertFalse(
+      app.photosChecked("[0-9]+", of: 33).exists,
+      "the Scan had read the library before the screenshot")
+  }
+
   /// The app launched on the many-photo-groups Fixture after a complete Scan of
   /// it, again on its store, while it checks the library, which the
   /// Stand-ins hold up `readingPace` seconds, on the Similar Photos tab,
