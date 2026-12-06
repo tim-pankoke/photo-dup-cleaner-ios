@@ -97,7 +97,10 @@ check "make e2e tests on 4 clones of the device" grep -qF -- '-parallel-testing-
 check "WORKERS sets how many" grep -qF -- '-parallel-testing-worker-count 2' <<<"$(tests_on WORKERS=2)"
 check "WORKERS=1 tests on the device itself" grep -qF -- '-parallel-testing-enabled NO' <<<"$(tests_on WORKERS=1)"
 check "and so does every run with ONLY" grep -qF -- '-parallel-testing-enabled NO' <<<"$(tests_on ONLY=PhotoDupCleanerUITests/TabsTests)"
-boots() { make -n -C "$root" e2e "$@" 2>/dev/null | grep -qF "boot-simulator.sh 'iPhone 17' >/dev/null"; }
+# grep reads all that make prints, without -q: with -q it would stop at the
+# line it looks for, and make, still printing, would end on a broken pipe,
+# which pipefail counts as a failure of the check.
+boots() { make -n -C "$root" e2e "$@" 2>/dev/null | grep -F "boot-simulator.sh 'iPhone 17' >/dev/null" >/dev/null; }
 check "a run on clones does not boot the device, which xcodebuild clones" fails boots
 check "a run on the device itself boots it first" boots WORKERS=1
 
