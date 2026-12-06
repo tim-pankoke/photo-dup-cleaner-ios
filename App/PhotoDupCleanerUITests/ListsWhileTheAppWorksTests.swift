@@ -14,7 +14,19 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
   /// test works on the lists while the app checks the library: long enough
   /// to scroll, open a Photo Group and change it, on a slow runner too. 30
   /// seconds ran out before two of the tests were done, on a machine that
-  /// ran two full `make e2e` at once, each on four simulators.
+  /// ran two full `make e2e` at once, each on four simulators. A test that
+  /// waits for the check to end waits only until it ends.
+  ///
+  /// The time is a window, and not a hold that a test lets go, as
+  /// `--hold-after` holds a Scan, since the Stand-ins have no such hold on
+  /// the reading: `--hold-after` holds a Check only once it comes to a Photo
+  /// new to the library, after the reading these tests watch, and lets it go
+  /// only as the app leaves the foreground, where these tests need the check
+  /// to end in front of the User; and the Scan of
+  /// `testBeforeAScanHasReadTheLibraryTheListScrollsBackUpToItsSpinner()`
+  /// takes the same time to read. Each test asserts that the app still
+  /// works where a screenshot shows it working, so a window too short fails
+  /// it, and never passes a screenshot of the app done.
   private static let readingPace = 60
 
   /// The Photo Groups the tests look for, by the number of the Photo of
