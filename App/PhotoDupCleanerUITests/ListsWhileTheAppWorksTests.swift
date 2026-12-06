@@ -260,8 +260,10 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIElement {
     let list = app.collectionViews.firstMatch
-    let last = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: oldest))
-    let first = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: newest))
+    let last = app.photoGroup(
+      ofTheDay: PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: oldest))
+    let first = app.photoGroup(
+      ofTheDay: PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: newest))
     XCTAssertTrue(first.waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertFalse(
       list.showsWhole(last), "the screen shows every Photo Group of the tab", file: file,
@@ -272,14 +274,5 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     XCTAssertFalse(list.showsWhole(first), "the list did not scroll", file: file, line: line)
     app.assertTheSubtitle(subtitle, file: file, line: line)
     return last
-  }
-
-  /// The day the Photo Group of the many-photo-groups Fixture's Photo of the
-  /// number given, from 1 to 16, shows: that of its copy, its newest Photo,
-  /// saved as many weeks after the Photo, which was taken an hour after the
-  /// one before it, the first on 1 June 2026 at 10:00 UTC.
-  private static func day(ofThePhotoGroupOf number: Int) -> Date {
-    let photo = 1_780_308_000 + TimeInterval(number - 1) * 3_600
-    return Date(timeIntervalSince1970: photo + TimeInterval(number) * 7 * 86_400)
   }
 }

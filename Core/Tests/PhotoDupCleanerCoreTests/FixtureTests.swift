@@ -1073,7 +1073,8 @@
   /// as before, its last copy's, and is to review again, changed since its
   /// Decision.
   @MainActor @Test(.waitLimit)
-  func onItsReturnTheFixtureOfManySizesChangingWhileAwayLeavesTheSecondPhotosGroupOfThreeChanged()
+  func
+    onItsReturnTheFixtureOfManySizesChangingWhileAwayLeavesThePhotoGroupOfTheSecondPhotoOfThreeChanged()
     async throws
   {
     let library = InMemoryPhotoLibrary(fixture: .photoGroupsOfManySizesChangingWhileAway)

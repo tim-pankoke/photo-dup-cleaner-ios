@@ -124,3 +124,17 @@ extension XCUIApplication {
     launchAgainOnItsStore()
   }
 }
+
+/// The Fixtures of different Photos, an hour apart, the first taken on 1 June
+/// 2026 at 10:00 UTC (`GeneratedPhoto.firstDate` in Core), and copies of
+/// each, the last saved as many weeks after its Photo as its number, from 1:
+/// many-photo-groups and photo-groups-of-many-sizes. A Scan forms one Photo
+/// Group of each Photo and its copies, whose newest Photo is that last copy.
+enum PhotosWithCopiesWeeksLater {
+  /// When the newest Photo of the Photo Group of the Photo of the number
+  /// given was saved, its last copy, by which its row shows its day.
+  static func newest(ofThePhotoGroupOf number: Int) -> Date {
+    let photo = Date(timeIntervalSince1970: 1_780_308_000) + TimeInterval(number - 1) * 3_600
+    return photo + TimeInterval(number) * 7 * 86_400
+  }
+}

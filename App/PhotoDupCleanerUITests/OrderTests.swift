@@ -37,7 +37,7 @@ final class OrderTests: XCTestCase {
     app.order(.mostPhotos).tap()
 
     XCTAssertTrue(app.sortByTitle.waitForNonExistence(timeout: 10))
-    app.assertTheTabLists(photoGroupsOfManySizes: PhotoGroupsOfManySizes.mostPhotosFirst)
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.mostPhotosFirst)
     app.assertTheSubtitle("5 groups to review")
     screenshot(
       "901-most-photos-lists-the-groups-with-the-most-photos-first-and-of-as-many-newest-first")
@@ -47,7 +47,7 @@ final class OrderTests: XCTestCase {
     app.order(.newest).tap()
 
     XCTAssertTrue(app.sortByTitle.waitForNonExistence(timeout: 10))
-    app.assertTheTabLists(photoGroupsOfManySizes: PhotoGroupsOfManySizes.newestFirst)
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.newestFirst)
     screenshot("903-newest-lists-the-groups-newest-first-again")
   }
 
@@ -56,24 +56,24 @@ final class OrderTests: XCTestCase {
   /// where under Newest the next is of the third; and that one's Keep All
   /// opens that of three, of the third.
   @MainActor
-  func testDoneAndKeepAllUnderMostPhotosOpenTheNextLargestGroupToReview() {
+  func testDoneAndKeepAllUnderMostPhotosOpenTheNextLargestPhotoGroupToReview() {
     let app = launchedOnTheManySizesScanned()
     app.choose(.mostPhotos)
     app.openPhotoGroup(0, photos: 4)
-    app.assertThePhotoGroupScreenShows(photoGroupOfManySizes: 4)
+    app.assertThePhotoGroupScreenShows(photoGroupOfManySizesNumbered: 4)
 
     app.done.tap()
 
-    app.assertThePhotoGroupScreenShows(photoGroupOfManySizes: 2)
+    app.assertThePhotoGroupScreenShows(photoGroupOfManySizesNumbered: 2)
     XCTAssertTrue(app.backToSimilarPhotos.exists)
     screenshot("904-done-under-most-photos-opens-the-next-largest-group-to-review")
 
     app.keepAll.tap()
 
-    app.assertThePhotoGroupScreenShows(photoGroupOfManySizes: 3)
+    app.assertThePhotoGroupScreenShows(photoGroupOfManySizesNumbered: 3)
     screenshot("905-keep-all-under-most-photos-opens-the-next-largest-group-to-review")
     app.backToSimilarPhotos.tap()
-    app.assertTheTabLists(photoGroupsOfManySizes: [3, 5, 1])
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: [3, 5, 1])
   }
 
   /// Done on each Photo Group under Most Photos opens the next largest, until
@@ -81,13 +81,15 @@ final class OrderTests: XCTestCase {
   /// without the menu, and the Reviewed tab lists them newest first, without
   /// it either.
   @MainActor
-  func testWithEveryGroupReviewedUnderMostPhotosTheTabsShowNoMenuAndReviewedListsThemNewestFirst() {
+  func
+    testWithEveryPhotoGroupReviewedUnderMostPhotosTheTabsShowNoMenuAndReviewedListsThemNewestFirst()
+  {
     let app = launchedOnTheManySizesScanned()
     app.choose(.mostPhotos)
     app.openPhotoGroup(0, photos: 4)
 
     for number in PhotoGroupsOfManySizes.mostPhotosFirst {
-      app.assertThePhotoGroupScreenShows(photoGroupOfManySizes: number)
+      app.assertThePhotoGroupScreenShows(photoGroupOfManySizesNumbered: number)
       app.done.tap()
     }
 
@@ -96,7 +98,7 @@ final class OrderTests: XCTestCase {
     app.assertNoSortBy()
     screenshot("906-with-all-groups-reviewed-similar-photos-shows-no-menu-sort-by")
     app.goToTheReviewedTab()
-    app.assertTheTabLists(photoGroupsOfManySizes: PhotoGroupsOfManySizes.newestFirst)
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.newestFirst)
     app.assertNoSortBy()
     screenshot(
       "907-the-reviewed-tab-lists-its-groups-newest-first-without-the-menu-under-most-photos")
@@ -115,12 +117,12 @@ final class OrderTests: XCTestCase {
     app.launchAgainOnItsStore()
 
     XCTAssertTrue(app.checkingForChanges.waitForExistence(timeout: 10))
-    app.assertTheTabLists(photoGroupsOfManySizes: PhotoGroupsOfManySizes.mostPhotosFirst)
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.mostPhotosFirst)
     screenshot("908-after-a-relaunch-while-the-app-checks-for-changes-the-list-keeps-most-photos")
     XCTAssertTrue(app.checkingForChanges.exists, "the check ended before the screenshot")
     XCTAssertTrue(
       app.checkingForChanges.waitForNonExistence(timeout: TimeInterval(Self.readingPace * 3)))
-    app.assertTheTabLists(photoGroupsOfManySizes: PhotoGroupsOfManySizes.mostPhotosFirst)
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.mostPhotosFirst)
     app.openSortBy()
     app.assertTheMenuMarks(.mostPhotos)
     screenshot("909-after-a-relaunch-the-menu-marks-most-photos")
@@ -132,7 +134,7 @@ final class OrderTests: XCTestCase {
     answerTheQuestionToReset("Reset", in: app)
     closeTheSettings(in: app)
 
-    app.assertTheTabLists(photoGroupsOfManySizes: PhotoGroupsOfManySizes.mostPhotosFirst)
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.mostPhotosFirst)
     app.openSortBy()
     app.assertTheMenuMarks(.mostPhotos)
     screenshot("910-after-a-reset-of-the-settings-the-menu-still-marks-most-photos")
@@ -146,24 +148,24 @@ final class OrderTests: XCTestCase {
   /// held after thirteen, with the second copy of the third Photo and two of
   /// the fourth, and cancelled again; the Scan after it is complete.
   @MainActor
-  func testTheOrderHoldsDuringAndAfterAScanAsGroupsComeWithThePartialMark() {
+  func testTheOrderHoldsDuringAndAfterAScanAsPhotoGroupsComeWithThePartialMark() {
     let app = XCUIApplication.onStandIns(
       fixture: PhotoGroupsOfManySizes.fixture, holdingTheScanAfter: 10)
     app.launch()
     app.startAScanAndCancelIt(heldAfter: 10, of: PhotoGroupsOfManySizes.photos)
-    let thirdLessItsLastCopy = PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 3) - 86_400
+    let thirdLessItsLastCopy = PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 3) - 86_400
     app.assertTheTabLists(
-      photoGroupsOfManySizes: [
-        (2, thirdLessItsLastCopy), (4, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 2)),
-        (2, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 1)),
+      photoGroupsOfSizesAndDays: [
+        (2, thirdLessItsLastCopy), (4, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 2)),
+        (2, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 1)),
       ])
 
     app.choose(.mostPhotos)
 
     app.assertTheTabLists(
-      photoGroupsOfManySizes: [
-        (4, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 2)), (2, thirdLessItsLastCopy),
-        (2, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 1)),
+      photoGroupsOfSizesAndDays: [
+        (4, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 2)), (2, thirdLessItsLastCopy),
+        (2, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 1)),
       ])
     XCTAssertTrue(app.staticTexts["Partial: 10 of 15 photos checked"].exists, "no partial mark")
     screenshot("911-under-most-photos-the-groups-of-a-cancelled-scan-keep-the-partial-mark")
@@ -175,9 +177,9 @@ final class OrderTests: XCTestCase {
 
     XCTAssertTrue(app.lookingThroughThePhotos.exists)
     app.assertTheTabLists(
-      photoGroupsOfManySizes: [
-        (4, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 2)), (2, thirdLessItsLastCopy),
-        (2, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 1)),
+      photoGroupsOfSizesAndDays: [
+        (4, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 2)), (2, thirdLessItsLastCopy),
+        (2, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 1)),
       ])
     screenshot("912-during-a-scan-the-list-keeps-most-photos")
     XCTAssertTrue(app.lookingThroughThePhotos.exists, "the Scan ended before the screenshot")
@@ -186,19 +188,19 @@ final class OrderTests: XCTestCase {
 
     // The third Photo's group holds its two copies, and the fourth's, of
     // three too and newer, comes.
-    let fourthLessItsLastCopy = PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 4) - 86_400
+    let fourthLessItsLastCopy = PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 4) - 86_400
     app.assertTheTabLists(
-      photoGroupsOfManySizes: [
-        (4, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 2)), (3, fourthLessItsLastCopy),
-        (3, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 3)),
-        (2, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 1)),
+      photoGroupsOfSizesAndDays: [
+        (4, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 2)), (3, fourthLessItsLastCopy),
+        (3, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 3)),
+        (2, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 1)),
       ])
     XCTAssertTrue(app.staticTexts["Partial: 13 of 15 photos checked"].exists, "no partial mark")
     screenshot("913-after-a-scan-groups-that-came-take-their-places-under-most-photos")
 
     app.scanUntilItIsComplete(photos: PhotoGroupsOfManySizes.photos)
 
-    app.assertTheTabLists(photoGroupsOfManySizes: PhotoGroupsOfManySizes.mostPhotosFirst)
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.mostPhotosFirst)
     XCTAssertFalse(app.staticText(matching: "Partial: .*").exists, "a partial mark")
     screenshot("914-after-a-complete-scan-the-list-keeps-most-photos")
   }
@@ -209,28 +211,28 @@ final class OrderTests: XCTestCase {
   /// the mark of a change since the User's Decision, and takes its place
   /// among those of three, after the newer one of the third Photo.
   @MainActor
-  func testAGroupChangedSinceItsDecisionTakesItsPlaceUnderMostPhotosWithItsMark() {
+  func testAPhotoGroupChangedSinceItsDecisionTakesItsPlaceUnderMostPhotosWithItsMark() {
     let app = XCUIApplication.onStandIns(fixture: PhotoGroupsOfManySizes.fixtureChangingWhileAway)
     app.launch()
     app.scanUntilItIsComplete(photos: PhotoGroupsOfManySizes.photos)
     app.choose(.mostPhotos)
     app.openPhotoGroup(1, photos: 4)
     app.done.tap()
-    app.assertThePhotoGroupScreenShows(photoGroupOfManySizes: 3)
+    app.assertThePhotoGroupScreenShows(photoGroupOfManySizesNumbered: 3)
     app.backToSimilarPhotos.tap()
-    app.assertTheTabLists(photoGroupsOfManySizes: [4, 3, 5, 1])
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: [4, 3, 5, 1])
 
     sendToTheBackground(app)
     app.activate()
 
     XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
     app.assertTheTabLists(
-      photoGroupsOfManySizes: [
-        (4, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 4)),
-        (3, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 3)),
-        (3, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 2)),
-        (2, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 5)),
-        (2, PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: 1)),
+      photoGroupsOfSizesAndDays: [
+        (4, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 4)),
+        (3, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 3)),
+        (3, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 2)),
+        (2, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 5)),
+        (2, PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: 1)),
       ])
     let changed = app.photoGroups.element(boundBy: 2)
     XCTAssertTrue(changed.changedSinceTheDecision.exists, "no mark of the change")
@@ -254,11 +256,11 @@ final class OrderTests: XCTestCase {
         "\(PhotoGroupsOfManySizes.fixture)-\($0)"
       })
     app.scanUntilItIsComplete(photos: 7)
-    app.assertTheTabLists(photoGroupsOfManySizes: [3, 2])
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: [3, 2])
 
     app.choose(.mostPhotos)
 
-    app.assertTheTabLists(photoGroupsOfManySizes: [2, 3])
+    app.assertTheTabLists(photoGroupsOfManySizesNumbered: [2, 3])
     XCTAssertTrue(app.buttons["Change Selected Photos"].exists, "the Access is not limited")
     screenshot("916-under-limited-access-most-photos-lists-the-largest-group-first")
     app.openSortBy()
@@ -311,7 +313,7 @@ final class OrderTests: XCTestCase {
     app.launch()
     app.scanUntilItIsComplete(photos: PhotoGroupsOfManySizes.photos, file: file, line: line)
     app.assertTheTabLists(
-      photoGroupsOfManySizes: PhotoGroupsOfManySizes.newestFirst, file: file, line: line)
+      photoGroupsOfManySizesNumbered: PhotoGroupsOfManySizes.newestFirst, file: file, line: line)
     return app
   }
 }

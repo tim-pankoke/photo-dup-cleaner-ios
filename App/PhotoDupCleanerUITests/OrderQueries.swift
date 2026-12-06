@@ -15,11 +15,10 @@ enum PhotoGroupOrder: String, CaseIterable {
 }
 
 /// The photo-groups-of-many-sizes Fixture (`Fixture.photoGroupsOfManySizes`
-/// in Core): five Photos, an hour apart, the first on 1 June 2026 at 10:00
-/// UTC, and copies of each, of which a Scan forms one Photo Group of each
-/// Photo, of the day of its last copy, saved as many weeks after the Photo
-/// as its number. The tests name each Photo Group by the number of its
-/// Photo, from 1 to 5.
+/// in Core): five Photos and copies of each, of which a Scan forms one Photo
+/// Group of each Photo, of the day of its last copy
+/// (`PhotosWithCopiesWeeksLater`). The tests name each Photo Group by the
+/// number of its Photo, from 1 to 5.
 enum PhotoGroupsOfManySizes {
   static let fixture = "photo-groups-of-many-sizes"
   /// The Fixture whose first copy of the second Photo is gone once the app
@@ -41,14 +40,6 @@ enum PhotoGroupsOfManySizes {
   /// the Photo and its copies.
   static func size(ofThePhotoGroupOf number: Int) -> Int {
     copies[number - 1] + 1
-  }
-
-  /// When the newest Photo of the Photo Group of the Photo of the number
-  /// given was saved, its last copy, by which its row shows its day: as many
-  /// weeks after its Photo as that number.
-  static func newest(ofThePhotoGroupOf number: Int) -> Date {
-    let photo = 1_780_308_000 + TimeInterval(number - 1) * 3_600
-    return Date(timeIntervalSince1970: photo + TimeInterval(number) * 7 * 86_400)
   }
 }
 
@@ -125,29 +116,32 @@ extension XCUIApplication {
   }
 
   /// Asserts that the tab selected lists the Photo Groups of the
-  /// photo-groups-of-many-sizes Fixture given, by the numbers of their
-  /// Photos, in their order, each of as many Photos as it holds, and of the
-  /// day of its newest Photo (`assertTheTabLists(photoGroupsOf:)`).
+  /// photo-groups-of-many-sizes Fixture numbered as given, by the numbers of
+  /// their Photos, from 1 to 5, in their order, each of as many Photos as it
+  /// holds, and of the day of its newest Photo
+  /// (`assertTheTabLists(photoGroupsOfSizesAndDays:)`).
   @MainActor
   func assertTheTabLists(
-    photoGroupsOfManySizes numbers: [Int], file: StaticString = #filePath, line: UInt = #line
+    photoGroupsOfManySizesNumbered numbers: [Int], file: StaticString = #filePath,
+    line: UInt = #line
   ) {
     assertTheTabLists(
-      photoGroupsOfManySizes: numbers.map {
+      photoGroupsOfSizesAndDays: numbers.map {
         (
           PhotoGroupsOfManySizes.size(ofThePhotoGroupOf: $0),
-          PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: $0)
+          PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: $0)
         )
       }, file: file, line: line)
   }
 
-  /// Asserts that the tab selected lists Photo Groups of the sizes and
-  /// newest Photos given, in their order, as
-  /// `assertTheTabLists(photoGroupsOfManySizes:)` does, for those of a
-  /// Scan that analyzed some of the Photos.
+  /// Asserts that the tab selected lists Photo Groups of as many Photos as
+  /// given, each with the day of the date given, that of its newest Photo,
+  /// in their order (`assertTheTabLists(photoGroupsOf:)`): as of a Scan that
+  /// analyzed some of the Photos of a Fixture, whose Photo Groups hold fewer
+  /// Photos than once it is complete.
   @MainActor
   func assertTheTabLists(
-    photoGroupsOfManySizes photoGroups: [(photos: Int, newest: Date)],
+    photoGroupsOfSizesAndDays photoGroups: [(photos: Int, day: Date)],
     file: StaticString = #filePath, line: UInt = #line
   ) {
     assertTheTabLists(photoGroupsOf: photoGroups.map(\.photos), file: file, line: line)
@@ -155,24 +149,25 @@ extension XCUIApplication {
       let shown = self.photoGroups.element(boundBy: index)
       XCTAssertEqual(
         shown.staticTexts["Date"].label,
-        photoGroup.newest.formatted(date: .abbreviated, time: .omitted),
+        photoGroup.day.formatted(date: .abbreviated, time: .omitted),
         "the day of Photo Group \(index + 1)", file: file, line: line)
     }
   }
 
   /// Waits until the Photo Group screen shows the Photo Group of the
-  /// photo-groups-of-many-sizes Fixture's Photo of the number given: as many
-  /// Photos as it holds, of which the first, the newest, was taken when its
-  /// last copy was saved.
+  /// photo-groups-of-many-sizes Fixture numbered as given, by the number of
+  /// its Photo: as many Photos as it holds, of which the first, the newest,
+  /// was taken when its last copy was saved.
   @MainActor
   func assertThePhotoGroupScreenShows(
-    photoGroupOfManySizes number: Int, file: StaticString = #filePath, line: UInt = #line
+    photoGroupOfManySizesNumbered number: Int, file: StaticString = #filePath,
+    line: UInt = #line
   ) {
     assertThePhotoGroupScreenShows(
       photos: PhotoGroupsOfManySizes.size(ofThePhotoGroupOf: number), file: file, line: line)
     XCTAssertEqual(
       gridPhotos.element(boundBy: 0).staticTexts["Date"].label,
-      PhotoGroupsOfManySizes.newest(ofThePhotoGroupOf: number).formatted(
+      PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: number).formatted(
         date: .abbreviated, time: .shortened), "its newest Photo", file: file, line: line)
   }
 }
