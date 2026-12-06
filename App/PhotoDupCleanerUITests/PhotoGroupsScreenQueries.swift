@@ -142,15 +142,18 @@ extension XCUIApplication {
   /// and on each return to the foreground.
   @MainActor
   var checkingForChanges: XCUIElement {
-    staticTexts["Checking for changes…"]
+    staticTexts[Self.checkingForChangesWords]
   }
 
   /// The row of the Similar Photos tab's list that says "Checking for
   /// changes…".
   @MainActor
   var checkingForChangesRow: XCUIElement {
-    cells.containing(.staticText, identifier: "Checking for changes…").firstMatch
+    cells.containing(.staticText, identifier: Self.checkingForChangesWords).firstMatch
   }
+
+  /// The words of `checkingForChanges`, which its row holds too.
+  private static let checkingForChangesWords = "Checking for changes…"
 
   /// Asserts that "Checking for changes…" shows its spinner, spinning,
   /// beside the words: in their row, before them, on their line.
