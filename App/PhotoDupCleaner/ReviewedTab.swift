@@ -28,7 +28,8 @@ struct ReviewedTab: View {
 
   var body: some View {
     TabNavigationStack(
-      title: "Reviewed", subtitle: reviewedPhotoGroups, model: model,
+      title: "Reviewed", numberOfPhotoGroups: model.reviewedPhotoGroups.count,
+      numberInWords: Self.numberInWords(_:), model: model,
       photoGroupToOpen: Self.noneToOpen(after:)
     ) {
       List {
@@ -54,11 +55,10 @@ struct ReviewedTab: View {
     }
   }
 
-  /// "3 groups": how many reviewed Photo Groups the list holds, under the
-  /// tab's title (spec 0004); nil where it holds none.
-  private var reviewedPhotoGroups: Text? {
-    let count = model.reviewedPhotoGroups.count
-    return count == 0 ? nil : Text("^[\(count) group](inflect: true)")
+  /// "3 groups": a number of reviewed Photo Groups, one or more, in the
+  /// words of the tab, under its title (spec 0004).
+  private static func numberInWords(_ numberOfPhotoGroups: Int) -> Text {
+    Text("^[\(numberOfPhotoGroups) group](inflect: true)")
   }
 
   /// No Photo Group opens after a review on this tab, so that the screen

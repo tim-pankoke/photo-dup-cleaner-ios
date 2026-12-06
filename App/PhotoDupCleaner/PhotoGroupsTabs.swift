@@ -37,9 +37,10 @@ enum PhotoGroupsTab: Hashable {
 /// Groups, given, or under denied or restricted Access the explanation that
 /// the app cannot find similar photos (`NoAccessView`), alike on both tabs.
 /// Under the title, its navigation bar says how many Photo Groups the list
-/// holds, in the tab's words, where it holds any (spec 0004), and nothing
-/// without Access. The Settings button in its navigation bar opens the
-/// Settings (`SettingsView`), before the first Scan too.
+/// holds, in the tab's words, where it holds any and the app has Access
+/// (spec 0004), and nothing otherwise (`numberShown`). The Settings button
+/// in its navigation bar opens the Settings (`SettingsView`), before the
+/// first Scan too.
 ///
 /// A tap on a Photo Group of the list opens its Photo Group screen, and once
 /// Done or Keep All reviewed the Photo Group there, the stack opens the one
@@ -47,9 +48,11 @@ enum PhotoGroupsTab: Hashable {
 /// the tab names none (`photoGroupToOpen`).
 struct TabNavigationStack<Content: View>: View {
   let title: LocalizedStringKey
-  /// How many Photo Groups the list holds, in the tab's words, such as "12
-  /// groups to review"; nil where it holds none.
-  let subtitle: Text?
+  /// How many Photo Groups the list holds.
+  let numberOfPhotoGroups: Int
+  /// The tab's words for a number of Photo Groups its list holds, one or
+  /// more, under the title, such as "12 groups to review".
+  let numberInWords: @MainActor (_ numberOfPhotoGroups: Int) -> Text
   let model: LibraryModel
   /// The Photo Group to open in place of the Photo Group screen once Done
   /// or Keep All there reviewed the one identified, which the tab decides;
@@ -75,7 +78,7 @@ struct TabNavigationStack<Content: View>: View {
         }
       }
       .navigationTitle(title)
-      .navigationSubtitle(subtitleShown)
+      .navigationSubtitle(numberShown)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           Button("Settings", systemImage: "gearshape") {
@@ -89,11 +92,12 @@ struct TabNavigationStack<Content: View>: View {
     }
   }
 
-  /// The subtitle, or an empty one, which shows nothing under the title,
-  /// where the list holds no Photo Group or the app has no Access.
-  private var subtitleShown: Text {
-    guard !model.isWithoutAccess, let subtitle else { return Text(verbatim: "") }
-    return subtitle
+  /// The subtitle under the title: how many Photo Groups the list holds, in
+  /// the tab's words; or an empty one, which shows nothing, where the list
+  /// holds none or the app has no Access (spec 0004).
+  private var numberShown: Text {
+    guard !model.isWithoutAccess, numberOfPhotoGroups > 0 else { return Text(verbatim: "") }
+    return numberInWords(numberOfPhotoGroups)
   }
 }
 

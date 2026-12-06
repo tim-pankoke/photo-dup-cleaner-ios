@@ -37,7 +37,8 @@ struct SimilarPhotosTab: View {
 
   var body: some View {
     TabNavigationStack(
-      title: "Similar Photos", subtitle: photoGroupsToReview, model: model,
+      title: "Similar Photos", numberOfPhotoGroups: model.photoGroupsToReview.count,
+      numberInWords: Self.numberInWords(_:), model: model,
       photoGroupToOpen: model.nextPhotoGroupToReview(after:)
     ) {
       List {
@@ -80,11 +81,10 @@ struct SimilarPhotosTab: View {
     }
   }
 
-  /// "12 groups to review": how many Photo Groups the list holds, under the
-  /// tab's title (spec 0004); nil where it holds none.
-  private var photoGroupsToReview: Text? {
-    let count = model.photoGroupsToReview.count
-    return count == 0 ? nil : Text("^[\(count) group](inflect: true) to review")
+  /// "12 groups to review": a number of Photo Groups to review, one or more,
+  /// in the words of the tab, under its title (spec 0004).
+  private static func numberInWords(_ numberOfPhotoGroups: Int) -> Text {
+    Text("^[\(numberOfPhotoGroups) group](inflect: true) to review")
   }
 }
 
