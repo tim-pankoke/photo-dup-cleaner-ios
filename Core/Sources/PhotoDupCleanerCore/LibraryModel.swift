@@ -942,7 +942,8 @@ public final class LibraryModel {
   }
 
   /// Confirms the Photo Group's Keepers, as the User does with Done on its
-  /// screen: it saves them as a reviewed Decision on exactly its Photos, also
+  /// screen, or with Done on its row of the Similar Photos tab, by a swipe to
+  /// the left (spec 0005, The swipe): it saves them as a reviewed Decision on exactly its Photos, also
   /// where the User changed none, and returns once the store has saved it,
   /// or could not; the Decision applies at once, and so the Photo Group is
   /// reviewed until its Photos change, or the User toggles Keep in it. A
@@ -954,7 +955,8 @@ public final class LibraryModel {
   }
 
   /// Keeps every Photo of the Photo Group, as the User does with Keep All on
-  /// its screen: it saves a reviewed Decision on exactly its Photos, whose
+  /// its screen, or on its row of the Similar Photos tab, by a swipe to the
+  /// right: it saves a reviewed Decision on exactly its Photos, whose
   /// Keepers are all of them, and returns as `confirm(_:)` does. Where the
   /// model has no Photo Group of exactly those Photos, it does nothing.
   public func keepAll(_ photoGroupID: PhotoGroup.ID) async {

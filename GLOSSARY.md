@@ -101,11 +101,11 @@ The User's own choice of Keepers for one Photo Group, made while seeing exactly 
 _Avoid_: Override, selection
 
 **Reviewed**:
-Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The groups to review show on the Similar Photos tab, and the reviewed ones on the Reviewed tab, with the Delete button; each tab says under its title how many it lists, as "12 groups to review" and "3 groups", and nothing where it lists none. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
+Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, on its screen or by a swipe on its row of the Similar Photos tab, and has not toggled Keep in it since. The groups to review show on the Similar Photos tab, and the reviewed ones on the Reviewed tab, with the Delete button; each tab says under its title how many it lists, as "12 groups to review" and "3 groups", and nothing where it lists none. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
 _Avoid_: Approved, processed, resolved
 
 **Order**:
-How the Similar Photos tab lists the Photo Groups to review, which the User chooses in its menu "Sort By": Newest, newest first by their newest Photo, until the User chooses another; or Most Photos, the largest first, and of those as large, the newest first. Done and Keep All open the next group in it; the app keeps it across launches, apart from the Settings, whose reset leaves it, and the Reviewed tab stays newest first.
+How the Similar Photos tab lists the Photo Groups to review, which the User chooses in its menu "Sort By": Newest, newest first by their newest Photo, until the User chooses another; or Most Photos, the largest first, and of those as large, the newest first. Done and Keep All on a group's screen open the next group in it; the app keeps it across launches, apart from the Settings, whose reset leaves it, and the Reviewed tab stays newest first.
 _Avoid_: Filter, which would hide groups; ranking, which a Suggestion gives a group's Photos
 
 **Deletion**:

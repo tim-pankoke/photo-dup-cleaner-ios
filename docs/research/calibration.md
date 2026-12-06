@@ -64,3 +64,7 @@ _Not checked yet._
 ## The space a deletion frees
 
 _Not checked yet._
+
+## VoiceOver on a row
+
+_Not checked yet._

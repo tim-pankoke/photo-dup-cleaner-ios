@@ -122,24 +122,69 @@ struct TabNavigationStack<Content: View>: View {
 /// mark where they are of a Scan that stopped before it was done with every
 /// Photo (`PartialMark`); nothing where there are none. Each link carries the
 /// accessibility identifier "Photo Group", by which the UI tests count the
-/// Photo Groups of the tab shown and open them.
+/// Photo Groups of the tab shown and open them. Where the tab asks for them,
+/// as the Similar Photos tab alone does, a swipe on a row reviews its Photo
+/// Group (`ReviewSwipes`); the row is the same view on both tabs.
 struct PhotoGroupsSection: View {
   let photoGroups: [PhotoGroup]
   let model: LibraryModel
+  /// Whether a swipe on a row reviews its Photo Group, with Done or Keep
+  /// All (`ReviewSwipes`): on the Similar Photos tab, and not on the
+  /// Reviewed tab, whose rows have no swipe (spec 0005, The swipe).
+  var reviewsBySwipe = false
 
   var body: some View {
     if !photoGroups.isEmpty {
       Section {
         ForEach(photoGroups) { photoGroup in
-          NavigationLink(value: photoGroup) {
+          let link = NavigationLink(value: photoGroup) {
             PhotoGroupRow(photoGroup: photoGroup, model: model)
           }
           .accessibilityIdentifier("Photo Group")
+          if reviewsBySwipe {
+            link.modifier(ReviewSwipes(photoGroupID: photoGroup.id, model: model))
+          } else {
+            link
+          }
         }
       } header: {
         PartialMark(model: model)
       }
     }
+  }
+}
+
+/// The swipes on a row of the Similar Photos tab that review its Photo
+/// Group without opening it (spec 0005, The swipe), each as its button on
+/// the Photo Group screen does (`ReviewButtons`): to the left, "Done" at the
+/// row's trailing edge, which confirms the Keepers the row shows, its
+/// Suggestion's or the User's Decision (`LibraryModel.confirm(_:)`); to the
+/// right, "Keep All" at its leading edge, which keeps all its Photos
+/// (`LibraryModel.keepAll(_:)`). A full swipe acts at once; a shorter one
+/// reveals the button, which acts on a tap. Once the model holds the review,
+/// the Photo Group leaves the list for the Reviewed tab; nothing is deleted
+/// before the Delete button there, its summary and iOS's own question.
+/// VoiceOver offers both as actions of the row, as SwiftUI does for swipe
+/// actions.
+private struct ReviewSwipes: ViewModifier {
+  /// The Photo Group the row shows.
+  let photoGroupID: PhotoGroup.ID
+  let model: LibraryModel
+
+  func body(content: Content) -> some View {
+    content
+      .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+        Button("Done", systemImage: "checkmark") {
+          Task { await model.confirm(photoGroupID) }
+        }
+        .tint(.accentColor)
+      }
+      .swipeActions(edge: .leading, allowsFullSwipe: true) {
+        Button("Keep All", systemImage: "photo.stack") {
+          Task { await model.keepAll(photoGroupID) }
+        }
+        .tint(.gray)
+      }
   }
 }
 

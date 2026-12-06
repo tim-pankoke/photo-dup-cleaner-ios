@@ -4,15 +4,30 @@ import XCTest
 /// the app, and while a Scan runs (spec 0004): the store reads and saves away
 /// from the main thread, so the lists scroll, a Photo Group opens and
 /// changes, and the tabs switch, while the screens say what they said
-/// before. On the many-photo-groups Fixture: sixteen Photo Groups of a Photo
-/// and its copy, each of another day, of which the User reviewed the eight
-/// oldest, so each tab lists eight, more than the screen holds, and a new
-/// Photo in none.
+/// before; and a swipe on a row of the Similar Photos tab reviews its Photo
+/// Group then too (spec 0005, The swipe). On the many-photo-groups Fixture:
+/// sixteen Photo Groups of a Photo and its copy, each of another day, of
+/// which the User reviewed the eight oldest, so each tab lists eight, more
+/// than the screen holds, and a new Photo in none.
 final class ListsWhileTheAppWorksTests: XCTestCase {
   /// How many seconds the Stand-ins take to hand out their Photos where a
   /// test works on the lists while the app checks the library: long enough
-  /// to scroll, open a Photo Group and change it, on a slow runner too.
-  private static let readingPace = 30
+  /// to scroll, open a Photo Group and change it, on a slow runner too. 30
+  /// seconds ran out before two of the tests were done, on a machine that
+  /// ran two full `make e2e` at once, each on four simulators. A test that
+  /// waits for the check to end waits only until it ends.
+  ///
+  /// The time is a window, and not a hold that a test lets go, as
+  /// `--hold-after` holds a Scan, since the Stand-ins have no such hold on
+  /// the reading: `--hold-after` holds a Check only once it comes to a Photo
+  /// new to the library, after the reading these tests watch, and lets it go
+  /// only as the app leaves the foreground, where these tests need the check
+  /// to end in front of the User; and the Scan of
+  /// `testBeforeAScanHasReadTheLibraryTheListScrollsBackUpToItsSpinner()`
+  /// takes the same time to read. Each test asserts that the app still
+  /// works where a screenshot shows it working, so a window too short fails
+  /// it, and never passes a screenshot of the app done.
+  private static let readingPace = 60
 
   /// The Photo Groups the tests look for, by the number of the Photo of
   /// each: the newest to review, of the sixteenth Photo, first on the
@@ -101,24 +116,10 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
       ))
   }
 
-  /// The User cancelled the first Scan once it was done with every Photo
-  /// but the new one, so that the Photo Groups of the others show, partial,
-  /// while the next Scan runs, held before the new Photo: after a complete
-  /// one, the launch's Check would analyze the new Photo, and a Scan started
-  /// meanwhile would end the hold as it takes the Check's place.
   @MainActor
   func testWhileAScanRunsTheListsScrollAPhotoGroupOpensAndChangesAndTheTabsSwitch() throws {
-    let app = XCUIApplication.onStandIns(fixture: "many-photo-groups", holdingTheScanAfter: 32)
-    app.launch()
-    app.startAScanAndCancelIt(heldAfter: 32, of: 33)
-    app.terminate()
-    app.launchAgainOnItsStore()
-    XCTAssertTrue(app.checkingForChanges.waitForNonExistence(timeout: 30))
+    let app = launchedAgainWhileAScanRuns()
 
-    app.startAHeldScan(heldAfter: 32, of: 33)
-
-    XCTAssertTrue(app.lookingThroughThePhotos.exists)
-    app.assertTheSubtitle("8 groups to review")
     try scrollDownToTheOldestToReviewAndOpenAndChangeIt(
       in: app,
       screenshots: (
@@ -170,6 +171,139 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     XCTAssertFalse(
       app.photosChecked("[0-9]+", of: 33).exists,
       "the Scan had read the library before the screenshot")
+  }
+
+  /// While the app checks for changes, a full swipe to the left on the
+  /// newest Photo Group to review is Done, and one to the right on the next
+  /// is Keep All, as on their screens then (spec 0005, The swipe): both leave
+  /// the list for the Reviewed tab, and the numbers under the tabs' titles
+  /// change, while the screens say that the app checks.
+  @MainActor
+  func testWhileTheAppChecksForChangesASwipeReviewsAPhotoGroup() {
+    let app = launchedAgainWhileItChecksForChanges()
+
+    swipeTheNewestToReviewToDoneAndTheNextToKeepAll(
+      in: app, whileShowing: (app.checkingForChanges, app.deletingWaitsForTheCheck),
+      screenshots: (
+        "967-while-the-app-checks-for-changes-a-swipe-to-the-left-is-done",
+        "968-while-the-app-checks-for-changes-the-photo-groups-swiped-show-on-reviewed"
+      ))
+  }
+
+  /// While a Scan runs, held before the new Photo, the swipes review as
+  /// while the app checks for changes
+  /// (`testWhileTheAppChecksForChangesASwipeReviewsAPhotoGroup()`).
+  @MainActor
+  func testWhileAScanRunsASwipeReviewsAPhotoGroup() {
+    let app = launchedAgainWhileAScanRuns()
+
+    swipeTheNewestToReviewToDoneAndTheNextToKeepAll(
+      in: app, whileShowing: (app.lookingThroughThePhotos, app.deletingWaitsForTheScan),
+      screenshots: (
+        "969-while-a-scan-runs-a-swipe-to-the-left-is-done",
+        "970-while-a-scan-runs-the-photo-groups-swiped-show-on-reviewed"
+      ))
+  }
+
+  /// On the Similar Photos tab, swipes all the way to the left on the newest
+  /// Photo Group to review, which is Done, asserts that the status given
+  /// still shows at the top of its list, and keeps the first screenshot
+  /// named; then all the way to the right on the next, which is Keep All. On
+  /// the Reviewed tab, which then says it lists ten Photo Groups, asserts
+  /// that those two show first
+  /// (`assertTheReviewedTabShowsTheSwipedPhotoGroups(in:)`) and that the
+  /// line given still shows under its Delete button, and keeps the second. So
+  /// both screenshots show the swipes while the app works.
+  @MainActor
+  private func swipeTheNewestToReviewToDoneAndTheNextToKeepAll(
+    in app: XCUIApplication,
+    whileShowing working: (similarPhotos: XCUIElement, reviewed: XCUIElement),
+    screenshots names: (done: String, reviewed: String),
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    swipeAllTheWay(
+      .left, onThePhotoGroupOf: Self.newestToReview, leaving: "7 groups to review", in: app,
+      file: file, line: line)
+    XCTAssertTrue(
+      working.similarPhotos.exists, "the app was done before the screenshot", file: file,
+      line: line)
+    screenshot(names.done)
+    swipeAllTheWay(
+      .right, onThePhotoGroupOf: Self.newestToReview - 1, leaving: "6 groups to review", in: app,
+      file: file, line: line)
+    app.goToTheReviewedTab(file: file, line: line)
+    app.assertTheSubtitle("10 groups", file: file, line: line)
+    assertTheReviewedTabShowsTheSwipedPhotoGroups(in: app, file: file, line: line)
+    XCTAssertTrue(
+      working.reviewed.exists, "the app was done before the screenshot", file: file, line: line)
+    screenshot(names.reviewed)
+  }
+
+  /// Swipes all the way across, in the direction given, the Photo Group to
+  /// review of the Photo of the number given, on the Similar Photos tab, and
+  /// waits until it leaves the list, and the tab says the subtitle given
+  /// under its title.
+  @MainActor
+  private func swipeAllTheWay(
+    _ direction: SwipeDirection, onThePhotoGroupOf number: Int, leaving subtitle: String,
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let photoGroup = app.photoGroup(
+      ofTheDay: PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: number))
+    XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
+    photoGroup.swipeAllTheWay(direction)
+    XCTAssertTrue(
+      photoGroup.waitForNonExistence(timeout: 10), "the Photo Group is still to review",
+      file: file, line: line)
+    app.assertTheSubtitle(subtitle, file: file, line: line)
+  }
+
+  /// Asserts that the Reviewed tab lists first the two Photo Groups to
+  /// review the newest, which the tests swiped: that of the sixteenth Photo,
+  /// done with the one Photo its Suggestion keeps, and that of the
+  /// fifteenth, which keeps both.
+  @MainActor
+  private func assertTheReviewedTabShowsTheSwipedPhotoGroups(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let done = app.photoGroups.element(boundBy: 0)
+    let keptAll = app.photoGroups.element(boundBy: 1)
+    for (photoGroup, number, keepers) in [
+      (done, Self.newestToReview, 1), (keptAll, Self.newestToReview - 1, 2),
+    ] {
+      XCTAssertTrue(photoGroup.waitForExistence(timeout: 10), file: file, line: line)
+      XCTAssertEqual(
+        photoGroup.staticTexts["Date"].label,
+        PhotosWithCopiesWeeksLater.newest(ofThePhotoGroupOf: number).formatted(
+          date: .abbreviated, time: .omitted),
+        file: file, line: line)
+      XCTAssertEqual(photoGroup.keepMarks.count, keepers, file: file, line: line)
+    }
+  }
+
+  /// The app launched again on the many-photo-groups Fixture while a Scan
+  /// runs, held before the new Photo, on the Similar Photos tab, which says
+  /// that eight Photo Groups are to review. The User cancelled the first
+  /// Scan once it was done with every Photo but the new one, so that the
+  /// Photo Groups of the others show, partial, while the next Scan runs:
+  /// after a complete one, the launch's Check would analyze the new Photo,
+  /// and a Scan started meanwhile would end the hold as it takes the Check's
+  /// place.
+  @MainActor
+  private func launchedAgainWhileAScanRuns(
+    file: StaticString = #filePath, line: UInt = #line
+  ) -> XCUIApplication {
+    let app = XCUIApplication.onStandIns(fixture: "many-photo-groups", holdingTheScanAfter: 32)
+    app.launch()
+    app.startAScanAndCancelIt(heldAfter: 32, of: 33, file: file, line: line)
+    app.terminate()
+    app.launchAgainOnItsStore()
+    XCTAssertTrue(
+      app.checkingForChanges.waitForNonExistence(timeout: 30), file: file, line: line)
+    app.startAHeldScan(heldAfter: 32, of: 33, file: file, line: line)
+    XCTAssertTrue(app.lookingThroughThePhotos.exists, file: file, line: line)
+    app.assertTheSubtitle("8 groups to review", file: file, line: line)
+    return app
   }
 
   /// The app launched on the many-photo-groups Fixture after a complete Scan of
