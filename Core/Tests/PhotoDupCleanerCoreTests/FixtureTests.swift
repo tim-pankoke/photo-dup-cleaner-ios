@@ -961,7 +961,11 @@
     #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
   }
 
-  @Test func theThousandCopiesFixtureHoldsAThousandPhotosAndASmallerCopyOfEachAWeekLater() {
+  /// Half an hour past the week, so that no copy is taken within the time
+  /// window of another Photo: a week after its Photo, it would be taken as
+  /// the Photo 168 after that one, as they are an hour apart.
+  @Test
+  func theThousandCopiesFixtureHoldsAThousandPhotosAndASmallerCopyOfEachAWeekAndHalfAnHourLater() {
     let photos = Fixture.thousandCopies.photos.map(\.photo)
     let (photosCopied, copies) = (photos[..<1_000], photos[1_000...])
 
@@ -971,6 +975,12 @@
       zip(photosCopied, copies).allSatisfy {
         $1.creationDate.timeIntervalSince($0.creationDate) == 7 * 86_400 + 1_800
           && $1.pixelSize.width < $0.pixelSize.width
+      })
+    #expect(
+      copies.allSatisfy { copy in
+        photosCopied.allSatisfy {
+          abs(copy.creationDate.timeIntervalSince($0.creationDate)) > GroupingSettings.timeWindow
+        }
       })
   }
 
