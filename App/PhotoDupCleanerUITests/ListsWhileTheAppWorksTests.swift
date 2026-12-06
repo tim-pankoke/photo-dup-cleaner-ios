@@ -62,7 +62,9 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
 
     app.assertTheSubtitle("8 groups")
     XCTAssertTrue(app.deletingWaitsForTheCheck.waitForExistence(timeout: 10))
-    scrollDownToTheOldestReviewed(in: app)
+    scrollDown(
+      toThePhotoGroupOf: Self.oldestReviewed, fromThatOf: Self.newestReviewed, saying: "8 groups",
+      in: app)
     screenshot("832-while-the-app-checks-for-changes-the-reviewed-list-scrolls")
     XCTAssertTrue(app.deletingWaitsForTheCheck.exists, "the check ended before the screenshot")
     app.goToTheSimilarPhotosTab()
@@ -114,7 +116,9 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     app.goToTheReviewedTab()
     app.assertTheSubtitle("8 groups")
     XCTAssertTrue(app.deletingWaitsForTheScan.waitForExistence(timeout: 10))
-    scrollDownToTheOldestReviewed(in: app)
+    scrollDown(
+      toThePhotoGroupOf: Self.oldestReviewed, fromThatOf: Self.newestReviewed, saying: "8 groups",
+      in: app)
     screenshot("835-while-a-scan-runs-the-tabs-switch-and-the-reviewed-list-scrolls")
     app.goToTheSimilarPhotosTab()
     app.collectionViews.firstMatch.scrollUp(to: app.lookingThroughThePhotos)
@@ -146,27 +150,17 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
   }
 
   /// On the Similar Photos tab, scrolls its list down to the oldest Photo
-  /// Group to review, past the screen's edge, as the User does, where the
-  /// newest leaves the screen, keeping the first screenshot named; opens it,
-  /// and marks the Photo its Suggestion does not keep as a Keeper too,
-  /// keeping the second.
+  /// Group to review (`scrollDown(toThePhotoGroupOf:fromThatOf:saying:in:)`),
+  /// keeping the first screenshot named; opens it, and marks the Photo its
+  /// Suggestion does not keep as a Keeper too, keeping the second.
   @MainActor
   private func scrollDownToTheOldestToReviewAndOpenAndChangeIt(
     in app: XCUIApplication, screenshots names: (scrolled: String, changed: String),
     file: StaticString = #filePath, line: UInt = #line
   ) throws {
-    let list = app.collectionViews.firstMatch
-    let oldest = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: Self.oldestToReview))
-    let newest = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: Self.newestToReview))
-    XCTAssertTrue(newest.waitForExistence(timeout: 10), file: file, line: line)
-    XCTAssertFalse(
-      list.showsWhole(oldest), "the screen shows every Photo Group to review", file: file,
-      line: line)
-
-    list.scrollDown(to: oldest, file: file, line: line)
-
-    XCTAssertFalse(list.showsWhole(newest), "the list did not scroll", file: file, line: line)
-    app.assertTheSubtitle("8 groups to review", file: file, line: line)
+    let oldest = scrollDown(
+      toThePhotoGroupOf: Self.oldestToReview, fromThatOf: Self.newestToReview,
+      saying: "8 groups to review", in: app, file: file, line: line)
     screenshot(names.scrolled)
     oldest.tap()
     app.assertThePhotoGroupScreenShows(photos: 2, file: file, line: line)
@@ -175,25 +169,29 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     screenshot(names.changed)
   }
 
-  /// On the Reviewed tab, scrolls its list down to the oldest reviewed Photo
-  /// Group, past the screen's edge, as the User does, where the newest
-  /// leaves the screen.
-  @MainActor
-  private func scrollDownToTheOldestReviewed(
+  /// Scrolls the list of the tab selected down past the screen's edge, as
+  /// the User does, from its first Photo Group, that of the Photo `newest`,
+  /// to its last, that of the Photo `oldest`, until the first leaves the
+  /// screen; asserts that the tab still says the subtitle given under its
+  /// title, and returns the last Photo Group.
+  @MainActor @discardableResult
+  private func scrollDown(
+    toThePhotoGroupOf oldest: Int, fromThatOf newest: Int, saying subtitle: String,
     in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
-  ) {
+  ) -> XCUIElement {
     let list = app.collectionViews.firstMatch
-    let oldest = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: Self.oldestReviewed))
-    let newest = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: Self.newestReviewed))
-    XCTAssertTrue(newest.waitForExistence(timeout: 10), file: file, line: line)
+    let last = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: oldest))
+    let first = app.photoGroup(ofTheDay: Self.day(ofThePhotoGroupOf: newest))
+    XCTAssertTrue(first.waitForExistence(timeout: 10), file: file, line: line)
     XCTAssertFalse(
-      list.showsWhole(oldest), "the screen shows every reviewed Photo Group", file: file,
+      list.showsWhole(last), "the screen shows every Photo Group of the tab", file: file,
       line: line)
 
-    list.scrollDown(to: oldest, file: file, line: line)
+    list.scrollDown(to: last, file: file, line: line)
 
-    XCTAssertFalse(list.showsWhole(newest), "the list did not scroll", file: file, line: line)
-    app.assertTheSubtitle("8 groups", file: file, line: line)
+    XCTAssertFalse(list.showsWhole(first), "the list did not scroll", file: file, line: line)
+    app.assertTheSubtitle(subtitle, file: file, line: line)
+    return last
   }
 
   /// The day the Photo Group of the many-photo-groups Fixture's Photo of the
