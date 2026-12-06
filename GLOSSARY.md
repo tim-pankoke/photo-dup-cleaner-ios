@@ -49,7 +49,7 @@ How far apart two Photos lie in what they show, as the app measures it from thei
 _Avoid_: Difference, similarity, score
 
 **Photo Group**:
-Two or more Photos that the app judges to show the same thing: each is similar to every other, and each was taken within the time window of another of them or is a copy of one. On the screens, "Similar Photos", and "group" where they count them, as "12 groups to review".
+Two or more Photos that the app judges to show the same thing: each is similar to every other, and each was taken within the time window of another of them or is a copy of one. On the screens, "Similar Photos", and "group" where they count them, as "12 groups to review". Its size is how many Photos it holds, not the storage they take, which is Reclaimable Space.
 _Avoid_: Cluster, set, stack; Group alone in code, which is SwiftUI's
 
 **Similar**:
