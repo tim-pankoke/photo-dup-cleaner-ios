@@ -10,6 +10,7 @@
     "reviewed", "reviewed-changing-before-deleting", "reviewed-all-changing-before-deleting",
     "reviewed-once-deleted", "reviewed-with-a-new-photo", "reviewed-with-sizes",
     "reviewed-with-some-sizes", "many-reviewed",
+    "series-less-the-copy", "many-photo-groups", "thousand-copies",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -49,6 +50,7 @@
     "screenshots", "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
     "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
     "reviewed-with-sizes", "reviewed-with-some-sizes", "many-reviewed",
+    "series-less-the-copy", "many-photo-groups", "thousand-copies",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -648,7 +650,8 @@
 
   @Test(
     arguments: Fixture.all.map(\.name).filter {
-      !(reviewedFixtures + [.reviewedWithANewPhoto, .manyReviewed]).map(\.name).contains($0)
+      !(reviewedFixtures + [.reviewedWithANewPhoto, .manyReviewed, .manyPhotoGroups]).map(\.name)
+        .contains($0)
     })
   func everyOtherFixtureHoldsNoDecisionAndTheSamePhotosRightBeforeDeleting(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -842,6 +845,156 @@
     #expect(model.photosStaying == 2)
   }
 
+  // The Fixtures of spec 0004, for the number of Photo Groups on each tab,
+  // and for a list that scrolls while the app works.
+
+  @Test func theSeriesLessTheCopyFixtureHoldsTheSeriesFixturesPhotosLessTheCopyOfTheFirst() {
+    #expect(
+      Fixture.seriesLessTheCopy.photos.map(\.photo)
+        == Fixture.series.photos.map(\.photo).filter { $0.id != "series-copy" })
+    #expect(Fixture.seriesLessTheCopy.pace == Fixture.series.pace)
+  }
+
+  /// As the screens show it at launch on the store of a Scan of the series
+  /// Fixture: the Photo Group of the first Photo and its copy is gone, as
+  /// it is left with one Photo.
+  @MainActor @Test(.waitLimit)
+  func launchedOnTheSeriesStoreTheSeriesLessTheCopyFixtureLeavesThePhotoGroupOfTheShots()
+    async throws
+  {
+    let store = try await storeScanned(Fixture.series.photos)
+    let model = try model(of: Fixture.seriesLessTheCopy.photos, store: store)
+
+    await model.open()
+    await model.waitUntilTheLibraryCheckStops()
+
+    #expect(model.photoGroups.map(\.id) == [seriesPhotoGroups[1]])
+  }
+
+  /// Its sixteen Photos, an hour apart, and the copy of each, by the number
+  /// of the Photo, from 1.
+  private let manyPhotoGroupsPhotos = (1...16).map { "many-photo-groups-\($0)" }
+  private let manyPhotoGroupsCopies = (1...16).map { "many-photo-groups-copy-\($0)" }
+
+  @Test func theManyPhotoGroupsFixtureHoldsSixteenPhotosASmallerCopyOfEachWeeksLaterAndANewPhoto()
+    throws
+  {
+    let photos = Fixture.manyPhotoGroups.photos.map(\.photo)
+    let (photosCopied, copies) = (photos[..<16], photos[16..<32])
+    let new = try #require(photos.last)
+
+    #expect(
+      photos.map(\.id) == manyPhotoGroupsPhotos + manyPhotoGroupsCopies + [
+        "many-photo-groups-new-photo"
+      ])
+    #expect(Fixture.manyPhotoGroups.photos.allSatisfy { !$0.isHidden })
+    #expect(
+      zip(photosCopied, photosCopied.dropFirst()).allSatisfy {
+        $1.creationDate.timeIntervalSince($0.creationDate) == 3_600
+      })
+    #expect(
+      zip(photosCopied, copies).enumerated().allSatisfy { index, pair in
+        pair.1.creationDate.timeIntervalSince(pair.0.creationDate)
+          == Double(index + 1) * 7 * 86_400 && pair.1.pixelSize.width < pair.0.pixelSize.width
+      })
+    #expect(photos.dropLast().allSatisfy { $0.creationDate < new.creationDate })
+    #expect(photos.allSatisfy { !$0.isFavorite && !$0.isEdited && !$0.isScreenshot })
+  }
+
+  /// Sixteen Photo Groups, newest first by their copies, each of its copy
+  /// and its Photo, each of another day, its copy's: the eight newest to
+  /// review, and the eight oldest reviewed, keeping the Photo; the new Photo
+  /// in none.
+  @MainActor @Test
+  func aScanOfTheManyPhotoGroupsFixtureFindsEightPhotoGroupsToReviewAndEightReviewed() async throws
+  {
+    let fixture = Fixture.manyPhotoGroups
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(fixture.photos), analyzer: StandInAnalyzer(),
+      store: try SwiftDataStore(holding: fixture.decisions))
+
+    await model.scan()
+
+    let newestFirst = Array((0..<16).reversed())
+    #expect(
+      model.photoGroups.map { $0.photos.map(\.id) }
+        == newestFirst.map { [manyPhotoGroupsCopies[$0], manyPhotoGroupsPhotos[$0]] })
+    #expect(model.photoGroupsToReview.map(\.id) == Array(model.photoGroups.map(\.id).prefix(8)))
+    #expect(model.reviewedPhotoGroups.map(\.id) == Array(model.photoGroups.map(\.id).suffix(8)))
+    #expect(
+      model.reviewedPhotoGroups.map(\.keepers)
+        == newestFirst.suffix(8).map { [manyPhotoGroupsPhotos[$0]] })
+    let dates = model.photoGroups.map(\.date)
+    #expect(zip(dates, dates.dropFirst()).allSatisfy { $0.timeIntervalSince($1) > 86_400 })
+  }
+
+  /// With when each Photo was last modified as the User reviewed it, keeping
+  /// the Photo, its Suggestion's Keeper, and not its smaller copy.
+  @MainActor @Test
+  func theManyPhotoGroupsFixturesDecisionsAreThoseDoneMakesOnItsEightOldestPhotoGroups()
+    async throws
+  {
+    let store = try SwiftDataStore()
+    let model = LibraryModel(
+      library: InMemoryPhotoLibrary(Fixture.manyPhotoGroups.photos), analyzer: StandInAnalyzer(),
+      store: store)
+    await model.scan()
+
+    for photoGroup in model.photoGroups.suffix(8) {
+      await model.confirm(photoGroup.id)
+    }
+
+    #expect(try await Set(store.decisions()) == Set(Fixture.manyPhotoGroups.decisions))
+  }
+
+  /// So that a Scan groups it into no Photo Group, at any similarity
+  /// threshold.
+  @Test func theNewPhotoOfTheManyPhotoGroupsFixtureLiesFartherThanTheLoosestThreshold() async throws
+  {
+    let prints = await featurePrintsByPhoto(of: Fixture.manyPhotoGroups)
+    let new = try #require(prints["many-photo-groups-new-photo"])
+
+    let closest = prints.filter { $0.key != "many-photo-groups-new-photo" }.values
+      .map { new.distance(to: $0) }.min()
+
+    #expect(prints.count == 33)
+    #expect(try #require(closest) > DefaultThreshold.loosestSimilarity)
+  }
+
+  /// Half an hour past the week, so that no copy is taken within the time
+  /// window of another Photo: a week after its Photo, it would be taken as
+  /// the Photo 168 after that one, as they are an hour apart.
+  @Test
+  func theThousandCopiesFixtureHoldsAThousandPhotosAndASmallerCopyOfEachAWeekAndHalfAnHourLater() {
+    let photos = Fixture.thousandCopies.photos.map(\.photo)
+    let (photosCopied, copies) = (photos[..<1_000], photos[1_000...])
+
+    #expect(photos.count == 2_000)
+    #expect(Fixture.thousandCopies.photos.allSatisfy { !$0.isHidden })
+    #expect(
+      zip(photosCopied, copies).allSatisfy {
+        $1.creationDate.timeIntervalSince($0.creationDate) == 7 * 86_400 + 1_800
+          && $1.pixelSize.width < $0.pixelSize.width
+      })
+    #expect(
+      copies.allSatisfy { copy in
+        photosCopied.allSatisfy {
+          abs(copy.creationDate.timeIntervalSince($0.creationDate)) > GroupingSettings.timeWindow
+        }
+      })
+  }
+
+  /// So that the screens write their number with its digits grouped.
+  @MainActor @Test
+  func aScanOfTheThousandCopiesFixtureFindsAThousandPhotoGroupsOfAPhotoAndItsCopy() async throws {
+    let model = try model(of: Fixture.thousandCopies.photos)
+
+    await model.scan()
+
+    #expect(model.photoGroupsToReview.count == 1_000)
+    #expect(model.photoGroups.allSatisfy { $0.photos.count == 2 })
+  }
+
   @Test func theEmptyFixtureHoldsNoPhoto() {
     #expect(Fixture.empty.photos.isEmpty)
   }
@@ -852,6 +1005,7 @@
     "copies-far-apart-offline", "series", "series-with-a-chain", "screenshots",
     "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
     "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
+    "series-less-the-copy", "many-photo-groups", "thousand-copies",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

@@ -11,7 +11,10 @@ import SwiftUI
 /// Photo Group screen, and its Done and Keep All open the next Photo Group
 /// to review in its place, or return to the list where none is left
 /// (`LibraryModel.nextPhotoGroupToReview(after:)`). The Photo Groups
-/// reviewed leave it for the Reviewed tab (`ReviewedTab`).
+/// reviewed leave it for the Reviewed tab (`ReviewedTab`). Under its title,
+/// it says how many Photo Groups it lists, as "12 groups to review", while
+/// the library check and a Scan run too, and nothing where it lists none
+/// (spec 0004).
 ///
 /// Where no Photo Group is left to review and at least one is reviewed, it
 /// says "All groups reviewed", with the button "Go to Reviewed", which
@@ -34,7 +37,8 @@ struct SimilarPhotosTab: View {
 
   var body: some View {
     TabNavigationStack(
-      title: "Similar Photos", model: model,
+      title: "Similar Photos", numberOfPhotoGroups: model.photoGroupsToReview.count,
+      numberInWords: Self.numberInWords(_:), model: model,
       photoGroupToOpen: model.nextPhotoGroupToReview(after:)
     ) {
       List {
@@ -75,6 +79,12 @@ struct SimilarPhotosTab: View {
         }
       }
     }
+  }
+
+  /// "12 groups to review": a number of Photo Groups to review, one or more,
+  /// in the words of the tab, under its title (spec 0004).
+  private static func numberInWords(_ numberOfPhotoGroups: Int) -> Text {
+    Text("^[\(numberOfPhotoGroups) group](inflect: true) to review")
   }
 }
 

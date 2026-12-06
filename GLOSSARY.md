@@ -31,7 +31,7 @@ How the last Scan ended, which the app keeps across launches: none yet, complete
 _Avoid_: Outcome alone, result, end state
 
 **Library check**:
-What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing: a Photo edited since its Analysis, or marked a favorite, stays, until a Scan analyzes it again. Where the last Scan was complete, a Check follows it, which does. On a return while a Scan goes on in its continued task, that Scan reads the library again in its place, and so drops the Photos that are gone, and goes on with the library as it is. At launch, the Photo Groups the store kept show before it. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; as the User leaves the app, it stays checking until the app opens again. While it checks, the screen says "Checking for changes…", and the Photo Groups can be opened and changed, and the User can start a Scan, which takes the Check's place.
+What the app does each time it opens, at launch and on each return to the foreground: it reads the library and drops the Photos that are gone from the Photo Groups, so that a Photo Group left with one Photo is gone. Unlike a Check, it analyzes nothing: a Photo edited since its Analysis, or marked a favorite, stays, until a Scan analyzes it again. Where the last Scan was complete, a Check follows it, which does. On a return while a Scan goes on in its continued task, that Scan reads the library again in its place, and so drops the Photos that are gone, and goes on with the library as it is. At launch, the Photo Groups the store kept show before it, and so does how many each tab lists. It is checking until it is done, with its Check, and up to date after, as after a Scan that has read the library; as the User leaves the app, it stays checking until the app opens again. While it checks, the screen says "Checking for changes…", the lists scroll and the tabs switch, the Photo Groups can be opened and changed, and the User can start a Scan, which takes the Check's place.
 _Avoid_: Refresh, sync, reload
 
 **Analysis**:
@@ -49,7 +49,7 @@ How far apart two Photos lie in what they show, as the app measures it from thei
 _Avoid_: Difference, similarity, score
 
 **Photo Group**:
-Two or more Photos that the app judges to show the same thing: each is similar to every other, and each was taken within the time window of another of them or is a copy of one. On the screens, "Similar Photos".
+Two or more Photos that the app judges to show the same thing: each is similar to every other, and each was taken within the time window of another of them or is a copy of one. On the screens, "Similar Photos", and "group" where they count them, as "12 groups to review".
 _Avoid_: Cluster, set, stack; Group alone in code, which is SwiftUI's
 
 **Similar**:
@@ -101,7 +101,7 @@ The User's own choice of Keepers for one Photo Group, made while seeing exactly 
 _Avoid_: Override, selection
 
 **Reviewed**:
-Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The groups to review show on the Similar Photos tab, and the reviewed ones on the Reviewed tab, with the Delete button. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
+Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The groups to review show on the Similar Photos tab, and the reviewed ones on the Reviewed tab, with the Delete button; each tab says under its title how many it lists, as "12 groups to review" and "3 groups", and nothing where it lists none. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
 _Avoid_: Approved, processed, resolved
 
 **Deletion**:

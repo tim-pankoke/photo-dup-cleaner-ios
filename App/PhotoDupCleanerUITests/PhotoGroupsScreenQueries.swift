@@ -19,6 +19,20 @@ extension XCUIApplication {
     descendants(matching: .any).matching(identifier: "Photo Group")
   }
 
+  /// The Photo Group of the list of the tab selected whose row shows the
+  /// day given, as the list writes a day (`assertPhotoGroup(_:photos:newest:)`):
+  /// in a list longer than the screen, one each of whose rows shows another
+  /// day, the row the User looks for as they scroll. It exists only where
+  /// the list has laid its row out, on the screen or close to it.
+  @MainActor
+  func photoGroup(ofTheDay newest: Date) -> XCUIElement {
+    photoGroups.containing(
+      NSPredicate(
+        format: "identifier == %@ AND label == %@", "Date",
+        newest.formatted(date: .abbreviated, time: .omitted))
+    ).firstMatch
+  }
+
   /// The grid of the Photo Group screen's Photos.
   @MainActor
   var grid: XCUIElement {
@@ -42,6 +56,22 @@ extension XCUIApplication {
       "no Photo Group screen of \(photos) photos", file: file, line: line)
     assertThumbnails(photos, in: grid, file: file, line: line)
     XCTAssertEqual(gridPhotos.count, photos, file: file, line: line)
+  }
+
+  /// Asserts that the Photo Group screen of that many Photos says nothing of
+  /// how many Photo Groups its tab lists (spec 0004): its navigation bar
+  /// holds no text of groups, under its title or anywhere else.
+  @MainActor
+  func assertThePhotoGroupScreenSaysNoNumberOfPhotoGroups(
+    photos: Int, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let bar = navigationBars["\(photos) photos"]
+    XCTAssertTrue(
+      bar.waitForExistence(timeout: 10), "no Photo Group screen of \(photos) photos", file: file,
+      line: line)
+    let number = bar.staticText(matching: ".*group.*")
+    XCTAssertFalse(
+      number.exists, "the Photo Group screen says “\(number.label)”", file: file, line: line)
   }
 
   /// Taps the Photo Group at the position given in the list of the tab
@@ -280,13 +310,14 @@ extension XCUIElement {
     XCTAssertTrue(showsWhole(element), file: file, line: line)
   }
 
-  /// Whether the element given can be tapped and lies wholly within its
-  /// frame: XCTest found the switch at the end of spec 0001's settings,
+  /// Whether the element given exists, can be tapped and lies wholly within
+  /// its frame: XCTest found the switch at the end of spec 0001's settings,
   /// pulled up to the whole screen, hittable while it lay past the screen's
-  /// bottom edge, where a tap missed it.
+  /// bottom edge, where a tap missed it. A row of a list far past the
+  /// screen's edge does not exist.
   @MainActor
-  private func showsWhole(_ element: XCUIElement) -> Bool {
-    element.isHittable && frame.contains(element.frame)
+  func showsWhole(_ element: XCUIElement) -> Bool {
+    element.exists && element.isHittable && frame.contains(element.frame)
   }
 
   /// The mark that a Photo Group changed since the User's Decision, in its

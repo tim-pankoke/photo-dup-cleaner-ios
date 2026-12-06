@@ -493,18 +493,88 @@
     /// by the copy of the eighth Photo, and a Deletion deletes the eight
     /// copies. In the app, a Scan of them takes about four seconds.
     public static let manyReviewed: Fixture = {
-      let photos = GeneratedPhoto.distinct(8, idPrefix: "many-reviewed")
-      let copies = photos.enumerated().map { index, photo in
-        photo.copy(
-          id: "many-reviewed-copy-\(index + 1)", savedAt: photo.photo.creationDate + 7 * 86_400,
-          pixelSize: PixelSize(width: 1600, height: 1200))
+      let (photos, copies) = distinctWithACopyOfEach(8, idPrefix: "many-reviewed") { _ in
+        7 * 86_400
       }
       return Fixture(
         name: "many-reviewed", photos: photos + copies, pace: .milliseconds(250),
-        decisions: zip(photos, copies).map { photo, copy in
-          reviewedDecision(
-            on: [photo.photo.id, copy.photo.id], keeping: [photo.photo.id], of: photos + copies)
-        })
+        decisions: doneKeepingThePhoto(of: zip(photos, copies), among: photos + copies))
+    }()
+
+    /// That many different Photos, an hour apart, with the prefix given, and
+    /// a copy of each, saved again at 1600 × 1200 as long after it as given
+    /// for its number, from 1, with "-copy" before that number in its
+    /// identifier, as "many-reviewed-copy-1".
+    private static func distinctWithACopyOfEach(
+      _ count: Int, idPrefix: String, savedAfter delay: (_ number: Int) -> TimeInterval
+    ) -> (photos: [GeneratedPhoto], copies: [GeneratedPhoto]) {
+      let photos = GeneratedPhoto.distinct(count, idPrefix: idPrefix)
+      let copies = photos.enumerated().map { index, photo in
+        photo.copy(
+          id: "\(idPrefix)-copy-\(index + 1)", savedAt: photo.photo.creationDate + delay(index + 1),
+          pixelSize: PixelSize(width: 1600, height: 1200))
+      }
+      return (photos, copies)
+    }
+
+    /// The reviewed Decisions that Done makes on each Photo and its copy
+    /// given, among the Photos given, keeping the Photo, as its Suggestion
+    /// does.
+    private static func doneKeepingThePhoto(
+      of pairs: some Sequence<(GeneratedPhoto, GeneratedPhoto)>, among photos: [GeneratedPhoto]
+    ) -> [Decision] {
+      pairs.map { photo, copy in
+        reviewedDecision(
+          on: [photo.photo.id, copy.photo.id], keeping: [photo.photo.id], of: photos)
+      }
+    }
+
+    /// The series Fixture's Photos less the copy of its first Photo: the
+    /// library once the User deleted the copy in Photos while the app was not
+    /// running, on which a UI test launches the app again, on the store of a
+    /// Scan of the series Fixture. The library check drops the Photo Group of
+    /// the first Photo and its copy, left with one Photo, and keeps the
+    /// series' Photo Group of four shots.
+    public static let seriesLessTheCopy = Fixture(
+      name: "series-less-the-copy",
+      photos: series.photos.filter { $0.photo.id != "series-copy" }, pace: series.pace)
+
+    /// Sixteen different Photos, an hour apart, a copy of each, saved again
+    /// at 1600 × 1200 as many weeks after it as its number, and a new Photo,
+    /// different from each, taken a year after the first, the newest. A Scan
+    /// groups each Photo and its copy into one Photo Group, each of another
+    /// day, newest first: from that of the sixteenth Photo, whose copy was
+    /// saved sixteen weeks after it, to that of the first, a week after it;
+    /// and the new Photo into none. The User reviewed the eight oldest with
+    /// Done, keeping the Photo, as its Suggestion does, which the store holds
+    /// as their Decisions: so the Similar Photos tab lists eight Photo Groups
+    /// to review, and the Reviewed tab eight reviewed, each more than the
+    /// screen holds. Held after the 32 older Photos, with `--hold-after 32`,
+    /// a Scan analyzes all but the new Photo. In the app, a Scan of them takes
+    /// about seven seconds.
+    public static let manyPhotoGroups: Fixture = {
+      let (photos, copies) = distinctWithACopyOfEach(16, idPrefix: "many-photo-groups") { number in
+        Double(number) * 7 * 86_400
+      }
+      let new = GeneratedPhoto.taken(
+        id: "many-photo-groups-new-photo", at: GeneratedPhoto.firstDate + 365 * 86_400,
+        image: GeneratedImage(seed: 17))
+      return Fixture(
+        name: "many-photo-groups", photos: photos + copies + [new], pace: .milliseconds(200),
+        decisions: doneKeepingThePhoto(of: zip(photos, copies).prefix(8), among: photos + copies))
+    }()
+
+    /// A thousand different Photos, an hour apart, and a copy of each, saved
+    /// again at 1600 × 1200 a week and half an hour after it, so that no copy
+    /// is taken within the time window of another Photo. A Scan groups each
+    /// Photo and its copy into one Photo Group, a thousand, whose number the
+    /// screens write with its digits grouped, as the locale does. With no
+    /// pace, a Scan analyzes them as fast as the Stand-ins can.
+    public static let thousandCopies: Fixture = {
+      let (photos, copies) = distinctWithACopyOfEach(1_000, idPrefix: "thousand-copies") { _ in
+        7 * 86_400 + 1_800
+      }
+      return Fixture(name: "thousand-copies", photos: photos + copies, pace: .zero)
     }()
 
     /// The sizes in bytes of the four Photos a Deletion deletes of the
@@ -520,7 +590,8 @@
       copiesFarApartWithAFavorite, copiesFarApartOffline, series, seriesChangingWhileAway,
       seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
       reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithANewPhoto,
-      reviewedWithSizes, reviewedWithSomeSizes, manyReviewed,
+      reviewedWithSizes, reviewedWithSomeSizes, manyReviewed, seriesLessTheCopy, manyPhotoGroups,
+      thousandCopies,
     ]
 
     public static func named(_ name: String) -> Fixture? {

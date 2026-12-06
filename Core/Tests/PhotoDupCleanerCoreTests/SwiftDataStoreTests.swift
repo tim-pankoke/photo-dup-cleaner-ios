@@ -598,6 +598,25 @@ private let photosNotAnalyzed: [Photo.ID: Date] = [
   #expect(try await SwiftDataStore(directory: directory).photosNotAnalyzed() == photosNotAnalyzed)
 }
 
+/// As the Library Model makes them, in tasks of their own, which may differ
+/// in priority (spec 0004, The store away from the main thread).
+@MainActor @Test
+func callsFromTheMainActorRunOneAtATimeInTheOrderTheyAreMadeWhateverTheirPriority()
+  async throws
+{
+  let store = try SwiftDataStore()
+
+  let saves = (1...20).map { number in
+    Task(priority: number.isMultiple(of: 2) ? .high : .background) {
+      try await store.save(photosNotAnalyzed: ["a": Date(timeIntervalSince1970: Double(number))])
+    }
+  }
+  let fetch = Task(priority: .background) { try await store.photosNotAnalyzed() }
+
+  for save in saves { try await save.value }
+  #expect(try await fetch.value == ["a": Date(timeIntervalSince1970: 20)])
+}
+
 @Test func aStoreOpenedErasingHoldsNoPhotoNotAnalyzed() async throws {
   let directory = temporaryDirectory()
   try await SwiftDataStore(directory: directory).save(photosNotAnalyzed: photosNotAnalyzed)

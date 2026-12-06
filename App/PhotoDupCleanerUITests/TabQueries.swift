@@ -3,8 +3,9 @@ import XCTest
 // What the UI tests find of the tab bar and its two tabs (spec 0003): Similar
 // Photos, with the Photo Groups to review, and Reviewed, with those reviewed
 // and the Delete button; how they go from one tab to the other, and how they
-// check what each lists. XCTest sees the screens of the tab selected alone:
-// the other's are out of the app's window. So the queries of the Photo
+// check what each lists, and the number of Photo Groups each says it lists
+// under its title (spec 0004). XCTest sees the screens of the tab selected
+// alone: the other's are out of the app's window. So the queries of the Photo
 // Groups, and of all else on a tab, find those of the tab selected.
 
 /// The tabs of the tab bar, in its order, each by its title, which its
@@ -12,6 +13,16 @@ import XCTest
 enum PhotoGroupsTab: String, CaseIterable {
   case similarPhotos = "Similar Photos"
   case reviewed = "Reviewed"
+
+  /// What the tab's navigation bar says under its title where it lists that
+  /// many Photo Groups, fewer than a thousand (spec 0004): "2 groups to
+  /// review" on Similar Photos and "2 groups" on Reviewed, "1 group" in the
+  /// singular; nil where it lists none, and says nothing.
+  func subtitle(listing count: Int) -> String? {
+    guard count > 0 else { return nil }
+    let groups = count == 1 ? "1 group" : "\(count) groups"
+    return self == .similarPhotos ? groups + " to review" : groups
+  }
 }
 
 extension XCUIApplication {
@@ -33,11 +44,54 @@ extension XCUIApplication {
     tabBar.buttons[PhotoGroupsTab.reviewed.rawValue]
   }
 
+  /// The tab selected in the tab bar.
+  @MainActor
+  var selectedTab: PhotoGroupsTab {
+    reviewedTab.isSelected ? .reviewed : .similarPhotos
+  }
+
   /// The navigation bar of the tab given, over its list, which holds its
   /// title and its Settings button.
   @MainActor
   func navigationBar(of tab: PhotoGroupsTab) -> XCUIElement {
     navigationBars[tab.rawValue]
+  }
+
+  /// The subtitle of the navigation bar of the tab given, under its title,
+  /// which says how many Photo Groups the tab lists (spec 0004), such as "12
+  /// groups to review": the bar's one text besides its title. Where the tab
+  /// lists none, it does not exist.
+  @MainActor
+  func subtitle(of tab: PhotoGroupsTab) -> XCUIElement {
+    navigationBar(of: tab).staticTexts.matching(NSPredicate(format: "label != %@", tab.rawValue))
+      .firstMatch
+  }
+
+  /// Waits until the navigation bar of the tab selected says under its title
+  /// the subtitle given, such as "12 groups to review", within the time
+  /// given; or, where it is nil, asserts that it says nothing there.
+  @MainActor
+  func assertTheSubtitle(
+    _ expected: String?, within timeout: TimeInterval = 10, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    let tab = selectedTab
+    let bar = navigationBar(of: tab)
+    XCTAssertTrue(
+      bar.waitForExistence(timeout: 10), "no navigation bar of \(tab.rawValue)", file: file,
+      line: line)
+    let subtitle = subtitle(of: tab)
+    if let expected {
+      XCTAssertTrue(
+        bar.staticTexts[expected].waitForExistence(timeout: timeout),
+        "\(tab.rawValue) says \(subtitle.exists ? "“\(subtitle.label)”" : "nothing") under its title",
+        file: file, line: line)
+      XCTAssertEqual(subtitle.label, expected, file: file, line: line)
+    } else {
+      XCTAssertTrue(
+        subtitle.waitForNonExistence(timeout: timeout),
+        "\(tab.rawValue) says “\(subtitle.label)” under its title", file: file, line: line)
+    }
   }
 
   /// Taps the Similar Photos tab, where another is selected, and waits until
@@ -89,8 +143,10 @@ extension XCUIApplication {
 
   /// Waits until the tab selected lists a Photo Group for each number given,
   /// as once the library check has dropped the Photos that are gone, and
-  /// asserts that each holds that many Photos, in their order; where it lists
-  /// none on the Reviewed tab, that it says "No Reviewed Groups".
+  /// asserts that each holds that many Photos, in their order, and that the
+  /// tab says under its title how many it lists, or nothing where it lists
+  /// none (`assertTheSubtitle(_:)`); where it lists none on the Reviewed
+  /// tab, that it says "No Reviewed Groups".
   @MainActor
   func assertTheTabLists(
     photoGroupsOf photos: [Int], file: StaticString = #filePath, line: UInt = #line
@@ -104,7 +160,9 @@ extension XCUIApplication {
         photoGroups.element(boundBy: index).staticTexts["\(count) photos"].exists,
         "Photo Group \(index + 1) of \(count) photos", file: file, line: line)
     }
-    if photos.isEmpty, reviewedTab.isSelected {
+    let tab = selectedTab
+    assertTheSubtitle(tab.subtitle(listing: photos.count), file: file, line: line)
+    if photos.isEmpty, tab == .reviewed {
       XCTAssertTrue(
         noReviewedPhotoGroups.waitForExistence(timeout: 10), "no “No Reviewed Groups”",
         file: file, line: line)

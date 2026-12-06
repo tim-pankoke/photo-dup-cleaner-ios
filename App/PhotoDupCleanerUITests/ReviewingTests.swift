@@ -63,10 +63,8 @@ final class ReviewingTests: XCTestCase {
     app.backToSimilarPhotos.tap()
     app.goToTheReviewedTab()
     app.openPhotoGroup(0, photos: 2)
-    let notKept = try XCTUnwrap(
-      app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 })
 
-    notKept.keepToggle.tap()
+    try app.keepTheNewestPhotoNotKept()
 
     assertKeepers([0, 1], of: 2, in: app)
     // Its screen stays open, on the Reviewed tab.
@@ -156,16 +154,14 @@ final class ReviewingTests: XCTestCase {
   // there, and return to its list: the User came to correct that one alone
   // (spec 0003, user story 20).
 
-  /// The User marks one more of the shots in the first row of the grid,
-  /// which makes their Photo Group one to review, until Done reviews it
+  /// The User makes one more of the shots a Keeper: the newest of those the
+  /// Photo Group does not keep, in the first row of the grid, as it keeps one
+  /// alone. That makes their Photo Group one to review, until Done reviews it
   /// again.
   @MainActor
   func testDoneOnAPhotoGroupOpenedFromTheReviewedTabReturnsToItsList() throws {
     let app = launchedOnTheShotsOpenedFromTheReviewedTab()
-    let notKept = try XCTUnwrap(
-      (0..<2).map { app.gridPhotos.element(boundBy: $0) }.first { $0.keepMarks.count == 0 })
-    notKept.keepToggle.tap()
-    XCTAssertTrue(notKept.keepMarks.firstMatch.waitForExistence(timeout: 10))
+    try app.keepTheNewestPhotoNotKept()
 
     app.done.tap()
 

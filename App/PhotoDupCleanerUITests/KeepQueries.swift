@@ -2,9 +2,10 @@ import XCTest
 
 // What the UI tests find of Keep, and how they check it: the Keep marks of
 // the Photos that stay, in the Photo Groups list, on the Photo Group screen
-// and in the full-screen view, the toggle that sets Keep, the Keepers the
-// Photo Group screen shows, and the alerts that say why a Photo stays; and
-// the Photo Groups of the Fixtures on whose screens the tests toggle Keep.
+// and in the full-screen view, the toggle that sets Keep, how the User makes
+// one more Photo a Keeper, the Keepers the Photo Group screen shows, and the
+// alerts that say why a Photo stays; and the Photo Groups of the Fixtures on
+// whose screens the tests toggle Keep.
 
 extension XCUIElement {
   /// The Keep marks it shows of the Photos that stay, each of which reads
@@ -29,6 +30,21 @@ extension XCUIElement {
 }
 
 extension XCUIApplication {
+  /// On the Photo Group screen, toggles Keep on the newest Photo of the grid
+  /// that shows no Keep mark, one the Photo Group does not keep, which makes
+  /// it a Keeper too, and waits until it shows its Keep mark. It fails where
+  /// every Photo is a Keeper.
+  @MainActor
+  func keepTheNewestPhotoNotKept(file: StaticString = #filePath, line: UInt = #line) throws {
+    let notKept = try XCTUnwrap(
+      gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 },
+      "every Photo is a Keeper", file: file, line: line)
+    notKept.keepToggle.tap()
+    XCTAssertTrue(
+      notKept.keepMarks.firstMatch.waitForExistence(timeout: 10), "no Keep mark after the toggle",
+      file: file, line: line)
+  }
+
   /// The app launched on the Stand-ins with the copies-far-apart Fixture, or
   /// the Fixture named that holds its Photos, such as
   /// copies-far-apart-offline, once its Scan is complete, on the screen of

@@ -9,6 +9,8 @@ import SwiftUI
 /// them, the Delete button is pinned above the tab bar, outside the list, so
 /// that it shows however many there are (`DeleteButtonBar`). The Delete
 /// button opens the Deletion's summary and the Deletion (`DeletionView`).
+/// Under its title, it says how many Photo Groups it lists, as "3 groups",
+/// and nothing where it lists none (spec 0004).
 ///
 /// A tap on a Photo Group opens its Photo Group screen, where the User can
 /// change it: its Done and Keep All review it, and return to this list. A
@@ -25,7 +27,11 @@ struct ReviewedTab: View {
   @State private var showsTheDeletion = false
 
   var body: some View {
-    TabNavigationStack(title: "Reviewed", model: model, photoGroupToOpen: Self.noneToOpen(after:)) {
+    TabNavigationStack(
+      title: "Reviewed", numberOfPhotoGroups: model.reviewedPhotoGroups.count,
+      numberInWords: Self.numberInWords(_:), model: model,
+      photoGroupToOpen: Self.noneToOpen(after:)
+    ) {
       List {
         PhotoGroupsSection(photoGroups: model.reviewedPhotoGroups, model: model)
       }
@@ -47,6 +53,12 @@ struct ReviewedTab: View {
         DeletionView(model: model)
       }
     }
+  }
+
+  /// "3 groups": a number of reviewed Photo Groups, one or more, in the
+  /// words of the tab, under its title (spec 0004).
+  private static func numberInWords(_ numberOfPhotoGroups: Int) -> Text {
+    Text("^[\(numberOfPhotoGroups) group](inflect: true)")
   }
 
   /// No Photo Group opens after a review on this tab, so that the screen

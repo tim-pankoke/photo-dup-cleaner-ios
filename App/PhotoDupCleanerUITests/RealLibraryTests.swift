@@ -318,10 +318,7 @@ final class RealLibraryTests: XCTestCase {
     openTheSeedsPhotoGroup(in: app)
     XCTAssertEqual(app.grid.keepMarks.count, 1)
     // The newest of the Photos the Suggestion does not keep.
-    let notKept = try XCTUnwrap(
-      app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 })
-    notKept.keepToggle.tap()
-    XCTAssertTrue(notKept.keepMarks.firstMatch.waitForExistence(timeout: 10))
+    try app.keepTheNewestPhotoNotKept()
     XCTAssertEqual(app.grid.keepMarks.count, 2)
 
     app.openFullScreen(photo: 2)

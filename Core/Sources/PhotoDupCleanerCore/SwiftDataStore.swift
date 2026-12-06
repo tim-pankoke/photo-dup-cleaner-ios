@@ -4,9 +4,26 @@ import SwiftData
 /// Keeps the Analyses, the User's Decisions, the settings, the Photo Groups,
 /// the last Scan's outcome and the Photos not analyzed with SwiftData, in a
 /// file of its own or in memory.
-public actor SwiftDataStore: LibraryModelStore, ModelActor {
-  public nonisolated let modelContainer: ModelContainer
-  public nonisolated let modelExecutor: any ModelExecutor
+///
+/// It does its work on a queue of its own, off the main thread whoever calls
+/// it, so that the screen stays free while it reads and saves on a library of
+/// thousands of Photos: the Library Model calls it from the main actor (spec
+/// 0004, The store away from the main thread). SwiftData's default model
+/// executor, which a model actor has, would do the work on the thread of the
+/// call. The queue does one call at a time, in the order the calls are made,
+/// and each call does all its work at once, without a pause, so that a fetch
+/// after a save finds what was saved.
+public actor SwiftDataStore: LibraryModelStore {
+  private let modelContainer: ModelContainer
+  /// The context through which the store does all its work, on its queue
+  /// alone (`work(_:)`).
+  private let context: ModelContext
+  private let queue = DispatchSerialQueue(label: "de.tim-pankoke.PhotoDupCleaner.SwiftDataStore")
+
+  /// The store's queue, on which it does each call.
+  public nonisolated var unownedExecutor: UnownedSerialExecutor {
+    queue.asUnownedSerialExecutor()
+  }
 
   /// A store in memory, which holds nothing until something is saved and
   /// shares nothing with any other store.
@@ -68,7 +85,7 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
       try context.save()
     }
     modelContainer = container
-    modelExecutor = DefaultSerialModelExecutor(modelContext: context)
+    self.context = context
   }
 
   // Only the Stand-ins and the tests start a store with Decisions, so only
@@ -109,83 +126,130 @@ public actor SwiftDataStore: LibraryModelStore, ModelActor {
   #endif
 
   public func analyses() throws -> [Analysis] {
-    try modelContext.fetch(FetchDescriptor<StoredAnalysis>(sortBy: [SortDescriptor(\.photoID)]))
-      .map(\.analysis)
+    try work { context in
+      try context.fetch(FetchDescriptor<StoredAnalysis>(sortBy: [SortDescriptor(\.photoID)]))
+        .map(\.analysis)
+    }
   }
 
   public func save(_ analyses: [Analysis]) throws {
-    for analysis in analyses {
-      modelContext.insert(StoredAnalysis(analysis))
+    try work { context in
+      for analysis in analyses {
+        context.insert(StoredAnalysis(analysis))
+      }
+      try context.save()
     }
-    try modelContext.save()
   }
 
   public func deleteAnalyses(of photoIDs: Set<Photo.ID>) throws {
     guard !photoIDs.isEmpty else { return }
-    // Matched here rather than in a predicate, whose list of identifiers a
-    // raised version makes as long as the library.
-    for stored in try modelContext.fetch(FetchDescriptor<StoredAnalysis>())
-    where photoIDs.contains(stored.photoID) {
-      modelContext.delete(stored)
+    try work { context in
+      // Matched here rather than in a predicate, whose list of identifiers a
+      // raised version makes as long as the library.
+      for stored in try context.fetch(FetchDescriptor<StoredAnalysis>())
+      where photoIDs.contains(stored.photoID) {
+        context.delete(stored)
+      }
+      try context.save()
     }
-    try modelContext.save()
   }
 
   /// Every Decision kept, in the order of their Photos' identifiers.
   public func decisions() throws -> [Decision] {
-    try modelContext.fetch(FetchDescriptor<StoredDecision>(sortBy: [SortDescriptor(\.photos)]))
-      .map(\.decision)
+    try work { context in
+      try context.fetch(FetchDescriptor<StoredDecision>(sortBy: [SortDescriptor(\.photos)]))
+        .map(\.decision)
+    }
   }
 
   public func save(_ decision: Decision) throws {
-    modelContext.insert(try StoredDecision(decision))
-    try modelContext.save()
+    try work { context in
+      context.insert(try StoredDecision(decision))
+      try context.save()
+    }
   }
 
   public func deleteDecisions(on photoIDs: [Set<Photo.ID>]) throws {
     let keys = Set(try photoIDs.map(StoredDecision.key(of:)))
     guard !keys.isEmpty else { return }
-    for stored in try modelContext.fetch(FetchDescriptor<StoredDecision>())
-    where keys.contains(stored.photos) {
-      modelContext.delete(stored)
+    try work { context in
+      for stored in try context.fetch(FetchDescriptor<StoredDecision>())
+      where keys.contains(stored.photos) {
+        context.delete(stored)
+      }
+      try context.save()
     }
-    try modelContext.save()
   }
 
   public func settings() throws -> Settings? {
-    try modelContext.fetch(FetchDescriptor<StoredSettings>()).first?.settings
+    try work { context in
+      try context.fetch(FetchDescriptor<StoredSettings>()).first?.settings
+    }
   }
 
   public func save(_ settings: Settings) throws {
-    modelContext.insert(StoredSettings(settings))
-    try modelContext.save()
+    try work { context in
+      context.insert(StoredSettings(settings))
+      try context.save()
+    }
   }
 
   public func photoGroups() throws -> [PhotoGroup] {
-    try modelContext.fetch(FetchDescriptor<StoredPhotoGroups>()).first?.photoGroups() ?? []
+    try work { context in
+      try context.fetch(FetchDescriptor<StoredPhotoGroups>()).first?.photoGroups() ?? []
+    }
   }
 
   public func save(_ photoGroups: [PhotoGroup]) throws {
-    modelContext.insert(try StoredPhotoGroups(photoGroups))
-    try modelContext.save()
+    try work { context in
+      context.insert(try StoredPhotoGroups(photoGroups))
+      try context.save()
+    }
   }
 
   public func scanOutcome() throws -> ScanOutcome {
-    try modelContext.fetch(FetchDescriptor<StoredScanOutcome>()).first?.scanOutcome ?? .noneYet
+    try work { context in
+      try context.fetch(FetchDescriptor<StoredScanOutcome>()).first?.scanOutcome ?? .noneYet
+    }
   }
 
   public func save(_ outcome: ScanOutcome) throws {
-    modelContext.insert(StoredScanOutcome(outcome))
-    try modelContext.save()
+    try work { context in
+      context.insert(StoredScanOutcome(outcome))
+      try context.save()
+    }
   }
 
   public func photosNotAnalyzed() throws -> [Photo.ID: Date] {
-    try modelContext.fetch(FetchDescriptor<StoredPhotosNotAnalyzed>()).first?.photos() ?? [:]
+    try work { context in
+      try context.fetch(FetchDescriptor<StoredPhotosNotAnalyzed>()).first?.photos() ?? [:]
+    }
   }
 
   public func save(photosNotAnalyzed: [Photo.ID: Date]) throws {
-    modelContext.insert(try StoredPhotosNotAnalyzed(photosNotAnalyzed))
-    try modelContext.save()
+    try work { context in
+      context.insert(try StoredPhotosNotAnalyzed(photosNotAnalyzed))
+      try context.save()
+    }
+  }
+
+  #if DEBUG
+    /// How many calls the store has done its work for, and how many of those
+    /// on the main thread. Only debug builds count them, for the test that
+    /// the store works off the main thread when the main actor calls it
+    /// (spec 0004).
+    public private(set) var callsDone = 0
+    public private(set) var callsDoneOnTheMainThread = 0
+  #endif
+
+  /// Does the work of one call with the store's context, as each of its
+  /// methods does, on its queue, and counts where it ran in debug builds.
+  private func work<Result>(_ body: (ModelContext) throws -> Result) rethrows -> Result {
+    #if DEBUG
+      callsDone += 1
+      if Thread.isMainThread { callsDoneOnTheMainThread += 1 }
+    #endif
+    return try body(context)
   }
 }
 

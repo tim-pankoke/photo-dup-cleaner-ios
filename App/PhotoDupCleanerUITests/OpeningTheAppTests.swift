@@ -21,7 +21,7 @@ final class OpeningTheAppTests: XCTestCase {
   /// The series Fixture's Photo Groups: the first Photo and its copy, and
   /// the four shots of its series.
   @MainActor
-  func testASecondLaunchShowsThePhotoGroupsWhileItChecksTheLibraryAndOnceItIsUpToDate() {
+  func testASecondLaunchShowsThePhotoGroupsWhileItChecksTheLibraryAndOnceItIsUpToDate() throws {
     let app = XCUIApplication.onStandIns(fixture: "series")
     app.launch()
     app.scanUntilItIsComplete(photos: 12)
@@ -42,9 +42,7 @@ final class OpeningTheAppTests: XCTestCase {
     app.photoGroups.firstMatch.tap()
     app.assertThePhotoGroupScreenShows(photos: 2)
     XCTAssertEqual(app.grid.keepMarks.count, 1)
-    let notKept = app.gridPhotos.allElementsBoundByIndex.first { $0.keepMarks.count == 0 }
-    notKept?.keepToggle.tap()
-    XCTAssertTrue(notKept?.keepMarks.firstMatch.waitForExistence(timeout: 10) == true)
+    try app.keepTheNewestPhotoNotKept()
     screenshot("68-a-photo-group-opened-and-changed-while-the-app-checks-for-changes")
     app.backToSimilarPhotos.tap()
     XCTAssertTrue(app.checkingForChanges.exists, "the library check ended before the change")
