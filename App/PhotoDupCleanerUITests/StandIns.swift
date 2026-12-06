@@ -74,11 +74,32 @@ extension XCUIApplication {
     setLaunchArgument("--reading-pace", to: "\(seconds)")
   }
 
+  /// Under limited Access, opens the Stand-ins' picker with "Change Selected
+  /// Photos", selects the Photos identified there, each a button named by
+  /// its identifier, and closes it with Done, as the User does.
+  @MainActor
+  func selectInTheStandInsPicker(
+    _ photos: [String], file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let change = buttons["Change Selected Photos"]
+    XCTAssertTrue(
+      change.waitForExistence(timeout: 10), "no Change Selected Photos", file: file, line: line)
+    change.tap()
+    XCTAssertTrue(
+      navigationBars["Select Photos"].waitForExistence(timeout: 5), "no picker", file: file,
+      line: line)
+    for photo in photos {
+      buttons[photo].tap()
+      XCTAssertTrue(buttons[photo].isSelected, "\(photo) is not selected", file: file, line: line)
+    }
+    buttons["Done"].tap()
+  }
+
   /// Launches the app again on the store it left, as `launchAgainOnItsStore()`
   /// does, as the first launch after the update from spec 0001 finds it
-  /// (`--store-of-spec-0001`): with the Analyses, without the Photo Groups,
-  /// the last Scan's outcome and the Photos not analyzed, which spec 0001
-  /// did not keep.
+  /// (`--store-of-spec-0001`): with the Analyses, without the order, the
+  /// Photo Groups, the last Scan's outcome and the Photos not analyzed, which
+  /// spec 0001 did not keep.
   @MainActor
   func launchAgainAsTheFirstTimeAfterTheUpdate() {
     launchArguments.append("--store-of-spec-0001")

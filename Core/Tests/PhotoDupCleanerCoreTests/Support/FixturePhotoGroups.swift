@@ -36,3 +36,13 @@ let favoritesAndEditedPhotoGroups = [
   ],
   ["favorites-and-edited-shot-3", "favorites-and-edited-shot-2", "favorites-and-edited-shot-1"],
 ]
+
+/// The Photo Groups of the photo-groups-of-many-sizes Fixture, newest first,
+/// and the Photos of each newest first: its fifth Photo with its copy, two
+/// Photos; its fourth with its three copies, four; its third with its two
+/// copies, three; its second with its three copies, four; and its first
+/// with its copy, two.
+let photoGroupsOfManySizes = [(5, 1), (4, 3), (3, 2), (2, 3), (1, 1)].map { number, copies in
+  (1...copies).reversed().map { "photo-groups-of-many-sizes-copy-\(number)-\($0)" }
+    + ["photo-groups-of-many-sizes-\(number)"]
+}

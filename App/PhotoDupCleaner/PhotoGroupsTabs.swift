@@ -40,7 +40,9 @@ enum PhotoGroupsTab: Hashable {
 /// holds, in the tab's words, where it holds any and the app has Access
 /// (spec 0004), and nothing otherwise (`numberShown`). The Settings button
 /// in its navigation bar opens the Settings (`SettingsView`), before the
-/// first Scan too.
+/// first Scan too. Beside it, where the tab orders its list and lists at
+/// least one Photo Group with Access, the menu "Sort By" chooses the order
+/// (`SortByMenu`).
 ///
 /// A tap on a Photo Group of the list opens its Photo Group screen, and once
 /// Done or Keep All reviewed the Photo Group there, the stack opens the one
@@ -54,6 +56,9 @@ struct TabNavigationStack<Content: View>: View {
   /// more, under the title, such as "12 groups to review".
   let numberInWords: @MainActor (_ numberOfPhotoGroups: Int) -> Text
   let model: LibraryModel
+  /// The order of the list, which the menu "Sort By" chooses, where the tab
+  /// offers one; nil where it does not.
+  let order: Binding<PhotoGroupOrder>?
   /// The Photo Group to open in place of the Photo Group screen once Done
   /// or Keep All there reviewed the one identified, which the tab decides;
   /// nil returns to the list.
@@ -80,6 +85,11 @@ struct TabNavigationStack<Content: View>: View {
       .navigationTitle(title)
       .navigationSubtitle(numberShown)
       .toolbar {
+        if let order, listsPhotoGroups {
+          ToolbarItem(placement: .topBarTrailing) {
+            SortByMenu(order: order)
+          }
+        }
         ToolbarItem(placement: .topBarTrailing) {
           Button("Settings", systemImage: "gearshape") {
             showsSettings = true
@@ -96,8 +106,14 @@ struct TabNavigationStack<Content: View>: View {
   /// the tab's words; or an empty one, which shows nothing, where the list
   /// holds none or the app has no Access (spec 0004).
   private var numberShown: Text {
-    guard !model.isWithoutAccess, numberOfPhotoGroups > 0 else { return Text(verbatim: "") }
+    guard listsPhotoGroups else { return Text(verbatim: "") }
     return numberInWords(numberOfPhotoGroups)
+  }
+
+  /// Whether the list holds at least one Photo Group, and the app has Access,
+  /// so that the bar says how many, and offers their order.
+  private var listsPhotoGroups: Bool {
+    !model.isWithoutAccess && numberOfPhotoGroups > 0
   }
 }
 

@@ -244,21 +244,15 @@ final class NumberOfPhotoGroupsTests: XCTestCase {
   func testUnderLimitedAccessTheNumberShowsAsWithFullAccess() {
     let app = XCUIApplication.onStandIns(fixture: "copies-far-apart", access: "limited")
     app.launch()
-    let change = app.buttons["Change Selected Photos"]
-    XCTAssertTrue(change.waitForExistence(timeout: 10))
-    change.tap()
-    XCTAssertTrue(app.navigationBars["Select Photos"].waitForExistence(timeout: 5))
-    for photo in ["copies-far-apart-2", "copies-far-apart-copy-1", "copies-far-apart-copy-2"] {
-      app.buttons[photo].tap()
-      XCTAssertTrue(app.buttons[photo].isSelected, "\(photo) is not selected")
-    }
-    app.buttons["Done"].tap()
+    app.selectInTheStandInsPicker([
+      "copies-far-apart-2", "copies-far-apart-copy-1", "copies-far-apart-copy-2",
+    ])
 
     app.scanUntilItIsComplete(photos: 3)
 
     app.assertTheTabLists(photoGroupsOf: [3])
     app.assertTheSubtitle("1 group to review")
-    XCTAssertTrue(change.exists, "the Access is not limited")
+    XCTAssertTrue(app.buttons["Change Selected Photos"].exists, "the Access is not limited")
     screenshot("821-under-limited-access-the-number-shows-as-with-full-access")
   }
 }

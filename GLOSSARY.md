@@ -104,6 +104,10 @@ _Avoid_: Override, selection
 Of a Photo Group: the User confirmed its Keepers with Done, or kept all its Photos with Keep All, and has not toggled Keep in it since. The groups to review show on the Similar Photos tab, and the reviewed ones on the Reviewed tab, with the Delete button; each tab says under its title how many it lists, as "12 groups to review" and "3 groups", and nothing where it lists none. Only reviewed groups are deleted from. A group whose Photos change since is to be reviewed again, with the app's Suggestion.
 _Avoid_: Approved, processed, resolved
 
+**Order**:
+How the Similar Photos tab lists the Photo Groups to review, which the User chooses in its menu "Sort By": Newest, newest first by their newest Photo, until the User chooses another; or Most Photos, the largest first, and of those as large, the newest first. Done and Keep All open the next group in it; the app keeps it across launches, apart from the Settings, whose reset leaves it, and the Reviewed tab stays newest first.
+_Avoid_: Filter, which would hide groups; ranking, which a Suggestion gives a group's Photos
+
 **Deletion**:
 The one request to iOS to delete, of every reviewed Photo Group, the Photos that are not its Keepers, and never a favorite, once the User confirmed its summary of how many Photos go and how many stay. Right before it asks iOS, the app reads those Photos again, and leaves out each group of which one is gone, was modified since the User reviewed it, or became a favorite while it would be deleted: that group loses its Decision, and comes back for review, with the app's Suggestion. iOS asks the User once, and deletes the Photos to Recently Deleted. Its result is deleted, declined or failed, with the groups sent back for review; a deleted group is gone from the app, with its Decision and the Analyses of the deleted Photos, and its Keepers, where two or more stay and still form a Photo Group, form a new one, to review. It is the one change the app makes to the library.
 _Avoid_: Purge, trashing, batch delete

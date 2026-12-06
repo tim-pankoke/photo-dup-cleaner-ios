@@ -3,17 +3,18 @@
   import PhotoDupCleanerCore
   import Synchronization
 
-  /// A store whose first reading of its Analyses, or of its Decisions, reads
-  /// them at once, and hands them out only once the test lets it go, so that
-  /// what it hands out is what the store held then, whatever a Scan saved or
-  /// deleted since, and so that the test can look at the model before it has
-  /// them. Every later reading hands them out at once. It keeps everything
-  /// else as the store given does.
+  /// A store whose first reading of its Analyses, of its Decisions, or of
+  /// its order, reads them at once, and hands them out only once the test
+  /// lets it go, so that what it hands out is what the store held then,
+  /// whatever a Scan saved or deleted since, and so that the test can look at
+  /// the model before it has them. Every later reading hands them out at
+  /// once. It keeps everything else as the store given does.
   final class StoreHeldAfterItsFirstReading: LibraryModelStore {
     /// What the store holds back the first reading of.
     enum Reading {
       case analyses
       case decisions
+      case order
     }
 
     private let store: any LibraryModelStore
@@ -84,6 +85,14 @@
 
     func save(_ settings: Settings) async throws {
       try await store.save(settings)
+    }
+
+    func photoGroupOrder() async throws -> PhotoGroupOrder {
+      await handOut(try await store.photoGroupOrder(), of: .order)
+    }
+
+    func save(_ order: PhotoGroupOrder) async throws {
+      try await store.save(order)
     }
 
     func photoGroups() async throws -> [PhotoGroup] {
