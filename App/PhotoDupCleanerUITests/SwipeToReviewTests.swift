@@ -182,12 +182,12 @@ final class SwipeToReviewTests: XCTestCase {
     screenshot("964-a-swipe-deletes-nothing-the-delete-button-counts-the-photo-to-delete")
   }
 
-  /// The rows of the Reviewed tab have no swipe: a swipe on the row of the
-  /// first Photo and its copy, done by a swipe, to the left and to the
-  /// right, reveals no button, and reviews nothing again. The list takes a
-  /// swipe on a row without swipe actions as a tap, as it did on both tabs
-  /// before spec 0005: it opens the Photo Group's screen, where the User sees
-  /// it whole, with the Keeper it had, its Suggestion's, the older Photo.
+  /// The rows of the Reviewed tab have no swipe: on the row of the first
+  /// Photo and its copy, done by a swipe, the full swipe to the left that is
+  /// Done on the Similar Photos tab, and the one to the right that is Keep
+  /// All there, each reveal no button and review nothing again. The row
+  /// stays as it was, with the one Keeper it had, its Suggestion's, and not
+  /// the two of Keep All.
   @MainActor
   func testTheRowsOfTheReviewedTabHaveNoSwipe() {
     let app = XCUIApplication.launchedOnTheSeriesScanned()
@@ -195,21 +195,17 @@ final class SwipeToReviewTests: XCTestCase {
     app.goToTheReviewedTab()
     app.assertTheTabLists(photoGroupsOf: [2])
 
-    for (direction, name) in [
-      (SwipeDirection.left, "965-a-row-of-the-reviewed-tab-has-no-swipe-to-the-left"),
-      (.right, "966-a-row-of-the-reviewed-tab-has-no-swipe-to-the-right"),
-    ] {
-      app.photoGroups.element(boundBy: 0).swipePartOfTheWay(direction)
+    for direction in [SwipeDirection.left, .right] {
+      app.photoGroups.element(boundBy: 0).swipeAllTheWay(direction)
 
-      app.assertThePhotoGroupScreenShows(photos: 2)
-      assertKeepers([1], of: 2, in: app)
-      app.backToReviewed.tap()
+      // Time for a button, or a review, to show, as they do on the Similar
+      // Photos tab.
+      XCTAssertFalse(app.doneBySwipe.waitForExistence(timeout: 2), "a Done on the Reviewed tab")
+      XCTAssertFalse(app.keepAllBySwipe.exists, "a Keep All on the Reviewed tab")
       app.assertTheTabLists(photoGroupsOf: [2])
       XCTAssertEqual(app.photoGroups.element(boundBy: 0).keepMarks.count, 1)
-      XCTAssertFalse(app.doneBySwipe.exists, "a Done on the Reviewed tab")
-      XCTAssertFalse(app.keepAllBySwipe.exists, "a Keep All on the Reviewed tab")
-      screenshot(name)
     }
+    screenshot("965-full-swipes-on-a-row-of-the-reviewed-tab-reveal-no-button-and-review-nothing")
     app.assertTheTabs(toReview: [4], reviewed: [2])
   }
 

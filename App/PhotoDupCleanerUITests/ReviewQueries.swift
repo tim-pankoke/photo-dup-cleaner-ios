@@ -102,12 +102,13 @@ enum SwipeDirection {
 }
 
 extension XCUIElement {
-  /// Swipes the row all the way across, in the direction given, as the User
-  /// does to act at once: a full swipe, which performs the first button at
-  /// that edge.
+  /// Swipes the row all the way across, in the direction given, and past its
+  /// far edge, as the User does to act at once: a full swipe, which performs
+  /// the first button at that edge. On a row without buttons there, the list
+  /// takes it as nothing, since the finger leaves the row before it lifts.
   @MainActor
   func swipeAllTheWay(_ direction: SwipeDirection) {
-    drag(direction, across: 0.9, velocity: .fast)
+    drag(direction, across: 1.15, velocity: .fast)
   }
 
   /// Swipes the row three tenths of the way across, in the direction given,
@@ -121,8 +122,9 @@ extension XCUIElement {
 
   /// Drags the row along its middle line, from near its right edge for a
   /// swipe to the left, and near its left edge for one to the right, across
-  /// that part of its width, at the velocity given, and holds it a moment
-  /// before letting go.
+  /// that part of its width, past its far edge where the part is more than
+  /// what is left of it, at the velocity given, and holds it a moment before
+  /// letting go.
   @MainActor
   private func drag(
     _ direction: SwipeDirection, across part: CGFloat, velocity: XCUIGestureVelocity
