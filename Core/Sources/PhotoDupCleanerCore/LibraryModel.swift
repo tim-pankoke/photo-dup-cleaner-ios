@@ -170,11 +170,47 @@ public final class LibraryModel {
   /// for the next launch (`waitUntilTheStoreKeepsWhatItShows()`).
   public private(set) var photoGroups: [PhotoGroup] = []
 
+  /// The order of the Photo Groups to review (spec 0005, The order in the
+  /// Library Model), which the User chooses in the menu "Sort By" of the
+  /// Similar Photos tab: Newest, until the model has read the order its store
+  /// keeps, at the first opening, before the Photo Groups it keeps show
+  /// (`open()`), or the User chooses one. A choice made before the model has
+  /// read it takes its place. Each choice the store keeps at once, each after
+  /// the one before (`waitUntilTheStoreKeepsWhatItShows()`), beside the
+  /// settings and not in them, so that their reset leaves it
+  /// (`resetTheSettings()`). An order the store cannot save applies all the
+  /// same, as long as the app runs.
+  ///
+  /// It orders `photoGroupsToReview` and the next to review
+  /// (`nextPhotoGroupToReview(after:)`) alone: `photoGroups`, and so the
+  /// reviewed ones, what a Deletion deletes and the Photo Groups the store
+  /// keeps for the next launch, stay newest first.
+  public var photoGroupOrder: PhotoGroupOrder {
+    get { appliedOrder }
+    set {
+      guard newValue != appliedOrder || !hasReadTheStoredOrder else { return }
+      appliedOrder = newValue
+      hasReadTheStoredOrder = true
+      saveTheOrder()
+    }
+  }
+
+  /// The order of the Photo Groups to review now: `photoGroupOrder`.
+  private var appliedOrder = PhotoGroupOrder.newest
+  /// Whether the model has read the order the store keeps, or the User chose
+  /// one before it did.
+  private var hasReadTheStoredOrder = false
+  /// The saving of the order, each choice after the one before, so that the
+  /// store keeps the last.
+  private var savingTheOrder = OneAfterTheOther()
+
   /// The Photo Groups the User has yet to review, which the Similar Photos
-  /// tab lists: of `photoGroups`, those not reviewed, in their order, newest
-  /// first.
+  /// tab lists: of `photoGroups`, those not reviewed, in the order the User
+  /// chose (`photoGroupOrder`): under Newest, newest first by their newest
+  /// Photo; under Most Photos, those that hold the most Photos first, and of
+  /// those that hold as many, newest first.
   public var photoGroupsToReview: [PhotoGroup] {
-    photoGroups.filter { !$0.isReviewed }
+    photoGroupOrder.ordered(photoGroups.filter { !$0.isReviewed })
   }
 
   /// The Photo Groups the User reviewed, with Done or Keep All, which the
@@ -193,14 +229,16 @@ public final class LibraryModel {
   }
 
   /// The Photo Group to review that the Similar Photos tab opens after Done
-  /// or Keep All on the Photo Group identified: of `photoGroups`, the first
-  /// after it that is to review, or else, past the last, the first before
-  /// it; nil where no other is to review, and the tab returns to its list.
-  /// Where the model has no Photo Group of exactly those Photos, as where a
-  /// Scan changed it meanwhile, the first that is to review.
+  /// or Keep All on the Photo Group identified: of `photoGroups` in the
+  /// order the User chose (`photoGroupOrder`), as the tab lists them, the
+  /// first after it that is to review, or else, past the last, the first
+  /// before it; nil where no other is to review, and the tab returns to its
+  /// list. Where the model has no Photo Group of exactly those Photos, as
+  /// where a Scan changed it meanwhile, the first that is to review.
   public func nextPhotoGroupToReview(after photoGroupID: PhotoGroup.ID) -> PhotoGroup? {
-    let position = photoGroups.firstIndex { $0.id == photoGroupID }
-    let after = position.map { photoGroups[($0 + 1)...] + photoGroups[..<$0] } ?? photoGroups[...]
+    let ordered = photoGroupOrder.ordered(photoGroups)
+    let position = ordered.firstIndex { $0.id == photoGroupID }
+    let after = position.map { ordered[($0 + 1)...] + ordered[..<$0] } ?? ordered[...]
     return after.first { !$0.isReviewed }
   }
 
@@ -713,11 +751,12 @@ public final class LibraryModel {
   /// check is up to date, or has stopped, as where the app left the
   /// foreground meanwhile.
   ///
-  /// At launch, it first publishes the Photo Groups the store keeps, before
-  /// it reads anything else: as they showed last, with the User's Keepers,
-  /// and whether each changed since a Decision. Then it publishes the last
-  /// Scan's outcome. A store of a version without them holds none, and a
-  /// Scan outcome of none yet.
+  /// At launch, it first publishes the Photo Groups the store keeps, in the
+  /// order the store keeps (`photoGroupOrder`), before it reads anything
+  /// else: as they showed last, with the User's Keepers, and whether each
+  /// changed since a Decision. Then it publishes the last Scan's outcome. A
+  /// store of a version without them gives no Photo Group, Newest, and a Scan
+  /// outcome of none yet.
   ///
   /// Then, and on each return, it reads the Access again, as
   /// `refreshAccess()` does, and checks the library: while it checks, the
@@ -791,11 +830,14 @@ public final class LibraryModel {
   }
 
   /// Publishes what the store keeps for the launch, as the app does at
-  /// launch: first the Photo Groups as they showed, before it reads anything
-  /// else, and then the last Scan's outcome; no Photo Group where the Access
-  /// lets a Scan read nothing. Where a Scan started since, it publishes
-  /// nothing: that Scan has its own outcome, and reads the library itself.
+  /// launch: first the order, so that the Photo Groups show in it at once,
+  /// then the Photo Groups as they showed, before it reads anything else, and
+  /// then the last Scan's outcome; no Photo Group where the Access lets a
+  /// Scan read nothing. Where a Scan started since, it publishes no Photo
+  /// Group and no outcome: that Scan has its own outcome, and reads the
+  /// library itself.
   private func publishWhatTheStoreKeeps() async {
+    await readTheStoredOrder()
     if access.letsAScanRead, let stored = try? await store.photoGroups() {
       guard scanState == .idle else { return }
       grouped = stored
@@ -967,13 +1009,14 @@ public final class LibraryModel {
   }
 
   /// Returns once the store has saved what the start screen shows at the
-  /// next launch, before anything else is read, or could not: the Photo
-  /// Groups as they show, as it saves them each time they change, and the
-  /// last Scan's outcome; and the Photos not analyzed that the Check at the
-  /// next launch leaves to the next Scan. The app waits with it in the
-  /// background, where iOS would otherwise suspend it before the store has
-  /// saved them.
+  /// next launch, before anything else is read, or could not: the order the
+  /// User chose last, the Photo Groups as they show, as it saves them each
+  /// time they change, and the last Scan's outcome; and the Photos not
+  /// analyzed that the Check at the next launch leaves to the next Scan. The
+  /// app waits with it in the background, where iOS would otherwise suspend
+  /// it before the store has saved them.
   public func waitUntilTheStoreKeepsWhatItShows() async {
+    await savingTheOrder.last?.value
     while let saving = savingPhotoGroups {
       await saving.value
     }
@@ -1540,6 +1583,25 @@ public final class LibraryModel {
     photoGroups = decisions.applied(
       to: grouped, keepingThoseTheyCarry: !hasReadTheStoredDecisions)
     save(photoGroups)
+  }
+
+  /// Reads the order the store keeps, once, where the User has chosen none
+  /// first. Where the store cannot hand it out, Newest stays until the User
+  /// chooses one.
+  private func readTheStoredOrder() async {
+    guard !hasReadTheStoredOrder, let stored = try? await store.photoGroupOrder(),
+      !hasReadTheStoredOrder
+    else { return }
+    hasReadTheStoredOrder = true
+    appliedOrder = stored
+  }
+
+  /// Saves the order as it is, after the order chosen before, so that the
+  /// store keeps the last.
+  private func saveTheOrder() {
+    let (store, order) = (store, appliedOrder)
+    // An order that cannot be saved still applies, until the app ends.
+    savingTheOrder.then { try? await store.save(order) }
   }
 
   /// Reads the Decisions the store keeps, once, before the model first

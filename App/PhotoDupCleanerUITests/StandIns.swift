@@ -74,11 +74,31 @@ extension XCUIApplication {
     setLaunchArgument("--reading-pace", to: "\(seconds)")
   }
 
+  /// Under limited Access, opens the Stand-ins' picker with "Change Selected
+  /// Photos", selects the Photos identified there, each a button named by
+  /// its identifier, and closes it with Done, as the User does.
+  @MainActor
+  func selectInTheStandInsPicker(
+    _ photos: [String], file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let change = buttons["Change Selected Photos"]
+    XCTAssertTrue(
+      change.waitForExistence(timeout: 10), "no Change Selected Photos", file: file, line: line)
+    change.tap()
+    XCTAssertTrue(
+      navigationBars["Select Photos"].waitForExistence(timeout: 5), "no picker", file: file,
+      line: line)
+    for photo in photos {
+      buttons[photo].tap()
+      XCTAssertTrue(buttons[photo].isSelected, "\(photo) is not selected", file: file, line: line)
+    }
+    buttons["Done"].tap()
+  }
+
   /// Launches the app again on the store it left, as `launchAgainOnItsStore()`
   /// does, as the first launch after the update from spec 0001 finds it
-  /// (`--store-of-spec-0001`): with the Analyses, without the Photo Groups,
-  /// the last Scan's outcome and the Photos not analyzed, which spec 0001
-  /// did not keep.
+  /// (`--store-of-spec-0001`): with the Analyses, the Decisions and the
+  /// settings, which spec 0001 kept, and nothing else.
   @MainActor
   func launchAgainAsTheFirstTimeAfterTheUpdate() {
     launchArguments.append("--store-of-spec-0001")
@@ -101,5 +121,19 @@ extension XCUIApplication {
   func launchAgainOnItsStore(onFixture fixture: String) {
     setLaunchArgument("--stand-ins", to: fixture)
     launchAgainOnItsStore()
+  }
+}
+
+/// The Fixtures of different Photos, an hour apart, the first taken on 1 June
+/// 2026 at 10:00 UTC (`GeneratedPhoto.firstDate` in Core), and copies of
+/// each, the last saved as many weeks after its Photo as its number, from 1:
+/// many-photo-groups and photo-groups-of-many-sizes. A Scan forms one Photo
+/// Group of each Photo and its copies, whose newest Photo is that last copy.
+enum PhotosWithCopiesWeeksLater {
+  /// When the newest Photo of the Photo Group of the Photo of the number
+  /// given was saved, its last copy, by which its row shows its day.
+  static func newest(ofThePhotoGroupOf number: Int) -> Date {
+    let photo = Date(timeIntervalSince1970: 1_780_308_000) + TimeInterval(number - 1) * 3_600
+    return photo + TimeInterval(number) * 7 * 86_400
   }
 }

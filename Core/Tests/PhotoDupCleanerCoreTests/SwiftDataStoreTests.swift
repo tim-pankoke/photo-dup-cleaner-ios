@@ -553,6 +553,71 @@ func theLastScansOutcomeComesBackFromTheStore(outcome: ScanOutcome) async throws
   #expect(try await SwiftDataStore(directory: directory, erasing: true).scanOutcome() == .noneYet)
 }
 
+@Test(arguments: PhotoGroupOrder.allCases)
+func theOrderComesBackFromTheStore(order: PhotoGroupOrder) async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(order)
+
+  #expect(try await store.photoGroupOrder() == order)
+}
+
+/// As before the User first chooses one.
+@Test func aNewStoreHoldsNoOrderAndSoGivesNewest() async throws {
+  #expect(try await SwiftDataStore().photoGroupOrder() == .newest)
+}
+
+@Test func theStoreKeepsTheOrderSavedLast() async throws {
+  let store = try SwiftDataStore()
+
+  try await store.save(PhotoGroupOrder.mostPhotos)
+  try await store.save(PhotoGroupOrder.newest)
+
+  #expect(try await store.photoGroupOrder() == .newest)
+}
+
+@Test func anOrderOnDiskOutlivesItsStore() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(PhotoGroupOrder.mostPhotos)
+
+  #expect(try await SwiftDataStore(directory: directory).photoGroupOrder() == .mostPhotos)
+}
+
+@Test func aStoreOpenedErasingHoldsNoOrder() async throws {
+  let directory = temporaryDirectory()
+  try await SwiftDataStore(directory: directory).save(PhotoGroupOrder.mostPhotos)
+
+  #expect(
+    try await SwiftDataStore(directory: directory, erasing: true).photoGroupOrder() == .newest)
+}
+
+/// Beside the settings and not in them (spec 0005, The order in the Library
+/// Model), so that saving either leaves the other as it is.
+@Test func theOrderIsKeptBesideTheSettings() async throws {
+  let store = try SwiftDataStore()
+  try await store.save(changedSettings)
+
+  try await store.save(PhotoGroupOrder.mostPhotos)
+  try await store.save(Settings())
+
+  #expect(try await store.photoGroupOrder() == .mostPhotos)
+  #expect(try await store.settings() == Settings())
+}
+
+/// Spec 0001 kept no order, nor did any version before spec 0005: SwiftData's
+/// lightweight migration brings the store up to date, which gives Newest
+/// until the User chooses another.
+@Test func aStoreOfSpec0001OpensWithoutAnOrderAndKeepsTheOneChosenSinceTheUpdate()
+  async throws
+{
+  let directory = try storeOfSpec0001(withTheSimilarThreshold: 0.65)
+  #expect(try await SwiftDataStore(directory: directory).photoGroupOrder() == .newest)
+
+  try await SwiftDataStore(directory: directory).save(PhotoGroupOrder.mostPhotos)
+
+  #expect(try await SwiftDataStore(directory: directory).photoGroupOrder() == .mostPhotos)
+}
+
 /// Photos that a Scan could not analyze, each with its modification date
 /// then, one of them at a fraction of a second.
 private let photosNotAnalyzed: [Photo.ID: Date] = [
@@ -661,6 +726,7 @@ func callsFromTheMainActorRunOneAtATimeInTheOrderTheyAreMadeWhateverTheirPriorit
     try await store.save([analysis(of: "a"), analysis(of: "b")])
     try await store.save(decision)
     try await store.save(changedSettings)
+    try await store.save(PhotoGroupOrder.mostPhotos)
     try await store.save(photoGroupsOfEveryKind)
     try await store.save(ScanOutcome.complete)
     try await store.save(photosNotAnalyzed: photosNotAnalyzed)
@@ -671,6 +737,7 @@ func callsFromTheMainActorRunOneAtATimeInTheOrderTheyAreMadeWhateverTheirPriorit
   #expect(try await store.analyses() == [analysis(of: "a"), analysis(of: "b")])
   #expect(try await store.decisions() == [decision])
   #expect(try await store.settings() == changedSettings)
+  #expect(try await store.photoGroupOrder() == .newest)
   #expect(try await store.photoGroups() == [])
   #expect(try await store.scanOutcome() == .noneYet)
   #expect(try await store.photosNotAnalyzed() == [:])

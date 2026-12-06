@@ -10,7 +10,8 @@
     "reviewed", "reviewed-changing-before-deleting", "reviewed-all-changing-before-deleting",
     "reviewed-once-deleted", "reviewed-with-a-new-photo", "reviewed-with-sizes",
     "reviewed-with-some-sizes", "many-reviewed",
-    "series-less-the-copy", "many-photo-groups", "thousand-copies",
+    "series-less-the-copy", "many-photo-groups", "thousand-copies", "photo-groups-of-many-sizes",
+    "photo-groups-of-many-sizes-changing-while-away",
   ])
   func aFixtureWithoutFailuresHoldsEveryPhotoOnTheIPhone(name: String) throws {
     let fixture = try #require(Fixture.named(name))
@@ -50,7 +51,8 @@
     "screenshots", "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
     "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
     "reviewed-with-sizes", "reviewed-with-some-sizes", "many-reviewed",
-    "series-less-the-copy", "many-photo-groups", "thousand-copies",
+    "series-less-the-copy", "many-photo-groups", "thousand-copies", "photo-groups-of-many-sizes",
+    "photo-groups-of-many-sizes-changing-while-away",
   ])
   func everyOtherFixtureStartsWithFullAccess(name: String) throws {
     #expect(try #require(Fixture.named(name)).access == .full)
@@ -283,8 +285,10 @@
 
   @Test(
     arguments: Fixture.all.filter {
-      !["series-changing-while-away", "copies-far-apart-gaining-a-copy-while-away"].contains(
-        $0.name)
+      ![
+        "series-changing-while-away", "copies-far-apart-gaining-a-copy-while-away",
+        "photo-groups-of-many-sizes-changing-while-away",
+      ].contains($0.name)
     }.map(\.name))
   func everyOtherFixtureHoldsTheSamePhotosOnceTheAppLeft(name: String) throws {
     #expect(try #require(Fixture.named(name)).photosWhileAway == nil)
@@ -995,6 +999,107 @@
     #expect(model.photoGroups.allSatisfy { $0.photos.count == 2 })
   }
 
+  /// Its five Photos, an hour apart, by their numbers, from 1, and how many
+  /// copies of each it holds.
+  private let photosOfManySizes = (1...5).map { "photo-groups-of-many-sizes-\($0)" }
+  private let copiesOfEachOfManySizes = [1, 3, 2, 3, 1]
+
+  /// The last copy of each Photo as many weeks after it as its number, and
+  /// those before a day apart before that, so that each Photo Group is of
+  /// another day, its last copy's.
+  @Test
+  func thePhotoGroupsOfManySizesFixtureHoldsFivePhotosAndOneToThreeSmallerCopiesOfEachWeeksLater()
+    throws
+  {
+    let photos = Dictionary(
+      uniqueKeysWithValues: Fixture.photoGroupsOfManySizes.photos.map { ($0.photo.id, $0.photo) })
+
+    #expect(photos.count == 15)
+    #expect(Fixture.photoGroupsOfManySizes.photos.allSatisfy { !$0.isHidden })
+    for (index, photoID) in photosOfManySizes.enumerated() {
+      let photo = try #require(photos[photoID])
+      #expect(
+        photo.creationDate.timeIntervalSince(GeneratedPhoto.firstDate) == Double(index) * 3_600)
+      let copies = copiesOfEachOfManySizes[index]
+      for copy in 1...copies {
+        let copied = try #require(photos["photo-groups-of-many-sizes-copy-\(index + 1)-\(copy)"])
+        let weeks = Double(index + 1) * 7 * 86_400
+        #expect(
+          copied.creationDate.timeIntervalSince(photo.creationDate)
+            == weeks - Double(copies - copy) * 86_400)
+        #expect(copied.pixelSize.width < photo.pixelSize.width)
+      }
+    }
+    #expect(photos.values.allSatisfy { !$0.isFavorite && !$0.isEdited && !$0.isScreenshot })
+  }
+
+  /// Five Photo Groups, newest first by their last copies, each of another
+  /// day, its last copy's, of two, four, three, four and two Photos, each
+  /// keeping its Photo: so that they lie in an order of their sizes other
+  /// than newest first, and two of each size but three.
+  @MainActor @Test
+  func aScanOfThePhotoGroupsOfManySizesFixtureFindsFivePhotoGroupsOfTwoFourThreeFourAndTwoPhotos()
+    async throws
+  {
+    let model = try model(of: Fixture.photoGroupsOfManySizes.photos)
+
+    await model.scan()
+
+    #expect(model.photoGroups.map(\.id) == photoGroupsOfManySizes)
+    #expect(model.photoGroups.map(\.photos.count) == [2, 4, 3, 4, 2])
+    #expect(model.photoGroups.map(\.keepers) == photosOfManySizes.reversed().map { [$0] })
+    let dates = model.photoGroups.map(\.date)
+    #expect(zip(dates, dates.dropFirst()).allSatisfy { $0.timeIntervalSince($1) > 86_400 })
+  }
+
+  @Test func theFixtureOfManySizesChangingWhileAwayHoldsThatOfManySizesUntilTheAppLeaves() {
+    let fixture = Fixture.photoGroupsOfManySizesChangingWhileAway
+
+    #expect(fixture.photos.map(\.photo) == Fixture.photoGroupsOfManySizes.photos.map(\.photo))
+    #expect(fixture.pace == Fixture.photoGroupsOfManySizes.pace)
+  }
+
+  @Test
+  func onceTheAppLeftTheFixtureOfManySizesChangingWhileAwayHoldsItLessTheFirstCopyOfTheSecond() {
+    #expect(
+      Fixture.photoGroupsOfManySizesChangingWhileAway.photosWhileAway?.map(\.photo)
+        == Fixture.photoGroupsOfManySizes.photos.map(\.photo).filter {
+          $0.id != "photo-groups-of-many-sizes-copy-2-1"
+        })
+  }
+
+  /// As the screens show it on a return to the foreground, after Done on the
+  /// Photo Group of the second Photo: it holds three Photos, of the same day
+  /// as before, its last copy's, and is to review again, changed since its
+  /// Decision.
+  @MainActor @Test(.waitLimit)
+  func
+    onItsReturnTheFixtureOfManySizesChangingWhileAwayLeavesThePhotoGroupOfTheSecondPhotoOfThreeChanged()
+    async throws
+  {
+    let library = InMemoryPhotoLibrary(fixture: .photoGroupsOfManySizesChangingWhileAway)
+    let model = LibraryModel(
+      library: library, analyzer: StandInAnalyzer(), store: try SwiftDataStore())
+    await model.open()
+    await model.scan()
+    try #require(model.photoGroups.map(\.id) == photoGroupsOfManySizes)
+    let date = model.photoGroups[3].date
+    await model.confirm(photoGroupsOfManySizes[3])
+
+    model.leaveTheForeground()
+    library.appLeftTheForeground()
+    await model.open()
+
+    let changed = photoGroupsOfManySizes[3].filter { $0 != "photo-groups-of-many-sizes-copy-2-1" }
+    #expect(
+      model.photoGroups.map(\.id) == photoGroupsOfManySizes.prefix(3) + [
+        changed, photoGroupsOfManySizes[4],
+      ])
+    #expect(model.photoGroups[3].date == date)
+    #expect(model.photoGroups[3].hasChangedSinceItsDecision)
+    #expect(model.photoGroupsToReview.count == 5)
+  }
+
   @Test func theEmptyFixtureHoldsNoPhoto() {
     #expect(Fixture.empty.photos.isEmpty)
   }
@@ -1005,7 +1110,8 @@
     "copies-far-apart-offline", "series", "series-with-a-chain", "screenshots",
     "favorites-and-edited", "reviewed", "reviewed-changing-before-deleting",
     "reviewed-all-changing-before-deleting", "reviewed-once-deleted", "reviewed-with-a-new-photo",
-    "series-less-the-copy", "many-photo-groups", "thousand-copies",
+    "series-less-the-copy", "many-photo-groups", "thousand-copies", "photo-groups-of-many-sizes",
+    "photo-groups-of-many-sizes-changing-while-away",
   ])
   func aFixtureIsFoundByItsName(name: String) {
     #expect(Fixture.named(name)?.name == name)

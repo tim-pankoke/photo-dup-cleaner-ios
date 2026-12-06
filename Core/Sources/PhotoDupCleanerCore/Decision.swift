@@ -123,8 +123,9 @@ public protocol DecisionStore: Sendable {
 }
 
 /// Where the Library Model keeps what outlives the app: the Analyses, the
-/// User's Decisions, the settings, the Photo Groups, the last Scan's outcome
-/// and the Photos not analyzed, as `SwiftDataStore` keeps them all in one
-/// store.
+/// User's Decisions, the settings, the order, the Photo Groups, the last
+/// Scan's outcome and the Photos not analyzed, as `SwiftDataStore` keeps them
+/// all in one store. This is the one list of them: the other comments that
+/// speak of all of them name this type.
 public typealias LibraryModelStore = AnalysisStore & DecisionStore & SettingsStore
-  & PhotoGroupStore & ScanOutcomeStore & PhotosNotAnalyzedStore
+  & PhotoGroupOrderStore & PhotoGroupStore & ScanOutcomeStore & PhotosNotAnalyzedStore

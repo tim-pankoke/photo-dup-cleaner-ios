@@ -76,9 +76,10 @@ extension XCUIApplication {
 
   /// Taps the Photo Group at the position given in the list of the tab
   /// selected, from 0, once it shows, and waits until its screen shows its
-  /// Photos, as many as given. Each tab lists its Photo Groups newest first:
-  /// the Similar Photos tab those to review, and the Reviewed tab those
-  /// reviewed.
+  /// Photos, as many as given. The Similar Photos tab lists the Photo Groups
+  /// to review, in the order chosen in its menu "Sort By", newest first
+  /// until the User chooses Most Photos, and the Reviewed tab those reviewed,
+  /// newest first.
   @MainActor
   func openPhotoGroup(
     _ index: Int, photos: Int, file: StaticString = #filePath, line: UInt = #line
