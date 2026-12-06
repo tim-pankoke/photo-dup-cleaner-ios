@@ -126,7 +126,7 @@ struct PhotoGroupsSection: View {
           }
           .accessibilityIdentifier("Photo Group")
           if reviewsBySwipe {
-            link.modifier(ReviewSwipes(photoGroup: photoGroup.id, model: model))
+            link.modifier(ReviewSwipes(photoGroupID: photoGroup.id, model: model))
           } else {
             link
           }
@@ -151,21 +151,21 @@ struct PhotoGroupsSection: View {
 /// VoiceOver offers both as actions of the row, as SwiftUI does for swipe
 /// actions.
 private struct ReviewSwipes: ViewModifier {
-  /// The identifiers of the Photos of the Photo Group the row shows.
-  let photoGroup: PhotoGroup.ID
+  /// The Photo Group the row shows.
+  let photoGroupID: PhotoGroup.ID
   let model: LibraryModel
 
   func body(content: Content) -> some View {
     content
       .swipeActions(edge: .trailing, allowsFullSwipe: true) {
         Button("Done", systemImage: "checkmark") {
-          Task { await model.confirm(photoGroup) }
+          Task { await model.confirm(photoGroupID) }
         }
         .tint(.accentColor)
       }
       .swipeActions(edge: .leading, allowsFullSwipe: true) {
         Button("Keep All", systemImage: "photo.stack") {
-          Task { await model.keepAll(photoGroup) }
+          Task { await model.keepAll(photoGroupID) }
         }
         .tint(.gray)
       }
