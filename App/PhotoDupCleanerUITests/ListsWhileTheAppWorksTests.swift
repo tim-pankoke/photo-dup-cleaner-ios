@@ -28,12 +28,13 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     continueAfterFailure = false
   }
 
+  /// The User scrolls the list down, opens and changes a Photo Group, and
+  /// scrolls back up to "Checking for changes…", which still shows.
   @MainActor
   func testWhileTheAppChecksForChangesTheSimilarPhotosListScrollsAndAPhotoGroupOpensAndChanges()
     throws
   {
     let app = launchedAgainWhileItChecksForChanges()
-    let list = app.collectionViews.firstMatch
 
     try scrollDownToTheOldestToReviewAndOpenAndChangeIt(
       in: app,
@@ -43,8 +44,9 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
       ))
 
     app.backToSimilarPhotos.tap()
-    list.scrollUp(to: app.checkingForChanges)
-    app.assertTheSubtitle("8 groups to review")
+    scrollBackUp(
+      to: app.checkingForChanges, in: app,
+      screenshot: "838-while-the-app-checks-for-changes-the-list-scrolls-back-up-to-the-check")
     XCTAssertTrue(
       app.checkingForChanges.waitForNonExistence(timeout: TimeInterval(Self.readingPace * 3)))
     app.assertTheSubtitle("8 groups to review")
@@ -84,8 +86,10 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
         "837-on-a-return-while-the-app-checks-for-changes-a-photo-group-opens-and-changes"
       ))
     app.backToSimilarPhotos.tap()
-    app.collectionViews.firstMatch.scrollUp(to: app.checkingForChanges)
-    app.assertTheSubtitle("8 groups to review")
+    scrollBackUp(
+      to: app.checkingForChanges, in: app,
+      screenshot:
+        "840-on-a-return-while-the-app-checks-for-changes-the-list-scrolls-back-up-to-the-check")
   }
 
   /// The User cancelled the first Scan once it was done with every Photo
@@ -121,9 +125,12 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
       in: app)
     screenshot("835-while-a-scan-runs-the-tabs-switch-and-the-reviewed-list-scrolls")
     app.goToTheSimilarPhotosTab()
-    app.collectionViews.firstMatch.scrollUp(to: app.lookingThroughThePhotos)
-    XCTAssertTrue(app.photosChecked("32", of: 33).exists, "the Scan is no longer held")
-    app.assertTheSubtitle("8 groups to review")
+    scrollBackUp(
+      to: app.lookingThroughThePhotos, in: app,
+      screenshot: "839-while-a-scan-runs-the-list-scrolls-back-up-to-its-progress")
+    XCTAssertTrue(
+      app.collectionViews.firstMatch.showsWhole(app.photosChecked("32", of: 33)),
+      "the Scan is no longer held")
   }
 
   /// The app launched on the many-photo-groups Fixture after a complete Scan of
@@ -167,6 +174,23 @@ final class ListsWhileTheAppWorksTests: XCTestCase {
     try app.keepTheNewestPhotoNotKept(file: file, line: line)
     assertKeepers([0, 1], of: 2, in: app, file: file, line: line)
     screenshot(names.changed)
+  }
+
+  /// Scrolls the Similar Photos tab's list back up to the status given at
+  /// its top, "Checking for changes…" or the Scan's progress, asserts that
+  /// the tab still says that eight Photo Groups are to review, and keeps the
+  /// screenshot named of the status and the number together; then asserts
+  /// that the status still shows, so that the screenshot shows the list
+  /// while the app works.
+  @MainActor
+  private func scrollBackUp(
+    to status: XCUIElement, in app: XCUIApplication, screenshot name: String,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    app.collectionViews.firstMatch.scrollUp(to: status, file: file, line: line)
+    app.assertTheSubtitle("8 groups to review", file: file, line: line)
+    screenshot(name)
+    XCTAssertTrue(status.exists, "the app was done before the screenshot", file: file, line: line)
   }
 
   /// Scrolls the list of the tab selected down past the screen's edge, as
