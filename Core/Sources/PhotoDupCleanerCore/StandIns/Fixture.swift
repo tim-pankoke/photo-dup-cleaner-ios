@@ -564,6 +564,48 @@
         decisions: doneKeepingThePhoto(of: zip(photos, copies).prefix(8), among: photos + copies))
     }()
 
+    /// Five different Photos, an hour apart, and copies of each, saved again
+    /// at 1600 × 1200: one of the first, three of the second, two of the
+    /// third, three of the fourth and one of the fifth, the last of each as
+    /// many weeks after its Photo as its number, and those before it a day
+    /// apart before that. A Scan groups each Photo and its copies into one
+    /// Photo Group, each of another day, that of its last copy, newest first:
+    /// of the fifth Photo, two Photos; of the fourth, four; of the third,
+    /// three; of the second, four; and of the first, two. So that the order
+    /// Most Photos lists them otherwise than newest first: those of the
+    /// fourth and the second Photo first, of four each, the newer first, then
+    /// that of the third, then those of the fifth and the first, of two each,
+    /// the newer first. In the app, a Scan of them takes about four seconds.
+    public static let photoGroupsOfManySizes: Fixture = {
+      let idPrefix = "photo-groups-of-many-sizes"
+      let photos = GeneratedPhoto.distinct(5, idPrefix: idPrefix)
+      let copies = zip(photos, [1, 3, 2, 3, 1]).enumerated().flatMap { index, photoAndCopies in
+        let (photo, count) = photoAndCopies
+        let number = index + 1
+        let last = photo.photo.creationDate + Double(number) * 7 * 86_400
+        return (1...count).map { copy in
+          photo.copy(
+            id: "\(idPrefix)-copy-\(number)-\(copy)", savedAt: last - Double(count - copy) * 86_400,
+            pixelSize: PixelSize(width: 1600, height: 1200))
+        }
+      }
+      return Fixture(name: idPrefix, photos: photos + copies, pace: .seconds(1))
+    }()
+
+    /// The photo-groups-of-many-sizes Fixture's Photos, until the app first
+    /// leaves the foreground; from then on, those less the first copy of the
+    /// second Photo, as where the User deletes it in Photos while the app is
+    /// away. On the app's return, the Photo Group of the second Photo holds
+    /// three Photos, and stays of the day of its last copy: so that under Most
+    /// Photos, it follows that of the third Photo, of three Photos too and
+    /// newer.
+    public static let photoGroupsOfManySizesChangingWhileAway = Fixture(
+      name: "photo-groups-of-many-sizes-changing-while-away", photos: photoGroupsOfManySizes.photos,
+      pace: photoGroupsOfManySizes.pace,
+      photosWhileAway: photoGroupsOfManySizes.photos.filter {
+        $0.photo.id != "photo-groups-of-many-sizes-copy-2-1"
+      })
+
     /// A thousand different Photos, an hour apart, and a copy of each, saved
     /// again at 1600 × 1200 a week and half an hour after it, so that no copy
     /// is taken within the time window of another Photo. A Scan groups each
@@ -591,7 +633,7 @@
       seriesWithAChain, screenshots, favoritesAndEdited, reviewed, reviewedChangingBeforeDeleting,
       reviewedAllChangingBeforeDeleting, reviewedOnceDeleted, reviewedWithANewPhoto,
       reviewedWithSizes, reviewedWithSomeSizes, manyReviewed, seriesLessTheCopy, manyPhotoGroups,
-      thousandCopies,
+      thousandCopies, photoGroupsOfManySizes, photoGroupsOfManySizesChangingWhileAway,
     ]
 
     public static func named(_ name: String) -> Fixture? {

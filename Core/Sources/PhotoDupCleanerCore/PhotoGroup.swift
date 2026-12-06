@@ -63,7 +63,8 @@ public struct PhotoGroup: Sendable, Hashable, Identifiable {
   }
 
   /// Its date, as the Photo Groups list shows it: when its newest Photo was
-  /// taken, or saved again as a copy, by which the list orders it.
+  /// taken, or saved again as a copy, by which the lists order it newest
+  /// first, and Most Photos those that hold as many Photos.
   public var date: Date {
     photos[0].creationDate
   }

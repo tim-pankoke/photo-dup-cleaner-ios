@@ -10,9 +10,9 @@ struct PhotoGroupView: View {
   let model: LibraryModel
   /// What follows once Done or Keep All reviewed the Photo Group identified,
   /// which the tab it was opened from decides (`TabNavigationStack`): on the
-  /// Similar Photos tab, the next Photo Group to review opens in place of
-  /// this screen, or the screen returns to the list where none is left; on
-  /// the Reviewed tab, it returns to the list.
+  /// Similar Photos tab, the next Photo Group to review in the order chosen
+  /// opens in place of this screen, or the screen returns to the list where
+  /// none is left; on the Reviewed tab, it returns to the list.
   let afterReview: (PhotoGroup.ID) -> Void
 
   var body: some View {

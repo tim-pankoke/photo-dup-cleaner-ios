@@ -4,18 +4,20 @@ import SwiftUI
 /// The Similar Photos tab (spec 0003, Similar Photos), the one each launch
 /// opens on: the Scan's status at the top, and the library check's while it
 /// checks, with the button that starts a Scan, and below it the Photo Groups
-/// to review alone, newest first by their newest Photo, each with the day
-/// its newest Photo was taken, its number of Photos, the mark where it
-/// changed since the User's Decision, and their thumbnails, its Keepers
-/// first and marked Keep (`PhotoGroupRow`). A tap on a Photo Group opens its
-/// Photo Group screen, and its Done and Keep All open the next Photo Group
-/// to review in its place, or return to the list where none is left
-/// (`LibraryModel.nextPhotoGroupToReview(after:)`). A swipe on a row
-/// reviews its Photo Group without opening it, to the left with Done and to
-/// the right with Keep All (`ReviewSwipes`). The Photo Groups reviewed leave
-/// it for the Reviewed tab (`ReviewedTab`). Under its title, it says how many
-/// Photo Groups it lists, as "12 groups to review", while the library check
-/// and a Scan run too, and nothing where it lists none (spec 0004).
+/// to review alone, in the order the User chose in the menu "Sort By" in its
+/// navigation bar, Newest or Most Photos (spec 0005,
+/// `LibraryModel.photoGroupOrder`), each with the day its newest Photo was
+/// taken, its number of Photos, the mark where it changed since the User's
+/// Decision, and their thumbnails, its Keepers first and marked Keep
+/// (`PhotoGroupRow`). A tap on a Photo Group opens its Photo Group screen,
+/// and its Done and Keep All open the next Photo Group to review in that
+/// order in its place, or return to the list where none is left
+/// (`LibraryModel.nextPhotoGroupToReview(after:)`). A swipe on a row reviews
+/// its Photo Group without opening it, to the left with Done and to the right
+/// with Keep All (`ReviewSwipes`). The Photo Groups reviewed leave it for the
+/// Reviewed tab (`ReviewedTab`). Under its title, it says how many Photo
+/// Groups it lists, as "12 groups to review", while the library check and a
+/// Scan run too, and nothing where it lists none (spec 0004).
 ///
 /// Where no Photo Group is left to review and at least one is reviewed, it
 /// says "All groups reviewed", with the button "Go to Reviewed", which
@@ -40,6 +42,7 @@ struct SimilarPhotosTab: View {
     TabNavigationStack(
       title: "Similar Photos", numberOfPhotoGroups: model.photoGroupsToReview.count,
       numberInWords: Self.numberInWords(_:), model: model,
+      order: Bindable(model).photoGroupOrder,
       photoGroupToOpen: model.nextPhotoGroupToReview(after:)
     ) {
       List {
