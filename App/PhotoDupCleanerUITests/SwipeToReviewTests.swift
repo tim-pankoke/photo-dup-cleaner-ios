@@ -12,11 +12,14 @@ import XCTest
 // the app checks for changes or scans are in ListsWhileTheAppWorksTests.
 //
 // VoiceOver offers a row's swipe actions as the row's actions, by the names
-// their buttons show, which SwiftUI does for swipe actions. XCTest does not
-// show an element's actions before iOS 27, whose VoiceOver service the
-// simulators of this project's runs lack; so the tests check the buttons
-// that VoiceOver offers by those names, "Done" and "Keep All", as a swipe
-// reveals them.
+// their buttons show, which SwiftUI does for swipe actions. No test reads
+// them: XCTest shows no element's accessibility actions, in its queries or
+// in an element's snapshot, and its VoiceOver service, from iOS 27 on, which
+// the simulators of this project's runs lack, reads only what VoiceOver
+// speaks as it moves from element to element. So the tests check the
+// buttons whose names VoiceOver gives the actions, "Done" and "Keep All", as
+// a swipe reveals them, and the User checks the actions with VoiceOver on
+// the iPhone (docs/setup.md, section 4).
 final class SwipeToReviewTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
