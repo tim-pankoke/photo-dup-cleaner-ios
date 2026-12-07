@@ -58,8 +58,7 @@ final class KeepMarkTests: XCTestCase {
     favorite.tap()
 
     assertTheFavoriteStays(
-      screenshot: "1034-a-refused-toggle-of-a-favorite-says-why", inEitherAppearance: true,
-      in: app)
+      screenshot: "1034-a-refused-toggle-of-a-favorite-says-why", inLightAndDark: true, in: app)
     assertKeepers([0, 1], of: 3, in: app)
     waitUntilItSettles(favorite)
     inLightAndDark { appearance in

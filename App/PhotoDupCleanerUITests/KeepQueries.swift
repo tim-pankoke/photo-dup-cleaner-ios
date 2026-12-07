@@ -115,14 +115,14 @@ func assertKeepers(
 extension XCTestCase {
   /// Asserts that the app's alert titled as given shows, and says the
   /// message given, keeps a screenshot of it under the name given, or one in
-  /// light and one in dark (`inLightAndDark(_:_:)`) where `inEitherAppearance`,
-  /// and asserts that it is gone once the User taps OK: the alert that says
-  /// why a Photo stays, on the Photo Group screen and in the full-screen view
-  /// alike.
+  /// light and one in dark (`inLightAndDark(_:_:)`) where `inLightAndDark` is
+  /// true, and asserts that it is gone once the User taps OK: the alert that
+  /// says why a Photo stays, on the Photo Group screen and in the full-screen
+  /// view alike.
   @MainActor
   func assertTheAlert(
     _ title: String, says message: String, screenshot name: String,
-    inEitherAppearance: Bool = false, in app: XCUIApplication, file: StaticString = #filePath,
+    inLightAndDark both: Bool = false, in app: XCUIApplication, file: StaticString = #filePath,
     line: UInt = #line
   ) {
     let alert = app.alerts[title]
@@ -130,7 +130,7 @@ extension XCTestCase {
       alert.waitForExistence(timeout: 10), "no alert “\(title)”", file: file, line: line)
     XCTAssertTrue(
       alert.staticTexts[message].exists, "the alert says otherwise", file: file, line: line)
-    if inEitherAppearance {
+    if both {
       inLightAndDark(file: file, line: line) { appearance in screenshot(name, in: appearance) }
     } else {
       screenshot(name)
@@ -141,17 +141,17 @@ extension XCTestCase {
 
   /// Asserts that the alert that says why a favorite stays shows, keeps a
   /// screenshot of it under the name given, or one in light and one in dark
-  /// where `inEitherAppearance`, and closes it.
+  /// where `inLightAndDark` is true, and closes it.
   @MainActor
   func assertTheFavoriteStays(
-    screenshot name: String, inEitherAppearance: Bool = false, in app: XCUIApplication,
+    screenshot name: String, inLightAndDark both: Bool = false, in app: XCUIApplication,
     file: StaticString = #filePath, line: UInt = #line
   ) {
     assertTheAlert(
       "Favorites Are Always Kept",
       says:
         "This photo is a favorite. To stop keeping it, remove it from your favorites in Photos first.",
-      screenshot: name, inEitherAppearance: inEitherAppearance, in: app, file: file, line: line)
+      screenshot: name, inLightAndDark: both, in: app, file: file, line: line)
   }
 
   /// Asserts that the alert that says why the last Keeper of a Photo Group
