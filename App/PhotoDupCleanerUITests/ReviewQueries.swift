@@ -53,10 +53,15 @@ extension XCUIApplication {
   }
 
   /// What the Similar Photos tab says once no Photo Group is left to review
-  /// and at least one is reviewed: "All groups reviewed".
+  /// and at least one is reviewed: "All groups reviewed", as the Celebration
+  /// of the last review (spec 0006), which VoiceOver reads as one, with how
+  /// many Photo Groups the Reviewed tab lists, as "All groups reviewed, 2
+  /// groups on the Reviewed tab", and which the query finds by its
+  /// identifier, "All groups reviewed", alone: XCTest finds its title inside
+  /// it too, a text of that label.
   @MainActor
   var allPhotoGroupsReviewed: XCUIElement {
-    staticTexts["All groups reviewed"]
+    staticTexts.matching(NSPredicate(format: "identifier == %@", "All groups reviewed")).firstMatch
   }
 
   /// The button below "All groups reviewed" that selects the Reviewed tab.

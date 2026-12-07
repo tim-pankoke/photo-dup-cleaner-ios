@@ -220,10 +220,13 @@ public final class LibraryModel {
     photoGroups.filter(\.isReviewed)
   }
 
-  /// Whether the Similar Photos tab says "All groups reviewed": where there
-  /// are Photo Groups, and every one of them is reviewed. Where there are
-  /// none, it says "No similar photos found" instead, or what it says before
-  /// the first Scan.
+  /// Whether the Similar Photos tab says "All groups reviewed", as the
+  /// Celebration of the last review (spec 0006, The Celebrations), with how
+  /// many Photo Groups the Reviewed tab lists, at least one: where there are
+  /// Photo Groups, and every one of them is reviewed. Where there are none,
+  /// it says "No similar photos found" instead, or what it says before the
+  /// first Scan. Only a review starts the Celebration, whose burst then
+  /// plays (`celebrationsOfTheLastReview`); otherwise it shows still.
   public var showsAllPhotoGroupsReviewed: Bool {
     !photoGroups.isEmpty && photoGroupsToReview.isEmpty
   }

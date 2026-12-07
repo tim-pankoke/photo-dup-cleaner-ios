@@ -5,8 +5,9 @@
 # color by build setting, in Debug and Release; it compiles without a
 # warning; and each color holds 4.5:1 contrast on iOS's backgrounds it sits
 # on, as each label does on its fill, where white on the dark fills would
-# not; and every button the app fills with a prominent style takes the label
-# on its fill with it. make check runs it.
+# not; the yellow of the Celebrations and the checkmark on it are the same in
+# light and dark; and every button the app fills with a prominent style takes
+# the label on its fill with it. make check runs it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -15,14 +16,18 @@ root=$(cd "$here/../.." && pwd)
 catalog=$root/App/PhotoDupCleaner/Colors.xcassets
 
 # The colors of the spec, each with its light and its dark value: the four of
-# the app, and the labels on the fills of three of them.
+# the app, the labels on the fills of three of them, and the yellow of the
+# Celebrations, the sun of the icon, with the checkmark on it, each the same
+# in light and dark (spec 0006, The Celebrations).
 colors='accent #2B5FD0 #6AA6FF
 keep #157339 #3DDC84
 danger #C9281C #FF6B5E
 notice #9A5200 #FFB340
 labelOnAccent #FFFFFF #0B1530
 labelOnKeep #FFFFFF #062A14
-labelOnDanger #FFFFFF #2A0805'
+labelOnDanger #FFFFFF #2A0805
+celebration #FFD34D #FFD34D
+labelOnCelebration #14132B #14132B'
 
 for configuration in Debug Release; do
   settings=$(app_settings "$root" "$configuration")
@@ -110,6 +115,11 @@ for fill in accent keep danger; do
   done
   check "where white would not on $fill in dark" falls_short '#FFFFFF' "$(value "$fill" dark)"
 done
+# The yellow is no text, and sits on iOS's backgrounds without their
+# contrast; its checkmark holds it on the yellow, where white would not.
+check "labelOnCelebration holds 4.5:1 on celebration" \
+  holds "$(value labelOnCelebration light)" "$(value celebration light)"
+check "where white would not on celebration" falls_short '#FFFFFF' "$(value celebration light)"
 
 # A button the app fills with a prominent style takes the label on its fill
 # with it, through buttonStyle(_:filledWith:) in TheAppsLook.swift: the
