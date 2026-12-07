@@ -164,8 +164,8 @@ struct PhotoGroupsSection: View {
 /// reveals the button, which acts on a tap. Once the model holds the review,
 /// the Photo Group leaves the list for the Reviewed tab; nothing is deleted
 /// before the Delete button there, its summary and iOS's own question.
-/// Done is in the app's accent, with its checkmark in the label on accent
-/// (`Image.onAccent(systemName:)`), and Keep All in iOS's gray (spec 0006,
+/// Done is filled with the app's accent, with its checkmark in the label on
+/// accent (`FilledSwipeAction`), and Keep All in iOS's gray (spec 0006,
 /// Colors). VoiceOver offers both as actions of the row, as SwiftUI does for
 /// swipe actions.
 private struct ReviewSwipes: ViewModifier {
@@ -176,16 +176,9 @@ private struct ReviewSwipes: ViewModifier {
   func body(content: Content) -> some View {
     content
       .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-        Button {
+        FilledSwipeAction(title: "Done", systemImage: "checkmark", fill: .accent) {
           Task { await model.confirm(photoGroupID) }
-        } label: {
-          Label {
-            Text("Done")
-          } icon: {
-            Image.onAccent(systemName: "checkmark")
-          }
         }
-        .tint(.accentColor)
       }
       .swipeActions(edge: .leading, allowsFullSwipe: true) {
         Button("Keep All", systemImage: "photo.stack") {

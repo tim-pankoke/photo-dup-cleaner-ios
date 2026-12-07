@@ -5,7 +5,8 @@
 # color by build setting, in Debug and Release; it compiles without a
 # warning; and each color holds 4.5:1 contrast on iOS's backgrounds it sits
 # on, as each label does on its fill, where white on the dark fills would
-# not. make check runs it.
+# not; and every button the app fills with a prominent style takes the label
+# on its fill with it. make check runs it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -109,5 +110,13 @@ for fill in accent keep danger; do
   done
   check "where white would not on $fill in dark" falls_short '#FFFFFF' "$(value "$fill" dark)"
 done
+
+# A button the app fills with a prominent style takes the label on its fill
+# with it, through buttonStyle(_:filledWith:) in TheAppsLook.swift: the
+# prominent style alone draws its label white, which falls short on the dark
+# fills, as above. grep names each file and line that sets one alone.
+check "every button filled with a prominent style takes the label on its fill" \
+  fails grep -rnE --include='*.swift' '\.buttonStyle\(\.(bordered|glass)Prominent\)' \
+  "$root/App/PhotoDupCleaner"
 
 finish

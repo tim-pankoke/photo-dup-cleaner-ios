@@ -3,12 +3,12 @@ import XCTest
 // The app's own colors, the green Keep mark and the rounded titles (spec
 // 0006, Colors, The Keep mark and Titles), each screen in light and in dark,
 // the device's appearance set by the test (`inLightAndDark(_:_:)`): the
-// accent on buttons, the Done swipe and the Scan's progress bar, keep on the
-// Keep mark of a Keeper, danger on every destructive control the app draws,
-// and notice on "Changed since your choice". Each test looks for the color
-// among the pixels of what shows it (`assertShows(_:in:on:atLeast:)`). The
-// rounded design of the titles, large and inline, shows in the screenshots
-// alone.
+// accent on buttons, with the label on accent on those it fills, the Done
+// swipe and the Scan's progress bar, keep on the Keep mark of a Keeper,
+// danger on every destructive control the app draws, and notice on "Changed
+// since your choice". Each test looks for the color among the pixels of what
+// shows it (`assertShows(_:in:on:atLeast:)`). The rounded design of the
+// titles, large and inline, shows in the screenshots alone.
 final class ColorsAndTitlesTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -190,6 +190,22 @@ final class ColorsAndTitlesTests: XCTestCase {
     inLightAndDark { appearance in
       assertShows(.accent, in: appearance, on: app.progressIndicators.firstMatch, atLeast: 0.1)
       screenshot("1012-the-scans-progress-bar-in-the-accent", in: appearance)
+    }
+  }
+
+  /// Under denied Access, "Open Settings" is filled with the accent, with
+  /// the label on accent on it, as every button filled with it.
+  @MainActor
+  func testOpenSettingsWithoutAccessIsInTheAccentWithItsLabelOnIt() {
+    let app = XCUIApplication.onStandIns(fixture: "small", access: "denied")
+    app.launch()
+    XCTAssertTrue(app.noAccessToPhotos.waitForExistence(timeout: 10))
+    let openSettings = app.buttons["Open Settings"]
+
+    inLightAndDark { appearance in
+      assertShows(.accent, in: appearance, on: openSettings, atLeast: 0.3)
+      assertShows(.labelOnAccent, in: appearance, on: openSettings, atLeast: 0.002)
+      screenshot("1014-without-access-open-settings-in-the-accent", in: appearance)
     }
   }
 

@@ -228,13 +228,10 @@ private struct FindSimilarPhotosButton: View {
 
   var body: some View {
     if model.canStartScan {
-      Button {
+      Button("Find Similar Photos") {
         Task { await model.scan() }
-      } label: {
-        Text("Find Similar Photos")
-          .foregroundStyle(Color(.labelOnAccent))
       }
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.borderedProminent, filledWith: .accent)
     }
   }
 }

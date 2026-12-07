@@ -120,7 +120,7 @@
             } label: {
               Text(verbatim: "Back to the Readout")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.borderedProminent, filledWith: .accent)
           }
           .padding(.vertical, 8)
           .frame(maxWidth: .infinity)

@@ -19,11 +19,9 @@ struct DeleteButtonBar: View {
       VStack(spacing: 8) {
         Button(role: .destructive, action: openTheSummary) {
           DeletePhotosLabel(photos: photos)
-            .foregroundStyle(Color(.labelOnDanger))
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassProminent)
-        .tint(Color(.danger))
+        .buttonStyle(.glassProminent, filledWith: .danger)
         .controlSize(.large)
         .disabled(!model.canDelete)
         .accessibilityIdentifier("Delete Button")

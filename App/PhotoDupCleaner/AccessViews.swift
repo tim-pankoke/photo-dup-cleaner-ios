@@ -4,7 +4,8 @@ import UIKit
 
 /// The screen under denied or restricted Access: that the app cannot find
 /// similar photos without it, and the button that opens the app's page in
-/// Settings, where the User can change it. It offers no Scan.
+/// Settings, where the User can change it, filled with the app's accent,
+/// with the label on accent on it (spec 0006, Colors). It offers no Scan.
 struct NoAccessView: View {
   @Environment(\.openURL) private var openURL
 
@@ -21,7 +22,7 @@ struct NoAccessView: View {
           openURL(settings)
         }
       }
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.borderedProminent, filledWith: .accent)
     }
   }
 }

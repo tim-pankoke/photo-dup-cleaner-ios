@@ -199,10 +199,9 @@ private struct ReviewButtons: View {
         review(with: model.confirm)
       } label: {
         Text("Done")
-          .foregroundStyle(Color(.labelOnAccent))
           .frame(maxWidth: .infinity)
       }
-      .buttonStyle(.glassProminent)
+      .buttonStyle(.glassProminent, filledWith: .accent)
     }
     .controlSize(.large)
     .padding(.horizontal, 20)

@@ -20,7 +20,7 @@ struct KeepCheckmark: View {
     Image(systemName: isKept ? "checkmark.circle.fill" : "circle")
       .symbolRenderingMode(.palette)
       // The empty circle has the one layer, white.
-      .foregroundStyle(isKept ? Color(.labelOnKeep) : .white, Color(.keep))
+      .foregroundStyle(isKept ? Fill.keep.label : .white, Fill.keep.color)
       .background(
         Circle().fill(isKept ? AnyShapeStyle(.white) : AnyShapeStyle(.black.opacity(0.25)))
       )
