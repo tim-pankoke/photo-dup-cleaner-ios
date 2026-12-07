@@ -89,6 +89,52 @@ final class FullScreenViewTests: XCTestCase {
     screenshot("65-at-the-first-photo-of-the-photo-group-a-swipe-back-shows-no-other")
   }
 
+  /// Where each Original comes at once (`--original-pace 0`), as on the
+  /// iPhone, where it comes in a fraction of a second, so while the swipe to
+  /// its Photo still moves, each swipe still ends on one Photo, whole and in
+  /// the middle of the screen, and not between two, each in part: the first
+  /// after the view opens too, whose Photo's page the view has not made yet.
+  /// A tap on the dots to the right of the dot of the Photo shown shows the
+  /// next, whole too. On the four shots of the series Fixture, taken half a
+  /// minute apart from 1 June 2026, 12:10 UTC, newest first.
+  @MainActor
+  func testASwipeEndsOnOnePhotoWholeWhereItsOriginalComesWhileTheSwipeMoves() {
+    let app = XCUIApplication.onStandIns(fixture: "series")
+    app.setLaunchArgument("--original-pace", to: "0")
+    app.launch()
+    app.scanUntilItIsComplete(photos: 12)
+    app.openPhotoGroup(1, photos: 4)
+    app.openFullScreen(photo: 0)
+    app.assertOneOriginalShowsWhole()
+
+    app.swipeLeft()
+
+    app.assertOneOriginalShowsWhole()
+    app.assertFullScreenShows(
+      photo: 1, of: 4, taken: Date(timeIntervalSince1970: 1_780_315_860),
+      resolution: "4032 × 3024")
+    screenshot("973-a-swipe-ends-on-one-photo-whose-original-came-while-it-moved")
+
+    app.swipeLeft()
+    app.assertOneOriginalShowsWhole()
+    app.swipeLeft()
+    app.assertOneOriginalShowsWhole()
+    app.swipeRight()
+
+    app.assertOneOriginalShowsWhole()
+    app.assertFullScreenShows(
+      photo: 2, of: 4, taken: Date(timeIntervalSince1970: 1_780_315_830),
+      resolution: "4032 × 3024")
+    screenshot("974-a-swipe-back-ends-on-one-photo-whole-too")
+
+    app.pageIndicator.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+
+    app.assertOneOriginalShowsWhole()
+    app.assertFullScreenShows(
+      photo: 3, of: 4, taken: Date(timeIntervalSince1970: 1_780_315_800),
+      resolution: "4032 × 3024")
+  }
+
   /// The copies-far-apart-offline Fixture's Photo Group holds the Photos of
   /// the copies-far-apart Fixture's, of which the newest, the copy saved a
   /// year later, has an Original that never comes, as one only in iCloud
@@ -121,8 +167,11 @@ final class FullScreenViewTests: XCTestCase {
     app.swipeLeft()
 
     assertFullScreenShowsTheCopies(photo: 1, in: app)
+    // The first Photo's page stays beside the screen, where XCTest cannot
+    // tell whether its text is hittable.
     XCTAssertFalse(
-      notLoaded.exists && notLoaded.isHittable, "the next Photo says that it did not load")
+      notLoaded.exists && app.frame.intersects(notLoaded.frame),
+      "the next Photo says that it did not load")
   }
 
   /// The Keep button of the full-screen view marks the newest copy, which is

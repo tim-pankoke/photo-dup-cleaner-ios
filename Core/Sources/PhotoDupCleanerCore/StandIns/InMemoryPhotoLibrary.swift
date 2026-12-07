@@ -78,7 +78,9 @@
     /// that a test can tell what the launch arguments chose.
     public let readingPace: Duration
     private let pace: Duration
-    private let originalPace: Duration
+    /// How long the library takes for each Original, so that a test can tell
+    /// what the launch arguments chose.
+    public let originalPace: Duration
     private let thumbnailsAskedFor = Mutex<[Request]>([])
     private let originalsAskedFor = Mutex<[Photo.ID]>([])
     /// How many of the Photos it hands out, in creation order, the library

@@ -61,7 +61,9 @@ final class PlainWordsTests: XCTestCase {
       app.gridPhotos.element(boundBy: 1).keepMarks.firstMatch.waitForExistence(timeout: 10))
 
     app.openFullScreen(photo: 0)
-    try assertPlainWords(showing: app.images["Original"], in: app)
+    // The page of the next Photo is made beside the screen, with its own
+    // Original: the first is of the Photo shown.
+    try assertPlainWords(showing: app.images.matching(identifier: "Original").firstMatch, in: app)
     app.closeTheFullScreenView(photos: 3)
     app.backToSimilarPhotos.tap()
 

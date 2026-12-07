@@ -69,6 +69,17 @@
     #expect(model.photosInLibrary == 2)
   }
 
+  @MainActor @Test func aReleaseBuildIgnoresTheOriginalPaceArgumentEvenWithoutSeconds()
+    async throws
+  {
+    let model = try launch("--stand-ins", "small", "--original-pace").model
+
+    await model.scan()
+
+    #expect(model.scanState == .complete)
+    #expect(model.photosInLibrary == 2)
+  }
+
   @MainActor @Test func aReleaseBuildIgnoresTheContinuedTaskArgumentAndSubmitsTheScanToIOS()
     async throws
   {

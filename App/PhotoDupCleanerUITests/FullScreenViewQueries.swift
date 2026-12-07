@@ -25,12 +25,44 @@ extension XCUIApplication {
   }
 
   /// The Original that the full-screen view shows, once it has loaded: of
-  /// the Originals of the pages a swipe leads to, the one on the screen.
+  /// the Originals of the pages a swipe leads to, the one on the screen. The
+  /// pages beside the screen stay, and XCTest cannot tell whether an
+  /// Original there is hittable, so it asks only of the one on the screen.
   @MainActor
   var shownOriginal: XCUIElement? {
     images.matching(identifier: "Original").allElementsBoundByIndex.first {
-      $0.isHittable && frame.contains($0.frame)
+      frame.contains($0.frame) && $0.isHittable
     }
+  }
+
+  /// The frames of the Originals that the full-screen view shows at least in
+  /// part on the screen: one, whole, once a swipe has ended; two, each in
+  /// part, where it ended between two Photos.
+  @MainActor
+  var framesOfTheOriginalsOnTheScreen: [CGRect] {
+    images.matching(identifier: "Original").allElementsBoundByIndex.map(\.frame).filter {
+      let onTheScreen = $0.intersection(frame)
+      return !onTheScreen.isNull && onTheScreen.width > 1 && onTheScreen.height > 1
+    }
+  }
+
+  /// Asserts that the full-screen view shows one Original alone on the
+  /// screen, in its middle, once it has loaded: where a swipe ended between
+  /// two Photos, it shows the two, each in part, and neither in the middle.
+  @MainActor
+  func assertOneOriginalShowsWhole(file: StaticString = #filePath, line: UInt = #line) {
+    let middle = frame.midX
+    let whole = XCTNSPredicateExpectation(
+      predicate: NSPredicate { app, _ in
+        guard let frames = (app as? XCUIApplication)?.framesOfTheOriginalsOnTheScreen else {
+          return false
+        }
+        return frames.count == 1 && abs(frames[0].midX - middle) < 1
+      }, object: self)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [whole], timeout: 10), .completed,
+      "not one Original alone in the middle of the screen: \(framesOfTheOriginalsOnTheScreen)",
+      file: file, line: line)
   }
 
   /// Opens the Photo at the position given, newest first from 0, of the Photo
