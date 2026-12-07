@@ -85,7 +85,7 @@ final class ColorsAndTitlesTests: XCTestCase {
   /// marks the second Photo, the copy saved three months later, Keep beside
   /// the oldest, and opens it full-screen, where they toggle Keep off again.
   @MainActor
-  func testTheKeepMarkOfAKeeperIsGreenAfterAToggleAndInTheFullScreenView() throws {
+  func testTheKeepMarkOfAKeeperIsGreenAfterAToggleAndInTheFullScreenView() {
     let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies()
     let toggled = app.gridPhotos.element(boundBy: 1).keepToggle
 
