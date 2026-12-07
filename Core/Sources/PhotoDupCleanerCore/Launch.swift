@@ -57,6 +57,12 @@ import Foundation
 ///   so that the library check at launch and on each return to the
 ///   foreground can be watched while it reads them. Without `--stand-ins`,
 ///   it changes nothing.
+/// - `--original-pace <seconds>` has the in-memory library take that many
+///   seconds, a whole number from 0 on, for each Original, in place of the
+///   Fixtures' five (`Fixture.originalPace`): with 0, it hands each out at
+///   once, as the iPhone does in a fraction of a second, so that one comes
+///   while a swipe in the full-screen view still moves. Without
+///   `--stand-ins`, it changes nothing.
 /// - `--stand-in-analyzer` analyzes the real library with the Stand-in
 ///   analyzer, since Vision gives no usable results in the simulator, as the
 ///   smoke test runs on the simulator's own library, and in the Readout the
@@ -116,7 +122,7 @@ public struct Launch {
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
           fixture: fixture, readingPace: options.readingPace, pace: fixture.pace,
-          originalPace: Fixture.originalPace, access: options.access, whenAsked: nil,
+          originalPace: options.originalPace, access: options.access, whenAsked: nil,
           holdingAfter: options.holdsAfter, deleting: options.deleting)
         self.standIns = standIns
         // The store `--empty-store` erased holds the Fixture's Decisions.
@@ -164,6 +170,10 @@ public struct Launch {
     case missingReadingPace
     /// `--reading-pace` gives no whole number of seconds from 0 on.
     case invalidReadingPace(String)
+    /// `--original-pace` is the last argument.
+    case missingOriginalPace
+    /// `--original-pace` gives no whole number of seconds from 0 on.
+    case invalidOriginalPace(String)
     /// `--continued-task` is the last argument.
     case missingContinuedTaskAnswer
     /// `--continued-task` names no answer there is.
@@ -190,6 +200,8 @@ private struct LaunchOptions {
     var holdsAfter: Int?
     /// How long the Stand-ins take each time they hand out their Photos.
     var readingPace = Duration.zero
+    /// How long the Stand-ins take for each Original.
+    var originalPace = Fixture.originalPace
     /// Whether the real library is analyzed with the Stand-in analyzer.
     var analyzesWithTheStandIn = false
     var showsTheReadout = false
@@ -233,6 +245,12 @@ private struct LaunchOptions {
         invalid: LaunchArgumentError.invalidReadingPace)
       {
         readingPace = .seconds(seconds)
+      }
+      if let seconds = try Self.wholeNumber(
+        after: "--original-pace", in: arguments, missing: .missingOriginalPace,
+        invalid: LaunchArgumentError.invalidOriginalPace)
+      {
+        originalPace = .seconds(seconds)
       }
       if let name = try Self.value(of: "--stand-ins", in: arguments, missing: .missingFixture) {
         guard let fixture = Fixture.named(name) else {

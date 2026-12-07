@@ -493,6 +493,47 @@
     }
   }
 
+  /// The Stand-ins' library takes its Original's pace for each Original
+  /// (`InMemoryPhotoLibraryTests`).
+  @MainActor @Test
+  func theOriginalPaceArgumentHasTheStandInsTakeThatManySecondsForEachOriginal() throws {
+    let launch = try launch("--stand-ins", "small", "--original-pace", "1")
+
+    #expect(launch.standIns?.originalPace == .seconds(1))
+  }
+
+  /// As on the iPhone, where an Original comes in a fraction of a second, so
+  /// that it may come while a swipe in the full-screen view still moves.
+  @MainActor @Test func withAnOriginalPaceOfZeroSecondsTheStandInsHandOutEachOriginalAtOnce()
+    throws
+  {
+    let launch = try launch("--stand-ins", "small", "--original-pace", "0")
+
+    #expect(launch.standIns?.originalPace == .zero)
+  }
+
+  @MainActor @Test
+  func withoutTheOriginalPaceArgumentTheStandInsTakeTheFixturesPaceForEachOriginal()
+    throws
+  {
+    #expect(try launch("--stand-ins", "small").standIns?.originalPace == Fixture.originalPace)
+  }
+
+  @MainActor @Test func theOriginalPaceArgumentWithoutSecondsStopsTheLaunch() {
+    #expect(throws: LaunchArgumentError.missingOriginalPace) {
+      try launch("--stand-ins", "small", "--original-pace")
+    }
+  }
+
+  @MainActor @Test(arguments: ["-1", "ten", "2.5", ""])
+  func theOriginalPaceArgumentWithSecondsThatAreNoWholeNumberFromZeroOnStopsTheLaunch(
+    seconds: String
+  ) {
+    #expect(throws: LaunchArgumentError.invalidOriginalPace(seconds)) {
+      try launch("--stand-ins", "small", "--original-pace", seconds)
+    }
+  }
+
   @MainActor @Test func theStandInsOfAFixtureThatChangesWhileTheAppIsAwayChangeOnceTheAppLeft()
     async throws
   {

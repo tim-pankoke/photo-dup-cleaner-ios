@@ -20,7 +20,8 @@
     /// Photos, so that a person, or a UI test, sees the full-screen view's
     /// progress while it loads: long enough for a UI test to find it after
     /// its tap and keep a screenshot, on a slow CI runner too, and short
-    /// enough to wait for, at each swipe to another Photo.
+    /// enough to wait for, at each swipe to another Photo. `--original-pace`
+    /// sets another.
     public static let originalPace = Duration.seconds(5)
     /// The Access the app starts with on the Fixture, unless a launch
     /// argument chooses another.

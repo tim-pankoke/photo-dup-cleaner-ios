@@ -14,6 +14,12 @@ import SwiftUI
 /// so that the Photo Group screen shows the same Keepers once it closes. Its
 /// close button returns to the Photo Group screen, and so cancels an Original
 /// still loading.
+///
+/// Its pages are a horizontal scroll view that pages, and not a `TabView`
+/// with the page style: on iOS 26, that stops a swipe where it is, between
+/// two Photos, each in part, when the content of a page changes while the
+/// swipe moves, as when its Original comes, which on the iPhone takes a
+/// fraction of a second.
 struct FullScreenPhotoView: View {
   /// The identifiers of the Photos of the Photo Group it opened on.
   let opened: PhotoGroup.ID
@@ -46,18 +52,34 @@ struct FullScreenPhotoView: View {
     .preferredColorScheme(.dark)
   }
 
-  /// A page for each Photo of the Photo Group, each with its Original, and
-  /// the details and the Keep button of the Photo shown, or of its newest
-  /// where the Photo shown has left it since (`photoOrItsNewest(_:)`).
+  /// A page for each Photo of the Photo Group, each with its Original and
+  /// as large as the screen, and the dots, details and Keep button of the
+  /// Photo shown, or of its newest where the Photo shown has left it since
+  /// (`photoOrItsNewest(_:)`).
   private func pages(of photoGroup: PhotoGroup) -> some View {
     let shownPhoto = photoGroup.photoOrItsNewest(shown)
-    return TabView(selection: $shown) {
-      ForEach(photoGroup.photos) { photo in
-        OriginalPage(photo: photo, model: model)
-          .tag(photo.id)
+    let photos = photoGroup.photos
+    return ScrollViewReader { proxy in
+      ScrollView(.horizontal) {
+        LazyHStack(spacing: 0) {
+          ForEach(photos) { photo in
+            OriginalPage(photo: photo, model: model)
+              .containerRelativeFrame([.horizontal, .vertical])
+          }
+        }
+        .scrollTargetLayout()
+      }
+      .scrollTargetBehavior(.paging)
+      .scrollPosition(id: Binding(get: { shown }, set: { if let photo = $0 { shown = photo } }))
+      .scrollIndicators(.hidden)
+      // The scroll position alone opens the view on the first Photo where
+      // the one tapped is the second, as the second's page is made already,
+      // and so counts as in view; and so does a scroll in `onAppear`. Once
+      // the pages have appeared, the scroll lands on it.
+      .task {
+        proxy.scrollTo(shown, anchor: .center)
       }
     }
-    .tabViewStyle(.page(indexDisplayMode: .always))
     .background(.black)
     // So that the page, its details and its Keep button are of one Photo.
     .onChange(of: photoGroup.id) {
@@ -70,25 +92,75 @@ struct FullScreenPhotoView: View {
     // their icon alone, and which VoiceOver reads as not selected whatever
     // the Keep mark.
     .safeAreaInset(edge: .bottom) {
-      HStack {
-        if shownPhoto.isFavorite {
-          FavoriteHeart()
-            .font(.title2)
+      VStack(spacing: 8) {
+        PageDots(
+          count: photos.count, current: photos.firstIndex(of: shownPhoto) ?? 0
+        ) { page in
+          withAnimation { shown = photos[page].id }
         }
-        Spacer()
-        KeepToggle(
-          photo: shownPhoto.id, photoGroup: photoGroup, model: model, refusal: $refusal,
-          showsItsName: true
-        )
-        .font(.title3)
-        .buttonStyle(.glass)
+        HStack {
+          if shownPhoto.isFavorite {
+            FavoriteHeart()
+              .font(.title2)
+          }
+          Spacer()
+          KeepToggle(
+            photo: shownPhoto.id, photoGroup: photoGroup, model: model, refusal: $refusal,
+            showsItsName: true
+          )
+          .font(.title3)
+          .buttonStyle(.glass)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("Below the Photo")
       }
-      .padding(.horizontal, 20)
-      .padding(.vertical, 8)
-      .accessibilityElement(children: .contain)
-      .accessibilityIdentifier("Below the Photo")
+      .padding(.top, 8)
     }
     .keeperMarkRefusalAlert($refusal)
+  }
+}
+
+/// The dots below the Photo, one for each Photo of its Photo Group, which
+/// show which of them the full-screen view shows, as iOS draws them on its
+/// own pages: VoiceOver reads them as "page 2 of 3", and a tap on them, or a
+/// swipe on them up or down with VoiceOver, shows the next or the previous
+/// Photo, which `show` is given the position of, from 0.
+private struct PageDots: UIViewRepresentable {
+  let count: Int
+  let current: Int
+  let show: (Int) -> Void
+
+  func makeUIView(context: Context) -> UIPageControl {
+    let dots = UIPageControl()
+    dots.addTarget(
+      context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+    return dots
+  }
+
+  func updateUIView(_ dots: UIPageControl, context: Context) {
+    context.coordinator.show = show
+    dots.numberOfPages = count
+    dots.currentPage = current
+  }
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator(show: show)
+  }
+
+  /// Hands the page the User chose on the dots to `show`.
+  @MainActor
+  final class Coordinator: NSObject {
+    var show: (Int) -> Void
+
+    init(show: @escaping (Int) -> Void) {
+      self.show = show
+    }
+
+    @objc func changed(_ dots: UIPageControl) {
+      show(dots.currentPage)
+    }
   }
 }
 
