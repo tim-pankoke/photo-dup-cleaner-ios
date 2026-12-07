@@ -7,12 +7,13 @@ import SwiftUI
 /// the body of a list's row; and under it the count in large rounded
 /// numbers, at the size of the large title, which scale with Dynamic Type as
 /// it does, over its words. Every other text keeps its text style.
-/// VoiceOver reads it as one element, the title and then the count with its
-/// words, as "All groups reviewed, 37 groups on the Reviewed tab", and not
-/// the burst. The Celebration of the last review draws it, on the Similar
-/// Photos tab (`AllPhotoGroupsReviewed`); its title is optional, so that the
-/// Celebration of a Deletion that deleted Photos, which has none, can draw
-/// it too.
+/// VoiceOver reads it as one element, the title, where it has one, and then
+/// the count with its words, as "All groups reviewed, 37 groups on the
+/// Reviewed tab" or "4 Photos Deleted", and not the burst. The Celebration of
+/// the last review draws it with its title, on the Similar Photos tab
+/// (`AllPhotoGroupsReviewed`), and the Celebration of a Deletion that
+/// deleted Photos without one, as what the Deletion came to
+/// (`DeletionResultView`).
 ///
 /// The burst plays where it is due, once: as the Celebration shows, or at
 /// once where it shows already; and then it is marked as played, so that it

@@ -27,7 +27,7 @@ final class CelebrationsTests: XCTestCase {
 
     assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
-      assertShowsTheBurst(in: appearance, in: app)
+      assertShowsTheBurst(on: app.allPhotoGroupsReviewed, in: appearance)
       screenshot(
         "1100-done-on-the-last-photo-group-to-review-ends-on-the-celebration", in: appearance)
     }
@@ -43,7 +43,7 @@ final class CelebrationsTests: XCTestCase {
 
     assertTheCelebration(reviewedPhotoGroups: 1, in: app)
     inLightAndDark { appearance in
-      assertShowsTheBurst(in: appearance, in: app)
+      assertShowsTheBurst(on: app.allPhotoGroupsReviewed, in: appearance)
       screenshot("1101-keep-all-on-the-only-photo-group-celebrates-one-group", in: appearance)
     }
   }
@@ -61,7 +61,7 @@ final class CelebrationsTests: XCTestCase {
 
     assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
-      assertShowsTheBurst(in: appearance, in: app)
+      assertShowsTheBurst(on: app.allPhotoGroupsReviewed, in: appearance)
       screenshot("1102-a-swipe-on-the-last-row-to-review-ends-on-the-celebration", in: appearance)
     }
 
@@ -71,7 +71,7 @@ final class CelebrationsTests: XCTestCase {
 
     assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
-      assertShowsTheBurst(in: appearance, in: app)
+      assertShowsTheBurst(on: app.allPhotoGroupsReviewed, in: appearance)
       screenshot("1103-on-a-later-visit-the-celebration-shows-still", in: appearance)
     }
   }
@@ -97,7 +97,7 @@ final class CelebrationsTests: XCTestCase {
     assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     let heightAtTheDefaultSize = app.allPhotoGroupsReviewed.frame.height
     inLightAndDark { appearance in
-      assertShowsTheBurst(in: appearance, in: app)
+      assertShowsTheBurst(on: app.allPhotoGroupsReviewed, in: appearance)
       screenshot("1104-on-a-relaunch-the-celebration-shows-still", in: appearance)
     }
 
@@ -113,7 +113,7 @@ final class CelebrationsTests: XCTestCase {
       app.allPhotoGroupsReviewed.frame.height - heightAtTheDefaultSize, grown, accuracy: 3,
       "the Celebration does not grow with the text size")
     inLightAndDark { appearance in
-      assertShowsTheBurst(in: appearance, in: app)
+      assertShowsTheBurst(on: app.allPhotoGroupsReviewed, in: appearance)
       screenshot("1105-at-a-larger-text-size-the-celebrations-count-grows", in: appearance)
     }
   }
@@ -126,7 +126,7 @@ final class CelebrationsTests: XCTestCase {
 
     assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
-      assertShowsTheBurst(in: appearance, in: app)
+      assertShowsTheBurst(on: app.allPhotoGroupsReviewed, in: appearance)
       screenshot("1106-under-reduce-motion-the-celebration-shows-still", in: appearance)
     }
   }
@@ -170,23 +170,5 @@ final class CelebrationsTests: XCTestCase {
     XCTAssertTrue(app.goToReviewed.exists, "no Go to Reviewed", file: file, line: line)
     app.assertTheTabLists(photoGroupsOf: [], file: file, line: line)
     app.assertTheTabBar(selecting: .similarPhotos, file: file, line: line)
-  }
-
-  /// Asserts that "All groups reviewed" shows the burst of the Celebration
-  /// in the appearance given: its rays and its disc in the yellow of the
-  /// Celebrations, in at least 3 % of what it covers, and the dark checkmark
-  /// on the disc. Its count and its words are those of
-  /// `assertTheCelebration(reviewedPhotoGroups:in:)`.
-  @MainActor
-  private func assertShowsTheBurst(
-    in appearance: XCUIDevice.Appearance, in app: XCUIApplication,
-    file: StaticString = #filePath, line: UInt = #line
-  ) {
-    assertShows(
-      .celebration, in: appearance, on: app.allPhotoGroupsReviewed, atLeast: 0.03, file: file,
-      line: line)
-    assertShows(
-      .labelOnCelebration, in: appearance, on: app.allPhotoGroupsReviewed, atLeast: 0.001,
-      file: file, line: line)
   }
 }

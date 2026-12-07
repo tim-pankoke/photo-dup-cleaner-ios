@@ -62,11 +62,13 @@ private struct DeletePhotosLabel: View {
 /// changes nothing; once confirmed, what the Deletion does, as it reads the
 /// library again and then waits for iOS's question, adding after 10 seconds
 /// that the app may have to be launched again
-/// (`LibraryModel.suggestsALaunch(at:)`); and then what it came to: how many
-/// Photos were deleted, that nothing was left to delete, or iOS's reason why
-/// deleting failed, and how many Photo Groups came back for review. Where
-/// the User declined iOS's question, and none came back, it closes, as
-/// nothing changed (`DeletionResult.changedNothing`).
+/// (`LibraryModel.suggestsALaunch(at:)`); and then what it came to
+/// (`DeletionResultView`): how many Photos were deleted, as its Celebration,
+/// with a success haptic, that nothing was deleted or left to delete, or
+/// iOS's reason why deleting failed, with an error haptic, and how many
+/// Photo Groups came back for review. Where the User declined iOS's
+/// question, and none came back, it closes, as nothing changed
+/// (`DeletionResult.changedNothing`).
 ///
 /// On the Stand-ins, their own question takes the place of iOS's
 /// (`standInQuestionToDelete(model:)`).
@@ -229,22 +231,35 @@ private struct DeletionUnderWay: View {
   }
 }
 
-/// What the Deletion came to: how many Photos were deleted, nothing as the
-/// User declined, nothing left to delete, or iOS's reason why it failed;
-/// and how many Photo Groups came back for review, since their Photos
-/// changed.
+/// What the Deletion came to, each result with its haptic as it shows (spec
+/// 0006, The Celebrations): where it deleted Photos, its Celebration, whose
+/// burst plays once, as the result shows, and whose count says how many
+/// Photos were deleted, over "Photos Deleted", which VoiceOver reads as one,
+/// as "4 Photos Deleted", and where they are now, with a success haptic;
+/// iOS's reason why it failed, with an error haptic, and nothing as the User
+/// declined, or nothing left to delete, with none, each without a
+/// Celebration; and under each, how many Photo Groups came back for review,
+/// since their Photos changed. The haptics play through SwiftUI's sensory
+/// feedback, which follows iOS's System Haptics setting.
 private struct DeletionResultView: View {
   let result: DeletionResult
+  /// Whether the burst of the Celebration is yet to play: until it plays, as
+  /// the result shows.
+  @State private var burstIsDue = true
+  /// Whether the result shows: false until it appears, so that its haptic,
+  /// which plays as this changes, plays then.
+  @State private var shows = false
 
   var body: some View {
     let sentBack = result.photoGroupsSentBackForReview.count
     VStack(spacing: 16) {
       switch result.answer {
       case .deleted:
-        Label(
-          "^[\(result.photosDeleted) Photo](inflect: true) Deleted", systemImage: "checkmark.circle"
+        Celebration(
+          countInWords: "\(result.photosDeleted) ^[Photo](agreeWithArgument: 1) Deleted",
+          burstIsDue: burstIsDue, markTheBurstPlayed: { burstIsDue = false }
         )
-        .font(.headline)
+        .sensoryFeedback(.success, trigger: shows)
         Text("They are in Recently Deleted in Photos.")
       case .declined:
         Label("Nothing Deleted", systemImage: "xmark.circle")
@@ -252,6 +267,7 @@ private struct DeletionResultView: View {
       case .failed(let reason):
         Label("Could Not Delete", systemImage: "exclamationmark.triangle")
           .font(.headline)
+          .sensoryFeedback(.error, trigger: shows)
         Text(reason)
         Text("Your reviews are kept.")
           .foregroundStyle(.secondary)
@@ -271,5 +287,6 @@ private struct DeletionResultView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("Deletion Result")
+    .onAppear { shows = true }
   }
 }

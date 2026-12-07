@@ -44,6 +44,15 @@ extension XCUIApplication {
     otherElements["Deletion Result"]
   }
 
+  /// The Celebration of a Deletion that deleted Photos, in what it came to:
+  /// the burst, and the count over its words, which VoiceOver reads as one
+  /// element, the count with its words, as given, such as "4 Photos
+  /// Deleted".
+  @MainActor
+  func celebrationOfTheDeletion(_ countInWords: String) -> XCUIElement {
+    deletionResult.staticTexts[countInWords]
+  }
+
   /// The button that closes the Deletion's sheet once it is done.
   @MainActor
   var doneWithTheDeletion: XCUIElement {
@@ -136,16 +145,19 @@ extension XCUIApplication {
     XCTAssertTrue(question.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
-  /// Waits for what the Deletion came to, with its headline as given.
+  /// Waits for what the Deletion came to, and asserts that it says the text
+  /// given: its headline, such as "Nothing Deleted", or, where it deleted
+  /// Photos, the count of its Celebration with its words, which VoiceOver
+  /// reads as one element, such as "4 Photos Deleted"
+  /// (`celebrationOfTheDeletion(_:)`).
   @MainActor
   func assertTheDeletionCameTo(
-    _ headline: String, file: StaticString = #filePath, line: UInt = #line
+    _ text: String, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
       deletionResult.waitForExistence(timeout: 30), "the Deletion does not end", file: file,
       line: line)
-    XCTAssertTrue(
-      deletionResult.staticTexts[headline].exists, "no “\(headline)”", file: file, line: line)
+    XCTAssertTrue(deletionResult.staticTexts[text].exists, "no “\(text)”", file: file, line: line)
   }
 }
 
@@ -159,14 +171,18 @@ extension XCTestCase {
   /// Photos each, newest first, the User reviewed the first, keeping its
   /// favorite copy, and the last, keeping its edited shot, and has yet to
   /// review the one between them, of a Photo and its two favorite copies.
+  /// With `reducingMotion`, its screens move as under iOS's Reduce Motion
+  /// (`reduceMotion()`).
   @MainActor
   func launchedOnTheReviewedPhotoGroups(
     fixture: String = "reviewed", answeringTheDeletion deletion: String? = nil,
-    inTheLocale locale: String? = nil, file: StaticString = #filePath, line: UInt = #line
+    inTheLocale locale: String? = nil, reducingMotion: Bool = false,
+    file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = XCUIApplication.onStandIns(fixture: fixture)
     if let deletion { app.setLaunchArgument("--deletion", to: deletion) }
     if let locale { app.setLaunchArgument("-AppleLocale", to: locale) }
+    if reducingMotion { app.reduceMotion() }
     app.launch()
     app.scanUntilItIsComplete(photos: 13, file: file, line: line)
     app.assertTheTabs(toReview: [3], reviewed: [3, 3], file: file, line: line)
