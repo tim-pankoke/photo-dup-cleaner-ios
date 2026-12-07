@@ -972,15 +972,33 @@ public final class LibraryModel {
   /// Check, a library check and a Deletion leave it as it is.
   public private(set) var reviewsMade = 0
 
+  /// How many times a review left no Photo Group to review since the model
+  /// was made: each Done and Keep All, on a Photo Group's screen or by a
+  /// swipe on its row, that reviewed the last Photo Group to review, so that
+  /// the Similar Photos tab says "All groups reviewed"
+  /// (`showsAllPhotoGroupsReviewed`). Each starts the Celebration of the last
+  /// review (spec 0006, The Celebrations), whose burst the tab plays once.
+  /// Nothing else starts it: a launch on a store whose Photo Groups are all
+  /// reviewed, a Scan, a library check, a Check or a Deletion that leaves
+  /// none to review leave it as it is, and so does a review that leaves one
+  /// to review, or that reviews again a Photo Group reviewed already, as
+  /// where none was left to review before it.
+  public private(set) var celebrationsOfTheLastReview = 0
+
   /// Applies and saves the reviewed Decision that the Photo Group identified
   /// makes, as `confirm(_:)` and `keepAll(_:)` do, and counts the review
-  /// (`reviewsMade`); where the model has no Photo Group of exactly those
+  /// (`reviewsMade`), and, where it reviews the last Photo Group to review,
+  /// the Celebration it starts (`celebrationsOfTheLastReview`), as the
+  /// Decision applies; where the model has no Photo Group of exactly those
   /// Photos, it does nothing.
   private func review(
     _ photoGroupID: PhotoGroup.ID, with reviewedDecision: (PhotoGroup) -> Decision
   ) async {
     guard let photoGroup = photoGroup(photoGroupID) else { return }
     reviewsMade += 1
+    // The reviewed Decision on exactly its Photos makes it reviewed, and so
+    // leaves none to review, at once, before the store saves it.
+    if photoGroupsToReview.map(\.id) == [photoGroupID] { celebrationsOfTheLastReview += 1 }
     await apply(reviewedDecision(photoGroup))
   }
 
