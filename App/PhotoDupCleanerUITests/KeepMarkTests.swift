@@ -5,12 +5,12 @@ import XCTest
 // the device's appearance set by the test (`inLightAndDark(_:_:)`): as a
 // toggle changes the mark, the mark pops, growing a little and settling with
 // a spring, with a haptic; under Reduce Motion it changes without the pop,
-// and the haptic stays. A mark that stays, for a favorite or the
-// last Keeper, neither pops nor gives the haptic, and its alert says why as
-// before. The pop and the haptic show in no screenshot: the tests check the
-// mark each toggle ends on, once it has settled (`waitUntilItSettles(_:)`),
-// green after a toggle on, with its checkmark in the label on keep, and
-// empty after a toggle off.
+// and the haptic stays. A mark that stays, for a favorite or the last Keeper,
+// neither pops nor gives the haptic, and its alert says why as before. The
+// pop and the haptic show in no screenshot: the tests check the mark each
+// toggle ends on, once it has settled (`waitUntilItSettles(_:)`), green after
+// a toggle on, with its checkmark in the label on keep, and empty after a
+// toggle off.
 final class KeepMarkTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
