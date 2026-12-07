@@ -1,9 +1,13 @@
 import PhotoDupCleanerCore
 import SwiftUI
 
-/// The Keep mark of a Photo: a checkmark in a filled circle where the Photo
-/// stays, as its Photo Group keeps it (`PhotoGroup.keeps(_:)`), and an empty
-/// circle where it does not. The Photo Groups list shows it on the thumbnail
+/// The Keep mark of a Photo: a checkmark in a filled circle of the app's
+/// keep green where the Photo stays, as its Photo Group keeps it
+/// (`PhotoGroup.keeps(_:)`), and an empty circle where it does not, each with
+/// a white ring and a shadow, so that it reads on a white sky and on a dark
+/// Photo (spec 0006, The Keep mark). The checkmark is the label on keep,
+/// white in light and dark green in dark, where the lighter green would not
+/// hold 4.5:1 against white. The Photo Groups list shows it on the thumbnail
 /// of each Keeper, the Photo Group screen on every Photo, and the full-screen
 /// view on its Keep button, which `KeepToggle` makes of it on both.
 ///
@@ -15,7 +19,8 @@ struct KeepCheckmark: View {
   var body: some View {
     Image(systemName: isKept ? "checkmark.circle.fill" : "circle")
       .symbolRenderingMode(.palette)
-      .foregroundStyle(.white, .tint)
+      // The empty circle has the one layer, white.
+      .foregroundStyle(isKept ? Color(.labelOnKeep) : .white, Color(.keep))
       .background(
         Circle().fill(isKept ? AnyShapeStyle(.white) : AnyShapeStyle(.black.opacity(0.25)))
       )

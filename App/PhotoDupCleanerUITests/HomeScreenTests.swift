@@ -29,27 +29,4 @@ final class HomeScreenTests: XCTestCase {
     screenshot(
       "90-the-home-screen-shows-photo-cleaner-with-its-icon", of: icon, withoutItsSides: 4)
   }
-
-  /// How many pixels the element shows in the sRGB color given, or one that
-  /// looks the same.
-  @MainActor
-  private func pixelCount(
-    of color: (red: UInt8, green: UInt8, blue: UInt8), in element: XCUIElement
-  ) throws -> Int {
-    let image = try XCTUnwrap(element.screenshot().image.cgImage)
-    let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-    var bytes = [UInt8](repeating: 0, count: 4 * image.width * image.height)
-    try bytes.withUnsafeMutableBytes { buffer in
-      let context = CGContext(
-        data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-        bytesPerRow: 4 * image.width, space: sRGB,
-        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-      try XCTUnwrap(context)
-        .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    }
-    let wanted = [color.red, color.green, color.blue].map(Int.init)
-    return stride(from: 0, to: bytes.count, by: 4).count { pixel in
-      wanted.indices.allSatisfy { abs(Int(bytes[pixel + $0]) - wanted[$0]) <= 12 }
-    }
-  }
 }

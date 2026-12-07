@@ -177,9 +177,10 @@ private struct PhotoCell: View {
 /// which confirms its Keepers as they are marked (`LibraryModel.confirm(_:)`).
 /// Once the model holds the review, the tab the screen was opened from
 /// decides what follows: the next Photo Group to review, or its list
-/// (`PhotoGroupView.afterReview`). The UI tests find them by their
-/// identifier, "Review", apart from the other buttons named Done, such as
-/// the Settings'.
+/// (`PhotoGroupView.afterReview`). Done is filled with the app's accent,
+/// with the label on accent on it (spec 0006, Colors). The UI tests find
+/// them by their identifier, "Review", apart from the other buttons named
+/// Done, such as the Settings'.
 private struct ReviewButtons: View {
   let photoGroup: PhotoGroup
   let model: LibraryModel
@@ -198,6 +199,7 @@ private struct ReviewButtons: View {
         review(with: model.confirm)
       } label: {
         Text("Done")
+          .foregroundStyle(Color(.labelOnAccent))
           .frame(maxWidth: .infinity)
       }
       .buttonStyle(.glassProminent)
