@@ -52,11 +52,15 @@ extension XCUIApplication {
   /// second Photo saved again a year and three months later, each smaller,
   /// and the second Photo, the largest, which ranks first. It asserts that
   /// the Photo Group keeps that oldest Photo alone, as its Suggestion does.
+  /// With `reducingMotion`, its screens move as under iOS's Reduce Motion
+  /// (`reduceMotion()`).
   @MainActor
   static func launchedOnThePhotoGroupOfTheCopies(
-    fixture: String = "copies-far-apart", file: StaticString = #filePath, line: UInt = #line
+    fixture: String = "copies-far-apart", reducingMotion: Bool = false,
+    file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = onStandIns(fixture: fixture)
+    if reducingMotion { app.reduceMotion() }
     app.launch()
     app.scanUntilItIsComplete(photos: 8, file: file, line: line)
     app.openPhotoGroup(0, photos: 3, file: file, line: line)
@@ -110,37 +114,44 @@ func assertKeepers(
 
 extension XCTestCase {
   /// Asserts that the app's alert titled as given shows, and says the
-  /// message given, keeps a screenshot of it under the name given, and
-  /// asserts that it is gone once the User taps OK: the alert that says why
-  /// a Photo stays, on the Photo Group screen and in the full-screen view
+  /// message given, keeps a screenshot of it under the name given, or one in
+  /// light and one in dark (`inLightAndDark(_:_:)`) where `inEitherAppearance`,
+  /// and asserts that it is gone once the User taps OK: the alert that says
+  /// why a Photo stays, on the Photo Group screen and in the full-screen view
   /// alike.
   @MainActor
   func assertTheAlert(
-    _ title: String, says message: String, screenshot name: String, in app: XCUIApplication,
-    file: StaticString = #filePath, line: UInt = #line
+    _ title: String, says message: String, screenshot name: String,
+    inEitherAppearance: Bool = false, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
   ) {
     let alert = app.alerts[title]
     XCTAssertTrue(
       alert.waitForExistence(timeout: 10), "no alert “\(title)”", file: file, line: line)
     XCTAssertTrue(
       alert.staticTexts[message].exists, "the alert says otherwise", file: file, line: line)
-    screenshot(name)
+    if inEitherAppearance {
+      inLightAndDark(file: file, line: line) { appearance in screenshot(name, in: appearance) }
+    } else {
+      screenshot(name)
+    }
     alert.buttons["OK"].tap()
     XCTAssertTrue(alert.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
   /// Asserts that the alert that says why a favorite stays shows, keeps a
-  /// screenshot of it under the name given, and closes it.
+  /// screenshot of it under the name given, or one in light and one in dark
+  /// where `inEitherAppearance`, and closes it.
   @MainActor
   func assertTheFavoriteStays(
-    screenshot name: String, in app: XCUIApplication, file: StaticString = #filePath,
-    line: UInt = #line
+    screenshot name: String, inEitherAppearance: Bool = false, in app: XCUIApplication,
+    file: StaticString = #filePath, line: UInt = #line
   ) {
     assertTheAlert(
       "Favorites Are Always Kept",
       says:
         "This photo is a favorite. To stop keeping it, remove it from your favorites in Photos first.",
-      screenshot: name, in: app, file: file, line: line)
+      screenshot: name, inEitherAppearance: inEitherAppearance, in: app, file: file, line: line)
   }
 
   /// Asserts that the alert that says why the last Keeper of a Photo Group

@@ -923,10 +923,11 @@ public final class LibraryModel {
   /// store that fails. Unlike an Analysis the store cannot save, which a
   /// later Scan makes again, nothing makes it again.
   ///
-  /// A favorite's mark stays, and so does that of the Photo Group's last
-  /// Keeper: it returns why, changes nothing, and saves nothing. Where the
-  /// model has no Photo Group of exactly those Photos, or the Photo is none
-  /// of them, it does nothing.
+  /// A toggle that changes the mark is the model's `lastKeepMarkToggle` as
+  /// the Decision applies. A favorite's mark stays, and so does that of the
+  /// Photo Group's last Keeper: it returns why, changes nothing, and saves
+  /// nothing. Where the model has no Photo Group of exactly those Photos, or
+  /// the Photo is none of them, it does nothing.
   @discardableResult
   public func toggleKeeper(_ photoID: Photo.ID, in photoGroupID: PhotoGroup.ID) async
     -> KeeperMarkRefusal?
@@ -936,10 +937,21 @@ public final class LibraryModel {
     case .failure(let refusal):
       return refusal
     case .success(let decision):
+      lastKeepMarkToggle = KeepMarkToggle(
+        photo: photoID, count: (lastKeepMarkToggle?.count ?? 0) + 1)
       await apply(decision)
       return nil
     }
   }
+
+  /// The last toggle of Keep that changed a Keep mark (`toggleKeeper(_:in:)`),
+  /// with the Photo whose mark it changed; nil before the first. It changes
+  /// with the mark, in the same update of the screens, and the app pops that
+  /// Photo's mark with a selection haptic each time it does (spec 0006, The
+  /// Keep mark): so a toggle the model refuses, for a favorite or the last
+  /// Keeper, gives neither. Done, Keep All, a Scan, a Check, a library check
+  /// and a Deletion leave it as it is, though they may change marks.
+  public private(set) var lastKeepMarkToggle: KeepMarkToggle?
 
   /// Confirms the Photo Group's Keepers, as the User does with Done on its
   /// screen, or with Done on its row of the Similar Photos tab, by a swipe to

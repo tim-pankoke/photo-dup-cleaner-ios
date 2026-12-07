@@ -85,7 +85,7 @@ A Photo of a Photo Group that stays in the library. On the screens, it is marked
 _Avoid_: Best photo, winner, original
 
 **Keep mark**:
-The checkmark in a filled green circle on a Photo that is a Keeper, and the empty circle on one that is not, which the User taps to toggle Keep.
+The checkmark in a filled green circle on a Photo that is a Keeper, and the empty circle on one that is not, which the User taps to toggle Keep. As a toggle changes it, it pops, with a selection haptic; one that stays, for a favorite or the last Keeper, does neither.
 _Avoid_: Checkbox, badge, tick
 
 **Suggestion**:

@@ -46,6 +46,18 @@ public enum KeeperMarkRefusal: Error, Sendable, Hashable {
   case lastKeeper
 }
 
+/// A toggle of Keep that changed a Photo's Keep mark, as the Library Model
+/// made it (`LibraryModel.lastKeepMarkToggle`), by which the app pops that
+/// Photo's mark with a selection haptic (spec 0006, The Keep mark).
+public struct KeepMarkToggle: Sendable, Hashable {
+  /// The Photo whose Keep mark the toggle changed.
+  public let photo: Photo.ID
+  /// How many toggles that changed a Keep mark the model has made since it
+  /// was made, this one counted, from 1: so each toggle differs from the
+  /// one before it, of the same Photo too.
+  public let count: Int
+}
+
 /// The User's Decisions, at most one on each set of Photos, which the
 /// Library Model applies to the Photo Groups it groups.
 struct Decisions {
