@@ -100,6 +100,31 @@ info_plist() {
 # where the plist or the key is missing.
 plist_value() { plutil -extract "$2" "${3:-raw}" -o - "$1" 2>/dev/null || true; }
 
+# compiles_assets <assets> <iOS> [<option>...] compiles the asset catalog or
+# Icon Composer document for an iPhone with that iOS or later, as the build
+# does, with the options of actool given, such as `--app-icon AppIcon`, into
+# $tmp/compiled, with the compiler's report in $tmp/report.plist and the keys
+# it adds to the app's Info.plist in $tmp/assets.plist. The build fails on the
+# warnings of Swift and C alone, not on those of the asset catalog's compiler,
+# so a test compiles the assets by themselves to see them.
+compiles_assets() {
+  local assets=$1 ios=$2
+  shift 2
+  rm -rf "$tmp/compiled"
+  mkdir "$tmp/compiled"
+  xcrun actool "$assets" --compile "$tmp/compiled" "$@" \
+    --platform iphoneos --target-device iphone --minimum-deployment-target "$ios" \
+    --output-partial-info-plist "$tmp/assets.plist" --output-format xml1 \
+    --errors --warnings --notices >"$tmp/report.plist" 2>"$tmp/stderr"
+}
+
+# remarks prints the errors, warnings and notices of the report that
+# `compiles_assets` saved: all it holds besides the files compiled.
+remarks() {
+  plutil -convert json -o - "$tmp/report.plist" |
+    jq -c 'del(.["com.apple.actool.compilation-results"]) | to_entries[]'
+}
+
 # finish fails the test when any check failed.
 finish() {
   if [ "$failures" -gt 0 ]; then
