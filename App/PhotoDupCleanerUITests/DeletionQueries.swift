@@ -44,6 +44,15 @@ extension XCUIApplication {
     otherElements["Deletion Result"]
   }
 
+  /// The Celebration of a Deletion that deleted Photos, in what it came to:
+  /// the burst, and the count over its words, which VoiceOver reads as one
+  /// element, the count with its words, as given, such as "4 Photos
+  /// Deleted".
+  @MainActor
+  func celebrationOfTheDeletion(_ countInWords: String) -> XCUIElement {
+    deletionResult.staticTexts[countInWords]
+  }
+
   /// The button that closes the Deletion's sheet once it is done.
   @MainActor
   var doneWithTheDeletion: XCUIElement {
@@ -159,14 +168,18 @@ extension XCTestCase {
   /// Photos each, newest first, the User reviewed the first, keeping its
   /// favorite copy, and the last, keeping its edited shot, and has yet to
   /// review the one between them, of a Photo and its two favorite copies.
+  /// With `reducingMotion`, its screens move as under iOS's Reduce Motion
+  /// (`reduceMotion()`).
   @MainActor
   func launchedOnTheReviewedPhotoGroups(
     fixture: String = "reviewed", answeringTheDeletion deletion: String? = nil,
-    inTheLocale locale: String? = nil, file: StaticString = #filePath, line: UInt = #line
+    inTheLocale locale: String? = nil, reducingMotion: Bool = false,
+    file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = XCUIApplication.onStandIns(fixture: fixture)
     if let deletion { app.setLaunchArgument("--deletion", to: deletion) }
     if let locale { app.setLaunchArgument("-AppleLocale", to: locale) }
+    if reducingMotion { app.reduceMotion() }
     app.launch()
     app.scanUntilItIsComplete(photos: 13, file: file, line: line)
     app.assertTheTabs(toReview: [3], reviewed: [3, 3], file: file, line: line)
