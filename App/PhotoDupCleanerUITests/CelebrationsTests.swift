@@ -7,8 +7,8 @@ import XCTest
 // disc with its dark checkmark, the title, and how many Photo Groups the
 // Reviewed tab lists, in large rounded numbers, over "groups on the Reviewed
 // tab", with "Go to Reviewed" under it; VoiceOver reads the title, and the
-// count with its words, as one (`assertTheCelebration(of:in:)`). Each screen
-// in light and in dark, the device's appearance set by the test
+// count with its words, as one (`assertTheCelebration(reviewedPhotoGroups:in:)`).
+// Each screen in light and in dark, the device's appearance set by the test
 // (`inLightAndDark(_:_:)`). The burst plays once, right after the review,
 // and shows still on a later visit, on a relaunch and under Reduce Motion:
 // its motion shows in no screenshot, each of which shows the burst as it
@@ -25,7 +25,7 @@ final class CelebrationsTests: XCTestCase {
 
     reviewBothWithDone(in: app)
 
-    assertTheCelebration(of: 2, in: app)
+    assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
       assertShowsTheBurst(in: appearance, in: app)
       screenshot(
@@ -41,7 +41,7 @@ final class CelebrationsTests: XCTestCase {
 
     app.keepAll.tap()
 
-    assertTheCelebration(of: 1, in: app)
+    assertTheCelebration(reviewedPhotoGroups: 1, in: app)
     inLightAndDark { appearance in
       assertShowsTheBurst(in: appearance, in: app)
       screenshot("1101-keep-all-on-the-only-photo-group-celebrates-one-group", in: appearance)
@@ -59,7 +59,7 @@ final class CelebrationsTests: XCTestCase {
 
     app.photoGroups.element(boundBy: 0).swipeAllTheWay(.right)
 
-    assertTheCelebration(of: 2, in: app)
+    assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
       assertShowsTheBurst(in: appearance, in: app)
       screenshot("1102-a-swipe-on-the-last-row-to-review-ends-on-the-celebration", in: appearance)
@@ -69,7 +69,7 @@ final class CelebrationsTests: XCTestCase {
     XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
     app.goToTheSimilarPhotosTab()
 
-    assertTheCelebration(of: 2, in: app)
+    assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
       assertShowsTheBurst(in: appearance, in: app)
       screenshot("1103-on-a-later-visit-the-celebration-shows-still", in: appearance)
@@ -89,12 +89,12 @@ final class CelebrationsTests: XCTestCase {
     app.launch()
     app.scanUntilItIsComplete(photos: 12)
     reviewBothWithDone(in: app)
-    assertTheCelebration(of: 2, in: app)
+    assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     app.terminate()
 
     app.launchAgainOnItsStore()
 
-    assertTheCelebration(of: 2, in: app)
+    assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     let heightAtTheDefaultSize = app.allPhotoGroupsReviewed.frame.height
     inLightAndDark { appearance in
       assertShowsTheBurst(in: appearance, in: app)
@@ -105,8 +105,8 @@ final class CelebrationsTests: XCTestCase {
     app.setTextSize(.extraExtraExtraLarge)
     app.launchAgainOnItsStore()
 
-    assertTheCelebration(of: 2, in: app)
-    let grown = [UIFont.TextStyle.headline, .largeTitle, .subheadline].map { style in
+    assertTheCelebration(reviewedPhotoGroups: 2, in: app)
+    let grown = [UIFont.TextStyle.body, .largeTitle, .subheadline].map { style in
       lineHeight(of: style, at: .extraExtraExtraLarge) - lineHeight(of: style, at: .large)
     }.reduce(0, +)
     XCTAssertEqual(
@@ -124,7 +124,7 @@ final class CelebrationsTests: XCTestCase {
 
     reviewBothWithDone(in: app)
 
-    assertTheCelebration(of: 2, in: app)
+    assertTheCelebration(reviewedPhotoGroups: 2, in: app)
     inLightAndDark { appearance in
       assertShowsTheBurst(in: appearance, in: app)
       screenshot("1106-under-reduce-motion-the-celebration-shows-still", in: appearance)
@@ -147,19 +147,23 @@ final class CelebrationsTests: XCTestCase {
 
   /// Asserts that the app ends on the Similar Photos tab's list, selected,
   /// with the Celebration of the last review: "All groups reviewed", which
-  /// VoiceOver reads with the number of Photo Groups the Reviewed tab lists,
-  /// as given, and its words, "group" for one, above "Go to Reviewed"; while
-  /// the tab lists no Photo Group, and says no number under its title.
+  /// VoiceOver reads with how many Photo Groups the Reviewed tab lists, as
+  /// given, at least one, in the words the Reviewed tab says it under its
+  /// title, "2 groups", "1 group" for one, above "Go to Reviewed"; while the
+  /// tab lists no Photo Group, and says no number under its title.
   @MainActor
   private func assertTheCelebration(
-    of reviewed: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    reviewedPhotoGroups: Int, in app: XCUIApplication, file: StaticString = #filePath,
+    line: UInt = #line
   ) {
     XCTAssertTrue(
       app.allPhotoGroupsReviewed.waitForExistence(timeout: 10), "no Celebration", file: file,
       line: line)
     XCTAssertTrue(
       app.backToSimilarPhotos.waitForNonExistence(timeout: 10), file: file, line: line)
-    let groups = reviewed == 1 ? "1 group" : "\(reviewed) groups"
+    // Where it is given none, which the Celebration never counts, no label
+    // matches.
+    let groups = PhotoGroupsTab.reviewed.subtitle(listing: reviewedPhotoGroups) ?? "no group"
     XCTAssertEqual(
       app.allPhotoGroupsReviewed.label, "All groups reviewed, \(groups) on the Reviewed tab",
       file: file, line: line)
@@ -170,8 +174,9 @@ final class CelebrationsTests: XCTestCase {
 
   /// Asserts that "All groups reviewed" shows the burst of the Celebration
   /// in the appearance given: its rays and its disc in the yellow of the
-  /// Celebrations, in some 5 % of what it covers, with its count and its
-  /// words, and the checkmark on the disc.
+  /// Celebrations, in at least 3 % of what it covers, and the dark checkmark
+  /// on the disc. Its count and its words are those of
+  /// `assertTheCelebration(reviewedPhotoGroups:in:)`.
   @MainActor
   private func assertShowsTheBurst(
     in appearance: XCUIDevice.Appearance, in app: XCUIApplication,

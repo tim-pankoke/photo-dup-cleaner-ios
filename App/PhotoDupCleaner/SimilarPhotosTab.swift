@@ -104,17 +104,17 @@ struct SimilarPhotosTab: View {
 /// which plays where the model has it due
 /// (`LibraryModel.burstOfTheLastReviewIsDue`), the title, and how many Photo
 /// Groups the Reviewed tab lists, at least one there, over "groups on the
-/// Reviewed tab", or "group" for one. VoiceOver
-/// reads it as "All groups reviewed, 37 groups on the Reviewed tab", and the
-/// UI tests find it by its identifier, "All groups reviewed".
+/// Reviewed tab", "group" for one. VoiceOver reads it as "All groups
+/// reviewed, 37 groups on the Reviewed tab", and the UI tests find it by its
+/// identifier, "All groups reviewed".
 private struct AllPhotoGroupsReviewed: View {
   let model: LibraryModel
 
   var body: some View {
-    let reviewed = model.reviewedPhotoGroups.count
     Celebration(
-      title: "All groups reviewed", count: reviewed,
-      words: reviewed == 1 ? "group on the Reviewed tab" : "groups on the Reviewed tab",
+      title: "All groups reviewed",
+      countInWords:
+        "\(model.reviewedPhotoGroups.count) ^[group](agreeWithArgument: 1) on the Reviewed tab",
       burstIsDue: model.burstOfTheLastReviewIsDue,
       markTheBurstPlayed: model.markTheBurstOfTheLastReviewPlayed
     )

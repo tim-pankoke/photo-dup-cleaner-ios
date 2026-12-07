@@ -3,14 +3,16 @@ import SwiftUI
 /// A Celebration (spec 0006, The Celebrations), with which the app marks the
 /// end of a chore: the burst, rays in the yellow of the Celebrations, the sun
 /// of the app's icon, around a disc of it with a checkmark (`Burst`); the
-/// title given, where it has one; and under it a count in large rounded
+/// title given, where it has one, in the text style of where it shows, as
+/// the body of a list's row; and under it the count in large rounded
 /// numbers, at the size of the large title, which scale with Dynamic Type as
 /// it does, over its words. Every other text keeps its text style.
 /// VoiceOver reads it as one element, the title and then the count with its
 /// words, as "All groups reviewed, 37 groups on the Reviewed tab", and not
-/// the burst. Both Celebrations of the spec draw it: right after the last
-/// review, on the Similar Photos tab, and after a Deletion that deleted
-/// Photos.
+/// the burst. The Celebration of the last review draws it, on the Similar
+/// Photos tab (`AllPhotoGroupsReviewed`); its title is optional, so that the
+/// Celebration of a Deletion that deleted Photos, which has none, can draw
+/// it too.
 ///
 /// The burst plays where it is due, once: as the Celebration shows, or at
 /// once where it shows already; and then it is marked as played, so that it
@@ -20,11 +22,13 @@ struct Celebration: View {
   /// The title above the count, such as "All groups reviewed"; nil where it
   /// has none.
   var title: LocalizedStringKey?
-  /// What the Celebration counts, which is never 0.
-  let count: Int
-  /// The words under the count, which VoiceOver reads after it, such as
-  /// "groups on the Reviewed tab".
-  let words: LocalizedStringKey
+  /// What the Celebration counts, with its words, as one phrase whose one
+  /// argument is the count, never 0, and whose words agree with it by
+  /// automatic grammar agreement, as the app's other counts do, such as
+  /// `"\(37) ^[group](agreeWithArgument: 1) on the Reviewed tab"`. The
+  /// Celebration shows the count apart, over its words (`CountInWords`), and
+  /// VoiceOver reads the phrase whole.
+  let countInWords: String.LocalizationValue
   /// Whether the burst is yet to play.
   let burstIsDue: Bool
   /// Marks the burst as played, as it plays, or would but for Reduce
@@ -32,16 +36,16 @@ struct Celebration: View {
   let markTheBurstPlayed: @MainActor () -> Void
 
   var body: some View {
+    let shown = CountInWords(countInWords)
     VStack(spacing: 8) {
       Burst(isDue: burstIsDue, markPlayed: markTheBurstPlayed)
       if let title {
         Text(title)
-          .font(.headline)
       }
       VStack(spacing: 2) {
-        Text(count, format: .number)
+        Text(verbatim: shown.count)
           .font(.system(.largeTitle, design: .rounded, weight: .bold))
-        Text(words)
+        Text(verbatim: shown.words)
           .font(.subheadline)
           .foregroundStyle(.secondary)
       }
@@ -49,14 +53,42 @@ struct Celebration: View {
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
     .accessibilityElement(children: .combine)
-    .accessibilityLabel(spoken)
+    .accessibilityLabel(spoken(shown.phrase))
   }
 
   /// What VoiceOver reads: the title, where there is one, and the count with
-  /// its words.
-  private var spoken: Text {
-    guard let title else { return Text("\(count) \(Text(words))") }
-    return Text("\(Text(title)), \(count) \(Text(words))")
+  /// its words, as one phrase.
+  private func spoken(_ countInWords: String) -> Text {
+    guard let title else { return Text(verbatim: countInWords) }
+    return Text("\(Text(title)), \(Text(verbatim: countInWords))")
+  }
+}
+
+/// A count with its words, localized as one phrase whose one argument is the
+/// count, as "37 groups on the Reviewed tab", and split in two: the count, as
+/// the phrase formats its argument, "37", and the words around it, "groups
+/// on the Reviewed tab", which agree with it.
+private struct CountInWords {
+  /// The phrase whole.
+  let phrase: String
+  /// The count, as the phrase formats it.
+  let count: String
+  /// The phrase less the count, without the spaces at its ends.
+  let words: String
+
+  init(_ phrase: String.LocalizationValue) {
+    var options = AttributedString.LocalizationOptions()
+    options.applyReplacementIndexAttribute = true
+    let localized = AttributedString(localized: phrase, options: options)
+    var count = ""
+    var words = ""
+    for run in localized.runs {
+      let text = String(localized[run.range].characters)
+      if run.replacementIndex == nil { words += text } else { count += text }
+    }
+    self.phrase = String(localized.characters)
+    self.count = count
+    self.words = words.trimmingCharacters(in: .whitespaces)
   }
 }
 
