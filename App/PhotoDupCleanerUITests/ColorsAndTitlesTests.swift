@@ -2,12 +2,13 @@ import XCTest
 
 // The app's own colors, the green Keep mark and the rounded titles (spec
 // 0006, Colors, The Keep mark and Titles), each screen in light and in dark,
-// the device's appearance set by the test (`inLightAndDark(_:)`): the accent
-// on buttons, the Done swipe and the Scan's progress bar, keep on the Keep
-// mark of a Keeper, danger on every destructive control the app draws, and
-// notice on "Changed since your choice". Each test looks for the color among
-// the pixels of what shows it (`assertShows(_:in:on:atLeast:)`). The rounded
-// design of the titles, large and inline, shows in the screenshots alone.
+// the device's appearance set by the test (`inLightAndDark(_:_:)`): the
+// accent on buttons, the Done swipe and the Scan's progress bar, keep on the
+// Keep mark of a Keeper, danger on every destructive control the app draws,
+// and notice on "Changed since your choice". Each test looks for the color
+// among the pixels of what shows it (`assertShows(_:in:on:atLeast:)`). The
+// rounded design of the titles, large and inline, shows in the screenshots
+// alone.
 final class ColorsAndTitlesTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -101,8 +102,7 @@ final class ColorsAndTitlesTests: XCTestCase {
     assertFullScreenShowsTheCopies(photo: 1, in: app)
     let keep = app.belowThePhoto.keepToggle
     XCTAssertTrue(keep.isSelected, "the Photo shown is no Keeper")
-    inLightAndDark { appearance in
-      // The full-screen view is dark in either appearance.
+    inLightAndDark(.darkInEither) { appearance in
       assertShows(.keep, in: .dark, on: keep, atLeast: 0.02)
       assertShows(.labelOnKeep, in: .dark, on: keep, atLeast: 0.002)
       screenshot("1005-the-full-screen-view-with-the-keep-mark-of-a-keeper", in: appearance)
@@ -111,7 +111,7 @@ final class ColorsAndTitlesTests: XCTestCase {
     keep.tap()
 
     XCTAssertTrue(keep.wait(for: \.isSelected, toEqual: false, timeout: 10), "the Photo stays")
-    inLightAndDark { appearance in
+    inLightAndDark(.darkInEither) { appearance in
       XCTAssertEqual(
         try? pixelCount(of: AppColor.keep.dark, in: keep), 0, "the empty mark is green")
       screenshot("1006-the-full-screen-view-with-the-empty-keep-mark", in: appearance)

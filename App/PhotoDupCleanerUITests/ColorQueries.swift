@@ -48,24 +48,64 @@ extension XCUIDevice.Appearance {
   }
 }
 
+/// What a screen of the app shows of the device's appearance, by which
+/// `inLightAndDark(_:_:)` knows that the app has redrawn it.
+enum ScreenAppearance {
+  /// The device's appearance, as every screen of the app but the full-screen
+  /// view shows.
+  case thatOfTheDevice
+  /// Dark in either appearance, as the full-screen view is.
+  case darkInEither
+
+  /// The appearance the screen shows, once the app has redrawn it, where the
+  /// device's is the one given.
+  func shown(where device: XCUIDevice.Appearance) -> XCUIDevice.Appearance {
+    self == .darkInEither ? .dark : device
+  }
+}
+
 extension XCTestCase {
   /// Sets the device's appearance to light, and then to dark, as the User
   /// does in Control Center, and runs `body` in each, which checks what the
-  /// screen shows and keeps its screenshots (`screenshot(_:in:)`): the app
-  /// redraws itself in a moment, which `body` gives it by waiting for a color
-  /// to show (`assertShows(_:in:on:atLeast:)`), and the second it waits here
-  /// gives it otherwise. Then it sets the appearance back to light, the
+  /// screen shows and keeps its screenshots (`screenshot(_:in:)`), once the
+  /// app has redrawn the screen in it: once it shows the appearance the
+  /// screen given shows then (`screenShows(_:)`), and fails where it does not
+  /// within ten seconds. Then it sets the appearance back to light, the
   /// simulator's own, in which every other UI test runs: after a failure too,
   /// as the test ends.
   @MainActor
-  func inLightAndDark(_ body: (XCUIDevice.Appearance) -> Void) {
+  func inLightAndDark(
+    _ screen: ScreenAppearance = .thatOfTheDevice, file: StaticString = #filePath,
+    line: UInt = #line, _ body: (XCUIDevice.Appearance) -> Void
+  ) {
     addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
     for appearance in [XCUIDevice.Appearance.light, .dark] {
       XCUIDevice.shared.appearance = appearance
-      _ = XCTWaiter.wait(for: [XCTestExpectation(description: "the app redraws")], timeout: 1)
+      let shown = screen.shown(where: appearance)
+      let redrawn = XCTNSPredicateExpectation(
+        predicate: NSPredicate { _, _ in self.screenShows(shown) }, object: nil)
+      XCTAssertEqual(
+        XCTWaiter.wait(for: [redrawn], timeout: 10), .completed,
+        "the screen does not show \(shown.name) with the device in \(appearance.name)",
+        file: file, line: line)
       body(appearance)
     }
     XCUIDevice.shared.appearance = .light
+  }
+
+  /// Whether the screen shows the appearance given, as the app draws it, by
+  /// its backgrounds: most of its pixels are light in light, with their red,
+  /// green and blue bytes 128 or more on average, and dark in dark. Its
+  /// texts, controls and Photos take far less of it: a quarter at most, or a
+  /// third in the full-screen view, whose Photo lies on black in either
+  /// appearance.
+  @MainActor
+  private func screenShows(_ appearance: XCUIDevice.Appearance) -> Bool {
+    guard let pixels = try? pixels(of: XCUIScreen.main.screenshot(), downscaledBy: 4),
+      !pixels.isEmpty
+    else { return false }
+    let light = pixels.count { (Int($0.red) + Int($0.green) + Int($0.blue)) / 3 >= 128 }
+    return (2 * light > pixels.count) == (appearance == .light)
   }
 
   /// Keeps a screenshot of the screen as `screenshot(_:)` does, under the
@@ -102,32 +142,34 @@ extension XCTestCase {
   /// looks the same.
   @MainActor
   func pixelCount(of color: SRGBColor, in element: XCUIElement) throws -> Int {
-    try pixels(of: element).count { pixel in matches(pixel, color) }
+    try pixels(of: element.screenshot()).count { pixel in matches(pixel, color) }
   }
 
   /// The share of the pixels the element shows, from 0 to 1, in the sRGB
   /// color given, or one that looks the same.
   @MainActor
   func shareOfPixels(of color: SRGBColor, in element: XCUIElement) throws -> Double {
-    let pixels = try pixels(of: element)
+    let pixels = try pixels(of: element.screenshot())
     guard !pixels.isEmpty else { return 0 }
     return Double(pixels.count { matches($0, color) }) / Double(pixels.count)
   }
 
-  /// The pixels of a screenshot of the element, each as its red, green and
-  /// blue bytes in sRGB.
+  /// The pixels of the screenshot, each as its red, green and blue bytes in
+  /// sRGB, at its size, or that many times smaller in width and in height,
+  /// for a share of a whole screen that need not count every pixel.
   @MainActor
-  private func pixels(of element: XCUIElement) throws -> [SRGBColor] {
-    let image = try XCTUnwrap(element.screenshot().image.cgImage)
+  private func pixels(
+    of screenshot: XCUIScreenshot, downscaledBy factor: Int = 1
+  ) throws -> [SRGBColor] {
+    let image = try XCTUnwrap(screenshot.image.cgImage)
+    let (width, height) = (max(1, image.width / factor), max(1, image.height / factor))
     let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-    var bytes = [UInt8](repeating: 0, count: 4 * image.width * image.height)
+    var bytes = [UInt8](repeating: 0, count: 4 * width * height)
     try bytes.withUnsafeMutableBytes { buffer in
       let context = CGContext(
-        data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-        bytesPerRow: 4 * image.width, space: sRGB,
-        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-      try XCTUnwrap(context)
-        .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+        bytesPerRow: 4 * width, space: sRGB, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      try XCTUnwrap(context).draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
     }
     return stride(from: 0, to: bytes.count, by: 4).map { (bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) }
   }
