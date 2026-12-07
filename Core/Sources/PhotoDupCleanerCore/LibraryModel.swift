@@ -963,13 +963,24 @@ public final class LibraryModel {
     await review(photoGroupID, with: \.decisionKeepingAll)
   }
 
+  /// How many reviews the model has made since it was made: each Done and
+  /// Keep All, on a Photo Group's screen or by a swipe on its row, that
+  /// reviewed a Photo Group the model holds, one reviewed already too, as
+  /// the Decision applies (`confirm(_:)`, `keepAll(_:)`). The app gives a
+  /// success haptic each time it grows (spec 0006, Reviewing), so that a
+  /// review the model does not make gives none. A toggle of Keep, a Scan, a
+  /// Check, a library check and a Deletion leave it as it is.
+  public private(set) var reviewsMade = 0
+
   /// Applies and saves the reviewed Decision that the Photo Group identified
-  /// makes, as `confirm(_:)` and `keepAll(_:)` do; where the model has no
-  /// Photo Group of exactly those Photos, it does nothing.
+  /// makes, as `confirm(_:)` and `keepAll(_:)` do, and counts the review
+  /// (`reviewsMade`); where the model has no Photo Group of exactly those
+  /// Photos, it does nothing.
   private func review(
     _ photoGroupID: PhotoGroup.ID, with reviewedDecision: (PhotoGroup) -> Decision
   ) async {
     guard let photoGroup = photoGroup(photoGroupID) else { return }
+    reviewsMade += 1
     await apply(reviewedDecision(photoGroup))
   }
 

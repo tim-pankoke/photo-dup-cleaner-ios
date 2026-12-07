@@ -92,6 +92,8 @@
 
     #expect(model.photoGroups == [photoGroup])
     #expect(try await store.decisions() == [])
+    // So the app gives no success haptic.
+    #expect(model.reviewsMade == 0)
   }
 
   @MainActor @Test func aReviewTheStoreCannotSaveAppliesAllTheSame() async throws {
@@ -100,6 +102,42 @@
     await model.keepAll(photoGroup.id)
 
     #expect(model.reviewedPhotoGroups.map(\.keepers) == [Set(copiesFarApart)])
+    #expect(model.reviewsMade == 1)
+  }
+
+  // The success haptic that follows each review (spec 0006, Reviewing) is
+  // driven by the reviews the model makes, which it counts.
+
+  @MainActor @Test func doneAndKeepAllEachMakeAReviewThatTheModelCounts() async throws {
+    let (model, photoGroup) = try await copiesScanned()
+    #expect(model.reviewsMade == 0)
+
+    await model.confirm(photoGroup.id)
+
+    #expect(model.reviewsMade == 1)
+    // A reviewed Photo Group, opened from the Reviewed tab, is reviewed again.
+    await model.keepAll(photoGroup.id)
+    #expect(model.reviewsMade == 2)
+    await model.confirm(photoGroup.id)
+    #expect(model.reviewsMade == 3)
+  }
+
+  /// A toggle of Keep makes a Decision that is not reviewed; a Scan and a
+  /// library check, and a launch on a store whose Photo Groups are all
+  /// reviewed, review nothing.
+  @MainActor @Test func aToggleAScanALibraryCheckAndALaunchMakeNoReview() async throws {
+    let (scanned, photoGroup) = try await copiesScanned()
+    try #require(await scanned.toggleKeeper(firstCopy, in: photoGroup.id) == nil)
+    await scanned.scan()
+    await scanned.open()
+    #expect(scanned.reviewsMade == 0)
+
+    let launched = try model(
+      of: Fixture.series.photos, store: try await storeOfTheSeriesReviewed())
+    await launched.open()
+
+    #expect(launched.showsAllPhotoGroupsReviewed)
+    #expect(launched.reviewsMade == 0)
   }
 
   /// As where the User reviews the Photo Groups shown at launch while the
