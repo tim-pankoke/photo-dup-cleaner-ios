@@ -2,15 +2,17 @@ import XCTest
 
 // What the UI tests find of the colors the screen shows, and how they set the
 // device's appearance, light or dark, in which the app draws them: the colors
-// of the app's own (spec 0006, Colors), as the spec gives them, and the share
-// of an element's pixels that show one.
+// of the app's own (spec 0006, Colors), as the spec gives them, and those of
+// iOS's that it keeps, as UIKit gives them; and the share of an element's
+// pixels that show one.
 
 /// A color as its red, green and blue bytes in sRGB, as #2B5FD0 is (0x2B,
 /// 0x5F, 0xD0).
 typealias SRGBColor = (red: UInt8, green: UInt8, blue: UInt8)
 
-/// A color of the app's own, in light and in dark, as spec 0006 gives it
-/// (Colors), and the app's asset catalog holds it.
+/// A color the app draws, in light and in dark: one of its own, as spec 0006
+/// gives it (Colors), and the app's asset catalog holds it, or one of iOS's
+/// that it keeps (Everything else stays iOS's).
 struct AppColor {
   let name: String
   let light: SRGBColor
@@ -35,9 +37,33 @@ struct AppColor {
   static let labelOnDanger = AppColor(
     name: "label on danger", light: (0xFF, 0xFF, 0xFF), dark: (0x2A, 0x08, 0x05))
 
+  /// iOS's gray, of the Keep All swipe.
+  static let iOSGray = AppColor(name: "iOS's gray", iOS: .systemGray)
+  /// iOS's green, of a switch that is on.
+  static let iOSGreen = AppColor(name: "iOS's green", iOS: .systemGreen)
+
   /// The color in the appearance given.
   func `in`(_ appearance: XCUIDevice.Appearance) -> SRGBColor {
     appearance == .dark ? dark : light
+  }
+}
+
+extension AppColor {
+  /// One of iOS's colors, as UIKit gives it in light and in dark, in place
+  /// of the values of a spec: so it stays iOS's where iOS changes it.
+  init(name: String, iOS color: UIColor) {
+    self.init(
+      name: name, light: Self.sRGB(of: color, in: .light), dark: Self.sRGB(of: color, in: .dark))
+  }
+
+  /// The red, green and blue bytes in sRGB of the color as UIKit resolves it
+  /// in the interface style given.
+  private static func sRGB(of color: UIColor, in style: UIUserInterfaceStyle) -> SRGBColor {
+    var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+    color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+      .getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+    func byte(_ component: CGFloat) -> UInt8 { UInt8((min(max(component, 0), 1) * 255).rounded()) }
+    return (byte(red), byte(green), byte(blue))
   }
 }
 

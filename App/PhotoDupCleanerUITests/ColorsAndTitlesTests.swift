@@ -6,7 +6,8 @@ import XCTest
 // accent on buttons, with the label on accent on those it fills, the Done
 // swipe and the Scan's progress bar, keep on the Keep mark of a Keeper,
 // danger on every destructive control the app draws, while it can be tapped,
-// and notice on "Changed since your choice". Each test looks for the color
+// and notice on "Changed since your choice"; while the Keep All swipe keeps
+// iOS's gray, and the switches iOS's green. Each test looks for the color
 // among the pixels of what shows it (`assertShows(_:in:on:atLeast:)`). The
 // rounded design of the titles, large and inline, shows in the screenshots
 // alone; that they follow the text size, in their heights
@@ -73,6 +74,22 @@ final class ColorsAndTitlesTests: XCTestCase {
       assertShows(.accent, in: appearance, on: app.doneBySwipe, atLeast: 0.3)
       assertShows(.labelOnAccent, in: appearance, on: app.doneBySwipe, atLeast: 0.002)
       screenshot("1003-the-done-swipe-in-the-accent", in: appearance)
+    }
+  }
+
+  /// A shorter swipe to the right on the row of the series Fixture's four
+  /// shots reveals Keep All, which keeps iOS's gray, in light and in dark,
+  /// beside the Done swipe in the accent.
+  @MainActor
+  func testTheKeepAllSwipeKeepsIOSsGray() {
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
+
+    app.photoGroups.element(boundBy: 1).swipePartOfTheWay(.right)
+
+    XCTAssertTrue(app.keepAllBySwipe.waitForExistence(timeout: 10), "no Keep All")
+    inLightAndDark { appearance in
+      assertShows(.iOSGray, in: appearance, on: app.keepAllBySwipe, atLeast: 0.3)
+      screenshot("1017-the-keep-all-swipe-in-ioss-gray", in: appearance)
     }
   }
 
@@ -183,10 +200,11 @@ final class ColorsAndTitlesTests: XCTestCase {
   }
 
   /// Reset to Defaults at the end of the Settings, pulled up to the whole
-  /// screen, is in danger, while their switch keeps iOS's colors; Advanced
-  /// has its inline title rounded too.
+  /// screen, is in danger, while their switch "Prefer edited photos", on
+  /// as by default, keeps iOS's green; Advanced, where it is, has its inline
+  /// title rounded too.
   @MainActor
-  func testResetInTheSettingsIsInDanger() {
+  func testResetInTheSettingsIsInDangerWhileTheirSwitchKeepsIOSsGreen() {
     let app = XCUIApplication.onStandIns(fixture: "small")
     app.launch()
     XCTAssertTrue(app.noSimilarPhotosYet.waitForExistence(timeout: 10))
@@ -202,7 +220,11 @@ final class ColorsAndTitlesTests: XCTestCase {
 
     openAdvanced(in: app)
 
+    let preferEdited = app.switches["Prefer edited photos"]
     inLightAndDark { appearance in
+      // The switch's element is its whole row, of which its green fills about
+      // a twentieth.
+      assertShows(.iOSGreen, in: appearance, on: preferEdited, atLeast: 0.02)
       screenshot("1011-advanced-under-its-inline-title", in: appearance)
     }
   }
