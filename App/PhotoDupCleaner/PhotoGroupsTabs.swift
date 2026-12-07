@@ -115,6 +115,13 @@ struct TabNavigationStack<Content: View>: View {
   /// The subtitle under the title: how many Photo Groups the list holds, in
   /// the tab's words; or an empty one, which shows nothing, where the list
   /// holds none or the app has no Access (spec 0004).
+  ///
+  /// It changes without rolling to its new number (spec 0006, Reviewing):
+  /// the navigation bar takes it as text, which no transition reaches, and
+  /// its toolbar placements for a view of the app's own under the title,
+  /// `.subtitle` and `.largeSubtitle`, take a still copy of the view each
+  /// time the toolbar changes, so that SwiftUI's numeric text transition
+  /// never plays there either.
   private var numberShown: Text {
     guard listsPhotoGroups else { return Text(verbatim: "") }
     return numberInWords(numberOfPhotoGroups)
