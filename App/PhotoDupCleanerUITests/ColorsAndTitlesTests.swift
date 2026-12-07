@@ -11,7 +11,8 @@ import XCTest
 // among the pixels of what shows it (`assertShows(_:in:on:atLeast:)`). The
 // rounded design of the titles, large and inline, shows in the screenshots
 // alone; that they follow the text size, in their heights
-// (`testTheTitlesFollowTheTextSize()`).
+// (`testTheTitlesFollowTheTextSize()`). The Keep mark that a toggle of Keep
+// ends on, in its colors, is in KeepMarkTests.
 final class ColorsAndTitlesTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -90,43 +91,6 @@ final class ColorsAndTitlesTests: XCTestCase {
     inLightAndDark { appearance in
       assertShows(.iOSGray, in: appearance, on: app.keepAllBySwipe, atLeast: 0.3)
       screenshot("1017-the-keep-all-swipe-in-ioss-gray", in: appearance)
-    }
-  }
-
-  /// On the screen of the copies-far-apart Fixture's Photo Group, the User
-  /// marks the second Photo, the copy saved three months later, Keep beside
-  /// the oldest, and opens it full-screen, where they toggle Keep off again.
-  @MainActor
-  func testTheKeepMarkOfAKeeperIsGreenAfterAToggleAndInTheFullScreenView() {
-    let app = XCUIApplication.launchedOnThePhotoGroupOfTheCopies()
-    let toggled = app.gridPhotos.element(boundBy: 1).keepToggle
-
-    toggled.tap()
-
-    assertKeepers([1, 2], of: 3, in: app)
-    inLightAndDark { appearance in
-      assertShows(.keep, in: appearance, on: toggled, atLeast: 0.1)
-      screenshot("1004-the-keep-mark-after-a-toggle", in: appearance)
-    }
-
-    app.openFullScreen(photo: 1)
-
-    assertFullScreenShowsTheCopies(photo: 1, in: app)
-    let keep = app.belowThePhoto.keepToggle
-    XCTAssertTrue(keep.isSelected, "the Photo shown is no Keeper")
-    inLightAndDark(.darkInEither) { appearance in
-      assertShows(.keep, in: .dark, on: keep, atLeast: 0.02)
-      assertShows(.labelOnKeep, in: .dark, on: keep, atLeast: 0.002)
-      screenshot("1005-the-full-screen-view-with-the-keep-mark-of-a-keeper", in: appearance)
-    }
-
-    keep.tap()
-
-    XCTAssertTrue(keep.wait(for: \.isSelected, toEqual: false, timeout: 10), "the Photo stays")
-    inLightAndDark(.darkInEither) { appearance in
-      XCTAssertEqual(
-        try? pixelCount(of: AppColor.keep.dark, in: keep), 0, "the empty mark is green")
-      screenshot("1006-the-full-screen-view-with-the-empty-keep-mark", in: appearance)
     }
   }
 

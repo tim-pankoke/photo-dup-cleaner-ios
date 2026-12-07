@@ -76,8 +76,7 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertTrue(app.buttons["limited-5"].isSelected)
     let unselected = app.buttons["limited-6"]
     XCTAssertFalse(unselected.isSelected)
-    unselected.tap()
-    XCTAssertTrue(unselected.isSelected)
+    XCTAssertTrue(unselected.tapUntilItIsSelected())
     screenshot("20-the-picker-changes-the-selected-photos")
 
     app.buttons["Done"].tap()
@@ -99,8 +98,7 @@ final class AccessScreenTests: XCTestCase {
     XCTAssertFalse(full.isSelected)
     screenshot("23-denied-access-opens-the-apps-page-in-settings")
 
-    full.tap()
-    XCTAssertTrue(full.isSelected)
+    XCTAssertTrue(full.tapUntilItIsSelected())
     app.buttons["Done"].tap()
     XCTAssertTrue(app.findSimilarPhotos.waitForExistence(timeout: 5))
     XCTAssertTrue(app.noSimilarPhotosYet.exists)

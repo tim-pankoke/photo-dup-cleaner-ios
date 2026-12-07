@@ -102,14 +102,10 @@ extension XCTestCase {
   /// does in Control Center, and runs `body` in each, which checks what the
   /// screen shows and keeps its screenshots (`screenshot(_:in:)`), once the
   /// app has redrawn the screen in it: once it shows the appearance the
-  /// screen given shows then (`screenShows(_:)`). Where it does not within
-  /// ten seconds, it sets the appearance once more, and fails where the
-  /// screen does not show it within ten seconds again: on a simulator busy
-  /// with others, XCTest's request now and then times out after two seconds
-  /// without changing the appearance, and the app is then never asked to
-  /// redraw. Then it sets the appearance back to light, the simulator's own,
-  /// in which every other UI test runs: after a failure too, as the test
-  /// ends.
+  /// screen given shows then (`screenShows(_:)`), and fails where it does not
+  /// (`setAppearance(_:on:)`). Then it sets the appearance back to light, the
+  /// simulator's own, in which every other UI test runs: after a failure too,
+  /// as the test ends.
   @MainActor
   func inLightAndDark(
     _ screen: ScreenAppearance = .thatOfTheDevice, file: StaticString = #filePath,
@@ -118,25 +114,39 @@ extension XCTestCase {
     addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
     for appearance in [XCUIDevice.Appearance.light, .dark] {
       let shown = screen.shown(where: appearance)
-      XCUIDevice.shared.appearance = appearance
-      if !waitUntilTheScreenShows(shown) {
-        // By way of the other appearance, as the simulator may hold the one
-        // asked for already, and take a request for it as no change.
-        XCUIDevice.shared.appearance = appearance == .dark ? .light : .dark
-        XCUIDevice.shared.appearance = appearance
-        XCTAssertTrue(
-          waitUntilTheScreenShows(shown),
-          "the screen does not show \(shown.name) with the device in \(appearance.name)",
-          file: file, line: line)
-      }
+      XCTAssertTrue(
+        setAppearance(appearance, on: screen),
+        "the screen does not show \(shown.name) with the device in \(appearance.name)",
+        file: file, line: line)
       body(appearance)
     }
     XCUIDevice.shared.appearance = .light
   }
 
-  /// Waits until the screen shows the appearance given, as the app draws it
-  /// (`screenShows(_:)`), for ten seconds at most, and returns whether it
-  /// does.
+  /// Sets the device's appearance to the one given, and waits until the
+  /// screen given shows what it shows then, for ten seconds at most: true
+  /// where it does. Where it does not, it sets the other appearance, waits
+  /// as long until the screen shows that, and sets the one given again,
+  /// before it waits once more. A simulator under load, as a clone of a full
+  /// make e2e beside another run is, now and then drops a change of
+  /// appearance, such as the return to light after a screenshot in dark, and
+  /// keeps the other appearance, for the app it launches next too, while it
+  /// takes each later set to the appearance it believes it has as no change.
+  @MainActor
+  private func setAppearance(
+    _ appearance: XCUIDevice.Appearance, on screen: ScreenAppearance
+  ) -> Bool {
+    XCUIDevice.shared.appearance = appearance
+    if waitUntilTheScreenShows(screen.shown(where: appearance)) { return true }
+    let other: XCUIDevice.Appearance = appearance == .dark ? .light : .dark
+    XCUIDevice.shared.appearance = other
+    _ = waitUntilTheScreenShows(screen.shown(where: other))
+    XCUIDevice.shared.appearance = appearance
+    return waitUntilTheScreenShows(screen.shown(where: appearance))
+  }
+
+  /// Waits until the screen shows the appearance given (`screenShows(_:)`),
+  /// for ten seconds at most: true where it does.
   @MainActor
   private func waitUntilTheScreenShows(_ appearance: XCUIDevice.Appearance) -> Bool {
     let redrawn = XCTNSPredicateExpectation(

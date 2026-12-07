@@ -109,15 +109,15 @@ extension XCUIApplication {
   }
 
   /// Taps the tab given, where it is not the one selected, as the User does
-  /// to look at it, and waits until it is selected. A tap on the tab selected
-  /// would return it to its list, from the Photo Group screen open on it.
+  /// to look at it, until it is selected (`tapUntilItIsSelected()`). A tap on
+  /// the tab selected would return it to its list, from the Photo Group
+  /// screen open on it.
   @MainActor
   private func select(_ tab: XCUIElement, file: StaticString, line: UInt) {
     XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab", file: file, line: line)
-    if !tab.isSelected { tab.tap() }
     XCTAssertTrue(
-      tab.wait(for: \.isSelected, toEqual: true, timeout: 10), "\(tab.label) is not selected",
-      file: file, line: line)
+      tab.isSelected || tab.tapUntilItIsSelected(), "\(tab.label) is not selected", file: file,
+      line: line)
   }
 
   /// Asserts that the tab bar shows the two tabs, Similar Photos and
@@ -184,5 +184,22 @@ extension XCUIApplication {
       select(tab, file: file, line: line)
       assertTheTabLists(photoGroupsOf: photos, file: file, line: line)
     }
+  }
+}
+
+extension XCUIElement {
+  /// Taps the element, which is not selected, as a tab, a Photo in the
+  /// Stand-ins' picker or an Access on their page of the app in Settings,
+  /// and waits until it is selected; where it is not within five seconds,
+  /// taps it once more, and waits ten seconds more: true where it is
+  /// selected then. A simulator under load, as a clone of a full make e2e
+  /// beside another run is, now and then loses a tap, on several of its
+  /// clones at the same moment.
+  @MainActor
+  func tapUntilItIsSelected() -> Bool {
+    tap()
+    if wait(for: \.isSelected, toEqual: true, timeout: 5) { return true }
+    if !isSelected { tap() }
+    return wait(for: \.isSelected, toEqual: true, timeout: 10)
   }
 }
