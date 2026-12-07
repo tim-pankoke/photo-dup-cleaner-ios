@@ -4,20 +4,53 @@ import SwiftUI
 /// The Photo Group screen, which a tap on a Photo Group in a tab's list
 /// opens. It shows the Photo Group as the model groups it now, with the
 /// Decision that applies to it (`FollowedPhotoGroup`).
+///
+/// Once Done or Keep All reviewed the Photo Group it shows, the tab it was
+/// opened from decides what follows (`TabNavigationStack`): on the Similar
+/// Photos tab, the next Photo Group to review in the order chosen comes in
+/// in place of the one reviewed, as a pushed screen does, from the trailing
+/// edge, while the one reviewed leaves to the leading edge; under Reduce
+/// Motion, it fades in instead (spec 0006, Reviewing). Where none is left,
+/// and on the Reviewed tab, the screen returns to the list. The screen
+/// shows the next itself, with SwiftUI's push transition, since the
+/// navigation stack swaps a screen in its path for another without any
+/// motion; its title changes at once.
 struct PhotoGroupView: View {
   /// The identifiers of the Photos of the Photo Group it opened on.
   let opened: PhotoGroup.ID
   let model: LibraryModel
-  /// What follows once Done or Keep All reviewed the Photo Group identified,
-  /// which the tab it was opened from decides (`TabNavigationStack`): on the
-  /// Similar Photos tab, the next Photo Group to review in the order chosen
-  /// opens in place of this screen, or the screen returns to the list where
-  /// none is left; on the Reviewed tab, it returns to the list.
-  let afterReview: (PhotoGroup.ID) -> Void
+  /// The Photo Group to show in place of the one identified once Done or
+  /// Keep All reviewed it, which the tab decides; nil where the screen
+  /// returns to the list.
+  let photoGroupToOpen: @MainActor (_ afterReviewOf: PhotoGroup.ID) -> PhotoGroup?
+  /// Returns to the tab's list.
+  let returnToTheList: () -> Void
+  /// The identifiers of the Photos of the Photo Group shown, where a review
+  /// opened one in place of the one it opened on.
+  @State private var openedInPlace: PhotoGroup.ID?
+  @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
   var body: some View {
-    FollowedPhotoGroup(opened: opened, model: model) { photoGroup in
-      PhotoGroupDetails(photoGroup: photoGroup, model: model, afterReview: afterReview)
+    let shown = openedInPlace ?? opened
+    ZStack {
+      FollowedPhotoGroup(opened: shown, model: model) { photoGroup in
+        PhotoGroupDetails(photoGroup: photoGroup, model: model, afterReview: openTheNext(after:))
+      }
+      .id(shown)
+      .transition(reducesMotion ? .opacity : .push(from: .trailing))
+    }
+  }
+
+  /// Opens the Photo Group that the tab names after the review of the one
+  /// identified in its place, with the transition of the screen, or returns
+  /// to the list where it names none.
+  private func openTheNext(after reviewed: PhotoGroup.ID) {
+    guard let next = photoGroupToOpen(reviewed) else {
+      returnToTheList()
+      return
+    }
+    withAnimation(.smooth) {
+      openedInPlace = next.id
     }
   }
 }
@@ -176,8 +209,8 @@ private struct PhotoCell: View {
 /// keeps every one of its Photos (`LibraryModel.keepAll(_:)`), and Done,
 /// which confirms its Keepers as they are marked (`LibraryModel.confirm(_:)`).
 /// Once the model holds the review, the tab the screen was opened from
-/// decides what follows: the next Photo Group to review, or its list
-/// (`PhotoGroupView.afterReview`). The UI tests find them by their
+/// decides what follows: the next Photo Group to review, in place of this
+/// one, or its list (`PhotoGroupView`). The UI tests find them by their
 /// identifier, "Review", apart from the other buttons named Done, such as
 /// the Settings'.
 private struct ReviewButtons: View {

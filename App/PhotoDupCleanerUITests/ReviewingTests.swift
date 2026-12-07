@@ -6,6 +6,12 @@ import XCTest
 // one, and the four shots of its series, of which it keeps one. A Photo
 // Group reviewed leaves the Similar Photos tab for the Reviewed tab (spec
 // 0003), where it can be opened and changed.
+//
+// Done and Keep All answer the User (spec 0006, Reviewing): each gives a
+// success haptic, the next Photo Group to review slides in from the trailing
+// edge in place of the one reviewed, or fades in under Reduce Motion, and
+// where none is left the tab returns to its list. The haptic and the motion
+// show in no screenshot: the tests check the screen each review ends on.
 final class ReviewingTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -39,9 +45,13 @@ final class ReviewingTests: XCTestCase {
 
     app.keepAll.tap()
 
-    // Past the last Photo Group, the first one left to review.
+    // Past the last Photo Group, the first one left to review, with its
+    // Suggestion's one Keeper.
     app.assertThePhotoGroupScreenShows(photos: 2)
     XCTAssertTrue(app.backToSimilarPhotos.exists)
+    XCTAssertEqual(app.grid.keepMarks.count, 1)
+    screenshot("618-keep-all-opens-the-next-photo-group-to-review")
+    // Its back button returns to the list, and not to the one reviewed.
     app.backToSimilarPhotos.tap()
     app.assertTheTabs(toReview: [2], reviewed: [4])
     app.goToTheReviewedTab()
@@ -104,6 +114,50 @@ final class ReviewingTests: XCTestCase {
     XCTAssertTrue(app.reviewedTab.wait(for: \.isSelected, toEqual: true, timeout: 10))
     app.assertTheTabLists(photoGroupsOf: [2, 4])
     screenshot("700-go-to-reviewed-opens-the-reviewed-tab")
+  }
+
+  /// Keep All on the last Photo Group to review returns to the list, as Done
+  /// does, which says "All groups reviewed" and no number under its title.
+  @MainActor
+  func testKeepAllOnTheLastPhotoGroupToReviewReturnsToTheList() {
+    let app = XCUIApplication.launchedOnTheSeriesScanned()
+    app.openPhotoGroup(0, photos: 2)
+    app.keepAll.tap()
+    app.assertThePhotoGroupScreenShows(photos: 4)
+
+    app.keepAll.tap()
+
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.backToSimilarPhotos.waitForNonExistence(timeout: 10))
+    app.assertTheTabLists(photoGroupsOf: [])
+    app.assertTheTabBar(selecting: .similarPhotos)
+    screenshot("619-keep-all-on-the-last-photo-group-to-review-returns-to-the-list")
+    app.assertTheTabs(toReview: [], reviewed: [2, 4])
+  }
+
+  /// Under Reduce Motion, the next Photo Group fades in in place of sliding
+  /// in, and the reviews end on the screens they end on without it: Done on
+  /// the first Photo and its copy on the four shots of the series, and Keep
+  /// All on those, the last to review, on the list.
+  @MainActor
+  func testUnderReduceMotionDoneAndKeepAllEndOnTheNextPhotoGroupAndThenOnTheList() {
+    let app = XCUIApplication.launchedOnTheSeriesScanned(reducingMotion: true)
+    app.openPhotoGroup(0, photos: 2)
+
+    app.done.tap()
+
+    app.assertThePhotoGroupScreenShows(photos: 4)
+    XCTAssertTrue(app.backToSimilarPhotos.exists)
+    XCTAssertEqual(app.grid.keepMarks.count, 1)
+    screenshot("638-under-reduce-motion-done-opens-the-next-photo-group-to-review")
+
+    app.keepAll.tap()
+
+    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.backToSimilarPhotos.waitForNonExistence(timeout: 10))
+    app.assertTheTabLists(photoGroupsOf: [])
+    screenshot("639-under-reduce-motion-keep-all-on-the-last-photo-group-returns-to-the-list")
+    app.assertTheTabs(toReview: [], reviewed: [2, 4])
   }
 
   @MainActor

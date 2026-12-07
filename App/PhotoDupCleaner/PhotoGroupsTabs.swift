@@ -52,9 +52,10 @@ enum PhotoGroupsTab: Hashable {
 /// (`SortByMenu`).
 ///
 /// A tap on a Photo Group of the list opens its Photo Group screen, and once
-/// Done or Keep All reviewed the Photo Group there, the stack opens the one
-/// that the tab names in place of the screen, or returns to the list where
-/// the tab names none (`photoGroupToOpen`).
+/// Done or Keep All reviewed the Photo Group there, the screen shows the one
+/// that the tab names in its place, which slides in from the trailing edge,
+/// or fades in under Reduce Motion (`PhotoGroupView`), or the stack returns
+/// to the list where the tab names none (`photoGroupToOpen`).
 struct TabNavigationStack<Content: View>: View {
   let title: LocalizedStringKey
   /// How many Photo Groups the list holds.
@@ -66,9 +67,9 @@ struct TabNavigationStack<Content: View>: View {
   /// The order of the list, which the menu "Sort By" chooses, where the tab
   /// offers one; nil where it does not.
   let order: Binding<PhotoGroupOrder>?
-  /// The Photo Group to open in place of the Photo Group screen once Done
-  /// or Keep All there reviewed the one identified, which the tab decides;
-  /// nil returns to the list.
+  /// The Photo Group that the Photo Group screen shows in place of the one
+  /// identified once Done or Keep All there reviewed it, which the tab
+  /// decides; nil returns to the list.
   let photoGroupToOpen: @MainActor (_ afterReviewOf: PhotoGroup.ID) -> PhotoGroup?
   @ViewBuilder let content: () -> Content
   /// The Photo Group screen shown over the list, where one is.
@@ -83,8 +84,10 @@ struct TabNavigationStack<Content: View>: View {
         } else {
           content()
             .navigationDestination(for: PhotoGroup.self) { photoGroup in
-              PhotoGroupView(opened: photoGroup.id, model: model) { reviewed in
-                opened = photoGroupToOpen(reviewed).map { [$0] } ?? []
+              PhotoGroupView(
+                opened: photoGroup.id, model: model, photoGroupToOpen: photoGroupToOpen
+              ) {
+                opened = []
               }
             }
         }
