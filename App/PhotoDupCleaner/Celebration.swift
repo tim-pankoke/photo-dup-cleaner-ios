@@ -13,8 +13,9 @@ import SwiftUI
 /// Photos.
 ///
 /// The burst plays where it is due, once: as the Celebration shows, or at
-/// once where it shows already; and then it is no longer due. Otherwise, and
-/// under Reduce Motion, it shows still, as it ends.
+/// once where it shows already; and then it is marked as played, so that it
+/// is no longer due. Otherwise, and under Reduce Motion, it shows still, as
+/// it ends.
 struct Celebration: View {
   /// The title above the count, such as "All groups reviewed"; nil where it
   /// has none.
@@ -24,13 +25,15 @@ struct Celebration: View {
   /// The words under the count, which VoiceOver reads after it, such as
   /// "groups on the Reviewed tab".
   let words: LocalizedStringKey
-  /// Whether the burst is yet to play, which the burst sets false as it
-  /// plays, or would play under Reduce Motion.
-  @Binding var burstIsDue: Bool
+  /// Whether the burst is yet to play.
+  let burstIsDue: Bool
+  /// Marks the burst as played, as it plays, or would but for Reduce
+  /// Motion, so that it is no longer due.
+  let markTheBurstPlayed: @MainActor () -> Void
 
   var body: some View {
     VStack(spacing: 8) {
-      Burst(isDue: $burstIsDue)
+      Burst(isDue: burstIsDue, markPlayed: markTheBurstPlayed)
       if let title {
         Text(title)
           .font(.headline)
@@ -64,7 +67,10 @@ struct Celebration: View {
 /// turn into place, as the disc pops, growing and settling. Otherwise, and
 /// under Reduce Motion, it shows still, as it ends.
 private struct Burst: View {
-  @Binding var isDue: Bool
+  /// Whether the burst is yet to play.
+  let isDue: Bool
+  /// Marks the burst as played, so that it is no longer due.
+  let markPlayed: @MainActor () -> Void
   @Environment(\.accessibilityReduceMotion) private var reducesMotion
   /// How many times the burst played, each change of which plays it.
   @State private var plays = 0
@@ -116,11 +122,11 @@ private struct Burst: View {
     .onChange(of: isDue) { playWhereDue() }
   }
 
-  /// Plays the burst where it is due, but under Reduce Motion, and then it
-  /// is no longer due.
+  /// Plays the burst where it is due, but under Reduce Motion, and marks it
+  /// as played.
   private func playWhereDue() {
     guard isDue else { return }
-    isDue = false
+    markPlayed()
     if !reducesMotion { plays += 1 }
   }
 

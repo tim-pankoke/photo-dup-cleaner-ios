@@ -24,7 +24,8 @@ import SwiftUI
 /// Celebrations): the burst, "All groups reviewed", and how many Photo Groups
 /// the Reviewed tab lists (`AllPhotoGroupsReviewed`), with the button "Go to
 /// Reviewed" under it, which selects the Reviewed tab. The burst plays once,
-/// right after the review that left none to review, and otherwise, at launch
+/// right after the review that left none to review, where the model has it
+/// due (`LibraryModel.burstOfTheLastReviewIsDue`), and otherwise, at launch
 /// and on a later visit to the tab, shows still. Photo Groups of a Scan that
 /// stopped before it was done with every Photo are marked as partial, with
 /// how many Photos it analyzed out of how many, above the first of them, here
@@ -41,16 +42,6 @@ struct SimilarPhotosTab: View {
   let model: LibraryModel
   /// Selects the Reviewed tab, as "Go to Reviewed" does.
   let goToReviewed: () -> Void
-  /// Whether the burst of the Celebration of the last review is yet to play:
-  /// from each review that starts the Celebration
-  /// (`LibraryModel.celebrationsOfTheLastReview`) until "All groups reviewed"
-  /// shows and plays it, so that it plays once: at once after a swipe on
-  /// the last row to review, after Done or Keep All on the last Photo
-  /// Group's screen as the tab returns to its list, and, where that screen
-  /// was opened from the Reviewed tab, as this tab shows next. Where the tab
-  /// lists a Photo Group to review again before it shows, it is no longer
-  /// due.
-  @State private var burstOfTheLastReviewIsDue = false
 
   var body: some View {
     TabNavigationStack(
@@ -77,8 +68,7 @@ struct SimilarPhotosTab: View {
         }
         if model.showsAllPhotoGroupsReviewed {
           Section {
-            AllPhotoGroupsReviewed(
-              reviewed: model.reviewedPhotoGroups.count, burstIsDue: $burstOfTheLastReviewIsDue)
+            AllPhotoGroupsReviewed(model: model)
             Button("Go to Reviewed", action: goToReviewed)
           }
         }
@@ -99,10 +89,6 @@ struct SimilarPhotosTab: View {
         }
       }
     }
-    .onChange(of: model.celebrationsOfTheLastReview) { burstOfTheLastReviewIsDue = true }
-    .onChange(of: model.showsAllPhotoGroupsReviewed) { _, shows in
-      if !shows { burstOfTheLastReviewIsDue = false }
-    }
   }
 
   /// "12 groups to review": a number of Photo Groups to review, one or more,
@@ -115,21 +101,22 @@ struct SimilarPhotosTab: View {
 /// "All groups reviewed", where no Photo Group is left to review and at
 /// least one is reviewed (`LibraryModel.showsAllPhotoGroupsReviewed`), as the
 /// Celebration of the last review (spec 0006, The Celebrations): the burst,
-/// the title, and how many Photo Groups the Reviewed tab lists, at least one
-/// there, over "groups on the Reviewed tab", or "group" for one. VoiceOver
+/// which plays where the model has it due
+/// (`LibraryModel.burstOfTheLastReviewIsDue`), the title, and how many Photo
+/// Groups the Reviewed tab lists, at least one there, over "groups on the
+/// Reviewed tab", or "group" for one. VoiceOver
 /// reads it as "All groups reviewed, 37 groups on the Reviewed tab", and the
 /// UI tests find it by its identifier, "All groups reviewed".
 private struct AllPhotoGroupsReviewed: View {
-  /// How many Photo Groups the Reviewed tab lists.
-  let reviewed: Int
-  /// Whether the burst is yet to play.
-  @Binding var burstIsDue: Bool
+  let model: LibraryModel
 
   var body: some View {
+    let reviewed = model.reviewedPhotoGroups.count
     Celebration(
       title: "All groups reviewed", count: reviewed,
       words: reviewed == 1 ? "group on the Reviewed tab" : "groups on the Reviewed tab",
-      burstIsDue: $burstIsDue
+      burstIsDue: model.burstOfTheLastReviewIsDue,
+      markTheBurstPlayed: model.markTheBurstOfTheLastReviewPlayed
     )
     .padding(.vertical, 8)
     .accessibilityIdentifier("All groups reviewed")

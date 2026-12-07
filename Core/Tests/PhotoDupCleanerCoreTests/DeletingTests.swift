@@ -235,18 +235,20 @@
 
   /// The User kept the Photo Group to review whole with Keep All, the last
   /// to review, which starts the Celebration of the last review (spec 0006,
-  /// The Celebrations); the Deletion deletes from the other two, and leaves
-  /// that one alone, reviewed, so that none is to review, as before it.
+  /// The Celebrations), whose burst the Similar Photos tab played; the
+  /// Deletion deletes from the other two, and leaves that one alone,
+  /// reviewed, so that none is to review, as before it.
   @MainActor @Test func aDeletionThatLeavesNoneToReviewStartsNoCelebration() async throws {
     let (model, _, _) = try await scanned()
     await model.keepAll(firstAndItsCopies)
-    try #require(model.celebrationsOfTheLastReview == 1)
+    try #require(model.burstOfTheLastReviewIsDue)
+    model.markTheBurstOfTheLastReviewPlayed()
 
     #expect(await model.delete()?.photosDeleted == 4)
 
     #expect(model.reviewedPhotoGroups.map(\.id) == [firstAndItsCopies])
     #expect(model.showsAllPhotoGroupsReviewed)
-    #expect(model.celebrationsOfTheLastReview == 1)
+    #expect(!model.burstOfTheLastReviewIsDue)
   }
 
   @MainActor @Test func afterANewLaunchThePhotoGroupsDeletedFromStayGone() async throws {
