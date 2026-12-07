@@ -9,7 +9,7 @@ import Foundation
 /// which is its own and kept out of backups (`SwiftDataStore`): the app's is
 /// `PhotoDupCleaner` in Application Support.
 ///
-/// Debug builds know ten launch arguments, which UI tests pass; release
+/// Debug builds know twelve launch arguments, which UI tests pass; release
 /// builds ignore them all:
 ///
 /// - `--stand-ins <fixture>` runs the app on the Stand-ins of ADR 0003: the
@@ -87,6 +87,10 @@ import Foundation
 ///   without it, and the tabs that the Readout opens bind to it. Only debug
 ///   builds for the simulator hold the Readout, since it changes the
 ///   library; a debug build for the iPhone shows the tabs.
+/// - `--reduce-motion` has the app's screens move as under iOS's Reduce
+///   Motion, which a UI test cannot turn on: the app hands it to its views
+///   as SwiftUI's Reduce Motion (`reducesMotion`), whatever the device's
+///   setting is. Without it, they follow the device's.
 @MainActor
 public struct Launch {
   /// The model the app's screens bind to.
@@ -94,6 +98,9 @@ public struct Launch {
   #if DEBUG
     /// Whether `--readout` asks for the Readout.
     public let showsTheReadout: Bool
+    /// Whether `--reduce-motion` has the app's screens move as under iOS's
+    /// Reduce Motion, whatever the device's setting is.
+    public let reducesMotion: Bool
     /// The Stand-ins' library, where `--stand-ins` chose it, and otherwise
     /// nil. The app presents the Stand-ins' alert, picker and page of the app
     /// in Settings over it, in place of iOS's, which show the real library
@@ -119,6 +126,7 @@ public struct Launch {
     }
     #if DEBUG
       showsTheReadout = options.showsTheReadout
+      reducesMotion = options.reducesMotion
       if let fixture = options.fixture {
         let standIns = InMemoryPhotoLibrary(
           fixture: fixture, readingPace: options.readingPace, pace: fixture.pace,
@@ -205,6 +213,7 @@ private struct LaunchOptions {
     /// Whether the real library is analyzed with the Stand-in analyzer.
     var analyzesWithTheStandIn = false
     var showsTheReadout = false
+    var reducesMotion = false
     /// How the Stand-ins' scheduler answers each submission of a continued
     /// task; nil where no argument says.
     var continuedTaskAnswer: StandInContinuedTaskScheduler.Answer?
@@ -237,6 +246,7 @@ private struct LaunchOptions {
       erasesWhatSpec0001DidNotKeep = arguments.contains("--store-of-spec-0001")
       analyzesWithTheStandIn = arguments.contains("--stand-in-analyzer")
       showsTheReadout = arguments.contains("--readout")
+      reducesMotion = arguments.contains("--reduce-motion")
       holdsAfter = try Self.wholeNumber(
         after: "--hold-after", in: arguments, missing: .missingHoldCount,
         invalid: LaunchArgumentError.invalidHoldCount)

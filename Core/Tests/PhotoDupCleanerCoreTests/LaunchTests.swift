@@ -661,6 +661,22 @@
     #expect(!launch.showsTheReadout)
   }
 
+  @MainActor @Test(arguments: [["--reduce-motion"], ["--stand-ins", "small", "--reduce-motion"]])
+  func theReduceMotionArgumentReducesTheMotion(arguments: [String]) throws {
+    let launch = try launch(
+      arguments, library: libraryOfThreePhotos(), storeDirectory: temporaryDirectory())
+
+    #expect(launch.reducesMotion)
+  }
+
+  @MainActor @Test(arguments: [[], ["--stand-in-analyzer"], ["--stand-ins", "small"]])
+  func withoutTheReduceMotionArgumentTheMotionFollowsIOS(arguments: [String]) throws {
+    let launch = try launch(
+      arguments, library: libraryOfThreePhotos(), storeDirectory: temporaryDirectory())
+
+    #expect(!launch.reducesMotion)
+  }
+
   @MainActor @Test func theEmptyStoreArgumentStartsTheAppWithAnEmptyStore() async throws {
     let directory = temporaryDirectory()
     try await SwiftDataStore(directory: directory).save([analysis(of: "kept-before")])
