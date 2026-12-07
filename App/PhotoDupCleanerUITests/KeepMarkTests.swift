@@ -24,9 +24,9 @@ final class KeepMarkTests: XCTestCase {
       in: app,
       screenshots: (
         "1030-the-keep-mark-after-a-toggle-on",
-        "1031-the-empty-keep-mark-after-a-toggle-off",
+        "1031-the-full-screen-view-with-the-empty-keep-mark-after-a-toggle-off",
         "1032-the-full-screen-view-with-the-keep-mark-after-a-toggle-on",
-        "1033-the-full-screen-view-with-the-empty-keep-mark-after-a-toggle-off"
+        "1033-the-empty-keep-mark-after-a-toggle-off"
       ))
   }
 
@@ -40,9 +40,9 @@ final class KeepMarkTests: XCTestCase {
       in: app,
       screenshots: (
         "1036-under-reduce-motion-the-keep-mark-after-a-toggle-on",
-        "1037-under-reduce-motion-the-empty-keep-mark-after-a-toggle-off",
+        "1037-under-reduce-motion-the-full-screen-view-with-the-empty-keep-mark-after-a-toggle-off",
         "1038-under-reduce-motion-the-full-screen-view-with-the-keep-mark-after-a-toggle-on",
-        "1039-under-reduce-motion-the-full-screen-view-with-the-empty-keep-mark-after-a-toggle-off"
+        "1039-under-reduce-motion-the-empty-keep-mark-after-a-toggle-off"
       ))
   }
 
@@ -69,12 +69,14 @@ final class KeepMarkTests: XCTestCase {
 
   /// On the screen of the copies-far-apart Fixture's Photo Group, of three
   /// Photos newest first, whose Suggestion keeps the oldest alone, the User
-  /// toggles Keep on the second Photo, the copy saved three months later, and
-  /// off again; then opens it full-screen, and toggles Keep on and off there
-  /// too. Each toggle ends on its mark, of which it keeps a screenshot in
-  /// light and in dark, under the names given in the order of the toggles:
-  /// the green mark after a toggle on, and the empty one, without any green,
-  /// after a toggle off. The full-screen view is dark in either appearance.
+  /// toggles Keep on the second Photo, the copy saved three months later;
+  /// opens it full-screen, where it shows as a Keeper, with the green mark,
+  /// as the view opens, and toggles Keep off and on again there; then, back
+  /// on the Photo Group screen, toggles it off. Each toggle ends on its mark,
+  /// of which it keeps a screenshot in light and in dark, under the names
+  /// given in the order of the toggles: the green mark after a toggle on, and
+  /// the empty one, without any green, after a toggle off. The full-screen
+  /// view is dark in either appearance.
   @MainActor
   private func toggleKeepOnAndOff(
     in app: XCUIApplication, screenshots: (String, String, String, String),
@@ -92,21 +94,26 @@ final class KeepMarkTests: XCTestCase {
       screenshot(screenshots.0, in: appearance)
     }
 
-    checkmark.tap()
-
-    assertKeepers([2], of: 3, in: app, file: file, line: line)
-    waitUntilItSettles(checkmark, file: file, line: line)
-    inLightAndDark(file: file, line: line) { appearance in
-      XCTAssertEqual(
-        try? pixelCount(of: AppColor.keep.in(appearance), in: checkmark), 0,
-        "the empty mark is green", file: file, line: line)
-      screenshot(screenshots.1, in: appearance)
-    }
-
     app.openFullScreen(photo: toggled, file: file, line: line)
+
     assertFullScreenShowsTheCopies(photo: toggled, in: app, file: file, line: line)
     let keep = app.belowThePhoto.keepToggle
-    XCTAssertFalse(keep.isSelected, "the Photo shown is a Keeper", file: file, line: line)
+    XCTAssertTrue(keep.isSelected, "the Photo shown is no Keeper", file: file, line: line)
+    assertShows(.keep, in: .dark, on: keep, atLeast: 0.02, file: file, line: line)
+    assertShows(.labelOnKeep, in: .dark, on: keep, atLeast: 0.002, file: file, line: line)
+
+    keep.tap()
+
+    XCTAssertTrue(
+      keep.wait(for: \.isSelected, toEqual: false, timeout: 10), "the Photo stays", file: file,
+      line: line)
+    waitUntilItSettles(keep, file: file, line: line)
+    inLightAndDark(.darkInEither, file: file, line: line) { appearance in
+      XCTAssertEqual(
+        try? pixelCount(of: AppColor.keep.dark, in: keep), 0, "the empty mark is green",
+        file: file, line: line)
+      screenshot(screenshots.1, in: appearance)
+    }
 
     keep.tap()
 
@@ -120,20 +127,19 @@ final class KeepMarkTests: XCTestCase {
       screenshot(screenshots.2, in: appearance)
     }
 
-    keep.tap()
+    app.closeTheFullScreenView(photos: 3, file: file, line: line)
+    assertKeepers([toggled, 2], of: 3, in: app, file: file, line: line)
 
-    XCTAssertTrue(
-      keep.wait(for: \.isSelected, toEqual: false, timeout: 10), "the Photo stays", file: file,
-      line: line)
-    waitUntilItSettles(keep, file: file, line: line)
-    inLightAndDark(.darkInEither, file: file, line: line) { appearance in
+    checkmark.tap()
+
+    assertKeepers([2], of: 3, in: app, file: file, line: line)
+    waitUntilItSettles(checkmark, file: file, line: line)
+    inLightAndDark(file: file, line: line) { appearance in
       XCTAssertEqual(
-        try? pixelCount(of: AppColor.keep.dark, in: keep), 0, "the empty mark is green",
-        file: file, line: line)
+        try? pixelCount(of: AppColor.keep.in(appearance), in: checkmark), 0,
+        "the empty mark is green", file: file, line: line)
       screenshot(screenshots.3, in: appearance)
     }
-    app.closeTheFullScreenView(photos: 3, file: file, line: line)
-    assertKeepers([2], of: 3, in: app, file: file, line: line)
   }
 
   /// Waits until the element shows the same pixels in two screenshots in a
