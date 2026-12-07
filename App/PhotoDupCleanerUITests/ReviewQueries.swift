@@ -13,12 +13,14 @@ extension XCUIApplication {
   /// both to review, newest first: its first Photo with its copy saved a
   /// month later, two Photos, of which the Suggestion keeps one, and the four
   /// shots of its series, of which it keeps one; while the Reviewed tab lists
-  /// none.
+  /// none. With `reducingMotion`, its screens move as under iOS's Reduce
+  /// Motion (`reduceMotion()`).
   @MainActor
   static func launchedOnTheSeriesScanned(
-    file: StaticString = #filePath, line: UInt = #line
+    reducingMotion: Bool = false, file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIApplication {
     let app = onStandIns(fixture: "series")
+    if reducingMotion { app.reduceMotion() }
     app.launch()
     app.scanUntilItIsComplete(photos: 12, file: file, line: line)
     app.assertTheTabs(toReview: [2, 4], reviewed: [], file: file, line: line)

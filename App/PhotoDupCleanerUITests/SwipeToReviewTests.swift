@@ -11,6 +11,12 @@ import XCTest
 // and the four shots of its series, of which it keeps one. The swipes while
 // the app checks for changes or scans are in ListsWhileTheAppWorksTests.
 //
+// Each swipe that reviews, full or tapped, gives a success haptic (spec
+// 0006, Reviewing), which shows in no screenshot: the tests check the list
+// each ends on, with the number of Photo Groups under its title, which
+// changes as it did before spec 0006, without rolling, since the navigation
+// bar plays no transition on it (`TabNavigationStack`).
+//
 // VoiceOver offers a row's swipes as the row's actions, by the names their
 // buttons show, which SwiftUI does for swipe actions: the tests read them as
 // VoiceOver does (`actionsVoiceOverOffers()` in VoiceOverQueries.swift). No
@@ -50,6 +56,22 @@ final class SwipeToReviewTests: XCTestCase {
     // As Keep All on its screen keeps them.
     app.openPhotoGroup(0, photos: 4)
     assertKeepers([0, 1, 2, 3], of: 4, in: app)
+  }
+
+  /// Under Reduce Motion, a full swipe ends on the list it ends on without
+  /// it, with the new number under the title.
+  @MainActor
+  func testUnderReduceMotionAFullSwipeEndsOnTheListWithTheNewNumber() {
+    let app = XCUIApplication.launchedOnTheSeriesScanned(reducingMotion: true)
+
+    app.photoGroups.element(boundBy: 0).swipeAllTheWay(.left)
+
+    assertTheSwipeReviewedThePhotoGroup(
+      of: 2, keeping: 1, leavingToReview: [4], in: app,
+      screenshots: (
+        "966-under-reduce-motion-a-full-swipe-ends-on-the-list-with-the-new-number",
+        "975-under-reduce-motion-the-photo-group-done-by-a-full-swipe-shows-on-reviewed"
+      ))
   }
 
   @MainActor

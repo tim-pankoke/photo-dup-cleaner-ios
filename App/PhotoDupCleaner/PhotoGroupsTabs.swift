@@ -11,6 +11,14 @@ import SwiftUI
 /// Each launch opens on Similar Photos, and only the User changes the tab:
 /// with a tap on one, or on "Go to Reviewed" (`SimilarPhotosTab`). The app
 /// never switches it by itself, not even after the last review.
+///
+/// Each review the model makes gives a success haptic
+/// (`LibraryModel.reviewsMade`, spec 0006, Reviewing): by Done or Keep All
+/// on a Photo Group screen, opened from either tab, or by a swipe on a row
+/// of the Similar Photos tab, whose rows alone have swipes (`ReviewSwipes`).
+/// It plays through SwiftUI's sensory feedback, which follows iOS's System
+/// Haptics setting and stays under Reduce Motion. A review the model does
+/// not make gives none.
 struct PhotoGroupsTabs: View {
   let model: LibraryModel
   @State private var selected = PhotoGroupsTab.similarPhotos
@@ -24,6 +32,7 @@ struct PhotoGroupsTabs: View {
         ReviewedTab(model: model)
       }
     }
+    .sensoryFeedback(.success, trigger: model.reviewsMade)
   }
 }
 
@@ -45,9 +54,10 @@ enum PhotoGroupsTab: Hashable {
 /// (`SortByMenu`).
 ///
 /// A tap on a Photo Group of the list opens its Photo Group screen, and once
-/// Done or Keep All reviewed the Photo Group there, the stack opens the one
-/// that the tab names in place of the screen, or returns to the list where
-/// the tab names none (`photoGroupToOpen`).
+/// Done or Keep All reviewed the Photo Group there, the screen shows the one
+/// that the tab names in its place, which slides in from the trailing edge,
+/// or fades in under Reduce Motion (`PhotoGroupView`), or the stack returns
+/// to the list where the tab names none (`photoGroupToOpen`).
 struct TabNavigationStack<Content: View>: View {
   let title: LocalizedStringKey
   /// How many Photo Groups the list holds.
@@ -59,9 +69,9 @@ struct TabNavigationStack<Content: View>: View {
   /// The order of the list, which the menu "Sort By" chooses, where the tab
   /// offers one; nil where it does not.
   let order: Binding<PhotoGroupOrder>?
-  /// The Photo Group to open in place of the Photo Group screen once Done
-  /// or Keep All there reviewed the one identified, which the tab decides;
-  /// nil returns to the list.
+  /// The Photo Group that the Photo Group screen shows in place of the one
+  /// identified once Done or Keep All there reviewed it, which the tab
+  /// decides; nil returns to the list.
   let photoGroupToOpen: @MainActor (_ afterReviewOf: PhotoGroup.ID) -> PhotoGroup?
   @ViewBuilder let content: () -> Content
   /// The Photo Group screen shown over the list, where one is.
@@ -76,8 +86,10 @@ struct TabNavigationStack<Content: View>: View {
         } else {
           content()
             .navigationDestination(for: PhotoGroup.self) { photoGroup in
-              PhotoGroupView(opened: photoGroup.id, model: model) { reviewed in
-                opened = photoGroupToOpen(reviewed).map { [$0] } ?? []
+              PhotoGroupView(
+                opened: photoGroup.id, model: model, photoGroupToOpen: photoGroupToOpen
+              ) {
+                opened = []
               }
             }
         }
@@ -105,6 +117,13 @@ struct TabNavigationStack<Content: View>: View {
   /// The subtitle under the title: how many Photo Groups the list holds, in
   /// the tab's words; or an empty one, which shows nothing, where the list
   /// holds none or the app has no Access (spec 0004).
+  ///
+  /// It changes without rolling to its new number (spec 0006, Reviewing):
+  /// the navigation bar takes it as text, which no transition reaches, and
+  /// its toolbar placements for a view of the app's own under the title,
+  /// `.subtitle` and `.largeSubtitle`, take a still copy of the view each
+  /// time the toolbar changes, so that SwiftUI's numeric text transition
+  /// never plays there either.
   private var numberShown: Text {
     guard listsPhotoGroups else { return Text(verbatim: "") }
     return numberInWords(numberOfPhotoGroups)
