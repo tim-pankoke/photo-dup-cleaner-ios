@@ -145,16 +145,19 @@ extension XCUIApplication {
     XCTAssertTrue(question.waitForNonExistence(timeout: 10), file: file, line: line)
   }
 
-  /// Waits for what the Deletion came to, with its headline as given.
+  /// Waits for what the Deletion came to, and asserts that it says the text
+  /// given: its headline, such as "Nothing Deleted", or, where it deleted
+  /// Photos, the count of its Celebration with its words, which VoiceOver
+  /// reads as one element, such as "4 Photos Deleted"
+  /// (`celebrationOfTheDeletion(_:)`).
   @MainActor
   func assertTheDeletionCameTo(
-    _ headline: String, file: StaticString = #filePath, line: UInt = #line
+    _ text: String, file: StaticString = #filePath, line: UInt = #line
   ) {
     XCTAssertTrue(
       deletionResult.waitForExistence(timeout: 30), "the Deletion does not end", file: file,
       line: line)
-    XCTAssertTrue(
-      deletionResult.staticTexts[headline].exists, "no “\(headline)”", file: file, line: line)
+    XCTAssertTrue(deletionResult.staticTexts[text].exists, "no “\(text)”", file: file, line: line)
   }
 }
 
