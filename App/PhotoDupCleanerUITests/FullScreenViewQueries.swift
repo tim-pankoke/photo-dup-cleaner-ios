@@ -2,7 +2,8 @@ import XCTest
 
 // What the UI tests find in the full-screen view, and how they open it from
 // the Photo Group screen and close it again: which Photo it shows, by its
-// dots, its title and its Original, and the bar below the Photo, with the
+// dots, its title and its Original, of any Photo Group and of the
+// copies-far-apart Fixture's, and the bar below the Photo, with the
 // heart of a favorite and the Keep button. The tests on the Stand-ins and
 // on the simulator's own library share them.
 
@@ -112,5 +113,31 @@ extension XCUIApplication {
   func closeTheFullScreenView(photos: Int, file: StaticString = #filePath, line: UInt = #line) {
     buttons["Close"].tap()
     assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
+  }
+}
+
+/// When the Photos of the copies-far-apart Fixture's Photo Group were taken,
+/// newest first, and their resolutions: the copy saved a year after the
+/// second Photo, the copy saved three months after it, and the second Photo,
+/// taken on 1 June 2026 at 11:00 UTC.
+private let copies = [
+  (taken: Date(timeIntervalSince1970: 1_811_847_600), resolution: "400 × 300"),
+  (taken: Date(timeIntervalSince1970: 1_788_087_600), resolution: "1600 × 1200"),
+  (taken: Date(timeIntervalSince1970: 1_780_311_600), resolution: "4032 × 3024"),
+]
+
+extension XCTestCase {
+  /// Asserts that the full-screen view shows the Photo of the copies-far-apart
+  /// Fixture's Photo Group at the position given, newest first from 0, and,
+  /// `withItsOriginal`, its Original.
+  @MainActor
+  func assertFullScreenShowsTheCopies(
+    photo index: Int, withItsOriginal: Bool = true, in app: XCUIApplication,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let photo = copies[index]
+    app.assertFullScreenShows(
+      photo: index, of: copies.count, taken: photo.taken, resolution: photo.resolution,
+      withItsOriginal: withItsOriginal, file: file, line: line)
   }
 }

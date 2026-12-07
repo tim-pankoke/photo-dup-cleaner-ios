@@ -27,30 +27,11 @@ done
 check "no Swift file of the app writes out its name" \
   fails grep -rnF --include='*.swift' 'Photo Cleaner' "$root/App/PhotoDupCleaner"
 
-# compiles <icon> <iOS> compiles the Icon Composer document for an iPhone with
-# that iOS or later, as the build does, with the compiler's report in
-# $tmp/report.plist and the keys it adds to the app's Info.plist in
-# $tmp/icon.plist.
-compiles() {
-  mkdir "$tmp/compiled"
-  xcrun actool "$1" --compile "$tmp/compiled" --app-icon AppIcon \
-    --platform iphoneos --target-device iphone --minimum-deployment-target "$2" \
-    --output-partial-info-plist "$tmp/icon.plist" --output-format xml1 \
-    --errors --warnings --notices >"$tmp/report.plist" 2>"$tmp/stderr"
-}
-
-# remarks prints the report's errors, warnings and notices: all it holds
-# besides the files compiled.
-remarks() {
-  plutil -convert json -o - "$tmp/report.plist" |
-    jq -c 'del(.["com.apple.actool.compilation-results"]) | to_entries[]'
-}
-
 icon=$root/App/PhotoDupCleaner/AppIcon.icon
 check "the icon is an Icon Composer document in the app target's folder" test -f "$icon/icon.json"
 check "which compiles for the project's minimum iOS" \
-  compiles "$icon" "$(setting "$settings" IPHONEOS_DEPLOYMENT_TARGET)"
+  compiles_assets "$icon" "$(setting "$settings" IPHONEOS_DEPLOYMENT_TARGET)" --app-icon AppIcon
 check "without an error, a warning or a notice" test -z "$(remarks | tee /dev/stderr)"
-check "into the app's icon" grep -qF '<string>AppIcon</string>' "$tmp/icon.plist"
+check "into the app's icon" grep -qF '<string>AppIcon</string>' "$tmp/assets.plist"
 
 finish

@@ -7,7 +7,8 @@ import SwiftUI
 /// It shows where there are any, and waits while a Scan runs or the app
 /// checks for changes, which the line under it then says
 /// (`LibraryModel.deletionWaitsFor`; spec 0002, user stories 44 and 52; spec
-/// 0003, user stories 15 to 17).
+/// 0003, user stories 15 to 17). It is filled with the app's danger red, with
+/// the label on danger on it (spec 0006, Colors).
 struct DeleteButtonBar: View {
   let model: LibraryModel
   let openTheSummary: () -> Void
@@ -20,8 +21,7 @@ struct DeleteButtonBar: View {
           DeletePhotosLabel(photos: photos)
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassProminent)
-        .tint(.red)
+        .buttonStyle(.glassProminent, filledWith: .danger)
         .controlSize(.large)
         .disabled(!model.canDelete)
         .accessibilityIdentifier("Delete Button")
@@ -130,7 +130,8 @@ struct DeletionView: View {
 /// from iOS 27 on, that they go to Recently Deleted, and with iCloud Photos
 /// from all the User's devices, and the button that confirms it, which waits
 /// while the app checks for changes or a Scan runs, as the Delete button
-/// does.
+/// does, in the app's danger red while it can be tapped (spec 0006,
+/// Colors).
 private struct DeletionSummary: View {
   let model: LibraryModel
   let confirm: () -> Void
@@ -155,6 +156,7 @@ private struct DeletionSummary: View {
       Section {
         Button(role: .destructive, action: confirm) {
           DeletePhotosLabel(photos: photos)
+            .inDanger()
         }
         .disabled(!model.canDelete)
         .accessibilityIdentifier("Confirm Deletion")

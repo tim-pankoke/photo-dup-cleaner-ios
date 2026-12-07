@@ -9,9 +9,11 @@ import SwiftUI
 /// read the similarity threshold; and the switch that includes screenshots;
 /// under Advanced, what ranks a Photo Group's Photos into its
 /// Suggestion, the weight of each component, each as a slider that shows
-/// its value, and the switch for edited Photos; and "Reset to Defaults",
-/// which asks first, and then resets every setting, those under Advanced
-/// too (`LibraryModel.resetTheSettings()`). Every change groups and ranks
+/// its value, and the switch for edited Photos; and "Reset to Defaults", in
+/// the app's danger red (`inDanger()`), which asks first, and then resets
+/// every setting, those under Advanced too
+/// (`LibraryModel.resetTheSettings()`); its question keeps iOS's red, as the
+/// switches keep iOS's colors. Every change groups and ranks
 /// again at once, without a Scan (`LibraryModel.settings`). The Settings
 /// open over half the screen, where the tab above them can still be used,
 /// so that the User sees its list change while the slider moves; pulled up,
@@ -62,8 +64,11 @@ struct SettingsView: View {
           Text("What the app goes by to suggest which photo of a group to keep.")
         }
         Section {
-          Button("Reset to Defaults", role: .destructive) {
+          Button(role: .destructive) {
             asksBeforeResetting = true
+          } label: {
+            Text("Reset to Defaults")
+              .inDanger()
           }
         }
       }

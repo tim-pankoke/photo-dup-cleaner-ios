@@ -267,30 +267,6 @@ final class FullScreenViewTests: XCTestCase {
       "the frames of the first two Photos, as VoiceOver outlines them, overlap")
   }
 
-  /// When the Photos of the copies-far-apart Fixture's Photo Group were
-  /// taken, newest first, and their resolutions: the copy saved a year after
-  /// the second Photo, the copy saved three months after it, and the second
-  /// Photo, taken on 1 June 2026 at 11:00 UTC.
-  private static let copies = [
-    (taken: Date(timeIntervalSince1970: 1_811_847_600), resolution: "400 × 300"),
-    (taken: Date(timeIntervalSince1970: 1_788_087_600), resolution: "1600 × 1200"),
-    (taken: Date(timeIntervalSince1970: 1_780_311_600), resolution: "4032 × 3024"),
-  ]
-
-  /// Asserts that the full-screen view shows the Photo of the copies-far-apart
-  /// Fixture's Photo Group at the position given, newest first from 0, and,
-  /// `withItsOriginal`, its Original.
-  @MainActor
-  private func assertFullScreenShowsTheCopies(
-    photo index: Int, withItsOriginal: Bool = true, in app: XCUIApplication,
-    file: StaticString = #filePath, line: UInt = #line
-  ) {
-    let photo = Self.copies[index]
-    app.assertFullScreenShows(
-      photo: index, of: Self.copies.count, taken: photo.taken, resolution: photo.resolution,
-      withItsOriginal: withItsOriginal, file: file, line: line)
-  }
-
   /// Asserts that the full-screen view's Keep button (`keepToggle`) reads
   /// "Keep", and is
   /// selected, as for a Photo that stays, where `isSelected`, once a tap on

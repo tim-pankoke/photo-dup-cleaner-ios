@@ -221,7 +221,8 @@ extension Text {
   }
 }
 
-/// The button that starts a Scan, while the model can start one.
+/// The button that starts a Scan, while the model can start one, filled with
+/// the app's accent, with the label on accent on it (spec 0006, Colors).
 private struct FindSimilarPhotosButton: View {
   let model: LibraryModel
 
@@ -230,7 +231,7 @@ private struct FindSimilarPhotosButton: View {
       Button("Find Similar Photos") {
         Task { await model.scan() }
       }
-      .buttonStyle(.borderedProminent)
+      .buttonStyle(.borderedProminent, filledWith: .accent)
     }
   }
 }

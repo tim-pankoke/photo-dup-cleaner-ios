@@ -5,6 +5,7 @@ import UIKit
 @main
 struct PhotoDupCleanerApp: App {
   @State private var launch: Launch
+  @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
   init() {
     do {
@@ -54,6 +55,21 @@ struct PhotoDupCleanerApp: App {
           if launch.reducesMotion { reducesMotion = true }
         }
       #endif
+  }
+}
+
+/// The app's delegate in UIKit, which sets the app's titles rounded once
+/// UIKit has launched it, before its first screen shows
+/// (`UINavigationBar.roundTheTitles()`). Set earlier, as the app is made, the
+/// appearance of a bar took iOS's blue for the app's tint, in place of its
+/// accent color.
+private final class AppDelegate: NSObject, UIApplicationDelegate {
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    UINavigationBar.roundTheTitles()
+    return true
   }
 }
 

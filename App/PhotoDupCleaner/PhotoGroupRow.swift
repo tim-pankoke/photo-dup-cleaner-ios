@@ -59,13 +59,14 @@ extension Text {
 
 /// "Changed since your choice": the mark of a Photo Group whose Photos are
 /// no longer those of the User's Decision, so that its Suggestion applies
-/// (`PhotoGroup.hasChangedSinceItsDecision`), in the Photo Groups list and on
-/// the Photo Group screen alike.
+/// (`PhotoGroup.hasChangedSinceItsDecision`), the same in the Photo Groups
+/// list and on the Photo Group screen: in the app's notice orange, which
+/// reads as worth a look, and not as an error (spec 0006, Colors).
 struct ChangedSinceTheDecisionMark: View {
   var body: some View {
     Label("Changed since your choice", systemImage: "arrow.triangle.2.circlepath")
       .font(.subheadline)
-      .foregroundStyle(.orange)
+      .foregroundStyle(Color(.notice))
   }
 }
 
