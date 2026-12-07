@@ -25,9 +25,7 @@ final class ReviewingTests: XCTestCase {
 
     app.done.tap()
 
-    app.assertThePhotoGroupScreenShows(photos: 4)
-    XCTAssertTrue(app.backToSimilarPhotos.exists)
-    XCTAssertEqual(app.grid.keepMarks.count, 1)
+    assertTheReviewOpenedTheNextPhotoGroup(of: 4, in: app)
     screenshot("610-done-opens-the-next-photo-group-to-review")
     app.backToSimilarPhotos.tap()
     app.assertTheTabs(toReview: [4], reviewed: [2])
@@ -45,11 +43,8 @@ final class ReviewingTests: XCTestCase {
 
     app.keepAll.tap()
 
-    // Past the last Photo Group, the first one left to review, with its
-    // Suggestion's one Keeper.
-    app.assertThePhotoGroupScreenShows(photos: 2)
-    XCTAssertTrue(app.backToSimilarPhotos.exists)
-    XCTAssertEqual(app.grid.keepMarks.count, 1)
+    // Past the last Photo Group, the first one left to review.
+    assertTheReviewOpenedTheNextPhotoGroup(of: 2, in: app)
     screenshot("618-keep-all-opens-the-next-photo-group-to-review")
     // Its back button returns to the list, and not to the one reviewed.
     app.backToSimilarPhotos.tap()
@@ -102,11 +97,8 @@ final class ReviewingTests: XCTestCase {
 
     app.done.tap()
 
-    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.backToSimilarPhotos.waitForNonExistence(timeout: 10))
+    assertTheReviewReturnedToTheSimilarPhotosList(in: app)
     XCTAssertTrue(app.goToReviewed.exists)
-    app.assertTheTabLists(photoGroupsOf: [])
-    app.assertTheTabBar(selecting: .similarPhotos)
     screenshot("615-once-every-photo-group-is-reviewed-similar-photos-says-all-groups-reviewed")
 
     app.goToReviewed.tap()
@@ -127,10 +119,7 @@ final class ReviewingTests: XCTestCase {
 
     app.keepAll.tap()
 
-    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.backToSimilarPhotos.waitForNonExistence(timeout: 10))
-    app.assertTheTabLists(photoGroupsOf: [])
-    app.assertTheTabBar(selecting: .similarPhotos)
+    assertTheReviewReturnedToTheSimilarPhotosList(in: app)
     screenshot("619-keep-all-on-the-last-photo-group-to-review-returns-to-the-list")
     app.assertTheTabs(toReview: [], reviewed: [2, 4])
   }
@@ -146,16 +135,12 @@ final class ReviewingTests: XCTestCase {
 
     app.done.tap()
 
-    app.assertThePhotoGroupScreenShows(photos: 4)
-    XCTAssertTrue(app.backToSimilarPhotos.exists)
-    XCTAssertEqual(app.grid.keepMarks.count, 1)
+    assertTheReviewOpenedTheNextPhotoGroup(of: 4, in: app)
     screenshot("638-under-reduce-motion-done-opens-the-next-photo-group-to-review")
 
     app.keepAll.tap()
 
-    XCTAssertTrue(app.allPhotoGroupsReviewed.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.backToSimilarPhotos.waitForNonExistence(timeout: 10))
-    app.assertTheTabLists(photoGroupsOf: [])
+    assertTheReviewReturnedToTheSimilarPhotosList(in: app)
     screenshot("639-under-reduce-motion-keep-all-on-the-last-photo-group-returns-to-the-list")
     app.assertTheTabs(toReview: [], reviewed: [2, 4])
   }
@@ -202,6 +187,36 @@ final class ReviewingTests: XCTestCase {
     XCTAssertEqual(photoGroup.keepMarks.count, 1)
     XCTAssertFalse(app.allPhotoGroupsReviewed.exists)
     screenshot("617-a-reviewed-photo-group-whose-photos-changed-is-to-review-again")
+  }
+
+  /// Asserts that Done or Keep All on a Photo Group opened from the Similar
+  /// Photos tab opened the next one to review in its place: the Photo Group
+  /// screen shows that many Photos, with the one Keeper of its Suggestion, as
+  /// each Photo Group of the series Fixture has, and its back button leads to
+  /// the tab's list.
+  @MainActor
+  private func assertTheReviewOpenedTheNextPhotoGroup(
+    of photos: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    app.assertThePhotoGroupScreenShows(photos: photos, file: file, line: line)
+    XCTAssertTrue(app.backToSimilarPhotos.exists, file: file, line: line)
+    XCTAssertEqual(app.grid.keepMarks.count, 1, file: file, line: line)
+  }
+
+  /// Asserts that Done or Keep All on the last Photo Group to review, opened
+  /// from the Similar Photos tab, returned to the tab's list, which says "All
+  /// groups reviewed", lists none and says no number under its title, while
+  /// the tab stays the one selected.
+  @MainActor
+  private func assertTheReviewReturnedToTheSimilarPhotosList(
+    in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertTrue(
+      app.allPhotoGroupsReviewed.waitForExistence(timeout: 10), file: file, line: line)
+    XCTAssertTrue(
+      app.backToSimilarPhotos.waitForNonExistence(timeout: 10), file: file, line: line)
+    app.assertTheTabLists(photoGroupsOf: [], file: file, line: line)
+    app.assertTheTabBar(selecting: .similarPhotos, file: file, line: line)
   }
 
   // On the Reviewed tab, Done and Keep All review the Photo Group opened
