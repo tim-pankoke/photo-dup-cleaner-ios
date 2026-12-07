@@ -64,6 +64,16 @@ extension XCUIApplication {
     setLaunchArgument("--hold-after", to: "\(photos)")
   }
 
+  /// From the next launch on, the app's screens move as under iOS's Reduce
+  /// Motion (`--reduce-motion`), which XCTest cannot turn on in the
+  /// simulator's settings.
+  @MainActor
+  func reduceMotion() {
+    if !launchArguments.contains("--reduce-motion") {
+      launchArguments.append("--reduce-motion")
+    }
+  }
+
   /// From the next launch on, the Stand-ins take that many seconds each time
   /// they hand out their Photos (`--reading-pace`), so that the library
   /// check at launch, and on each return to the foreground, says "Checking

@@ -47,6 +47,12 @@ struct PhotoDupCleanerApp: App {
         .standInsFollowTheApp(launch.standIns)
         // For the Stand-ins' question to delete, in the Deletion's sheet.
         .environment(\.standIns, launch.standIns)
+        // `--reduce-motion`: the views read Reduce Motion as on, as a UI
+        // test cannot turn on iOS's. SwiftUI's `accessibilityReduceMotion`
+        // has no setter; its underscored twin is the one it reads it from.
+        .transformEnvironment(\._accessibilityReduceMotion) { reducesMotion in
+          if launch.reducesMotion { reducesMotion = true }
+        }
       #endif
   }
 }
