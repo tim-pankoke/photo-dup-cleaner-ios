@@ -36,6 +36,13 @@ struct AppColor {
   /// The label of the Delete button, filled with danger.
   static let labelOnDanger = AppColor(
     name: "label on danger", light: (0xFF, 0xFF, 0xFF), dark: (0x2A, 0x08, 0x05))
+  /// The yellow of the Celebrations, the sun of the icon: the rays and the
+  /// disc of their burst, the same in light and dark.
+  static let celebration = AppColor(
+    name: "celebration", light: (0xFF, 0xD3, 0x4D), dark: (0xFF, 0xD3, 0x4D))
+  /// The checkmark on the disc of a Celebration's burst, on its yellow.
+  static let labelOnCelebration = AppColor(
+    name: "label on celebration", light: (0x14, 0x13, 0x2B), dark: (0x14, 0x13, 0x2B))
 
   /// iOS's gray, of the Keep All swipe.
   static let iOSGray = AppColor(name: "iOS's gray", iOS: .systemGray)

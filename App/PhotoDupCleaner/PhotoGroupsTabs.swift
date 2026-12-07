@@ -10,7 +10,11 @@ import SwiftUI
 ///
 /// Each launch opens on Similar Photos, and only the User changes the tab:
 /// with a tap on one, or on "Go to Reviewed" (`SimilarPhotosTab`). The app
-/// never switches it by itself, not even after the last review.
+/// never switches it by itself, not even after the last review. Each change
+/// tells the model, before the other tab shows, that the User leaves the tab
+/// shown (`LibraryModel.leaveTheTab()`), so that the burst of the
+/// Celebration of the last review that has yet to play shows still on the
+/// Similar Photos tab's next visit.
 ///
 /// Each review the model makes gives a success haptic
 /// (`LibraryModel.reviewsMade`, spec 0006, Reviewing): by Done or Keep All
@@ -24,15 +28,28 @@ struct PhotoGroupsTabs: View {
   @State private var selected = PhotoGroupsTab.similarPhotos
 
   var body: some View {
-    TabView(selection: $selected) {
+    TabView(selection: selection) {
       Tab("Similar Photos", systemImage: "square.stack.3d.up", value: .similarPhotos) {
-        SimilarPhotosTab(model: model) { selected = .reviewed }
+        SimilarPhotosTab(model: model) { show(.reviewed) }
       }
       Tab("Reviewed", systemImage: "checkmark.circle", value: .reviewed) {
         ReviewedTab(model: model)
       }
     }
     .sensoryFeedback(.success, trigger: model.reviewsMade)
+  }
+
+  /// The tab shown, which a tap in the tab bar changes through `show(_:)`.
+  private var selection: Binding<PhotoGroupsTab> {
+    Binding(get: { selected }, set: { show($0) })
+  }
+
+  /// Shows the tab given, where another shows, as the User chooses it, and
+  /// first tells the model that the User leaves the tab shown.
+  private func show(_ tab: PhotoGroupsTab) {
+    guard tab != selected else { return }
+    model.leaveTheTab()
+    selected = tab
   }
 }
 

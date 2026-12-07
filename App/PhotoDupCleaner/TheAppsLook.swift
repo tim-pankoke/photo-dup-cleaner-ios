@@ -11,9 +11,11 @@ import UIKit
 /// A fill of the app's own, with the label on it, which come as a pair
 /// (spec 0006, Labels on a fill): white on each in light, and in dark, where
 /// the lighter fill would not hold 4.5:1 against white, a dark label of its
-/// own. What the app fills with one takes its label with it: a button
-/// through `buttonStyle(_:filledWith:)`, a swipe action as a
-/// `FilledSwipeAction`, and the Keep mark of a Keeper, a checkmark on keep.
+/// own; and on the yellow of the Celebrations, the same in light and dark,
+/// a dark checkmark in both. What the app fills with one takes its label with
+/// it: a button through `buttonStyle(_:filledWith:)`, a swipe action as a
+/// `FilledSwipeAction`, the Keep mark of a Keeper, a checkmark on keep, and
+/// the burst of a Celebration, a checkmark on its disc (`Celebration`).
 enum Fill {
   /// The app's accent: Find Similar Photos, Open Settings, Done and the
   /// Done swipe.
@@ -22,6 +24,9 @@ enum Fill {
   case keep
   /// The Delete button of the Reviewed tab.
   case danger
+  /// The burst of a Celebration, its rays and its disc: the sun of the
+  /// app's icon.
+  case celebration
 
   /// The fill's color, in light and in dark.
   var color: Color {
@@ -29,6 +34,7 @@ enum Fill {
     case .accent: .accentColor
     case .keep: Color(.keep)
     case .danger: Color(.danger)
+    case .celebration: Color(.celebration)
     }
   }
 
@@ -43,6 +49,7 @@ enum Fill {
     case .accent: .labelOnAccent
     case .keep: .labelOnKeep
     case .danger: .labelOnDanger
+    case .celebration: .labelOnCelebration
     }
   }
 }
