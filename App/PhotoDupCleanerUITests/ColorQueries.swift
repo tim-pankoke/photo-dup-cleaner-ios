@@ -102,10 +102,14 @@ extension XCTestCase {
   /// does in Control Center, and runs `body` in each, which checks what the
   /// screen shows and keeps its screenshots (`screenshot(_:in:)`), once the
   /// app has redrawn the screen in it: once it shows the appearance the
-  /// screen given shows then (`screenShows(_:)`), and fails where it does not
-  /// within ten seconds. Then it sets the appearance back to light, the
-  /// simulator's own, in which every other UI test runs: after a failure too,
-  /// as the test ends.
+  /// screen given shows then (`screenShows(_:)`). Where it does not within
+  /// ten seconds, it sets the appearance once more, and fails where the
+  /// screen does not show it within ten seconds again: on a simulator busy
+  /// with others, XCTest's request now and then times out after two seconds
+  /// without changing the appearance, and the app is then never asked to
+  /// redraw. Then it sets the appearance back to light, the simulator's own,
+  /// in which every other UI test runs: after a failure too, as the test
+  /// ends.
   @MainActor
   func inLightAndDark(
     _ screen: ScreenAppearance = .thatOfTheDevice, file: StaticString = #filePath,
@@ -113,17 +117,31 @@ extension XCTestCase {
   ) {
     addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
     for appearance in [XCUIDevice.Appearance.light, .dark] {
-      XCUIDevice.shared.appearance = appearance
       let shown = screen.shown(where: appearance)
-      let redrawn = XCTNSPredicateExpectation(
-        predicate: NSPredicate { _, _ in self.screenShows(shown) }, object: nil)
-      XCTAssertEqual(
-        XCTWaiter.wait(for: [redrawn], timeout: 10), .completed,
-        "the screen does not show \(shown.name) with the device in \(appearance.name)",
-        file: file, line: line)
+      XCUIDevice.shared.appearance = appearance
+      if !waitUntilTheScreenShows(shown) {
+        // By way of the other appearance, as the simulator may hold the one
+        // asked for already, and take a request for it as no change.
+        XCUIDevice.shared.appearance = appearance == .dark ? .light : .dark
+        XCUIDevice.shared.appearance = appearance
+        XCTAssertTrue(
+          waitUntilTheScreenShows(shown),
+          "the screen does not show \(shown.name) with the device in \(appearance.name)",
+          file: file, line: line)
+      }
       body(appearance)
     }
     XCUIDevice.shared.appearance = .light
+  }
+
+  /// Waits until the screen shows the appearance given, as the app draws it
+  /// (`screenShows(_:)`), for ten seconds at most, and returns whether it
+  /// does.
+  @MainActor
+  private func waitUntilTheScreenShows(_ appearance: XCUIDevice.Appearance) -> Bool {
+    let redrawn = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in self.screenShows(appearance) }, object: nil)
+    return XCTWaiter.wait(for: [redrawn], timeout: 10) == .completed
   }
 
   /// Whether the screen shows the appearance given, as the app draws it, by
