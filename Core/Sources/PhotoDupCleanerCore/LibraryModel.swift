@@ -947,8 +947,8 @@ public final class LibraryModel {
   /// The last toggle of Keep that changed a Keep mark (`toggleKeeper(_:in:)`),
   /// with the Photo whose mark it changed; nil before the first. It changes
   /// with the mark, in the same update of the screens, and the app pops that
-  /// Photo's mark with a selection haptic each time it does (spec 0006, The
-  /// Keep mark): so a toggle the model refuses, for a favorite or the last
+  /// Photo's mark, with a haptic, each time it does (spec 0006, The Keep
+  /// mark): so a toggle the model refuses, for a favorite or the last
   /// Keeper, gives neither. Done, Keep All, a Scan, a Check, a library check
   /// and a Deletion leave it as it is, though they may change marks.
   public private(set) var lastKeepMarkToggle: KeepMarkToggle?

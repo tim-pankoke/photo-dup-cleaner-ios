@@ -427,9 +427,9 @@
     #expect(try #require(model.photoGroups.first).keepers == [copied, firstCopy])
   }
 
-  // The pop of the Keep mark and its selection haptic (spec 0006, The Keep
-  // mark) are driven by the toggles that change a Keep mark, which the model
-  // records with the Photo whose mark each changed.
+  // The pop of the Keep mark and its haptic (spec 0006, The Keep mark) are
+  // driven by the toggles that change a Keep mark, which the model records
+  // with the Photo whose mark each changed.
 
   @MainActor @Test func eachToggleThatChangesAKeepMarkIsRecordedWithItsPhoto() async throws {
     let (model, photoGroup) = try await copiesScanned()

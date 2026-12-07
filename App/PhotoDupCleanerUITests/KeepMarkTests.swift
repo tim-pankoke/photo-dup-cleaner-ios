@@ -4,8 +4,8 @@ import XCTest
 // Photo Group screen and in the full-screen view, each in light and in dark,
 // the device's appearance set by the test (`inLightAndDark(_:_:)`): as a
 // toggle changes the mark, the mark pops, growing a little and settling with
-// a spring, with a selection haptic; under Reduce Motion it changes without
-// the pop, and the haptic stays. A mark that stays, for a favorite or the
+// a spring, with a haptic; under Reduce Motion it changes without the pop,
+// and the haptic stays. A mark that stays, for a favorite or the
 // last Keeper, neither pops nor gives the haptic, and its alert says why as
 // before. The pop and the haptic show in no screenshot: the tests check the
 // mark each toggle ends on, once it has settled (`waitUntilItSettles(_:)`),

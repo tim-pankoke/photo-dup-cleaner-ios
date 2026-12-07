@@ -43,14 +43,15 @@ struct KeepCheckmark: View {
 /// (`keeperMarkRefusalAlert(_:)`).
 ///
 /// As a toggle changes the mark, the mark pops, growing a little and
-/// settling with a spring, with a selection haptic (spec 0006, The Keep
-/// mark), driven by the change the model makes
-/// (`LibraryModel.lastKeepMarkToggle`): so a mark that stays neither pops
-/// nor gives a haptic, nor does one that Keep All, a Scan or a Check
-/// changes, or one of another Photo that a swipe in the full-screen view
-/// brings. The haptic plays through SwiftUI's sensory feedback, which
-/// follows iOS's System Haptics setting; under Reduce Motion the mark
-/// changes without its pop, and the haptic stays.
+/// settling with a spring, with a haptic (spec 0006, The Keep mark). Both
+/// take the model's record of the toggle (`LibraryModel.lastKeepMarkToggle`)
+/// as their trigger, which changes in the same update as the mark, rather
+/// than the mark itself: so a mark that stays neither pops nor gives a
+/// haptic, nor does one that Keep All, a Scan or a Check changes, or one of
+/// another Photo that a swipe in the full-screen view brings. The haptic
+/// plays through SwiftUI's sensory feedback (`.selection`), which follows
+/// iOS's System Haptics setting; under Reduce Motion the mark changes
+/// without its pop, and the haptic stays.
 struct KeepToggle: View {
   let photo: Photo.ID
   let photoGroup: PhotoGroup
