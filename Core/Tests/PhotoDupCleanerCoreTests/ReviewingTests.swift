@@ -584,4 +584,177 @@
 
     #expect(model.nextPhotoGroupToReview(after: ["small-1", "small-2"]) == nil)
   }
+
+  // The Celebration of the last review (spec 0006, The Celebrations): the
+  // review that leaves no Photo Group to review starts it, and its burst is
+  // due until the Similar Photos tab plays it, the User goes to the other
+  // tab, or a Photo Group to review comes back; nothing else starts it. A
+  // swipe on a row of the Similar Photos tab reviews as Done and Keep All on
+  // the Photo Group's screen do, with `confirm(_:)` and `keepAll(_:)`, so
+  // what holds for them holds for a review by swipe.
+
+  /// A model after a Scan of the series Fixture, with the Photo Group of
+  /// its four shots kept whole with Keep All, so that the Photo Group of its
+  /// first Photo and its copy is the last to review; and its library, which
+  /// a test changes.
+  @MainActor
+  private func seriesWithTheShotsReviewed() async throws -> (
+    model: LibraryModel, library: InMemoryPhotoLibrary
+  ) {
+    let (model, library) = try modelAndLibrary(of: Fixture.series.photos)
+    await model.scan()
+    await model.keepAll(seriesPhotoGroups[1])
+    try #require(model.photoGroupsToReview.map(\.id) == [seriesPhotoGroups[0]])
+    return (model, library)
+  }
+
+  @MainActor @Test func doneOnTheLastPhotoGroupToReviewStartsTheCelebration() async throws {
+    let (model, _) = try await seriesWithTheShotsReviewed()
+
+    await model.confirm(seriesPhotoGroups[0])
+
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(model.burstOfTheLastReviewIsDue)
+  }
+
+  @MainActor @Test func keepAllOnTheLastPhotoGroupToReviewStartsTheCelebration() async throws {
+    let (model, _) = try await seriesWithTheShotsReviewed()
+
+    await model.keepAll(seriesPhotoGroups[0])
+
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(model.burstOfTheLastReviewIsDue)
+  }
+
+  @MainActor @Test func aReviewThatLeavesOneToReviewStartsNoCelebration() async throws {
+    let model = try model(of: Fixture.series.photos)
+    await model.scan()
+
+    await model.confirm(seriesPhotoGroups[0])
+
+    #expect(model.photoGroupsToReview.map(\.id) == [seriesPhotoGroups[1]])
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
+
+  /// The burst plays once: the Similar Photos tab plays it as "All groups
+  /// reviewed" shows, which stays.
+  @MainActor @Test func theBurstThatPlayedIsNoLongerDue() async throws {
+    let (model, _) = try await seriesWithTheShotsReviewed()
+    await model.confirm(seriesPhotoGroups[0])
+    try #require(model.burstOfTheLastReviewIsDue)
+
+    model.markTheBurstOfTheLastReviewPlayed()
+
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
+
+  /// As where the User reviewed the last Photo Group to review on a Photo
+  /// Group screen opened from the Reviewed tab, and then goes to the Similar
+  /// Photos tab: that is a later visit, where the burst shows still.
+  @MainActor @Test func aChangeOfTabBeforeTheBurstPlaysEndsIt() async throws {
+    let (model, _) = try await seriesWithTheShotsReviewed()
+    await model.confirm(seriesPhotoGroups[0])
+    try #require(model.burstOfTheLastReviewIsDue)
+
+    model.leaveTheTab()
+
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
+
+  /// A toggle of Keep makes the one Photo Group of the copies-far-apart
+  /// Fixture one to review again before the burst plays: the chore is not
+  /// done any more.
+  @MainActor @Test func aPhotoGroupToReviewThatComesBackBeforeTheBurstPlaysEndsIt() async throws {
+    let (model, photoGroup) = try await copiesScanned()
+    await model.confirm(photoGroup.id)
+    try #require(model.burstOfTheLastReviewIsDue)
+
+    try #require(await model.toggleKeeper(firstCopy, in: photoGroup.id) == nil)
+
+    #expect(model.photoGroupsToReview.map(\.id) == [copiesFarApart])
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
+
+  /// As where the User opens a reviewed Photo Group from the Reviewed tab
+  /// and reviews it again: none was left to review before it.
+  @MainActor @Test func aReviewOfAPhotoGroupReviewedAlreadyStartsNoCelebration() async throws {
+    let (model, _) = try await seriesWithTheShotsReviewed()
+    await model.confirm(seriesPhotoGroups[0])
+    model.markTheBurstOfTheLastReviewPlayed()
+
+    await model.keepAll(seriesPhotoGroups[1])
+    await model.confirm(seriesPhotoGroups[0])
+
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
+
+  /// A toggle of Keep makes the one Photo Group of the copies-far-apart
+  /// Fixture one to review again, and Done reviews the last again.
+  @MainActor @Test func eachReviewThatLeavesNoneToReviewStartsTheCelebrationAgain() async throws {
+    let (model, photoGroup) = try await copiesScanned()
+    await model.confirm(photoGroup.id)
+    model.markTheBurstOfTheLastReviewPlayed()
+    try #require(await model.toggleKeeper(firstCopy, in: photoGroup.id) == nil)
+    try #require(model.photoGroupsToReview.map(\.id) == [copiesFarApart])
+
+    await model.confirm(photoGroup.id)
+
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(model.burstOfTheLastReviewIsDue)
+  }
+
+  @MainActor @Test func doneOrKeepAllWithoutAPhotoGroupStartsNoCelebration() async throws {
+    let model = try model(of: Fixture.small.photos)
+    await model.scan()
+
+    await model.confirm(["small-1", "small-2"])
+    await model.keepAll(["small-1", "small-2"])
+
+    #expect(!model.showsAllPhotoGroupsReviewed)
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
+
+  @MainActor @Test func aLaunchOnAStoreWhosePhotoGroupsAreAllReviewedStartsNoCelebration()
+    async throws
+  {
+    let launched = try model(
+      of: Fixture.series.photos, store: try await storeOfTheSeriesReviewed())
+
+    await launched.open()
+
+    #expect(launched.showsAllPhotoGroupsReviewed)
+    #expect(!launched.burstOfTheLastReviewIsDue)
+  }
+
+  /// The User deleted the copy of the series' first Photo in Photos while
+  /// the app was away: the library check drops the Photo Group of the first
+  /// Photo and its copy, the last to review, and the Check follows, as the
+  /// last Scan was complete.
+  @MainActor @Test func anOpeningWhoseLibraryCheckAndCheckLeaveNoneToReviewStartsNoCelebration()
+    async throws
+  {
+    let (model, library) = try await seriesWithTheShotsReviewed()
+    library.change(to: Fixture.seriesLessTheCopy.photos)
+    model.leaveTheForeground()
+
+    await model.open()
+
+    #expect(model.reviewedPhotoGroups.map(\.id) == [seriesPhotoGroups[1]])
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
+
+  @MainActor @Test func aScanThatLeavesNoneToReviewStartsNoCelebration() async throws {
+    let (model, library) = try await seriesWithTheShotsReviewed()
+    library.change(to: Fixture.seriesLessTheCopy.photos)
+
+    await model.scan()
+
+    #expect(model.reviewedPhotoGroups.map(\.id) == [seriesPhotoGroups[1]])
+    #expect(model.showsAllPhotoGroupsReviewed)
+    #expect(!model.burstOfTheLastReviewIsDue)
+  }
 #endif

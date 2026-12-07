@@ -20,19 +20,24 @@ import SwiftUI
 /// Scan run too, and nothing where it lists none (spec 0004).
 ///
 /// Where no Photo Group is left to review and at least one is reviewed, it
-/// says "All groups reviewed", with the button "Go to Reviewed", which
-/// selects the Reviewed tab. Photo Groups of a Scan that stopped before it
-/// was done with every Photo are marked as partial, with how many Photos it
-/// analyzed out of how many, above the first of them, here and on the
-/// Reviewed tab (`PhotoGroupsSection`); where none is left to review, the
-/// Scan's state above says how far it got. Once the last Scan was complete
-/// and found none, it says "No similar photos found", but never while it
-/// checks the library. Before the first complete Scan, or where iOS asks for
-/// Access again since, where no Photo Group shows once the library check is
-/// up to date, an empty state says what the app does, by its name, and
-/// offers the Scan instead, whose first tap asks for Access. Under limited
-/// Access, a line above says so; without Access, the tab explains that the
-/// app cannot find similar photos (`TabNavigationStack`).
+/// says so with the Celebration of the last review (spec 0006, The
+/// Celebrations): the burst, "All groups reviewed", and how many Photo Groups
+/// the Reviewed tab lists (`AllPhotoGroupsReviewed`), with the button "Go to
+/// Reviewed" under it, which selects the Reviewed tab. The burst plays once,
+/// right after the review that left none to review, where the model has it
+/// due (`LibraryModel.burstOfTheLastReviewIsDue`), and otherwise, at launch
+/// and on a later visit to the tab, shows still. Photo Groups of a Scan that
+/// stopped before it was done with every Photo are marked as partial, with
+/// how many Photos it analyzed out of how many, above the first of them, here
+/// and on the Reviewed tab (`PhotoGroupsSection`); where none is left to
+/// review, the Scan's state above says how far it got. Once the last Scan
+/// was complete and found none, it says "No similar photos found", but never
+/// while it checks the library. Before the first complete Scan, or where iOS
+/// asks for Access again since, where no Photo Group shows once the library
+/// check is up to date, an empty state says what the app does, by its name,
+/// and offers the Scan instead, whose first tap asks for Access. Under
+/// limited Access, a line above says so; without Access, the tab explains
+/// that the app cannot find similar photos (`TabNavigationStack`).
 struct SimilarPhotosTab: View {
   let model: LibraryModel
   /// Selects the Reviewed tab, as "Go to Reviewed" does.
@@ -63,7 +68,7 @@ struct SimilarPhotosTab: View {
         }
         if model.showsAllPhotoGroupsReviewed {
           Section {
-            Label("All groups reviewed", systemImage: "checkmark.circle")
+            AllPhotoGroupsReviewed(model: model)
             Button("Go to Reviewed", action: goToReviewed)
           }
         }
@@ -90,6 +95,31 @@ struct SimilarPhotosTab: View {
   /// in the words of the tab, under its title (spec 0004).
   private static func numberInWords(_ numberOfPhotoGroups: Int) -> Text {
     Text("^[\(numberOfPhotoGroups) group](inflect: true) to review")
+  }
+}
+
+/// "All groups reviewed", where no Photo Group is left to review and at
+/// least one is reviewed (`LibraryModel.showsAllPhotoGroupsReviewed`), as the
+/// Celebration of the last review (spec 0006, The Celebrations): the burst,
+/// which plays where the model has it due
+/// (`LibraryModel.burstOfTheLastReviewIsDue`), the title, and how many Photo
+/// Groups the Reviewed tab lists, at least one there, over "groups on the
+/// Reviewed tab", "group" for one. VoiceOver reads it as "All groups
+/// reviewed, 37 groups on the Reviewed tab", and the UI tests find it by its
+/// identifier, "All groups reviewed".
+private struct AllPhotoGroupsReviewed: View {
+  let model: LibraryModel
+
+  var body: some View {
+    Celebration(
+      title: "All groups reviewed",
+      countInWords:
+        "\(model.reviewedPhotoGroups.count) ^[group](agreeWithArgument: 1) on the Reviewed tab",
+      burstIsDue: model.burstOfTheLastReviewIsDue,
+      markTheBurstPlayed: model.markTheBurstOfTheLastReviewPlayed
+    )
+    .padding(.vertical, 8)
+    .accessibilityIdentifier("All groups reviewed")
   }
 }
 

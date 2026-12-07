@@ -398,27 +398,10 @@ extension XCUIApplication {
     return title?.frame.height ?? 0
   }
 
-  /// From the next launch on, the app runs at the text size given, as where
-  /// the User set it in Settings, in place of the simulator's: UIKit reads it
-  /// from the launch argument `-UIPreferredContentSizeCategoryName`.
-  @MainActor
-  fileprivate func setTextSize(_ size: UIContentSizeCategory) {
-    setLaunchArgument("-UIPreferredContentSizeCategoryName", to: size.rawValue)
-  }
-
   /// The frames of the title texts of the tab given, and whether each can be
   /// tapped, for a failure to name.
   @MainActor
   fileprivate func titleFrames(of tab: PhotoGroupsTab) -> String {
     titles(of: tab).map { "\($0.frame) hittable: \($0.isHittable)" }.joined(separator: "; ")
   }
-}
-
-/// The height of a line of the text style given, at the text size given, in
-/// iOS's system font, in points: as tall as a label of it shows.
-@MainActor
-private func lineHeight(of style: UIFont.TextStyle, at size: UIContentSizeCategory) -> CGFloat {
-  UIFont.preferredFont(
-    forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: size)
-  ).lineHeight
 }

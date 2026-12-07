@@ -86,7 +86,8 @@ extension XCUIApplication {
 
   /// Under limited Access, opens the Stand-ins' picker with "Change Selected
   /// Photos", selects the Photos identified there, each a button named by
-  /// its identifier, and closes it with Done, as the User does.
+  /// its identifier, each once the one before is selected
+  /// (`tapUntilItIsSelected()`), and closes it with Done, as the User does.
   @MainActor
   func selectInTheStandInsPicker(
     _ photos: [String], file: StaticString = #filePath, line: UInt = #line
@@ -99,8 +100,8 @@ extension XCUIApplication {
       navigationBars["Select Photos"].waitForExistence(timeout: 5), "no picker", file: file,
       line: line)
     for photo in photos {
-      buttons[photo].tap()
-      XCTAssertTrue(buttons[photo].isSelected, "\(photo) is not selected", file: file, line: line)
+      XCTAssertTrue(
+        buttons[photo].tapUntilItIsSelected(), "\(photo) is not selected", file: file, line: line)
     }
     buttons["Done"].tap()
   }

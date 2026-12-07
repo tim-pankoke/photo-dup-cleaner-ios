@@ -36,6 +36,13 @@ struct AppColor {
   /// The label of the Delete button, filled with danger.
   static let labelOnDanger = AppColor(
     name: "label on danger", light: (0xFF, 0xFF, 0xFF), dark: (0x2A, 0x08, 0x05))
+  /// The yellow of the Celebrations, the sun of the icon: the rays and the
+  /// disc of their burst, the same in light and dark.
+  static let celebration = AppColor(
+    name: "celebration", light: (0xFF, 0xD3, 0x4D), dark: (0xFF, 0xD3, 0x4D))
+  /// The checkmark on the disc of a Celebration's burst, on its yellow.
+  static let labelOnCelebration = AppColor(
+    name: "label on celebration", light: (0x14, 0x13, 0x2B), dark: (0x14, 0x13, 0x2B))
 
   /// iOS's gray, of the Keep All swipe.
   static let iOSGray = AppColor(name: "iOS's gray", iOS: .systemGray)
@@ -96,7 +103,7 @@ extension XCTestCase {
   /// screen shows and keeps its screenshots (`screenshot(_:in:)`), once the
   /// app has redrawn the screen in it: once it shows the appearance the
   /// screen given shows then (`screenShows(_:)`), and fails where it does not
-  /// within ten seconds. Then it sets the appearance back to light, the
+  /// (`setAppearance(_:on:)`). Then it sets the appearance back to light, the
   /// simulator's own, in which every other UI test runs: after a failure too,
   /// as the test ends.
   @MainActor
@@ -106,17 +113,45 @@ extension XCTestCase {
   ) {
     addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
     for appearance in [XCUIDevice.Appearance.light, .dark] {
-      XCUIDevice.shared.appearance = appearance
       let shown = screen.shown(where: appearance)
-      let redrawn = XCTNSPredicateExpectation(
-        predicate: NSPredicate { _, _ in self.screenShows(shown) }, object: nil)
-      XCTAssertEqual(
-        XCTWaiter.wait(for: [redrawn], timeout: 10), .completed,
+      XCTAssertTrue(
+        setAppearance(appearance, on: screen),
         "the screen does not show \(shown.name) with the device in \(appearance.name)",
         file: file, line: line)
       body(appearance)
     }
     XCUIDevice.shared.appearance = .light
+  }
+
+  /// Sets the device's appearance to the one given, and waits until the
+  /// screen given shows what it shows then, for ten seconds at most: true
+  /// where it does. Where it does not, it sets the other appearance, waits
+  /// as long until the screen shows that, and sets the one given again,
+  /// before it waits once more. A simulator under load, as a clone of a full
+  /// make e2e beside another run is, now and then drops a change of
+  /// appearance, such as the return to light after a screenshot in dark, and
+  /// keeps the other appearance, for the app it launches next too, while it
+  /// takes each later set to the appearance it believes it has as no change.
+  @MainActor
+  private func setAppearance(
+    _ appearance: XCUIDevice.Appearance, on screen: ScreenAppearance
+  ) -> Bool {
+    XCUIDevice.shared.appearance = appearance
+    if waitUntilTheScreenShows(screen.shown(where: appearance)) { return true }
+    let other: XCUIDevice.Appearance = appearance == .dark ? .light : .dark
+    XCUIDevice.shared.appearance = other
+    _ = waitUntilTheScreenShows(screen.shown(where: other))
+    XCUIDevice.shared.appearance = appearance
+    return waitUntilTheScreenShows(screen.shown(where: appearance))
+  }
+
+  /// Waits until the screen shows the appearance given (`screenShows(_:)`),
+  /// for ten seconds at most: true where it does.
+  @MainActor
+  private func waitUntilTheScreenShows(_ appearance: XCUIDevice.Appearance) -> Bool {
+    let redrawn = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in self.screenShows(appearance) }, object: nil)
+    return XCTWaiter.wait(for: [redrawn], timeout: 10) == .completed
   }
 
   /// Whether the screen shows the appearance given, as the app draws it, by

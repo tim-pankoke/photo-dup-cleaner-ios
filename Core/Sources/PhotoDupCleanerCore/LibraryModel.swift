@@ -167,8 +167,13 @@ public final class LibraryModel {
   /// They are `grouped` with the Decisions applied, and only
   /// `applyTheDecisions()` sets them: after each grouping, and after each
   /// change of the Decisions. The store keeps them as they show after each,
-  /// for the next launch (`waitUntilTheStoreKeepsWhatItShows()`).
-  public private(set) var photoGroups: [PhotoGroup] = []
+  /// for the next launch (`waitUntilTheStoreKeepsWhatItShows()`). Where they
+  /// hold a Photo Group to review again, or none at all, the burst of the
+  /// Celebration of the last review is no longer due
+  /// (`burstOfTheLastReviewIsDue`).
+  public private(set) var photoGroups: [PhotoGroup] = [] {
+    didSet { if !showsAllPhotoGroupsReviewed { burstOfTheLastReviewIsDue = false } }
+  }
 
   /// The order of the Photo Groups to review (spec 0005, The order in the
   /// Library Model), which the User chooses in the menu "Sort By" of the
@@ -220,10 +225,13 @@ public final class LibraryModel {
     photoGroups.filter(\.isReviewed)
   }
 
-  /// Whether the Similar Photos tab says "All groups reviewed": where there
-  /// are Photo Groups, and every one of them is reviewed. Where there are
-  /// none, it says "No similar photos found" instead, or what it says before
-  /// the first Scan.
+  /// Whether the Similar Photos tab says "All groups reviewed", as the
+  /// Celebration of the last review (spec 0006, The Celebrations), with how
+  /// many Photo Groups the Reviewed tab lists, at least one: where there are
+  /// Photo Groups, and every one of them is reviewed. Where there are none,
+  /// it says "No similar photos found" instead, or what it says before the
+  /// first Scan. Only a review starts the Celebration, whose burst then
+  /// plays once (`burstOfTheLastReviewIsDue`); otherwise it shows still.
   public var showsAllPhotoGroupsReviewed: Bool {
     !photoGroups.isEmpty && photoGroupsToReview.isEmpty
   }
@@ -984,15 +992,60 @@ public final class LibraryModel {
   /// Check, a library check and a Deletion leave it as it is.
   public private(set) var reviewsMade = 0
 
+  /// Whether the burst of the Celebration of the last review (spec 0006, The
+  /// Celebrations) is yet to play, so that it plays once, right after the
+  /// review that started the Celebration, and shows still at launch and on a
+  /// later visit to the Similar Photos tab.
+  ///
+  /// Each Done and Keep All, on a Photo Group's screen or by a swipe on its
+  /// row, that reviews the last Photo Group to review, so that the tab says
+  /// "All groups reviewed" (`showsAllPhotoGroupsReviewed`), starts the
+  /// Celebration, and makes the burst due. Nothing else does: a launch on a
+  /// store whose Photo Groups are all reviewed, a Scan, a library check, a
+  /// Check or a Deletion that leaves none to review, nor a review that
+  /// leaves one to review, or that reviews again a Photo Group reviewed
+  /// already, as where none was left to review before it.
+  ///
+  /// It is due until the tab plays it (`markTheBurstOfTheLastReviewPlayed()`):
+  /// at once after a swipe on the last row to review, and after Done or Keep
+  /// All on the last Photo Group's screen as the tab returns to its list. The
+  /// User going to the other tab before then ends it (`leaveTheTab()`), as
+  /// where that screen was opened from the Reviewed tab, whose review the
+  /// Similar Photos tab shows on a later visit; and so does a Photo Group to
+  /// review that comes back first, as where the User toggles Keep in the one
+  /// just reviewed, since the chore is not done any more.
+  public private(set) var burstOfTheLastReviewIsDue = false
+
+  /// Marks the burst of the Celebration of the last review as played, as
+  /// the Similar Photos tab plays it, or shows it still under Reduce Motion:
+  /// it is no longer due (`burstOfTheLastReviewIsDue`).
+  public func markTheBurstOfTheLastReviewPlayed() {
+    burstOfTheLastReviewIsDue = false
+  }
+
+  /// Leaves the tab shown for the other, as the User does with a tap in the
+  /// tab bar, or on "Go to Reviewed": the burst of the Celebration of the
+  /// last review that has yet to play no longer does
+  /// (`burstOfTheLastReviewIsDue`), since the Similar Photos tab shows next
+  /// on a later visit.
+  public func leaveTheTab() {
+    burstOfTheLastReviewIsDue = false
+  }
+
   /// Applies and saves the reviewed Decision that the Photo Group identified
   /// makes, as `confirm(_:)` and `keepAll(_:)` do, and counts the review
-  /// (`reviewsMade`); where the model has no Photo Group of exactly those
-  /// Photos, it does nothing.
+  /// (`reviewsMade`), and, where it reviews the last Photo Group to review,
+  /// makes the burst of the Celebration it starts due
+  /// (`burstOfTheLastReviewIsDue`), as the Decision applies; where the model
+  /// has no Photo Group of exactly those Photos, it does nothing.
   private func review(
     _ photoGroupID: PhotoGroup.ID, with reviewedDecision: (PhotoGroup) -> Decision
   ) async {
     guard let photoGroup = photoGroup(photoGroupID) else { return }
     reviewsMade += 1
+    // The reviewed Decision on exactly its Photos makes it reviewed, and so
+    // leaves none to review, at once, before the store saves it.
+    if photoGroupsToReview.map(\.id) == [photoGroupID] { burstOfTheLastReviewIsDue = true }
     await apply(reviewedDecision(photoGroup))
   }
 
