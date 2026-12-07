@@ -9,7 +9,8 @@ import XCTest
 // and notice on "Changed since your choice". Each test looks for the color
 // among the pixels of what shows it (`assertShows(_:in:on:atLeast:)`). The
 // rounded design of the titles, large and inline, shows in the screenshots
-// alone.
+// alone; that they follow the text size, in their heights
+// (`testTheTitlesFollowTheTextSize()`).
 final class ColorsAndTitlesTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -41,15 +42,8 @@ final class ColorsAndTitlesTests: XCTestCase {
         in: appearance)
     }
 
-    list.swipeUp()
+    app.scrollUntilTheInlineTitleShows(of: .similarPhotos)
 
-    let collapsed = XCTNSPredicateExpectation(
-      predicate: NSPredicate { _, _ in
-        app.showsTheInlineTitle(of: .similarPhotos) && !app.showsTheLargeTitle(of: .similarPhotos)
-      }, object: nil)
-    XCTAssertEqual(
-      XCTWaiter.wait(for: [collapsed], timeout: 10), .completed,
-      "the large title shows: \(app.titleFrames(of: .similarPhotos))")
     XCTAssertTrue(app.showsWhole(changed), "the changed Photo Group lies past the screen")
     inLightAndDark { appearance in
       assertShows(.notice, in: appearance, on: changed.changedSinceTheDecision, atLeast: 0.02)
@@ -244,6 +238,55 @@ final class ColorsAndTitlesTests: XCTestCase {
     }
   }
 
+  /// The User reads the Similar Photos tab of the photo-groups-of-many-sizes
+  /// Fixture at the default text size, then sets a larger one in Settings,
+  /// the largest short of the accessibility sizes, and opens the app again:
+  /// its large title grows with the text size, as tall as a line of iOS's
+  /// large title at each size, and so does the inline title it collapses
+  /// into as the list scrolls. Both stay rounded, as the screenshots at the
+  /// larger size show.
+  @MainActor
+  func testTheTitlesFollowTheTextSize() {
+    let app = XCUIApplication.onStandIns(fixture: PhotoGroupsOfManySizes.fixture)
+    app.setTextSize(.large)
+    app.launch()
+    app.scanUntilItIsComplete(photos: PhotoGroupsOfManySizes.photos)
+
+    let largeAtTheDefaultSize = app.heightOfTheLargeTitle(of: .similarPhotos)
+    app.scrollUntilTheInlineTitleShows(of: .similarPhotos)
+    let inlineAtTheDefaultSize = app.heightOfTheInlineTitle(of: .similarPhotos)
+
+    XCTAssertEqual(
+      largeAtTheDefaultSize, lineHeight(of: .largeTitle, at: .large), accuracy: 1,
+      "the large title at the default text size")
+
+    app.terminate()
+    app.setTextSize(.extraExtraExtraLarge)
+    app.launchAgainOnItsStore()
+    XCTAssertTrue(app.photoGroups.firstMatch.waitForExistence(timeout: 10), "no Photo Group")
+
+    XCTAssertEqual(
+      app.heightOfTheLargeTitle(of: .similarPhotos),
+      lineHeight(of: .largeTitle, at: .extraExtraExtraLarge), accuracy: 1,
+      "the large title at the larger text size")
+    inLightAndDark { appearance in
+      screenshot("1015-at-a-larger-text-size-similar-photos-under-its-large-title", in: appearance)
+    }
+
+    app.scrollUntilTheInlineTitleShows(of: .similarPhotos)
+
+    // The bar stops its inline title at the size of extra extra large, iOS's
+    // own too, short of this one: so the test checks that it grows.
+    XCTAssertGreaterThan(
+      app.heightOfTheInlineTitle(of: .similarPhotos), inlineAtTheDefaultSize,
+      "the inline title stays at its height at the default text size")
+    inLightAndDark { appearance in
+      screenshot(
+        "1016-at-a-larger-text-size-scrolled-similar-photos-shows-its-inline-title",
+        in: appearance)
+    }
+  }
+
   /// The app launched on the Stand-ins with the
   /// photo-groups-of-many-sizes-changing-while-away Fixture, once its Scan
   /// is complete: the User reviewed the Photo Group of its second Photo, of
@@ -287,18 +330,94 @@ extension XCUIApplication {
       .filter { $0.exists && !tabBar.frame.contains($0.frame) }
   }
 
-  /// Whether the tab given shows its large title: a title text shows, as
-  /// tall as the large title's size makes it.
+  /// The large title of the tab given, where it shows: a title text that
+  /// shows, as tall as the large title's size makes it, more than 30 points
+  /// up to the largest text size short of the accessibility sizes.
   @MainActor
-  fileprivate func showsTheLargeTitle(of tab: PhotoGroupsTab) -> Bool {
-    titles(of: tab).contains { $0.isHittable && $0.frame.height > 30 }
+  fileprivate func largeTitle(of tab: PhotoGroupsTab) -> XCUIElement? {
+    titles(of: tab).first { $0.isHittable && $0.frame.height > 30 }
   }
 
-  /// Whether the tab given shows its inline title: a title text shows, as
-  /// tall as the inline title's size makes it.
+  /// The inline title of the tab given, where it shows: a title text that
+  /// shows, as tall as the inline title's size makes it, 30 points at most.
+  @MainActor
+  fileprivate func inlineTitle(of tab: PhotoGroupsTab) -> XCUIElement? {
+    titles(of: tab).first { $0.isHittable && $0.frame.height <= 30 }
+  }
+
+  /// Whether the tab given shows its large title.
+  @MainActor
+  fileprivate func showsTheLargeTitle(of tab: PhotoGroupsTab) -> Bool {
+    largeTitle(of: tab) != nil
+  }
+
+  /// Whether the tab given shows its inline title.
   @MainActor
   fileprivate func showsTheInlineTitle(of tab: PhotoGroupsTab) -> Bool {
-    titles(of: tab).contains { $0.isHittable && $0.frame.height <= 30 }
+    inlineTitle(of: tab) != nil
+  }
+
+  /// Swipes up the list of the tab given, so that its large title collapses
+  /// into its inline title, and waits until the inline title shows in its
+  /// place, and fails where it does not within ten seconds.
+  @MainActor
+  fileprivate func scrollUntilTheInlineTitleShows(
+    of tab: PhotoGroupsTab, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    collectionViews.firstMatch.swipeUp()
+    let collapsed = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in
+        self.showsTheInlineTitle(of: tab) && !self.showsTheLargeTitle(of: tab)
+      }, object: nil)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [collapsed], timeout: 10), .completed,
+      "the large title shows: \(titleFrames(of: tab))", file: file, line: line)
+  }
+
+  /// The height of the large title of the tab given, in points, once it
+  /// shows; fails where it does not within ten seconds.
+  @MainActor
+  fileprivate func heightOfTheLargeTitle(
+    of tab: PhotoGroupsTab, file: StaticString = #filePath, line: UInt = #line
+  ) -> CGFloat {
+    heightOfTheTitle("large", of: tab, file: file, line: line) { self.largeTitle(of: tab) }
+  }
+
+  /// The height of the inline title of the tab given, in points, once it
+  /// shows; fails where it does not within ten seconds.
+  @MainActor
+  fileprivate func heightOfTheInlineTitle(
+    of tab: PhotoGroupsTab, file: StaticString = #filePath, line: UInt = #line
+  ) -> CGFloat {
+    heightOfTheTitle("inline", of: tab, file: file, line: line) { self.inlineTitle(of: tab) }
+  }
+
+  /// The height of the title of the tab given that `find` finds, large or
+  /// inline as named, once it shows; fails where it does not within ten
+  /// seconds.
+  @MainActor
+  private func heightOfTheTitle(
+    _ kind: String, of tab: PhotoGroupsTab, file: StaticString, line: UInt,
+    find: @escaping () -> XCUIElement?
+  ) -> CGFloat {
+    var title: XCUIElement?
+    let shown = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in
+        title = find()
+        return title != nil
+      }, object: nil)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [shown], timeout: 10), .completed,
+      "no \(kind) title: \(titleFrames(of: tab))", file: file, line: line)
+    return title?.frame.height ?? 0
+  }
+
+  /// From the next launch on, the app runs at the text size given, as where
+  /// the User set it in Settings, in place of the simulator's: UIKit reads it
+  /// from the launch argument `-UIPreferredContentSizeCategoryName`.
+  @MainActor
+  fileprivate func setTextSize(_ size: UIContentSizeCategory) {
+    setLaunchArgument("-UIPreferredContentSizeCategoryName", to: size.rawValue)
   }
 
   /// The frames of the title texts of the tab given, and whether each can be
@@ -307,4 +426,13 @@ extension XCUIApplication {
   fileprivate func titleFrames(of tab: PhotoGroupsTab) -> String {
     titles(of: tab).map { "\($0.frame) hittable: \($0.isHittable)" }.joined(separator: "; ")
   }
+}
+
+/// The height of a line of the text style given, at the text size given, in
+/// iOS's system font, in points: as tall as a label of it shows.
+@MainActor
+private func lineHeight(of style: UIFont.TextStyle, at size: UIContentSizeCategory) -> CGFloat {
+  UIFont.preferredFont(
+    forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: size)
+  ).lineHeight
 }
