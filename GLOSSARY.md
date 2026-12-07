@@ -84,6 +84,10 @@ _Avoid_: Calibration, preferences
 A Photo of a Photo Group that stays in the library. On the screens, it is marked "Keep", with a checkmark that the User toggles.
 _Avoid_: Best photo, winner, original
 
+**Keep mark**:
+The checkmark in a filled green circle on a Photo that is a Keeper, and the empty circle on one that is not, which the User taps to toggle Keep.
+_Avoid_: Checkbox, badge, tick
+
 **Suggestion**:
 The app's proposal for one Photo Group: its Photos ranked, favorites first, then edited Photos unless the User turns that off, then by score; and which of them are its Keepers, and which are to be deleted.
 _Avoid_: Recommendation, pick
@@ -115,6 +119,10 @@ _Avoid_: Purge, trashing, batch delete
 **Reclaimable Space**:
 The storage that deleting the Photos of the reviewed Photo Groups that are not their Keepers would free, once Recently Deleted is emptied: the sum of their sizes, each the sum of a Photo's resources, such as its edited version or the video of a Live Photo. The summary of a Deletion says "about" it, where the library knows every one of those sizes, "at least" the sum of those it knows, where it does not know some, and nothing where it knows none, as before iOS 27.
 _Avoid_: Savings, freeable space
+
+**Celebration**:
+The yellow burst, with a count, with which the app marks the end of a chore: right after the last Photo Group to review is reviewed, and when a Deletion deleted Photos.
+_Avoid_: Confetti, success screen, reward
 
 ### Testing
 
