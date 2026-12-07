@@ -105,7 +105,6 @@ struct DeletionView: View {
         }
       }
     }
-    .sensoryFeedback(trigger: result) { _, shown in shown?.haptic }
     // Nothing but iOS ends a Deletion under way.
     .interactiveDismissDisabled(hasStarted && result == nil)
     #if DEBUG
@@ -123,20 +122,6 @@ struct DeletionView: View {
         return
       }
       self.result = result
-    }
-  }
-}
-
-extension DeletionResult {
-  /// The haptic as the result shows (spec 0006, The Celebrations): success
-  /// where the Deletion deleted Photos, error where iOS could not delete
-  /// them, and none otherwise. SwiftUI's sensory feedback follows iOS's
-  /// System Haptics setting.
-  fileprivate var haptic: SensoryFeedback? {
-    switch answer {
-    case .deleted: .success
-    case .failed: .error
-    case .declined, nil: nil
     }
   }
 }
@@ -246,18 +231,24 @@ private struct DeletionUnderWay: View {
   }
 }
 
-/// What the Deletion came to: where it deleted Photos, its Celebration (spec
-/// 0006, The Celebrations), whose burst plays once, as the result shows, and
-/// whose count says how many Photos were deleted, over "Photos Deleted",
-/// which VoiceOver reads as one, as "4 Photos Deleted", and where they are
-/// now; nothing as the User declined, nothing left to delete, or iOS's
-/// reason why it failed, each without a Celebration; and under each, how many
-/// Photo Groups came back for review, since their Photos changed.
+/// What the Deletion came to, each result with its haptic as it shows (spec
+/// 0006, The Celebrations): where it deleted Photos, its Celebration, whose
+/// burst plays once, as the result shows, and whose count says how many
+/// Photos were deleted, over "Photos Deleted", which VoiceOver reads as one,
+/// as "4 Photos Deleted", and where they are now, with a success haptic;
+/// iOS's reason why it failed, with an error haptic, and nothing as the User
+/// declined, or nothing left to delete, with none, each without a
+/// Celebration; and under each, how many Photo Groups came back for review,
+/// since their Photos changed. The haptics play through SwiftUI's sensory
+/// feedback, which follows iOS's System Haptics setting.
 private struct DeletionResultView: View {
   let result: DeletionResult
   /// Whether the burst of the Celebration is yet to play: until it plays, as
   /// the result shows.
   @State private var burstIsDue = true
+  /// Whether the result shows: false until it appears, so that its haptic,
+  /// which plays as this changes, plays then.
+  @State private var shows = false
 
   var body: some View {
     let sentBack = result.photoGroupsSentBackForReview.count
@@ -266,7 +257,9 @@ private struct DeletionResultView: View {
       case .deleted:
         Celebration(
           countInWords: "\(result.photosDeleted) ^[Photo](agreeWithArgument: 1) Deleted",
-          burstIsDue: burstIsDue, markTheBurstPlayed: { burstIsDue = false })
+          burstIsDue: burstIsDue, markTheBurstPlayed: { burstIsDue = false }
+        )
+        .sensoryFeedback(.success, trigger: shows)
         Text("They are in Recently Deleted in Photos.")
       case .declined:
         Label("Nothing Deleted", systemImage: "xmark.circle")
@@ -274,6 +267,7 @@ private struct DeletionResultView: View {
       case .failed(let reason):
         Label("Could Not Delete", systemImage: "exclamationmark.triangle")
           .font(.headline)
+          .sensoryFeedback(.error, trigger: shows)
         Text(reason)
         Text("Your reviews are kept.")
           .foregroundStyle(.secondary)
@@ -293,5 +287,6 @@ private struct DeletionResultView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("Deletion Result")
+    .onAppear { shows = true }
   }
 }
