@@ -60,10 +60,12 @@ extension View {
 
   /// Colors a destructive control the app draws, such as a button of the
   /// destructive role in a list, in the app's danger red, in place of the
-  /// system red of the role, which follows no tint. iOS's own question before
-  /// a Deletion, and the alerts' buttons, keep iOS's red.
+  /// system red of the role, which follows no tint, while it can be tapped.
+  /// While it waits, disabled, iOS draws it as it draws a disabled button,
+  /// without the red, as before spec 0006. iOS's own question before a
+  /// Deletion, and the alerts' buttons, keep iOS's red.
   func inDanger() -> some View {
-    foregroundStyle(Color(.danger))
+    modifier(InDanger())
   }
 }
 
@@ -81,6 +83,21 @@ private struct FilledButtonStyle<Prominent: PrimitiveButtonStyle>: PrimitiveButt
     }
     .buttonStyle(prominent)
     .tint(fill.color)
+  }
+}
+
+/// The danger red of `inDanger()`, while the control can be tapped: a color
+/// set on a label wins over the look iOS gives a disabled button, and would
+/// keep it red while it waits.
+private struct InDanger: ViewModifier {
+  @Environment(\.isEnabled) private var isEnabled
+
+  func body(content: Content) -> some View {
+    if isEnabled {
+      content.foregroundStyle(Color(.danger))
+    } else {
+      content
+    }
   }
 }
 

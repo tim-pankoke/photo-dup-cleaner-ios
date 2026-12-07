@@ -5,10 +5,11 @@ import XCTest
 // the device's appearance set by the test (`inLightAndDark(_:_:)`): the
 // accent on buttons, with the label on accent on those it fills, the Done
 // swipe and the Scan's progress bar, keep on the Keep mark of a Keeper,
-// danger on every destructive control the app draws, and notice on "Changed
-// since your choice". Each test looks for the color among the pixels of what
-// shows it (`assertShows(_:in:on:atLeast:)`). The rounded design of the
-// titles, large and inline, shows in the screenshots alone.
+// danger on every destructive control the app draws, while it can be tapped,
+// and notice on "Changed since your choice". Each test looks for the color
+// among the pixels of what shows it (`assertShows(_:in:on:atLeast:)`). The
+// rounded design of the titles, large and inline, shows in the screenshots
+// alone.
 final class ColorsAndTitlesTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
@@ -151,6 +152,40 @@ final class ColorsAndTitlesTests: XCTestCase {
     }
     app.answer(question, with: "Don’t Allow")
     XCTAssertTrue(app.deleteButton.waitForExistence(timeout: 10), "the Deletion stays open")
+  }
+
+  /// Over the summary of the reviewed Fixture's Deletion, the User leaves the
+  /// app and returns to it, and the app checks for changes, as slowly as the
+  /// Stand-ins read the library here, so that the test sees it: Delete in the
+  /// summary waits (spec 0002, user story 52), drawn as iOS draws a disabled
+  /// button, without the danger red of one that can be tapped, which it
+  /// takes again once the Check is done.
+  @MainActor
+  func testDeleteInTheSummaryWaitsWithoutItsDangerRedWhileTheAppChecksForChanges() {
+    let app = launchedOnTheReviewedPhotoGroups()
+    app.terminate()
+    app.readTheLibrary(takingSeconds: 15)
+    app.launchAgainOnItsStore()
+    // It waits for the Check of the launch.
+    app.openTheDeletionSummary()
+
+    sendToTheBackground(app)
+    app.activate()
+
+    XCTAssertTrue(
+      app.confirmDeletion.wait(for: \.isEnabled, toEqual: false, timeout: 10),
+      "Delete in the summary does not wait")
+    inLightAndDark { appearance in
+      XCTAssertEqual(
+        try? pixelCount(of: AppColor.danger.in(appearance), in: app.confirmDeletion), 0,
+        "Delete in the summary is in danger while it waits")
+      screenshot(
+        "1013-while-the-app-checks-for-changes-delete-in-the-summary-waits", in: appearance)
+    }
+    XCTAssertFalse(app.confirmDeletion.isEnabled, "the Check ended before the screenshots")
+
+    XCTAssertTrue(app.confirmDeletion.wait(for: \.isEnabled, toEqual: true, timeout: 30))
+    assertShows(.danger, in: .light, on: app.confirmDeletion, atLeast: 0.01)
   }
 
   /// Reset to Defaults at the end of the Settings, pulled up to the whole

@@ -130,7 +130,8 @@ struct DeletionView: View {
 /// from iOS 27 on, that they go to Recently Deleted, and with iCloud Photos
 /// from all the User's devices, and the button that confirms it, which waits
 /// while the app checks for changes or a Scan runs, as the Delete button
-/// does, in the app's danger red (spec 0006, Colors).
+/// does, in the app's danger red while it can be tapped (spec 0006,
+/// Colors).
 private struct DeletionSummary: View {
   let model: LibraryModel
   let confirm: () -> Void
