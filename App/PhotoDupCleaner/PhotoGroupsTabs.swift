@@ -12,11 +12,13 @@ import SwiftUI
 /// with a tap on one, or on "Go to Reviewed" (`SimilarPhotosTab`). The app
 /// never switches it by itself, not even after the last review.
 ///
-/// Each review the model makes, by Done or Keep All on a Photo Group screen
-/// or by a swipe on a row, on either tab, gives a success haptic
-/// (`LibraryModel.reviewsMade`, spec 0006, Reviewing), through SwiftUI's
-/// sensory feedback, which follows iOS's System Haptics setting and stays
-/// under Reduce Motion. A review the model does not make gives none.
+/// Each review the model makes gives a success haptic
+/// (`LibraryModel.reviewsMade`, spec 0006, Reviewing): by Done or Keep All
+/// on a Photo Group screen, opened from either tab, or by a swipe on a row
+/// of the Similar Photos tab, whose rows alone have swipes (`ReviewSwipes`).
+/// It plays through SwiftUI's sensory feedback, which follows iOS's System
+/// Haptics setting and stays under Reduce Motion. A review the model does
+/// not make gives none.
 struct PhotoGroupsTabs: View {
   let model: LibraryModel
   @State private var selected = PhotoGroupsTab.similarPhotos

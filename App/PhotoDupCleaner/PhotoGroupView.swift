@@ -14,7 +14,9 @@ import SwiftUI
 /// and on the Reviewed tab, the screen returns to the list. The screen
 /// shows the next itself, with SwiftUI's push transition, since the
 /// navigation stack swaps a screen in its path for another without any
-/// motion; its title changes at once.
+/// motion, and a push of the next onto the path would have its back button
+/// lead to the one reviewed, not to the list. So the navigation bar stays,
+/// and its title, one for both while they move, changes at once.
 struct PhotoGroupView: View {
   /// The identifiers of the Photos of the Photo Group it opened on.
   let opened: PhotoGroup.ID
