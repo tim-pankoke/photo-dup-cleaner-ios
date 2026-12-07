@@ -426,4 +426,83 @@
 
     #expect(try #require(model.photoGroups.first).keepers == [copied, firstCopy])
   }
+
+  // The pop of the Keep mark and its haptic (spec 0006, The Keep mark) are
+  // driven by the toggles that change a Keep mark, which the model records
+  // with the Photo whose mark each changed.
+
+  @MainActor @Test func eachToggleThatChangesAKeepMarkIsRecordedWithItsPhoto() async throws {
+    let (model, photoGroup) = try await copiesScanned()
+    #expect(model.lastKeepMarkToggle == nil)
+
+    await model.toggleKeeper(firstCopy, in: photoGroup.id)
+
+    #expect(model.lastKeepMarkToggle?.photo == firstCopy)
+    #expect(model.lastKeepMarkToggle?.count == 1)
+    // One of two Keepers, unmarked.
+    await model.toggleKeeper(firstCopy, in: photoGroup.id)
+    #expect(model.lastKeepMarkToggle?.photo == firstCopy)
+    #expect(model.lastKeepMarkToggle?.count == 2)
+    await model.toggleKeeper(secondCopy, in: photoGroup.id)
+    #expect(model.lastKeepMarkToggle?.photo == secondCopy)
+    #expect(model.lastKeepMarkToggle?.count == 3)
+  }
+
+  /// The mark of the last Keeper stays, and so neither pops nor gives a
+  /// haptic, before any toggle and after one alike.
+  @MainActor @Test func aToggleOfTheLastKeeperLeavesTheLastKeepMarkToggleAsItIs() async throws {
+    let (model, photoGroup) = try await copiesScanned()
+
+    #expect(await model.toggleKeeper(copied, in: photoGroup.id) == .lastKeeper)
+
+    #expect(model.lastKeepMarkToggle == nil)
+    await model.toggleKeeper(firstCopy, in: photoGroup.id)
+    await model.toggleKeeper(copied, in: photoGroup.id)
+    try #require(model.lastKeepMarkToggle?.count == 2)
+    #expect(await model.toggleKeeper(firstCopy, in: photoGroup.id) == .lastKeeper)
+    #expect(model.lastKeepMarkToggle?.photo == copied)
+    #expect(model.lastKeepMarkToggle?.count == 2)
+  }
+
+  @MainActor @Test func aToggleOfAFavoriteLeavesTheLastKeepMarkToggleAsItIs() async throws {
+    let (model, photoGroup) = try await favoritesScanned()
+
+    #expect(await model.toggleKeeper(favoriteCopy, in: photoGroup.id) == .favorite)
+
+    #expect(model.lastKeepMarkToggle == nil)
+    await model.toggleKeeper(firstPhoto, in: photoGroup.id)
+    #expect(await model.toggleKeeper(smallerFavoriteCopy, in: photoGroup.id) == .favorite)
+    #expect(model.lastKeepMarkToggle?.photo == firstPhoto)
+    #expect(model.lastKeepMarkToggle?.count == 1)
+  }
+
+  /// Keep All changes the marks of the Photos that were no Keepers, and
+  /// Done reviews: neither is a toggle, so no mark pops, and the success
+  /// haptic of the review plays alone (spec 0006, Reviewing). Nor does a
+  /// toggle on a Photo Group the model does not hold, or of a Photo that is
+  /// none of its Photos, which changes nothing.
+  @MainActor @Test func doneKeepAllAndAToggleThatChangesNothingLeaveTheLastKeepMarkToggleAsItIs()
+    async throws
+  {
+    let (model, photoGroup) = try await copiesScanned()
+
+    await model.keepAll(photoGroup.id)
+    await model.confirm(photoGroup.id)
+    await model.toggleKeeper(firstCopy, in: [copied, firstCopy])
+    await model.toggleKeeper("copies-far-apart-1", in: photoGroup.id)
+
+    try #require(model.photoGroups.first?.keepers == copies)
+    #expect(model.lastKeepMarkToggle == nil)
+  }
+
+  @MainActor @Test func aToggleWhoseDecisionTheStoreCannotSaveIsRecordedAllTheSame() async throws {
+    let model = try model(of: Fixture.copiesFarApart.photos, store: FailingStore())
+    await model.scan()
+    let photoGroup = try #require(model.photoGroups.first)
+
+    await model.toggleKeeper(firstCopy, in: photoGroup.id)
+
+    #expect(model.lastKeepMarkToggle?.photo == firstCopy)
+    #expect(model.lastKeepMarkToggle?.count == 1)
+  }
 #endif
